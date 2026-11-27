@@ -23,6 +23,7 @@ import {
   type PipelineConfiguration,
 } from './interfaces/pipeline-configuration.js';
 import { linkCatalogCountries } from '../prisma/link-catalog-countries.js';
+import type { Transaction } from '../prisma/db.js';
 
 @Injectable()
 export class CatalogImportService {
@@ -35,6 +36,7 @@ export class CatalogImportService {
     fuente: Readable,
     ejecucionId?: string,
     configuration?: PipelineConfiguration,
+    intento?: number,
   ) {
     const checksum = createHash('sha256');
     const headers = configuration?.conexion.csvConCabecera ? undefined : false;
@@ -60,6 +62,22 @@ export class CatalogImportService {
           id: ejecucionId,
         }).firstOrThrow()
       : null;
+    if (
+      intento !== undefined &&
+      (before?.intento !== intento || before.estado !== 'running')
+    )
+      throw new Error('El intento de catálogo fue reemplazado');
+    const verificarIntento = async (tx: Transaction) => {
+      if (intento === undefined || !ejecucionId) return;
+      const activa = await tx.orm.public.EjecucionEtl.where({
+        id: ejecucionId,
+        intento,
+        estado: 'running',
+      })
+        .forUpdate()
+        .first();
+      if (!activa) throw new Error('El intento de catálogo fue reemplazado');
+    };
     const base = {
       total: before?.filasTotales ?? 0,
       processed: before?.filasProcesadas ?? 0,
@@ -92,6 +110,7 @@ export class CatalogImportService {
     }
     const flush = async () => {
       await escribirCatalogo(this.prisma.db, async (tx) => {
+        await verificarIntento(tx);
         let rows = batch.map(({ row }) => row);
         if (dataset === 'rutas' && rows.length) {
           const resolved = await resolveRouteBatch(tx, rows);
@@ -141,7 +160,10 @@ export class CatalogImportService {
             await tx.orm.public.MuestraDescartadaEtl.createAndCount(
               samples.map((sample) => ({ ...sample, ejecucionId })),
             );
-          await tx.orm.public.EjecucionEtl.where({ id: ejecucionId }).update({
+          await tx.orm.public.EjecucionEtl.where({
+            id: ejecucionId,
+            intento: before?.intento ?? 0,
+          }).update({
             filasTotales: base.total + total,
             filasProcesadas: base.processed + total - discarded,
             filasInsertadas: base.inserted + inserted,
@@ -269,8 +291,14 @@ export class CatalogImportService {
           await flush();
       },
     );
-    if (total > discarded && dataset !== 'rutas')
-      await linkCatalogCountries(this.prisma.db);
+    if (total > discarded && dataset !== 'rutas') {
+      if (intento === undefined) await linkCatalogCountries(this.prisma.db);
+      else
+        await escribirCatalogo(this.prisma.db, async (tx) => {
+          await verificarIntento(tx);
+          await linkCatalogCountries(tx);
+        });
+    }
     if (omitidas && ejecucionId)
       await this.prisma.models.EventoEjecucionEtl.create({
         ejecucionId,
@@ -286,7 +314,11 @@ export class CatalogImportService {
         mensaje: `${dataset}: ${normalizedCodes} códigos opcionales inválidos normalizados a NULL`,
       });
     if (ejecucionId && configuration)
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
+      await this.prisma.models.EjecucionEtl.where({
+        id: ejecucionId,
+        intento: before?.intento ?? 0,
+        ...(intento !== undefined && { estado: 'running' }),
+      }).update({
         checksumFuente: checksum.digest('hex'),
       });
     this.logger.log(

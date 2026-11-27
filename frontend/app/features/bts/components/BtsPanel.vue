@@ -82,7 +82,7 @@ async function save() {
   await perform(async()=>{
     await request('/administracion/bts/configuracion',{method:'PATCH',body:{...config}});
     aplicarConfiguracionGuardada();
-    notice.value='Configuración guardada. La programación usa UTC y el mes seleccionado.';
+    notice.value='Configuración guardada. Los disparos programados usan el último mes cerrado en UTC.';
   });
 }
 async function run(job?: Job) {
@@ -205,7 +205,7 @@ onUnmounted(()=>clearInterval(timer));
       <UButton variant="ghost" color="neutral" trailing-icon="i-lucide-chevron-down" class="min-h-11">Programar cargas</UButton>
       <template #content>
         <form aria-label="Programar BTS" class="mt-2 space-y-4 rounded-lg border border-border-subtle p-4" @submit.prevent="save">
-          <UFormField label="Programación mensual UTC" help="Ingresá una expresión cron mensual. Dejala vacía para desactivar la programación.">
+          <UFormField label="Programación mensual UTC" help="El disparo usa el último mes cerrado en UTC. Dejá la expresión vacía para desactivarlo.">
             <UInput v-model="config.expresionCron" class="w-full" placeholder="0 4 15 * *" :disabled="busy" />
           </UFormField>
           <USwitch v-model="config.pausado" label="Programación pausada" :disabled="busy" />

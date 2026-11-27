@@ -18,6 +18,7 @@ import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../redis/redis.service.js';
 import { cuotaOag } from './cuota-oag.js';
 import { OAG_CLAVE_ENTORNO, OAG_LIMITE_PREVIO } from './flight-info.js';
+import { DisparoOmitido } from '../../ingestion/infrastructure/programacion-servicio.js';
 
 @Processor(OAG_QUEUE, {
   concurrency: 1,
@@ -33,9 +34,11 @@ export class OagProcessor extends WorkerHost {
   async process(job: Job<TrabajoOag>, token?: string) {
     if (job.name === 'recuperar') return this.oag.recuperar();
     if (job.name === 'programada') {
+      if (!job.id) return;
       try {
-        return await this.oag.ejecutarProgramada(job.data.cron);
+        return await this.oag.ejecutarProgramada(job.id, job.data.cron);
       } catch (error) {
+        if (error instanceof DisparoOmitido) return;
         if (!(error instanceof ConflictException)) throw error;
         this.logger.warn(error.getResponse());
         return;

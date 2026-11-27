@@ -11,7 +11,10 @@ import {
   expresionCronOag,
   PROCESO_OAG_ID as PROCESO_ID,
 } from '../../ingestion/infrastructure/cron-operaciones.js';
-import { periodosCerradosMapa } from '../../metrics/periodos-mapa.js';
+import {
+  mesesCerrados,
+  type ProgramacionServicio,
+} from '../../ingestion/infrastructure/programacion-servicio.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   ParametrosTramoOag,
@@ -109,66 +112,53 @@ export class ConfiguracionOag {
           }),
           claveEntorno: OAG_CLAVE_ENTORNO,
         },
-        configuracionProgramacion: { expresionCron: cron },
+        configuracionProgramacion: {
+          ...(actual?.configuracionProgramacion as ProgramacionServicio),
+          expresionCron: cron,
+        },
       });
     });
     await this.sincronizarCron();
     return this.configuracion();
   }
 
-  async actualizarProceso(
-    datos: {
-      pausado: boolean;
-      nombre?: string;
-      conexion?: { periodo: string };
-    },
-    expresionCron?: string,
-  ) {
-    validarCronMensual(expresionCron ?? '');
-    const actualizado = await this.prisma.db.transaction(async (tx) => {
-      await bloquearConfiguracionCron(tx);
-      const proceso = await tx.orm.public.ProcesoEtl.first({ id: PROCESO_ID });
-      if (!proceso) return null;
-      const cron =
-        expresionCron ?? expresionCronOag(proceso.configuracionProgramacion);
-      if (!datos.pausado && cron)
-        await cronOperaciones.exigirDisponible(tx, 'OAG');
-      return tx.orm.public.ProcesoEtl.where({ id: PROCESO_ID }).update({
-        ...datos,
-        ...(expresionCron != null && {
-          configuracionProgramacion: { expresionCron: cron },
-        }),
-      });
-    });
-    await this.sincronizarCron();
-    return actualizado;
-  }
-
   async sincronizarCron() {
     try {
-      const { pausado, expresionCron } = await this.configuracion();
-      const cron = pausado ? '' : (expresionCron ?? '');
-      const id = 'oag-mensual';
-      await reconciliarCronMensual(cron, {
-        leer: () => this.queue.getJobScheduler(id),
-        quitar: () => this.queue.removeJobScheduler(id),
-        guardar: () =>
-          this.queue.upsertJobScheduler(
-            id,
-            { pattern: cron, tz: 'UTC' },
-            {
-              name: 'programada',
-              data: { cron, ejecucionId: '' },
-              opts: { removeOnComplete: 10, removeOnFail: 10 },
-            },
-          ),
+      await this.prisma.db.transaction(async (tx) => {
+        const proceso = await tx.orm.public.ProcesoEtl.where({ id: PROCESO_ID })
+          .forUpdate()
+          .first();
+        const plan = proceso?.configuracionProgramacion as
+          ProgramacionServicio | undefined;
+        const cron =
+          proceso?.pausado || plan?.zonaHoraria
+            ? ''
+            : (plan?.expresionCron ?? '');
+        const id = 'oag-mensual';
+        await reconciliarCronMensual(cron, {
+          leer: () => this.queue.getJobScheduler(id),
+          quitar: () => this.queue.removeJobScheduler(id),
+          guardar: () =>
+            this.queue.upsertJobScheduler(
+              id,
+              { pattern: cron, tz: 'UTC' },
+              {
+                name: 'programada',
+                data: { cron, ejecucionId: '' },
+                opts: { removeOnComplete: 10, removeOnFail: 10 },
+              },
+            ),
+        });
       });
     } catch {
       this.logger.warn('OAG: sincronización de cron pendiente de recuperación');
     }
   }
 
-  resolverTramos(config: Omit<ConfiguracionOagDto, 'pausado'>) {
+  resolverTramos(
+    config: Omit<ConfiguracionOagDto, 'pausado'>,
+    zonaHoraria?: string,
+  ) {
     const { origenId, destinoId, periodo } = config;
     const tramos =
       config.tramos ?? (origenId && destinoId ? [{ origenId, destinoId }] : []);
@@ -183,17 +173,24 @@ export class ConfiguracionOag {
       throw new BadRequestException('Los tramos deben ser distintos');
     return Promise.all(
       tramos.map(({ origenId, destinoId }) =>
-        this.resolverAlcance({
-          origenId,
-          destinoId,
-          periodo,
-        }),
+        this.resolverAlcance(
+          {
+            origenId,
+            destinoId,
+            periodo,
+          },
+          zonaHoraria,
+        ),
       ),
     );
   }
 
-  async resolverAlcance(config: ParametrosTramoOag): Promise<TramoOag> {
-    if (!periodosCerradosMapa().includes(config.periodo))
+  async resolverAlcance(
+    config: ParametrosTramoOag,
+    zonaHoraria = 'America/Argentina/Buenos_Aires',
+    reintento = false,
+  ): Promise<TramoOag> {
+    if (!reintento && !mesesCerrados(zonaHoraria, 12).includes(config.periodo))
       throw new BadRequestException(
         'Seleccioná uno de los últimos 12 meses cerrados',
       );

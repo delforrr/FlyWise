@@ -26,6 +26,7 @@ export class ServicioOperacionesDto {
   @Matches(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/) periodo!: string;
   @IsOptional() @IsBoolean() pausado?: boolean;
   @IsOptional() @IsString() @MaxLength(100) expresionCron?: string;
+  @IsOptional() @IsString() @Length(1, 100) zonaHoraria?: string;
   @IsOptional() @IsUUID() origenId?: string;
   @IsOptional() @IsUUID() destinoId?: string;
   @IsOptional()

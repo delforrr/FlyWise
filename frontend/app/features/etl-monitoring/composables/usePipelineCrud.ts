@@ -35,7 +35,8 @@ import type { ProcesoEtl, StoredPipeline, PipelineConnectionConfig, ProbeEndpoin
 function pipelinePayload(data: Partial<ProcesoEtl>) {
   const { nombre, nombreConjunto, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion, pausado } = data;
   return { nombre, nombreConjunto, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion: configuracionProgramacion && {
-    expresionCron: configuracionProgramacion.expresionCron, tamanoLote: configuracionProgramacion.tamanoLote,
+    expresionCron: configuracionProgramacion.expresionCron, zonaHoraria: configuracionProgramacion.zonaHoraria,
+    tamanoLote: configuracionProgramacion.tamanoLote,
     tiempoLimiteSegundos: configuracionProgramacion.tiempoLimiteSegundos, maximoReintentos: configuracionProgramacion.maximoReintentos,
   }, ...(pausado === undefined ? {} : { pausado }) };
 }

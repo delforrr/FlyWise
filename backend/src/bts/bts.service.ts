@@ -9,10 +9,18 @@ import {
 import { or } from '@prisma/orm-postgres/orm-client';
 import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
 import {
+  admitirDisparo,
+  admitirDisparoBtsLegado,
   exigirIngestaDisponible,
   exigirServicioDisponible,
   type ServicioAdmitido,
 } from '../ingestion/infrastructure/admision-operaciones.js';
+import {
+  DisparoOmitido,
+  mesCalendarioAnterior,
+  type DisparoServicio,
+  type ProgramacionServicio,
+} from '../ingestion/infrastructure/programacion-servicio.js';
 import { fechaInformadaBts } from '../adapters/bts/operacion-bts.js';
 import type { AdaptadorOperaciones } from '../ingestion/application/adaptador-operaciones.js';
 import {
@@ -52,6 +60,7 @@ import { VuelosService } from '../vuelos/vuelos.service.js';
 import type { ObservacionVuelo } from '../entities/vuelos/domain/operacion.js';
 
 const now = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
+const INTENTOS_BTS = 3;
 @Injectable()
 export class BtsService implements OnModuleInit {
   private readonly logger = new Logger(BtsService.name);
@@ -116,8 +125,12 @@ export class BtsService implements OnModuleInit {
           continue;
         }
         const queued = await this.queue.getJob(job.id);
-        if (!queued) await this.encolar(job.id, periodo);
-        else if (['failed', 'completed'].includes(await queued.getState())) {
+        if (!queued && job.intento < INTENTOS_BTS)
+          await this.encolar(job.id, periodo, INTENTOS_BTS - job.intento);
+        else if (
+          !queued ||
+          ['failed', 'completed'].includes(await queued.getState())
+        ) {
           await this.prisma.models.EjecucionEtl.where({
             id: job.id,
             intento: job.intento,
@@ -195,29 +208,42 @@ export class BtsService implements OnModuleInit {
     manual = false,
     autorizarCambioFuente: PoblacionBtsDto[] = [],
     servicio?: ServicioAdmitido,
-    cron?: string,
+    disparoLegado?: Omit<DisparoServicio, 'revision'>,
+    programacionOriginal?: ProgramacionServicio,
   ) {
     const config = await this.configuracion();
     if (config.pausado && !manual) throw new ConflictException('BTS pausado');
     periodo ??= config.periodo;
     if (!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(periodo))
       throw new BadRequestException('Selecciona un mes');
-    if (periodo >= new Date().toISOString().slice(0, 7))
+    if (
+      periodo >
+      mesCalendarioAnterior(
+        servicio?.disparo?.zonaHoraria ??
+          programacionOriginal?.zonaHoraria ??
+          'UTC',
+      )
+    )
       throw new BadRequestException('Seleccioná un mes finalizado');
     const uriFuente = urlBts(periodo);
     const record = await this.prisma.db.transaction(async (tx) => {
-      await exigirIngestaDisponible(tx);
-      if (servicio) await exigirServicioDisponible(tx, servicio);
-      if (cron !== undefined) {
-        const actual = await tx.orm.public.ConfiguracionBts.first({ id: true });
+      const disparo = servicio?.disparo;
+      if (servicio && disparo) {
+        if (!(await admitirDisparo(tx, { ...servicio, disparo }, periodo)))
+          return null;
+      } else if (disparoLegado) {
         if (
-          !cron ||
-          !actual ||
-          actual.pausado ||
-          cron !== actual.expresionCron ||
-          config.periodo !== actual.periodo
+          !(await admitirDisparoBtsLegado(
+            tx,
+            disparoLegado,
+            periodo,
+            config.periodo,
+          ))
         )
-          throw new ConflictException('La programación de BTS cambió');
+          return null;
+      } else {
+        await exigirIngestaDisponible(tx);
+        if (servicio) await exigirServicioDisponible(tx, servicio);
       }
       const ejecucion = await tx.orm.public.EjecucionEtl.create({
         fuente: 'BTS',
@@ -238,7 +264,9 @@ export class BtsService implements OnModuleInit {
             ),
           },
           mapeoEsquema: [],
-          configuracionProgramacion: { ...config },
+          configuracionProgramacion: disparo ??
+            disparoLegado ??
+            programacionOriginal ?? { ...config },
         },
       });
       await tx.orm.public.EventoEjecucionEtl.create({
@@ -248,6 +276,7 @@ export class BtsService implements OnModuleInit {
       });
       return ejecucion;
     });
+    if (!record) throw new DisparoOmitido();
     try {
       await this.encolar(record.id, periodo);
     } catch {
@@ -255,13 +284,17 @@ export class BtsService implements OnModuleInit {
     }
     return { ejecucionId: record.id };
   }
-  private encolar(ejecucionId: string, periodo: string) {
+  private encolar(
+    ejecucionId: string,
+    periodo: string,
+    attempts = INTENTOS_BTS,
+  ) {
     return this.queue.add(
       'mes',
       { ejecucionId, periodo },
       {
         jobId: ejecucionId,
-        attempts: 3,
+        attempts,
         backoff: { type: 'exponential', delay: 2000 },
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 100 },
@@ -316,6 +349,12 @@ export class BtsService implements OnModuleInit {
       proceso
         ? { id: proceso.id, actualizadoEn: proceso.actualizadoEn }
         : undefined,
+      undefined,
+      (
+        job.instantaneaConfiguracion as {
+          configuracionProgramacion?: ProgramacionServicio;
+        } | null
+      )?.configuracionProgramacion,
     );
   }
   async cobertura() {
@@ -498,6 +537,8 @@ export class BtsService implements OnModuleInit {
         insertadas: job.filasInsertadas,
         descartadas: job.filasDescartadas,
       };
+    if (job.intento >= INTENTOS_BTS)
+      throw new UnrecoverableError('BTS agotó los intentos de esta ejecución');
     const intento = job.intento + 1;
     const db = this.prisma.db;
     await db.transaction(async (tx) => {
@@ -520,10 +561,23 @@ export class BtsService implements OnModuleInit {
       });
       if (!iniciada)
         throw new ConflictException('La ejecución BTS cambió de estado');
+      await tx.orm.public.PreparacionBts.where({
+        ejecucionId,
+      }).deleteAndCount();
     });
-    await this.prisma.models.PreparacionBts.where({
-      ejecucionId,
-    }).deleteAndCount();
+    const verificarIntento = async (tx: Transaction) => {
+      const activa = await tx.orm.public.EjecucionEtl.where({
+        id: ejecucionId,
+        intento,
+        estado: 'running',
+        listaParaPublicar: false,
+      })
+        .select('id')
+        .forUpdate()
+        .first();
+      if (!activa)
+        throw new ConflictException('La ejecución BTS cambió de estado');
+    };
     await this.prisma.models.EventoEjecucionEtl.create({
       ejecucionId,
       intento,
@@ -561,25 +615,26 @@ export class BtsService implements OnModuleInit {
     const flush = async () => {
       if (!batch.length) return;
       const input = JSON.stringify(batch);
-      await db.execute(
-        db.raw
-          .sql`INSERT INTO identidades_aeropuerto_fuente(fuente,identificador,observacion)
+      await db.transaction(async (tx) => {
+        await this.bloquear(tx);
+        await verificarIntento(tx);
+        await tx.execute(
+          tx.raw
+            .sql`INSERT INTO identidades_aeropuerto_fuente(fuente,identificador,observacion)
         SELECT 'BTS',identificador,jsonb_build_object('codigo',codigo) FROM (
           SELECT DISTINCT ON(identificador) identificador,codigo FROM jsonb_to_recordset(${input}::jsonb) x("origenBts" text,"destinoBts" text,"codigoOrigen" text,"codigoDestino" text)
           CROSS JOIN LATERAL (VALUES(x."origenBts",x."codigoOrigen"),(x."destinoBts",x."codigoDestino")) y(identificador,codigo)
         ) z ON CONFLICT(fuente,identificador) DO UPDATE SET observacion=EXCLUDED.observacion`
-          .affectedCount()
-          .build(),
-      );
-      await db.execute(
-        db.raw.sql`INSERT INTO identidades_operador_bts(identificador,codigo)
+            .affectedCount()
+            .build(),
+        );
+        await tx.execute(
+          tx.raw.sql`INSERT INTO identidades_operador_bts(identificador,codigo)
         SELECT DISTINCT ON("operadorBts") "operadorBts","codigoOperador" FROM jsonb_to_recordset(${input}::jsonb) x("operadorBts" text,"codigoOperador" text)
         ON CONFLICT(identificador) DO UPDATE SET codigo=EXCLUDED.codigo`
-          .affectedCount()
-          .build(),
-      );
-      await db.transaction(async (tx) => {
-        await this.bloquear(tx);
+            .affectedCount()
+            .build(),
+        );
         await tx.execute(
           tx.raw.sql`WITH candidatos AS (
             SELECT i.identificador, min(a.id) AS entidad
@@ -648,17 +703,18 @@ export class BtsService implements OnModuleInit {
         accepted.push({ ...row, origenId, destinoId, aerolineaId });
       }
       if (accepted.length) {
-        const staged = await this.prisma.models.PreparacionBts.select(
-          'numeroFila',
-        ).createAll(
-          accepted.map((fila) => ({
-            ejecucionId,
-            identidad: fila.identidad,
-            numeroFila: fila.numeroFila,
-            observacion: fila,
-          })),
-          { onConflict: 'skip' },
-        );
+        const staged = await db.transaction(async (tx) => {
+          await verificarIntento(tx);
+          return tx.orm.public.PreparacionBts.select('numeroFila').createAll(
+            accepted.map((fila) => ({
+              ejecucionId,
+              identidad: fila.identidad,
+              numeroFila: fila.numeroFila,
+              observacion: fila,
+            })),
+            { onConflict: 'skip' },
+          );
+        });
         const stagedRows = new Set(staged.map(({ numeroFila }) => numeroFila));
         for (const row of accepted)
           if (!stagedRows.has(row.numeroFila))
@@ -671,7 +727,11 @@ export class BtsService implements OnModuleInit {
         procesadas += staged.length;
       }
       batch = [];
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
+      await this.prisma.models.EjecucionEtl.where({
+        id: ejecucionId,
+        intento,
+        estado: 'running',
+      }).update({
         filasTotales: total,
         filasProcesadas: procesadas,
         filasDescartadas: descartadas,
@@ -713,17 +773,7 @@ export class BtsService implements OnModuleInit {
       const checksumFuente = hash.copy().digest('hex');
       return await db.transaction(async (tx) => {
         await this.bloquear(tx);
-        const activa = await tx.orm.public.EjecucionEtl.where({
-          id: ejecucionId,
-          intento,
-          estado: 'running',
-          listaParaPublicar: false,
-        })
-          .select('id')
-          .forUpdate()
-          .first();
-        if (!activa)
-          throw new ConflictException('La ejecución BTS cambió de estado');
+        await verificarIntento(tx);
         const insertadas = await this.importarOperacionesPreparadas(
           tx,
           ejecucionId,
@@ -757,29 +807,34 @@ export class BtsService implements OnModuleInit {
       const mensaje =
         error instanceof Error ? error.message.slice(0, 500) : 'Falló BTS';
       const reintenta =
-        quedanIntentos && !(error instanceof UnrecoverableError);
-      await this.prisma.models.EjecucionEtl.where({
-        id: ejecucionId,
-        intento,
-        estado: 'running',
-      }).update({
-        estado: reintenta ? 'running' : 'failed',
-        finalizadoEn: reintenta ? null : now(),
-        filasTotales: total,
-        filasProcesadas: procesadas,
-        filasDescartadas: descartadas,
-        checksumFuente: hash.digest('hex'),
-        mensajeError: mensaje,
+        intento < INTENTOS_BTS &&
+        quedanIntentos &&
+        !(error instanceof UnrecoverableError);
+      await db.transaction(async (tx) => {
+        const fallida = await tx.orm.public.EjecucionEtl.where({
+          id: ejecucionId,
+          intento,
+          estado: 'running',
+        }).update({
+          estado: reintenta ? 'running' : 'failed',
+          finalizadoEn: reintenta ? null : now(),
+          filasTotales: total,
+          filasProcesadas: procesadas,
+          filasDescartadas: descartadas,
+          checksumFuente: hash.digest('hex'),
+          mensajeError: mensaje,
+        });
+        if (!fallida) return;
+        await tx.orm.public.EventoEjecucionEtl.create({
+          ejecucionId,
+          intento,
+          nivel: 'error',
+          mensaje: `${mensaje}. ${resumenDescartes()}`,
+        });
+        await tx.orm.public.PreparacionBts.where({
+          ejecucionId,
+        }).deleteAndCount();
       });
-      await this.prisma.models.EventoEjecucionEtl.create({
-        ejecucionId,
-        intento,
-        nivel: 'error',
-        mensaje: `${mensaje}. ${resumenDescartes()}`,
-      });
-      await this.prisma.models.PreparacionBts.where({
-        ejecucionId,
-      }).deleteAndCount();
       throw error;
     }
   }

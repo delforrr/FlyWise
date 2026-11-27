@@ -1,6 +1,7 @@
 import { bloquearRecurso } from '../../prisma/bloqueo-transaccional.js';
 import type { Transaction } from '../../prisma/db.js';
 import { CronExclusivo } from './cron-mensual.js';
+import type { ProgramacionServicio } from './programacion-servicio.js';
 
 export const PROCESO_OAG_ID = '00000000-0000-4000-8000-000000000020';
 
@@ -22,6 +23,8 @@ export const cronOperaciones = new CronExclusivo({
     return (
       !!proceso &&
       !proceso.pausado &&
+      !(proceso.configuracionProgramacion as ProgramacionServicio)
+        .zonaHoraria &&
       !!expresionCronOag(proceso.configuracionProgramacion)
     );
   },

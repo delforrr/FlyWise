@@ -19,6 +19,7 @@ import {
 } from "../schemas/pipelineSchemas";
 import EtlEndpointProbeCard from "./EtlEndpointProbeCard.vue";
 import EtlSchemaMapper from "./EtlSchemaMapper.vue";
+import EtlScheduleFields from "./EtlScheduleFields.vue";
 import { usePipelineCrud } from "../composables/usePipelineCrud";
 
 interface Props {
@@ -72,8 +73,8 @@ const detectedColumns = ref<string[]>([]);
 const mapeoEsquema = ref<FieldMappingRule[]>([]);
 
 // 4. Planificación y RNF-04
-const cronPreset = ref<"manual" | "hourly" | "daily" | "weekly" | "monthly" | "custom">("daily");
-const customCron = ref("0 4 * * *");
+const cron = ref("0 4 * * *");
+const zona = ref("UTC");
 const tamanoLote = ref(2000);
 const tiempoLimiteSegundos = ref(300);
 const maximoReintentos = ref(2);
@@ -153,8 +154,8 @@ const isStep3Valid = computed(() => unmappedRequiredFields.value.length === 0);
 // Validación Paso 4 (Planificación) mediante Zod
 const step4Validation = computed(() => {
   return pipelineScheduleConfigSchema.safeParse({
-    cronPreset: cronPreset.value,
-    expresionCron: customCron.value,
+    cronPreset: cron.value ? "custom" : "manual",
+    expresionCron: cron.value,
     scheduleDescription: "Cadencia",
     tamanoLote: tamanoLote.value,
 
@@ -205,15 +206,6 @@ const targetEntityOptions = [
     disabled: true,
     descripcion: "Vuelos, demoras en minutos, cancelaciones y métricas.",
   },
-];
-
-const cronPresetsOptions = [
-  { value: "manual", label: "A demanda (Solo manual)" },
-  { value: "hourly", label: "Cada 1 hora" },
-  { value: "daily", label: "Diario (04:00 UTC)" },
-  { value: "weekly", label: "Semanal (Domingos 03:00 UTC)" },
-  { value: "monthly", label: "Mensual (Día 1 de cada mes)" },
-  { value: "custom", label: "Expresión Cron Personalizada" },
 ];
 
 const connectionConfig = computed<PipelineConnectionConfig>(() => ({
@@ -279,8 +271,8 @@ watch(
 
         mapeoEsquema.value = [...rules];
         detectedColumns.value = rules.map(rule => rule.columnaOrigen);
-        cronPreset.value = schedule.expresionCron ? "custom" : "manual";
-        customCron.value = schedule.expresionCron;
+        cron.value = schedule.expresionCron;
+        zona.value = schedule.zonaHoraria ?? "UTC";
         tamanoLote.value = schedule.tamanoLote;
         tiempoLimiteSegundos.value = schedule.tiempoLimiteSegundos;
         maximoReintentos.value = schedule.maximoReintentos;
@@ -299,8 +291,8 @@ watch(
         headersList.value = [];
         mapeoEsquema.value = [];
         proveedor.value = undefined;
-        cronPreset.value = "daily";
-        customCron.value = "0 4 * * *";
+        cron.value = "0 4 * * *";
+        zona.value = "UTC";
         tamanoLote.value = 2000;
         tiempoLimiteSegundos.value = 300;
         maximoReintentos.value = 2;
@@ -408,28 +400,6 @@ function handleSave() {
     return;
   }
 
-  let scheduleDesc: string;
-  let cronExpr = customCron.value;
-
-  if (cronPreset.value === "manual") {
-    scheduleDesc = "A demanda (Manual)";
-    cronExpr = "";
-  } else if (cronPreset.value === "hourly") {
-    scheduleDesc = "Cada 1 hora";
-    cronExpr = "0 * * * *";
-  } else if (cronPreset.value === "daily") {
-    scheduleDesc = "Diario (04:00 UTC)";
-    cronExpr = "0 4 * * *";
-  } else if (cronPreset.value === "weekly") {
-    scheduleDesc = "Semanal (Domingos 03:00 UTC)";
-    cronExpr = "0 3 * * 0";
-  } else if (cronPreset.value === "monthly") {
-    scheduleDesc = "Mensual (Día 1 de cada mes)";
-    cronExpr = "0 0 1 * *";
-  } else {
-    scheduleDesc = `Cron (${customCron.value})`;
-  }
-
   const payload: Partial<ProcesoEtl> = {
     nombre: nombre.value.trim(),
     nombreConjunto: nombreConjunto.value.trim(),
@@ -440,9 +410,10 @@ function handleSave() {
     entidadDestino: entidadDestino.value,
     conexion: connectionConfig.value,
     mapeoEsquema: mapeoEsquema.value,
-    scheduleDescription: scheduleDesc,
+    scheduleDescription: cron.value ? `${cron.value} (${zona.value})` : "Solo manual",
     configuracionProgramacion: {
-      expresionCron: cronExpr,
+      expresionCron: cron.value,
+      zonaHoraria: zona.value,
       tamanoLote: tamanoLote.value,
       tiempoLimiteSegundos: tiempoLimiteSegundos.value,
       maximoReintentos: maximoReintentos.value,
@@ -818,49 +789,10 @@ function handleSave() {
         <!-- PASO 4: Planificación & Guardrails RNF-04       -->
         <!-- ============================================== -->
         <div v-show="currentStep === 4" class="space-y-4">
-          <fieldset>
-            <legend class="block font-semibold text-text-main mb-1.5">
-              Cadencia y Frecuencia de Ejecución
-            </legend>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button
-                :aria-pressed="cronPreset === preset.value"
-                v-for="preset in cronPresetsOptions"
-                :key="preset.value"
-                type="button"
-                class="p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer"
-                :class="[
-                  cronPreset === preset.value
-                    ? 'border-primary bg-primary/10 text-primary font-bold'
-                    : 'border-border-subtle bg-surface-card hover:border-border-hover text-text-main',
-                ]"
-                @click="cronPreset = preset.value as typeof cronPreset"
-              >
-                {{ preset.label }}
-              </button>
-            </div>
-          </fieldset>
-
-          <div v-if="cronPreset === 'custom'">
-            <label for="etl-customCron" class="block text-[11px] font-semibold text-text-muted mb-1">
-              Expresión cron: *
-            </label>
-            <UInput
-              id="etl-customCron"
-              v-model="customCron"
-              placeholder="0 4 * * *"
-              size="sm"
-              :color="hasAttemptedStep4 && customCronError ? 'error' : undefined"
-              class="w-full font-mono text-xs"
-            />
-            <p
-              v-if="hasAttemptedStep4 && customCronError"
-              class="text-rose-500 text-[11px] mt-1 flex items-center gap-1 font-sans font-medium"
-            >
-              <UIcon name="i-lucide-alert-circle" class="w-3.5 h-3.5 shrink-0" />
-              {{ customCronError }}
-            </p>
-          </div>
+          <EtlScheduleFields v-if="currentStep === 4 && !detailLoading"
+            v-model:cron="cron" v-model:zona="zona" />
+          <p v-if="hasAttemptedStep4 && customCronError" class="text-sm text-error">{{ customCronError }}</p>
+          <p v-if="!pipelineToEdit" class="text-sm text-muted">El servicio se crea pausado.</p>
 
           <!-- Guardrail RNF-04: Batch Size en BullMQ -->
           <div class="p-3.5 rounded-xl border border-border-subtle bg-surface-card space-y-2">

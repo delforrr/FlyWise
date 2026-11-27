@@ -4,6 +4,7 @@ import AirportSelectInput from '~/features/route-audit/components/search/Airport
 import { mapCatalogAirport, useCatalog, type CatalogAirport } from '~/shared/composables/useCatalog';
 import { useEtlData } from '../composables/useEtlData';
 import type { ProcesoEtl, ServicioOperaciones } from '../types/etl';
+import EtlScheduleFields from './EtlScheduleFields.vue';
 
 const props = defineProps<{ servicio: ProcesoEtl | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -12,6 +13,7 @@ const { rememberAirport } = useCatalog();
 const nombre = ref(props.servicio?.nombre ?? '');
 const pausado = ref(props.servicio?.pausado ?? true);
 const cron = ref(props.servicio?.configuracionProgramacion?.expresionCron ?? '');
+const zona = ref(props.servicio?.configuracionProgramacion?.zonaHoraria ?? 'UTC');
 const config = ref<ServicioOperaciones>({
   proveedor: 'OAG',
   periodo: '',
@@ -48,7 +50,8 @@ async function guardar() {
         pausado: pausado.value,
         proveedor,
         periodo,
-        ...(config.value.programable && { expresionCron: cron.value }),
+        expresionCron: cron.value,
+        zonaHoraria: zona.value,
         ...(proveedor === 'OAG' && {
           tramos: tramos.value.map(({ origenId, destinoId }) => ({ origenId, destinoId })),
         }),
@@ -78,7 +81,7 @@ async function guardar() {
             { label: 'BTS · Operaciones de EE. UU. por mes', value: 'BTS' },
           ]" class="w-full" />
         </UFormField>
-        <UFormField label="Mes cerrado" required>
+        <UFormField label="Mes para carga manual" description="Los disparos programados usan el último mes cerrado de su zona horaria." required>
           <UInput v-model="config.periodo" type="month" class="w-full" required />
         </UFormField>
         <template v-if="config.proveedor === 'OAG'">
@@ -96,11 +99,9 @@ async function guardar() {
           <UButton type="button" variant="outline" color="neutral" :disabled="tramos.length >= 20"
             icon="i-lucide-plus" @click="tramos.push({ id: siguienteTramo++, origenId: undefined, destinoId: undefined })">Agregar tramo</UButton>
         </template>
-        <UFormField v-if="config.programable" label="Cron mensual (UTC)"
-          description="Usa el último mes cerrado del mapa. Vacío deja habilitada solo la carga manual.">
-          <UInput v-model="cron" placeholder="0 4 15 * *" maxlength="100" class="w-full" />
-        </UFormField>
-        <USwitch v-model="pausado" label="Pausado" />
+        <EtlScheduleFields v-model:cron="cron" v-model:zona="zona" />
+        <USwitch v-if="servicio" v-model="pausado" label="Pausado" />
+        <p v-else class="text-sm text-muted">El servicio se crea pausado.</p>
         <div class="flex flex-wrap justify-end gap-2">
           <UButton type="button" color="neutral" variant="outline" @click="emit('close')">Cancelar</UButton>
           <UButton type="submit" :loading="guardando" :disabled="!valido">Guardar</UButton>

@@ -7,6 +7,7 @@ import { createDatabase, type Transaction } from '../src/prisma/db.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
+import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
 
 await mockCatalogHttp(openFlightsFixture('airlines.dat'));
 const { EtlProcessor } = await import('../src/etl/etl.processor.js');
@@ -16,7 +17,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
   const db = createDatabase();
   afterAll(() => db.close());
   it.each(['failed', 'stalled'] as const)(
-    'keeps separate audit after a %s intento is recovered',
+    'preserves a committed attempt after %s Redis delivery',
     async (recovery) => {
       const nombre = `flywise-validation-${randomUUID()}`;
       const conexion = {
@@ -41,6 +42,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
               CatalogImportService,
               EtlProcessor,
               PipelinesService,
+              { provide: ServiciosOperacionesService, useValue: {} },
               { provide: getQueueToken('etl-queue'), useValue: queue },
               {
                 provide: PrismaService,
@@ -95,24 +97,24 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
           await job.waitUntilFinished(eventos, 60000);
           const service = module.get(PipelinesService);
           expect(await service.job(record.id)).toMatchObject({
-            intento: 2,
+            intento: 1,
             filasTotales: 6162,
             filasDescartadas: 1,
           });
           expect(await service.samples(record.id)).toEqual([
-            expect.objectContaining({ intento: 2 }),
+            expect.objectContaining({ intento: 1 }),
           ]);
           expect(await service.samples(record.id, 1)).toEqual([
             expect.objectContaining({ intento: 1 }),
           ]);
           expect(
             (await service.eventos(record.id)).map((e) => e.intento),
-          ).toEqual(expect.arrayContaining([1, 2]));
+          ).toEqual(expect.arrayContaining([1]));
           expect(await service.eventos(record.id)).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
-                intento: 2,
-                mensaje: 'Inicio del intento 2',
+                intento: 1,
+                mensaje: 'Inicio del intento 1',
               }),
             ]),
           );

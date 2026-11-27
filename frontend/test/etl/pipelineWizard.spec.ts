@@ -34,7 +34,7 @@ function openWizard() {
         UButton: defineComponent({ template: '<button type="button"><slot /></button>' }),
         UInput: defineComponent({ props: ['modelValue'], template: '<input :value="modelValue">' }),
       },
-      stubs: { UIcon: true, USelect: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
+      stubs: { UIcon: true, USelect: true, USelectMenu: true, UFormField: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
     },
   });
 }
@@ -88,6 +88,7 @@ it.each([false, true])('guarda la configuración y referencias sin cambios (prev
     delete detail.conexion!.csvConCabecera;
     delete detail.conexion!.separadorCsv;
     detail.configuracionProgramacion!.expresionCron = '0 0 4 * * *';
+    detail.configuracionProgramacion!.zonaHoraria = 'Asia/Tokyo';
     detail.configuracionProgramacion!.maximoReintentos = 3;
   }
   request.mockResolvedValueOnce(detail);
@@ -103,7 +104,7 @@ it.each([false, true])('guarda la configuración y referencias sin cambios (prev
     entidadDestino: detail.entidadDestino,
     conexion: detail.conexion,
     mapeoEsquema: detail.mapeoEsquema,
-    configuracionProgramacion: detail.configuracionProgramacion,
+    configuracionProgramacion: { zonaHoraria: 'UTC', ...detail.configuracionProgramacion },
   })]]);
   wrapper.unmount();
 });

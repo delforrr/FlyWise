@@ -201,12 +201,6 @@ const columns: TableColumn<ProcesoEtl>[] = [
           <span class="text-xs font-semibold text-text-main block truncate">
             {{ row.original.scheduleDescription }}
           </span>
-          <span
-            v-if="row.original.configuracionProgramacion?.expresionCron"
-            class="font-mono text-[10px] text-text-dim block truncate"
-          >
-            {{ row.original.configuracionProgramacion.expresionCron }}
-          </span>
         </div>
       </template>
 

@@ -19,6 +19,7 @@ export type FieldMappingRule = {
 
 export type PipelineScheduleConfig = {
   expresionCron: string;
+  zonaHoraria?: string;
   tamanoLote: number;
   tiempoLimiteSegundos: number;
   maximoReintentos: number;

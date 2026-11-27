@@ -144,6 +144,10 @@ export class PipelineController {
   historialServicio(@Param() { id }: PipelineIdDto) {
     return this.service.getHistory(id);
   }
+  @Get('procesos/:id/disparos-omitidos')
+  disparosOmitidos(@Param() { id }: PipelineIdDto) {
+    return this.operaciones.disparosOmitidos(id);
+  }
   @Get('ejecuciones/:id')
   @ApiOperation({ summary: 'Consulta una ejecución' })
   job(@Param('id', new ParseUUIDPipe()) id: string) {

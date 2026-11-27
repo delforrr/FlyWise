@@ -46,6 +46,7 @@ describe('Servicios de operaciones', () => {
               provide: getQueueToken('etl-queue'),
               useValue: {
                 setGlobalConcurrency: jest.fn(),
+                getJobScheduler: jest.fn(),
                 upsertJobScheduler: jest.fn(),
                 removeJobScheduler: jest.fn(),
               },

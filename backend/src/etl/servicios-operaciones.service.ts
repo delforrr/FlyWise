@@ -12,10 +12,20 @@ import { BtsService } from '../bts/bts.service.js';
 import type { PoblacionBtsDto } from '../bts/bts.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ServicioOperacionesDto } from './dto/servicio-operaciones.dto.js';
+import {
+  DisparoOmitido,
+  coincideProgramacion,
+  mesCalendarioAnterior,
+  validarProgramacion,
+  type DisparoServicio,
+  type ProgramacionServicio,
+} from '../ingestion/infrastructure/programacion-servicio.js';
+import { PipelinesService } from './pipelines.service.js';
+import { admitirDisparo } from '../ingestion/infrastructure/admision-operaciones.js';
 
 type Configuracion = Omit<
   ServicioOperacionesDto,
-  'nombre' | 'pausado' | 'expresionCron'
+  'nombre' | 'pausado' | 'expresionCron' | 'zonaHoraria'
 >;
 const claveTramo = ({
   origenId,
@@ -34,6 +44,7 @@ export class ServiciosOperacionesService {
     private readonly oag: OagService,
     private readonly bts: BtsService,
     private readonly configOag: ConfiguracionOag,
+    private readonly pipelines: PipelinesService,
   ) {}
 
   private presentar<T extends { id: string; conexion: unknown }>(servicio: T) {
@@ -53,7 +64,6 @@ export class ServiciosOperacionesService {
         origenId,
         destinoId,
         tramos,
-        programable: servicio.id === PROCESO_OAG_ID,
       },
     };
   }
@@ -76,11 +86,18 @@ export class ServiciosOperacionesService {
   }
 
   async guardar(dto: ServicioOperacionesDto, id?: string) {
-    const { nombre, pausado, tramos, expresionCron, ...config } = dto;
-    if (expresionCron != null && id !== PROCESO_OAG_ID)
-      throw new BadRequestException(
-        'La programación se configura en el servicio mensual del sistema',
-      );
+    const { nombre, pausado, tramos, expresionCron, zonaHoraria, ...config } =
+      dto;
+    const actual = id ? await this.buscar(id) : null;
+    if (id && !actual)
+      throw new NotFoundException('Servicio de operaciones no encontrado');
+    const plan = actual?.configuracionProgramacion as
+      ProgramacionServicio | undefined;
+    const configuracionProgramacion = {
+      expresionCron: expresionCron ?? plan?.expresionCron ?? '',
+      zonaHoraria: zonaHoraria ?? plan?.zonaHoraria ?? 'UTC',
+    };
+    validarProgramacion(configuracionProgramacion);
     const conexion = {
       ...config,
       ...(tramos && { tramos: tramos.map((tramo) => ({ ...tramo })) }),
@@ -98,7 +115,8 @@ export class ServiciosOperacionesService {
     const datos = {
       nombre: nombre.trim(),
       conexion,
-      pausado: pausado ?? true,
+      pausado: id ? pausado : true,
+      configuracionProgramacion,
     };
     if (!id) {
       return this.presentar(
@@ -107,38 +125,33 @@ export class ServiciosOperacionesService {
           entidadDestino: 'otp_metrics',
           nombreConjunto: 'Operaciones de vuelos',
           mapeoEsquema: [],
-          configuracionProgramacion: {},
         }),
       );
     }
-    const actual = await this.buscar(id);
-    if (!actual)
-      throw new NotFoundException('Servicio de operaciones no encontrado');
-    if (actual.esSistema && conexion.proveedor !== 'OAG')
+    if (actual?.esSistema && conexion.proveedor !== 'OAG')
       throw new BadRequestException(
         'El servicio OAG del sistema conserva su proveedor',
       );
-    const row =
-      id === PROCESO_OAG_ID
-        ? await this.configOag.actualizarProceso(datos, expresionCron)
-        : await this.prisma.models.ProcesoEtl.where({
-            id,
-            ...operacion,
-          }).update(datos);
+    const row = await this.prisma.models.ProcesoEtl.where({
+      id,
+      ...operacion,
+    }).update(datos);
     if (!row)
       throw new NotFoundException('Servicio de operaciones no encontrado');
+    if (id === PROCESO_OAG_ID) await this.configOag.sincronizarCron();
+    await this.pipelines.sincronizarProgramacion(id);
     return this.presentar(row);
   }
 
   async pausar(id: string, pausado: boolean) {
-    const row =
-      id === PROCESO_OAG_ID
-        ? await this.configOag.actualizarProceso({ pausado })
-        : await this.prisma.models.ProcesoEtl.where({
-            id,
-            ...operacion,
-          }).update({ pausado });
-    return row && this.presentar(row);
+    const row = await this.prisma.models.ProcesoEtl.where({
+      id,
+      ...operacion,
+    }).update({ pausado });
+    if (!row) return null;
+    if (id === PROCESO_OAG_ID) await this.configOag.sincronizarCron();
+    await this.pipelines.sincronizarProgramacion(id);
+    return this.presentar(row);
   }
 
   async archivar(id: string) {
@@ -157,6 +170,7 @@ export class ServiciosOperacionesService {
     });
     if (!row)
       throw new NotFoundException('Servicio de operaciones no encontrado');
+    await this.pipelines.sincronizarProgramacion(id);
     return this.presentar(row);
   }
 
@@ -211,17 +225,58 @@ export class ServiciosOperacionesService {
 
   async ejecutar(
     id: string,
-    solicitanteId: string,
+    solicitanteId: string | undefined,
     autorizadas: PoblacionBtsDto[],
+    disparo?: DisparoServicio,
   ) {
     const servicio = await this.buscar(id);
     if (!servicio) return null;
+    if (
+      disparo &&
+      (servicio.pausado || !coincideProgramacion(servicio, disparo))
+    )
+      return null;
     if (servicio.pausado) throw new ConflictException('Servicio pausado');
     const { operacion: config } = this.presentar(servicio);
-    const referencia = { id, actualizadoEn: servicio.actualizadoEn };
+    const referencia = { id, actualizadoEn: servicio.actualizadoEn, disparo };
+    try {
+      if (disparo) {
+        config.periodo = mesCalendarioAnterior(disparo.zonaHoraria);
+        if (
+          !(await this.prisma.db.transaction((tx) =>
+            admitirDisparo(
+              tx,
+              { ...referencia, disparo },
+              config.periodo,
+              true,
+            ),
+          ))
+        )
+          return null;
+      }
+      return await this.admitir(config, solicitanteId, autorizadas, referencia);
+    } catch (error) {
+      if (error instanceof DisparoOmitido) return null;
+      throw error;
+    }
+  }
+
+  private async admitir(
+    config: Configuracion,
+    solicitanteId: string | undefined,
+    autorizadas: PoblacionBtsDto[],
+    referencia: {
+      id: string;
+      actualizadoEn: string;
+      disparo?: DisparoServicio;
+    },
+  ) {
     switch (config.proveedor) {
       case 'OAG': {
-        const alcances = await this.alcancesOag(config);
+        const alcances = await this.alcancesOag(
+          config,
+          referencia.disparo?.zonaHoraria,
+        );
         const tramos = new Map(
           alcances.map((tramo) => [
             claveTramo(tramo),
@@ -261,13 +316,21 @@ export class ServiciosOperacionesService {
     }
   }
 
+  disparosOmitidos(id: string) {
+    return this.prisma.models.DisparoEtl.where({ procesoId: id })
+      .where((fila) => fila.ejecucionActivaId.isNotNull())
+      .orderBy([(fila) => fila.creadoEn.desc(), (fila) => fila.id.desc()])
+      .limit(20)
+      .all();
+  }
+
   async reintentar(job: { id: string; fuente: string }, solicitanteId: string) {
     if (job.fuente === 'OAG') return this.oag.reintentar(job.id, solicitanteId);
     if (job.fuente === 'BTS') return this.bts.reintentar(job.id, solicitanteId);
     return null;
   }
 
-  private alcancesOag(config: Configuracion) {
+  private alcancesOag(config: Configuracion, zonaHoraria?: string) {
     const { origenId, destinoId, periodo } = config;
     const tramos =
       config.tramos ?? (origenId && destinoId ? [{ origenId, destinoId }] : []);
@@ -277,10 +340,13 @@ export class ServiciosOperacionesService {
       throw new BadRequestException('Los tramos deben ser distintos');
     return Promise.all(
       tramos.map((tramo) =>
-        this.configOag.resolverAlcance({
-          ...tramo,
-          periodo,
-        }),
+        this.configOag.resolverAlcance(
+          {
+            ...tramo,
+            periodo,
+          },
+          zonaHoraria,
+        ),
       ),
     );
   }

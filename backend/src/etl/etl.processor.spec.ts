@@ -4,6 +4,7 @@ import { EtlProcessor } from './etl.processor.js';
 import { CatalogImportService } from './catalog-import.service.js';
 import { PipelinesService } from './pipelines.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { ServiciosOperacionesService } from './servicios-operaciones.service.js';
 
 describe('EtlProcessor', () => {
   const ejecuciones = mockCollection();
@@ -18,6 +19,8 @@ describe('EtlProcessor', () => {
   const validateConfiguration = jest.fn().mockResolvedValue(config);
   const record = {
     fuente: 'aeropuertos',
+    estado: 'pending',
+    intento: 0,
     instantaneaConfiguracion: config,
   };
   const processor = new EtlProcessor(
@@ -30,6 +33,7 @@ describe('EtlProcessor', () => {
       cerrarCargaLocal,
       validateConfiguration,
     } as unknown as PipelinesService,
+    {} as ServiciosOperacionesService,
   );
   const crearJob = (dataset = 'aeropuertos') =>
     ({
@@ -41,6 +45,7 @@ describe('EtlProcessor', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     ejecuciones.firstOrThrow.mockResolvedValue(record);
+    ejecuciones.update.mockResolvedValue(record);
     importCatalog.mockResolvedValue({
       total: 3,
       processed: 2,
@@ -60,6 +65,7 @@ describe('EtlProcessor', () => {
       expect.objectContaining({ pipe: expect.any(Function) }),
       'job-1',
       config,
+      1,
     );
     expect(ejecuciones.update).toHaveBeenNthCalledWith(
       1,
@@ -131,9 +137,22 @@ describe('EtlProcessor', () => {
   it('scheduled invocations capture a new execution through the proceso service', async () => {
     await processor.process({
       ...job,
+      id: 'disparo-1',
       name: 'scheduled-pipeline',
-      data: { pipelineId: 'proceso-1' },
+      data: {
+        pipelineId: 'proceso-1',
+        plan: {
+          expresionCron: '0 4 * * *',
+          zonaHoraria: 'UTC',
+          revision: 'revision',
+        },
+      },
     } as unknown as typeof job);
-    expect(run).toHaveBeenCalledWith('proceso-1', undefined, true);
+    expect(run).toHaveBeenCalledWith('proceso-1', undefined, {
+      id: 'disparo-1',
+      expresionCron: '0 4 * * *',
+      zonaHoraria: 'UTC',
+      revision: 'revision',
+    });
   });
 });

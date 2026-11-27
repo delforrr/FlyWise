@@ -7,6 +7,7 @@ const props = defineProps<{ servicio: ProcesoEtl }>();
 const emit = defineEmits<{ close: [] }>();
 const { request } = useEtlData();
 const trabajos = ref<EtlJobRecord[]>([]);
+const omitidos = ref<{ id: string; periodo: string; ejecucionActivaId: string }[]>([]);
 const cargando = ref(false);
 const cargado = ref(false);
 const error = ref(false);
@@ -26,9 +27,16 @@ async function cargar() {
   clearTimeout(timer);
   cargando.value = true;
   try {
-    const historial = await request<EtlJobRecord[]>(`/etl/procesos/${props.servicio.id}/historial`, { signal });
+    const base = `/etl/procesos/${props.servicio.id}`;
+    const [historial, omisiones] = await Promise.all([
+      request<EtlJobRecord[]>(`${base}/historial`, { signal }),
+      props.servicio.operacion
+        ? request<typeof omitidos.value>(`${base}/disparos-omitidos`, { signal })
+        : [],
+    ]);
     if (signal.aborted) return;
     trabajos.value = historial;
+    omitidos.value = omisiones;
     cargado.value = true;
     error.value = false;
   } catch {
@@ -60,6 +68,15 @@ onScopeDispose(() => {
           <p v-if="trabajo.mensajeError" class="text-error">{{ trabajo.mensajeError }}</p>
         </li>
       </ul>
+      <section v-if="omitidos.length" class="mt-4 space-y-2">
+        <h3 class="text-sm font-semibold">Disparos omitidos</h3>
+        <ul class="divide-y divide-border-subtle">
+          <li v-for="disparo in omitidos" :key="disparo.id" class="space-y-1 break-words py-2 text-sm">
+            <p>{{ disparo.periodo }} · Cupo de operaciones ocupado</p>
+            <p class="text-muted">Ejecución activa: {{ disparo.ejecucionActivaId }}</p>
+          </li>
+        </ul>
+      </section>
     </template>
     <template #footer>
       <UButton color="neutral" variant="outline" :loading="cargando" @click="cargar">Actualizar</UButton>

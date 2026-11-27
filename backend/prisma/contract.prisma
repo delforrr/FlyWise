@@ -279,10 +279,23 @@ model ProcesoEtl {
   creadoEn      TimestampString(3)        @default(now()) @map("creado_en")
   actualizadoEn      TimestampString(3)        @onCreate(now()) @onUpdate(now()) @map("actualizado_en")
   ejecuciones           EjecucionEtl[]
+  disparos              DisparoEtl[]
 
   @@index([archivadoEn, pausado], map: "etl_pipelines_archived_at_paused_idx")
   @@check(expression: sql`((length(btrim(nombre)) > 0) AND (length(btrim(nombre_conjunto)) > 0))`, map: "etl_pipelines_identity_check")
   @@map("procesos_etl")
+}
+
+model DisparoEtl {
+  id String @id
+  procesoId String? @map("proceso_id")
+  proceso ProcesoEtl? @relation(fields: [procesoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  periodo String?
+  ejecucionActivaId String? @map("ejecucion_activa_id")
+  creadoEn TimestampString(3) @default(now()) @map("creado_en")
+
+  @@index([procesoId], map: "disparos_etl_proceso_id_idx")
+  @@map("disparos_etl")
 }
 
 model MuestraDescartadaEtl {

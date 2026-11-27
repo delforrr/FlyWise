@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { disposableDatabase } from './helpers/disposable-database.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
+import type { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
 
 const openCsvSource = await mockCatalogHttp(
   openFlightsFixture('countries.dat'),
@@ -42,6 +43,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         module.get(CatalogImportService),
         prisma,
         pipelines,
+        {} as ServiciosOperacionesService,
       );
       worker = new Worker(
         name,
@@ -58,6 +60,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         ...snapshot,
       });
       procesoId = proceso.id;
+      await pipelines.update(procesoId, { pausado: false });
       const first = (await pipelines.run(procesoId))!;
       ids.push(first.ejecucionId);
       const job = await queue.getJob(first.ejecucionId);
@@ -128,6 +131,42 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         });
       }
       expect(openCsvSource).toHaveBeenCalledTimes(2);
+      const huerfanaCatalogo = await db.orm.public.EjecucionEtl.create({
+        fuente: 'paises',
+        estado: 'running',
+        intento: 1,
+        iniciadoEn: '2026-01-01 00:00:00',
+        instantaneaConfiguracion: snapshot,
+      });
+      ids.push(huerfanaCatalogo.id);
+      await pipelines.onModuleInit();
+      const recuperada = await queue.getJob(huerfanaCatalogo.id);
+      expect(recuperada?.opts.attempts).toBe(
+        snapshot.configuracionProgramacion.maximoReintentos,
+      );
+      await recuperada!.waitUntilFinished(events, 15000);
+      expect(await pipelines.job(huerfanaCatalogo.id)).toMatchObject({
+        estado: 'completed',
+        intento: 2,
+        filasProcesadas: 261,
+      });
+      await recuperada!.remove();
+      const agotada = await db.orm.public.EjecucionEtl.create({
+        fuente: 'paises',
+        estado: 'running',
+        intento: snapshot.configuracionProgramacion.maximoReintentos + 1,
+        iniciadoEn: '2026-01-01 00:00:00',
+        instantaneaConfiguracion: snapshot,
+      });
+      ids.push(agotada.id);
+      await pipelines.onModuleInit();
+      expect(await queue.getJob(huerfanaCatalogo.id)).toBeUndefined();
+      expect(await queue.getJob(agotada.id)).toBeUndefined();
+      expect(await pipelines.job(agotada.id)).toMatchObject({
+        estado: 'failed',
+        intento: agotada.intento,
+      });
+      expect(openCsvSource).toHaveBeenCalledTimes(3);
       await module.close();
     } finally {
       await worker?.close();

@@ -79,6 +79,7 @@ export interface PipelineConnectionConfig {
 
 export interface PipelineScheduleConfig {
   expresionCron: string;
+  zonaHoraria?: string;
   tamanoLote: number; // Forzado a 1.000 - 5.000 filas por RNF-04
   tiempoLimiteSegundos: number;
   maximoReintentos: number;
@@ -107,7 +108,6 @@ export interface DiscardedRowRecord {
 
 export interface ServicioOperaciones {
   proveedor: 'OAG' | 'BTS';
-  programable?: boolean;
   periodo: string;
   origenId?: string;
   destinoId?: string;

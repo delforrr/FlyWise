@@ -21,7 +21,8 @@ export function useEtlData() {
       ejecuciones.value = history;
       pipelines.value = stored.map(p => {
         const job = history.find(j => j.procesoId === p.id);
-        const scheduleDescription = p.configuracionProgramacion?.expresionCron ? `${p.configuracionProgramacion.expresionCron} (UTC)` : 'Manual';
+        const plan = p.configuracionProgramacion;
+        const scheduleDescription = plan?.expresionCron ? `${plan.expresionCron} (${plan.zonaHoraria ?? 'UTC'})` : 'Manual';
         let estado: ProcesoEtl['estado'] = 'idle';
         if (job?.estado === 'running' || job?.estado === 'pending') estado = 'running';
         else if (p.pausado) estado = 'pausado';

@@ -7,6 +7,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CARGA_LOCAL_RETIRADA, PipelinesService } from './pipelines.service.js';
 import { CATALOG_TARGETS } from './dto/pipeline.dto.js';
 import { openCsvSource } from './http-source.js';
+import { ServiciosOperacionesService } from './servicios-operaciones.service.js';
+import type { DisparoServicio } from '../ingestion/infrastructure/programacion-servicio.js';
 
 @Processor('etl-queue', { concurrency: 1 })
 export class EtlProcessor
@@ -18,6 +20,7 @@ export class EtlProcessor
     private readonly catalogImport: CatalogImportService,
     private readonly prisma: PrismaService,
     private readonly pipelines: PipelinesService,
+    private readonly operaciones: ServiciosOperacionesService,
   ) {
     super();
   }
@@ -27,11 +30,23 @@ export class EtlProcessor
   }
 
   async process(
-    job: Job<{ jobId: string; dataset: string; pipelineId?: string }>,
+    job: Job<{
+      jobId: string;
+      dataset: string;
+      intentoBase?: number;
+      pipelineId?: string;
+      plan?: Omit<DisparoServicio, 'id'>;
+      operaciones?: boolean;
+    }>,
   ) {
+    if (job.name === 'recuperar-catalogos') return this.pipelines.recuperar();
     if (job.name === 'scheduled-pipeline') {
-      if (!job.data.pipelineId) throw new Error('Pipeline obligatorio');
-      return this.pipelines.run(job.data.pipelineId, undefined, true);
+      const { pipelineId, plan, operaciones } = job.data;
+      if (!pipelineId || !plan || !job.id) return;
+      const disparo = { ...plan, id: job.id };
+      return operaciones
+        ? this.operaciones.ejecutar(pipelineId, undefined, [], disparo)
+        : this.pipelines.run(pipelineId, undefined, disparo);
     }
     const { jobId: ejecucionId } = job.data;
     const record = await this.prisma.models.EjecucionEtl.firstOrThrow({
@@ -42,10 +57,20 @@ export class EtlProcessor
       throw new UnrecoverableError(CARGA_LOCAL_RETIRADA);
     }
     const dataset = CATALOG_TARGETS.find((target) => target === record.fuente);
-    const intento = job.attemptsStarted || job.attemptsMade + 1;
+    if (!['pending', 'running'].includes(record.estado)) return;
+    const intentoBase = job.data.intentoBase ?? 0;
+    const numeroIntento = job.attemptsStarted || job.attemptsMade + 1;
+    const intento = record.intento + 1;
+    const maximo = job.opts?.attempts ?? 1;
+    if (numeroIntento > maximo || intento > intentoBase + maximo)
+      throw new UnrecoverableError('La cola agotó los intentos de ingesta');
     const now = () =>
       new Date().toISOString().replace('T', ' ').replace('Z', '');
-    await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
+    const reservada = await this.prisma.models.EjecucionEtl.where({
+      id: ejecucionId,
+      intento: record.intento,
+      estado: record.estado,
+    }).update({
       estado: 'running',
       intento,
       iniciadoEn: now(),
@@ -57,6 +82,7 @@ export class EtlProcessor
       filasInsertadas: 0,
       filasDescartadas: 0,
     });
+    if (!reservada) return;
     await this.prisma.models.EventoEjecucionEtl.create({
       ejecucionId,
       intento,
@@ -86,6 +112,7 @@ export class EtlProcessor
         fuente,
         ejecucionId,
         config,
+        intento,
       );
       await this.prisma.models.EventoEjecucionEtl.create({
         ejecucionId,
@@ -93,10 +120,15 @@ export class EtlProcessor
         nivel: 'info',
         mensaje: `${dataset}: ${filasProcesadas} procesadas, ${filasInsertadas} nuevas, ${filasDescartadas} descartadas`,
       });
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
+      const completada = await this.prisma.models.EjecucionEtl.where({
+        id: ejecucionId,
+        intento,
+        estado: 'running',
+      }).update({
         estado: 'completed',
         finalizadoEn: now(),
       });
+      if (!completada) return;
       await this.prisma.models.EventoEjecucionEtl.create({
         ejecucionId,
         intento,
@@ -119,17 +151,23 @@ export class EtlProcessor
           ? ` [PostgreSQL ${error.sqlState}] ${error.message}`
           : '';
       this.logger.error(`${ejecucionId}: ${mensaje}${detalleEsquema}`);
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
-        estado: 'failed',
-        finalizadoEn: now(),
+      const agotado =
+        numeroIntento >= maximo || intento >= intentoBase + maximo;
+      const actualizada = await this.prisma.models.EjecucionEtl.where({
+        id: ejecucionId,
+        intento,
+        estado: 'running',
+      }).update({
+        ...(agotado && { estado: 'failed', finalizadoEn: now() }),
         mensajeError: mensaje,
       });
-      await this.prisma.models.EventoEjecucionEtl.create({
-        ejecucionId,
-        intento,
-        nivel: 'error',
-        mensaje,
-      });
+      if (actualizada)
+        await this.prisma.models.EventoEjecucionEtl.create({
+          ejecucionId,
+          intento,
+          nivel: 'error',
+          mensaje,
+        });
       throw new Error(mensaje);
     }
   }

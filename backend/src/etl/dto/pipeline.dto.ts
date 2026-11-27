@@ -163,6 +163,10 @@ export class PipelineScheduleDto {
   @IsString()
   @MaxLength(100)
   expresionCron!: string;
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  zonaHoraria?: string;
   @ApiProperty({ description: 'Filas por lote', minimum: 1000, maximum: 5000 })
   @IsInt()
   @Min(1000)

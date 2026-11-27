@@ -19,10 +19,16 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           upsertJobScheduler: jest.fn(),
           removeJobScheduler: jest.fn(),
           setGlobalConcurrency: jest.fn(),
+          getJobScheduler: jest.fn().mockResolvedValue({}),
           getJob: jest.fn(),
         };
         const service = new PipelinesService(
-          { models: tx.orm.public, db: tx } as unknown as PrismaService,
+          {
+            models: tx.orm.public,
+            db: {
+              transaction: (work: (inner: typeof tx) => unknown) => work(tx),
+            },
+          } as unknown as PrismaService,
           queue as unknown as Queue,
         );
         const dto: CreatePipelineDto = {
@@ -79,6 +85,8 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           ).rejects.toThrow();
         }
         const proceso = await service.create(dto);
+        expect(proceso.pausado).toBe(true);
+        await service.update(proceso.id, { pausado: false });
         expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
           proceso.id,
           { pattern: '0 4 * * *', tz: 'UTC' },
@@ -106,19 +114,25 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           ...dto,
           nombre: 'Queue failure fixture',
         });
+        await service.update(another.id, { pausado: false });
         queue.add.mockRejectedValueOnce(
           new Error('internal Redis credentials'),
         );
-        await expect(service.run(another.id)).rejects.toThrow(/encolar/);
-        const failed = await tx.orm.public.EjecucionEtl.where({
+        await expect(service.run(another.id)).resolves.toMatchObject({
+          ejecucionId: expect.any(String),
+        });
+        const pendiente = await tx.orm.public.EjecucionEtl.where({
           procesoId: another.id,
         }).firstOrThrow();
-        expect(failed.estado).toBe('failed');
-        expect(failed.mensajeError).not.toContain('credentials');
+        expect(pendiente.estado).toBe('pending');
+        expect(pendiente.mensajeError).toBeNull();
         await tx.orm.public.ProcesoEtl.where({ id: another.id }).update({
-          mapeoEsquema: [null],
+          configuracionProgramacion: {
+            ...dto.configuracionProgramacion,
+            expresionCron: 'invalid',
+          },
         });
-        await expect(service.run(another.id)).rejects.toThrow(/Bad Request/);
+        await expect(service.run(another.id)).rejects.toThrow(/Expresión cron/);
         await tx.orm.public.EjecucionEtl.where({ id: job.id }).update({
           estado: 'running',
           iniciadoEn: '2026-11-09 14:44:05',
