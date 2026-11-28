@@ -64,7 +64,7 @@ describe('Reglas propias fuera de PostgreSQL', () => {
         'users_email_canonical_check',
         'usuarios_rol_check_09f07379',
         'valid_airport_coordinates_b3268cad',
-        'vuelos_estado_check_13a8eb53',
+        'vuelos_estado_check_836f7a26',
       ],
     });
   });

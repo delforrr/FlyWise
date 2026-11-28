@@ -153,21 +153,19 @@ describe('Lectura pública del mapa por HTTP', () => {
           aerolineas: [{ iata: 'ID' }],
           puntualidad: {
             periodo: '2099-08',
-            muestra: { observados: 13, elegibles: 12 },
+            aerolinea: null,
             resultado: { otp15: 75, nivel: 'MEDIA' },
-            actualizadoEn: '2099-09-01 12:00:00',
-            fuentes: ['Administrativa', 'BTS'],
           },
         });
-        expect(combinada(vuelta)?.puntualidad).toMatchObject({
-          muestra: { observados: 1, elegibles: 0 },
+        expect(combinada(vuelta)?.puntualidad).toEqual({
+          periodo: '2099-08',
+          aerolinea: null,
           resultado: { otp15: null, nivel: 'SIN_OTP' },
         });
-        expect(combinada(ausente)?.puntualidad).toMatchObject({
-          muestra: { observados: 0, elegibles: 0 },
+        expect(combinada(ausente)?.puntualidad).toEqual({
+          periodo: '2099-08',
+          aerolinea: null,
           resultado: { otp15: null, nivel: 'SIN_DATOS' },
-          fuentes: [],
-          actualizadoEn: null,
         });
         const filtradas = await explorar({
           periodo: '2099-08',
@@ -178,7 +176,6 @@ describe('Lectura pública del mapa por HTTP', () => {
         });
         expect(porPar(filtradas.body)(ida)?.puntualidad).toMatchObject({
           aerolinea: { id: otro.id, nombre: 'Otro operador mapa' },
-          muestra: { observados: 2, elegibles: 2 },
           resultado: { otp15: 0, nivel: 'BAJA' },
         });
         const rutas = await api
