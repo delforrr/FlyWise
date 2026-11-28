@@ -1,3 +1,4 @@
+import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
 import { RedisModule } from '../src/redis/redis.module.js';
 import type { Server } from 'node:http';
 import type { AirportsService } from '../src/airports/airports.service.js';
@@ -44,7 +45,10 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
           .useValue({
             models: tx.orm.public,
             db: {
+              orm: tx.orm,
               raw: tx.raw,
+              toSql: tx.toSql.bind(tx),
+              sql: tx.sql,
               query: tx.query.bind(tx),
               execute: tx.execute.bind(tx),
               transaction: async <T>(
@@ -87,7 +91,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
     }
   }
 
-  it('exige autenticación y rol administrador en los tres CRUD', async () => {
+  it('exige autenticación y admite al operador en los tres CRUD', async () => {
     await aislado(async (app) => {
       for (const recurso of ['aeropuertos', 'aerolineas', 'rutas']) {
         rol = null;
@@ -95,10 +99,19 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
           .get(`/administracion/${recurso}`)
           .expect(401);
         rol = 'OPERATOR';
-        for (const metodo of ['get', 'post', 'patch', 'delete'] as const) {
-          const url = `/administracion/${recurso}${metodo === 'patch' || metodo === 'delete' ? '/' + randomUUID() : ''}`;
-          await request(app.getHttpServer())[metodo](url).expect(403);
-        }
+        // El operador pasa la autorización: lo que responde es la validación o la existencia.
+        await request(app.getHttpServer())
+          .get(`/administracion/${recurso}`)
+          .expect(200);
+        await request(app.getHttpServer())
+          .post(`/administracion/${recurso}`)
+          .send({})
+          .expect(400);
+        for (const metodo of ['patch', 'delete'] as const)
+          await request(app.getHttpServer())
+            [metodo](`/administracion/${recurso}/${randomUUID()}`)
+            .send({})
+            .expect(404);
       }
     });
   });
@@ -107,9 +120,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
     rol = 'ADMIN';
     await aislado(async (app, tx) => {
       const api = request(app.getHttpServer());
-      const muestra = await tx.orm.public.Aeropuerto.firstOrThrow({
-        idOpenflights: 1,
-      });
+      const muestra = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
       const pais = await tx.orm.public.Pais.firstOrThrow({
         nombre: muestra.nombrePais,
       });
@@ -130,7 +141,10 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .send({ ...datos, idOpenflights: 1 })
         .expect(400);
       const origen: Awaited<ReturnType<AirportsService['crearAdmin']>> = (
-        await api.post('/administracion/aeropuertos').send(datos).expect(201)
+        await api
+          .post('/administracion/aeropuertos')
+          .send({ ...datos, icao: 'TQXZ' })
+          .expect(201)
       ).body;
       const destino: Awaited<ReturnType<AirportsService['crearAdmin']>> = (
         await api
@@ -152,6 +166,10 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .patch(`/administracion/aeropuertos/${origen.id}`)
         .send({ latitud: -34, longitud: -58 })
         .expect(200);
+      await api
+        .patch(`/administracion/aeropuertos/${origen.id}`)
+        .send({ iata: 'INVALID', icao: 'INVALID' })
+        .expect(400);
       // A partial coordinate edit must preserve latitude and update the spatial point.
       await api
         .patch(`/administracion/aeropuertos/${origen.id}`)
@@ -267,6 +285,10 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .patch(`${urlOfertas}/${oferta.id}`)
         .send({ escalas: null })
         .expect(400);
+      await api
+        .patch(`${urlOfertas}/${oferta.id}`)
+        .send({ escalas: 2147483648 })
+        .expect(400);
       const liberada = (
         await api
           .patch(`${urlOfertas}/${oferta.id}`)
@@ -299,13 +321,8 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         true,
       );
       expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: origen.id }))
-          .cantidadRutas,
-      ).toBe(1);
-      expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: destino.id }))
-          .cantidadRutas,
-      ).toBe(1);
+        (await api.get('/aeropuertos/por-codigo/TQXZ').expect(200)).body,
+      ).toMatchObject({ id: origen.id, cantidadRutas: 1 });
       const vacia: Awaited<ReturnType<RoutesService['crearAdmin']>> = (
         await api
           .post('/administracion/rutas')
@@ -323,16 +340,15 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
       expect(detalle.origen.id).toBe(origen.id);
       expect(detalle.destino.id).toBe(destino.id);
       expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: origen.id }))
-          .cantidadRutas,
-      ).toBe(1);
+        (await api.get('/aeropuertos/por-codigo/TQXZ').expect(200)).body,
+      ).toMatchObject({ id: origen.id, cantidadRutas: 1 });
       await api
         .delete(`/administracion/aerolineas/${aerolinea.id}`)
         .expect(204);
-      expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: origen.id }))
-          .cantidadRutas,
-      ).toBe(0);
+      const consulta = await api
+        .get('/aeropuertos/por-codigo/TQXZ')
+        .expect(200);
+      expect(consulta.body).toMatchObject({ id: origen.id, cantidadRutas: 0 });
       await api.delete(`/administracion/rutas/${ruta.id}`).expect(204);
       await api.delete(`/administracion/rutas/${ruta.id}`).expect(204);
       expect(

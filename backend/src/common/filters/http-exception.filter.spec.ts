@@ -1,5 +1,10 @@
 import { HttpExceptionFilter } from './http-exception.filter.js';
-import { ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 
 describe('HttpExceptionFilter', () => {
   let filter: HttpExceptionFilter;
@@ -30,6 +35,28 @@ describe('HttpExceptionFilter', () => {
         path: '/api/test',
         message: 'Not Found',
       }),
+    );
+  });
+
+  it('conserva los errores por campo de una validación', () => {
+    const mockJson = jest.fn();
+    const mockHost = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json: mockJson }) }),
+        getRequest: () => ({ url: '/api/usuarios', method: 'POST' }),
+      }),
+    } as unknown as ArgumentsHost;
+    const errores = { correo: ['Debe tener formato de correo'] };
+    filter.catch(
+      new BadRequestException({
+        message: ['Debe tener formato de correo'],
+        error: 'Bad Request',
+        errores,
+      }),
+      mockHost,
+    );
+    expect(mockJson).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 400, errores }),
     );
   });
 

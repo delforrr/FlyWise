@@ -24,7 +24,6 @@ describe('AuthController', () => {
     createSession: jest.fn(),
     refresh: jest.fn(),
     getSession: jest.fn(),
-    register: jest.fn(),
     logout: jest.fn(),
   };
   const res = {
@@ -144,11 +143,9 @@ describe('AuthController', () => {
     expect(service.logout).toHaveBeenLastCalledWith(undefined, 'current');
   });
 
-  it('conserva registro y perfil existentes', async () => {
-    const dto = { correo: user.correo, password: 'password123' };
-    service.register.mockResolvedValueOnce(user);
-    expect(await controller.register(dto)).toEqual(user);
+  it('conserva el perfil y retira el registro público', () => {
     expect(controller.getProfile(user)).toEqual(user);
+    expect(controller).not.toHaveProperty('register');
   });
 
   it('valida remember como booleano y acepta contraseñas existentes con símbolos', () => {

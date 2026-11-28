@@ -1,11 +1,19 @@
 import { ref, watch, onScopeDispose } from "vue";
 import { useBackendRequest } from "~/shared/composables/useBackendRequest";
+import { ErrorSolicitud, erroresDeCampo } from "~/shared/utils/erroresCampo";
 import type {
   DatosCatalogo,
   PaginaCatalogo,
   RecursoCatalogo,
   RegistroCatalogo,
 } from "../schemas/catalogos";
+
+// El formulario presenta `activa` como el selector `actividad`.
+const ALIAS_CAMPOS = { activa: "actividad" };
+
+function fallo(causa: unknown) {
+  return new ErrorSolicitud(mensaje(causa), erroresDeCampo(causa, ALIAS_CAMPOS));
+}
 
 function mensaje(causa: unknown) {
   const valor = (causa as { data?: { message?: unknown } })?.data?.message;
@@ -79,7 +87,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
         { signal },
       );
     } catch (error_: unknown) {
-      throw new Error(mensaje(error_));
+      throw fallo(error_);
     }
   }
   async function guardar(
@@ -100,7 +108,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
       await cargar();
       return true;
     } catch (error_: unknown) {
-      throw new Error(mensaje(error_));
+      throw fallo(error_);
     } finally {
       guardando.value = false;
     }
@@ -119,7 +127,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
       else await cargar();
       return true;
     } catch (error_: unknown) {
-      throw new Error(mensaje(error_));
+      throw fallo(error_);
     } finally {
       guardando.value = false;
     }
@@ -140,7 +148,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
       await cargar();
       return true;
     } catch (error_: unknown) {
-      throw new Error(mensaje(error_));
+      throw fallo(error_);
     } finally {
       guardando.value = false;
     }
@@ -156,7 +164,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
       await cargar();
       return true;
     } catch (error_: unknown) {
-      throw new Error(mensaje(error_));
+      throw fallo(error_);
     } finally {
       guardando.value = false;
     }

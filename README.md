@@ -34,9 +34,9 @@ La representación visual de los arcos de vuelo refleja el desempeño histórico
 
 ### Modelo Analítico y Clave de Agregación
 
-El [modelo de datos](docs/data-model.md) describe las entidades y restricciones en español; el [diagrama de relaciones](docs/dataModel.mermaid) muestra su estructura. La documentación interactiva de la API está disponible en `/api/docs`.
+El [contrato de Prisma](backend/prisma/contract.prisma) describe entidades y restricciones; el [diagrama de dominio](docs/diagrams/02-dominio.mermaid) muestra su estructura. La documentación interactiva de la API está disponible en `/api/docs`.
 
-Las cuentas ADMIN pueden administrar aeropuertos, aerolíneas, rutas y sus ofertas desde `/admin/aeropuertos`, `/admin/aerolineas` y `/admin/rutas`. El archivo lógico conserva las relaciones y las ediciones manuales quedan protegidas de las importaciones. Consultar la [guía de migración](docs/migracion-modelo-espanol.md) para actualizar una base existente y las [mejoras futuras](docs/mejoras-futuras-modelo-datos.md) para nuevas integraciones.
+Las cuentas ADMIN pueden administrar aeropuertos, aerolíneas y rutas desde `/admin/aeropuertos`, `/admin/aerolineas` y `/admin/rutas`. Las operaciones y sus métricas son de solo lectura: los metadatos de edición manual se retiraron en T14. Para actualizar una base existente, seguir las [notas de recuperación de T07](docs/tickets/T07.md#actualización-y-recuperación); el detalle de la composición de lecturas está en [T15](docs/tickets/T15.md).
 
 Las consultas analíticas de rendimiento operan sobre la tupla:
 
@@ -232,6 +232,13 @@ REDIS_PORT=6379
 JWT_SECRET=clave_secreta_jwt_de_desarrollo
 ```
 
+La ingesta OAG usa `OAG_SUBSCRIPTION_KEY` en ese mismo archivo. `OAG_PAGE_SIZE`
+controla el parámetro `Limit` y vale 10 por defecto. Para probar 100 filas por
+página, configurar `OAG_PAGE_SIZE=100` según el plan de OAG y reiniciar el
+backend. `OAG_MIN_REQUEST_INTERVAL_MS` configura en Redis la separación mínima
+entre peticiones de la misma suscripción. Por defecto vale 0. La pausa compartida
+por `Retry-After` ante un HTTP 429 se aplica también con intervalo 0.
+
 1. Exportar `DATABASE_URL` en la terminal (sin `?schema=public` para compatibilidad con `psql`) y crear el esquema inicial:
 
 ```bash
@@ -239,18 +246,25 @@ npx prisma contract emit
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/functions.sql
 npx prisma db init --db "$DATABASE_URL"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/constraints.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/changes/20261115_bloqueos_transaccionales.sql
 npx prisma db verify --db "$DATABASE_URL"
 ```
 
-Las funciones y triggers propios se trasladaron al backend; ver [migración de reglas](docs/migracion-reglas-backend.md).
+Las funciones y triggers propios se trasladaron al backend; ver la [arquitectura por contratos](docs/specs/02-arquitectura-por-contratos.md).
 
-En bases nuevas se usa el contrato actual y `constraints.sql`. En bases existentes se aplican únicamente las migraciones pendientes, en orden; consultar [la migración al modelo en español](docs/migracion-modelo-espanol.md). No aplicar los scripts históricos en inglés sobre tablas ya renombradas.
+El contrato de Prisma crea las tablas BTS en instalaciones nuevas. En bases anteriores que ya ejecutaron `20261108_bts.sql`, adoptar esas tablas emitiendo el contrato nuevo, verificando el esquema y firmando la base con `prisma db sign --no-advance-ref`. `constraints.sql` instala la restricción de ofertas y las configuraciones iniciales de ANAC y EUROCONTROL. Para una base existente con el modelo en español, consultar el [orden de actualización y recuperación del catálogo](docs/tickets/T07.md#actualización-y-recuperación).
+
+Para actualizar una base existente a los bloqueos por fila, detener todas las instancias que escriben (API y workers). Emitir el contrato nuevo, aplicar `20261115_bloqueos_transaccionales.sql`, verificar con `prisma db verify --schema-only`, firmar con `prisma db sign --no-advance-ref` y verificar el contrato completo antes de iniciar la versión nueva. Para volver a la versión anterior, detener primero la nueva, emitir el contrato anterior, firmar y verificar antes de reanudar el servicio. La tabla adicional se puede conservar.
+
+Para actualizar una instalación con el esquema anterior de ANAC, consultar primero el [procedimiento de T08](docs/tickets/T08.md#actualización-y-recuperación). Para retirar los CHECK de negocio y la vista de conteo, seguir la [actualización y recuperación de T09](docs/tickets/T09.md#actualización-y-recuperación).
 
 Prisma 8 está fijado a las versiones RC del lockfile. Se parte del contrato actual, sin historial de migraciones. El arranque requiere `psql`.
 
-Consultar también el [reporte de fuentes de OTP y alternativas de catálogos](docs/data-sources.md).
+Consultar también la [integración de OAG](docs/specs/04-implementacion-oag-transicion.md) y el [cierre de T12](docs/tickets/T12.md).
 
-Los datos de catálogo provienen de los archivos `.dat` en `backend/data/`. El ETL importa países, aeropuertos, aerolíneas y rutas con streams y upsert. El constructor y el monitoreo consultan la API real; OTP permanece sin datos hasta integrar una fuente operativa. No se cargan datos de muestra ni se crea un administrador automáticamente.
+El ETL importa países, aeropuertos, aerolíneas y rutas por HTTPS desde los procesos configurados de OpenFlights y OurAirports, con streams y upsert. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
+
+Si actualizás desde una versión que ofrecía cargas locales, detené los workers anteriores antes de arrancar la nueva versión. Las cargas locales pendientes se cierran y quedan en el historial. Ejecutá el proceso configurado para volver a cargar el catálogo.
 
 1. Iniciar el servidor de desarrollo:
 
@@ -282,4 +296,17 @@ npm run dev
 
 La aplicación web estará disponible en `http://localhost:3000`.
 
-Los catálogos se cargan mediante ETL desde los `.dat`; no se utiliza un seed. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
+Para cargar OpenFlights desde el panel de servicios, ejecutá los procesos configurados en orden: países, aeropuertos, aerolíneas y rutas. Para OurAirports, ejecutá primero países y luego aeropuertos. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
+
+
+### Pruebas E2E con el catálogo de OpenFlights
+
+Las suites de catálogo, identidad de importación y reintentos usan una versión fija de los cuatro archivos de OpenFlights. Desde la raíz del repositorio, extraelos a un directorio temporal:
+
+```bash
+export OPENFLIGHTS_FIXTURE_DIR="$(mktemp -d)"
+git archive c7868fb9dc476916410c520daa05ce01db3b4b8f backend/data |
+  tar -x -C "$OPENFLIGHTS_FIXTURE_DIR" --strip-components=2
+```
+
+Para las pruebas que consultan un catálogo ya importado, cargá los archivos en una base de pruebas aislada en este orden: países, aeropuertos, aerolíneas y rutas. Usá el mismo directorio de fixtures al ejecutar las suites.

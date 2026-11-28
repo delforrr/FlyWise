@@ -1,3 +1,5 @@
+import { catalogFile } from './helpers/catalog-file.js';
+import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -6,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createDatabase, type Transaction } from '../src/prisma/db.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { EtlService } from '../src/etl/etl.service.js';
+import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { AirlinesService } from '../src/airlines/airlines.service.js';
 import { AirlinesController } from '../src/airlines/airlines.controller.js';
 import { AirportsService } from '../src/airports/airports.service.js';
@@ -33,7 +35,7 @@ describe('Data validation regressions (PostgreSQL)', () => {
   async function importer(tx: Transaction) {
     const module = await Test.createTestingModule({
       providers: [
-        EtlService,
+        CatalogImportService,
         { provide: getQueueToken('etl-queue'), useValue: {} },
         {
           provide: PrismaService,
@@ -51,7 +53,7 @@ describe('Data validation regressions (PostgreSQL)', () => {
         },
       ],
     }).compile();
-    return module.get(EtlService);
+    return module.get(CatalogImportService);
   }
   it('returns 409 over HTTP for ambiguous airport and aerolinea codes', async () => {
     await isolated(async (tx) => {
@@ -116,14 +118,14 @@ describe('Data validation regressions (PostgreSQL)', () => {
         const service = await importer(tx);
         const file = join(directory, 'countries.dat');
         await writeFile(file, 'Preserved fixture,AR,AR\n');
-        await service.processCountries(file);
+        await service.importCatalog('paises', catalogFile(file));
         await writeFile(file, 'Preserved fixture,INVALID,AR\n');
-        await service.processCountries(file);
+        await service.importCatalog('paises', catalogFile(file));
         expect(
           await tx.orm.public.Pais.first({ nombre: 'Preserved fixture' }),
         ).toMatchObject({ codigoIso: 'AR' });
         await writeFile(file, 'Preserved fixture,\\N,AR\n');
-        await service.processCountries(file);
+        await service.importCatalog('paises', catalogFile(file));
         expect(
           await tx.orm.public.Pais.first({ nombre: 'Preserved fixture' }),
         ).toMatchObject({ codigoIso: null });
@@ -134,20 +136,25 @@ describe('Data validation regressions (PostgreSQL)', () => {
               : `2147483001,Preserved aerolinea,Alias,${iata},${icao},Callsign,Argentina,Y\n`;
           const stored = () =>
             dataset === 'aeropuertos'
-              ? tx.orm.public.Aeropuerto.first({ idOpenflights: 2147483001 })
-              : tx.orm.public.Aerolinea.first({ idOpenflights: 2147483001 });
+              ? aeropuertoOpenFlights(tx, 2147483001).first()
+              : tx.orm.public.Aerolinea.where((aerolinea) =>
+                  aerolinea.identidadesFuente.some({
+                    fuente: 'OpenFlights',
+                    identificador: '2147483001',
+                  }),
+                ).first();
           const validIata = dataset === 'aeropuertos' ? 'ZZZ' : 'ZZ';
           const validIcao = dataset === 'aeropuertos' ? 'ZZZZ' : 'ZZZ';
           await writeFile(file, input(validIata, validIcao));
-          await service.importCatalog(dataset, file);
+          await service.importCatalog(dataset, catalogFile(file));
           await writeFile(file, input('INVALID', 'INVALID'));
-          await service.importCatalog(dataset, file);
+          await service.importCatalog(dataset, catalogFile(file));
           expect(await stored()).toMatchObject({
             iata: validIata,
             icao: validIcao,
           });
           await writeFile(file, input('\\N', '\\N'));
-          await service.importCatalog(dataset, file);
+          await service.importCatalog(dataset, catalogFile(file));
           expect(await stored()).toMatchObject({ iata: null, icao: null });
         }
       });
@@ -166,25 +173,34 @@ describe('Data validation regressions (PostgreSQL)', () => {
           fuente: 'paises',
           estado: 'running',
         });
-        const result = await service.importCatalog('paises', file, job.id, {
-          conexion: {
-            tipoFuente: 'http_stream',
-            metodoHttp: 'GET',
-            formatoDatos: 'csv',
-            csvConCabecera: true,
-            urlEndpoint: 'https://raw.githubusercontent.com/fixture',
+        const result = await service.importCatalog(
+          'paises',
+          catalogFile(file),
+          job.id,
+          {
+            conexion: {
+              tipoFuente: 'http_stream',
+              metodoHttp: 'GET',
+              formatoDatos: 'csv',
+              csvConCabecera: true,
+              urlEndpoint: 'https://raw.githubusercontent.com/fixture',
+            },
+            mapeoEsquema: [
+              { columnaOrigen: 'nombre', campoDestino: 'nombre' },
+              {
+                columnaOrigen: 'iso',
+                campoDestino: 'codigoIso',
+                required: true,
+              },
+            ],
+            configuracionProgramacion: {
+              expresionCron: '',
+              tamanoLote: 1000,
+              tiempoLimiteSegundos: 30,
+              maximoReintentos: 0,
+            },
           },
-          mapeoEsquema: [
-            { columnaOrigen: 'nombre', campoDestino: 'nombre' },
-            { columnaOrigen: 'iso', campoDestino: 'codigoIso', required: true },
-          ],
-          configuracionProgramacion: {
-            expresionCron: '',
-            tamanoLote: 1000,
-            tiempoLimiteSegundos: 30,
-            maximoReintentos: 0,
-          },
-        });
+        );
         expect(result).toMatchObject({ processed: 0, discarded: 1 });
         expect(
           await tx.orm.public.Pais.first({ nombre: 'Required fixture' }),

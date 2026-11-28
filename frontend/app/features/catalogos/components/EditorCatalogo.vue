@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from "@nuxt/ui";
+import type { FormError, FormSubmitEvent } from "@nuxt/ui";
 import {
   aeropuertoSchema,
   aerolineaSchema,
@@ -16,6 +16,7 @@ const props = defineProps<{
   registro: RegistroCatalogo | null;
   guardando: boolean;
   error: string;
+  erroresCampo?: FormError[];
 }>();
 const emit = defineEmits<{
   "update:open": [valor: boolean];
@@ -63,6 +64,12 @@ watch([() => props.open, () => props.registro], ([abierta]) => {
     destinoId: r?.destinoId ?? null,
   });
 });
+// Los errores de los DTO del backend se muestran junto a su campo.
+const formulario = useTemplateRef<{ setErrors: (errores: FormError[]) => void }>("formulario");
+watch(
+  () => props.erroresCampo,
+  (errores) => formulario.value?.setErrors(errores ?? []),
+);
 function enviar(evento: FormSubmitEvent<DatosCatalogo>) {
   emit("guardar", evento.data);
 }
@@ -79,6 +86,7 @@ function enviar(evento: FormSubmitEvent<DatosCatalogo>) {
   >
     <template #body>
       <UForm
+        ref="formulario"
         :schema="schema"
         :state="estado"
         class="space-y-4"

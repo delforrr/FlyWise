@@ -4,17 +4,24 @@ import {
   buildFlightMapLayers,
   type BuildLayersOptions,
 } from "../../app/features/flight-map/utils/mapLayers";
-import { SEED_AIRPORTS as AIRPORT_FIXTURES, SEED_ROUTES } from "../../app/data/seedData";
+import { SEED_AIRPORTS as AIRPORT_FIXTURES, SEED_ROUTES } from "../fixtures/seedData";
 import type { FlightRoute } from "../../app/types/route";
+import { puntualidadFixture } from "../fixtures/routes";
 import type { Aeropuerto } from "../../app/types/airport";
-import { useCatalog, type ArcRoute } from "../../app/shared/composables/useCatalog";
+import type { LecturaMapa, RutaMapaApi } from "../../app/types/route";
+import { useCatalog } from "../../app/shared/composables/useCatalog";
 import { useGlobalMap } from "../../app/features/flight-map/composables/useGlobalMap";
 
 const SEED_AIRPORTS = AIRPORT_FIXTURES.map(a => ({ ...a, id: a.iata }));
 const getVisibleAirports = (hasSelection: boolean, origen?: string | null, destino?: string | null, rutas: FlightRoute[] = []) => getVisibleFromCatalog(hasSelection, origen, destino, rutas, SEED_AIRPORTS);
 const origen = { id: 'airport-a', iata: 'EZE', icao: 'SAEZ', nombre: 'Ministro Pistarini', ciudad: 'Buenos Aires', pais: 'Argentina', codigoIsoPais: 'AR', coordenadas: [-58.5358, -34.8222] as [number, number] };
 const destino = { id: 'airport-b', iata: null, icao: 'LEMD', nombre: 'Barajas', ciudad: 'Madrid', pais: 'España', coordenadas: [-3.5676, 40.4983] as [number, number] };
-const waypointArc: ArcRoute = { id: 'route-a', origen, destino, aerolinea: { iata: 'AR', nombre: 'Aerolíneas Argentinas' }, distanciaKm: 10000, escalas: 0, otp15: null };
+const waypointRuta: RutaMapaApi = {
+  id: 'route-a', origen, destino, distanciaKm: 10000, distanciaNm: 5400, escalas: 0,
+  aerolineas: [{ iata: 'AR', nombre: 'Aerolíneas Argentinas', puntualidad: { otp15: null, nivel: 'SIN_DATOS' } }],
+  puntualidad: puntualidadFixture(null, 'SIN_DATOS'),
+};
+const lecturaDe = (rutas: RutaMapaApi[]): LecturaMapa => ({ periodo: '2026-08', aerolinea: null, rutas });
 
 describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", () => {
   describe("getVisibleAirports() — Filtrado reactivo de nodos aeroportuarios", () => {
@@ -84,7 +91,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
           destinationCity: "Miami",
           destinationCoordinates: [-80.2906, 25.7959],
           distanciaKm: 7100,
-          averageOtp15: 86.5,
+          puntualidad: puntualidadFixture(86.5, "ALTA"),
           vuelosTotales: 300,
           delayMinutesAvg: 12,
         },
@@ -102,7 +109,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
           destinationCity: "Miami",
           destinationCoordinates: [-80.2906, 25.7959],
           distanciaKm: 7100,
-          averageOtp15: 82.0,
+          puntualidad: puntualidadFixture(82.0, "MEDIA"),
           vuelosTotales: 250,
           delayMinutesAvg: 15,
         },
@@ -125,8 +132,18 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
   });
 
   describe("buildFlightMapLayers() — Construcción de Capas Deck.gl WebGL", () => {
+    it("muestra el arco del sentido seleccionado cuando existe la vuelta", () => {
+      const ida = { ...SEED_ROUTES[0]!, origenId: "EZE", destinoId: "COR", puntualidad: puntualidadFixture(85, "MEDIA") };
+      const vuelta = { ...ida, id: "vuelta", origenId: "COR", destinoId: "EZE", puntualidad: puntualidadFixture(null, "SIN_DATOS") };
+      const options = { isLight: true, selectedOrigin: "EZE", selectedDestination: "COR" };
+      const [arco] = buildFlightMapLayers({ ...options, matchingRoutes: [ida, vuelta] });
+      expect(arco?.props.data).toEqual([ida]);
+      const [arcoSinIda] = buildFlightMapLayers({ ...options, matchingRoutes: [vuelta] });
+      expect(arcoSinIda?.props.data).toEqual([vuelta]);
+    });
+
     it("muestra nodos y etiquetas en ambos extremos sin esperar al catálogo completo", async () => {
-      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue([waypointArc, waypointArc]));
+      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue(lecturaDe([waypointRuta, waypointRuta])));
       const catalog = useCatalog();
       await catalog.loadRoutes('airport-a');
       const layers = buildFlightMapLayers({ isLight: false, matchingRoutes: catalog.rutas.value, aeropuertos: catalog.aeropuertos.value });
@@ -141,9 +158,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
     });
 
     it.each(['global', 'rutas'] as const)("mantiene el waypoint seleccionado desde %s mientras carga sus rutas sin esperar al catálogo completo", async source => {
-      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue(source === 'global' ? [
-        { id: 'airport-a/airport-b', origenId: 'airport-a', destinoId: 'airport-b', ida: [waypointArc], vuelta: [] },
-      ] : [waypointArc]));
+      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue(lecturaDe([waypointRuta])));
       if (source === 'global') await useGlobalMap().load();
       else await useCatalog().loadRoutes('airport-a');
       const layers = buildFlightMapLayers({
@@ -262,7 +277,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         destinationCity: "Miami",
         destinationCoordinates: [-80.2906, 25.7959],
         distanciaKm: 7100,
-        averageOtp15: 90.0,
+        puntualidad: puntualidadFixture(90.0, "ALTA"),
         vuelosTotales: 100,
         delayMinutesAvg: 10,
       };
@@ -285,13 +300,18 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       expect(typeof getSourceColor).toBe("function");
       expect(typeof getTargetColor).toBe("function");
 
-      const sourceColor = getSourceColor(directRoute);
-      const targetColor = getTargetColor(directRoute);
-
-      // Origen activo seleccionado en modo oscuro es Aero Cyan [56, 189, 248, 255]
-      expect(sourceColor).toEqual([56, 189, 248, 255]);
-      // Destino activo con OTP 90 >= 85 es Emerald [16, 185, 129, 255]
-      expect(targetColor).toEqual([16, 185, 129, 255]);
+      const colores = [
+        ["ALTA", [16, 185, 129, 255]],
+        ["MEDIA", [245, 158, 11, 255]],
+        ["BAJA", [239, 68, 68, 255]],
+        ["SIN_OTP", [148, 163, 184, 255]],
+        ["SIN_DATOS", [148, 163, 184, 255]],
+      ] as const;
+      for (const [nivel, color] of colores) {
+        const ruta = { ...directRoute, puntualidad: puntualidadFixture(null, nivel) };
+        expect(getSourceColor(ruta)).toEqual(color);
+        expect(getTargetColor(ruta)).toEqual(color);
+      }
     });
 
     it("soporta rutas con coordenadas en el antimeridiano (-180° / +180°) y polos sin distorsión", () => {
@@ -307,7 +327,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         destinationCity: "Rarotonga",
         destinationCoordinates: [-159.8, -21.2],
         distanciaKm: 3000,
-        averageOtp15: 88.0,
+        puntualidad: puntualidadFixture(88.0, "ALTA"),
         vuelosTotales: 90,
         delayMinutesAvg: 8,
       };
@@ -347,7 +367,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         destinationCity: "Miami",
         destinationCoordinates: [-80.29, 25.79],
         distanciaKm: 7100,
-        averageOtp15: 85.0,
+        puntualidad: puntualidadFixture(85.0, "MEDIA"),
         vuelosTotales: 100,
         delayMinutesAvg: 10,
       };
@@ -366,7 +386,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         destinationCity: "Santiago",
         destinationCoordinates: [-70.79, -33.39],
         distanciaKm: 1150,
-        averageOtp15: 78.0,
+        puntualidad: puntualidadFixture(78.0, "MEDIA"),
         vuelosTotales: 150,
         delayMinutesAvg: 18,
       };

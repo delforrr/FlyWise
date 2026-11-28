@@ -1,46 +1,76 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mapCatalogAirport, mapArcRoute, useCatalog, type ArcRoute } from '../../app/shared/composables/useCatalog';
+import { mapCatalogAirport, useCatalog } from '../../app/shared/composables/useCatalog';
+import { useFiltroPuntualidad } from '../../app/features/flight-map/composables/useFiltroPuntualidad';
+import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
+import { lecturaFixture, rutaMapaFixture, extremoFixture } from '../fixtures/lecturaMapa';
 
 const airport = { id: 'uuid-a', nombre: 'Unnamed code', ciudad: null, nombrePais: 'Argentina', iata: null, icao: null, latitud: 0, longitud: -58, cantidadRutas: 2 };
-const endpoint = { id: 'uuid-a', iata: null, icao: 'SAEZ', nombre: 'Aeropuerto', ciudad: null, pais: 'Argentina', coordenadas: [-58, -34] as [number,number] };
-const arc: ArcRoute = { id: 'uuid-route', origen: endpoint, destino: { ...endpoint, id: 'uuid-b' }, aerolinea: { iata: null, nombre: 'Unknown' }, distanciaKm: 100, escalas: 0, otp15: null };
+const ruta = rutaMapaFixture(extremoFixture('uuid-a', null, { icao: 'SAEZ' }), 'uuid-b', { otp15: 0, nivel: 'BAJA' });
 
-describe('Real catalogue boundary', () => {
-  it('uses internal identities and preserves zero coordenadas without requiring codes', () => {
+describe('Lectura de rutas del catálogo', () => {
+  it('usa identidades internas y conserva coordenadas en cero sin exigir códigos', () => {
     expect(mapCatalogAirport(airport)).toMatchObject({ id: 'uuid-a', iata: 'Unnamed code', coordenadas: [-58, 0] });
     expect(mapCatalogAirport({ ...airport, icao: 'SAEZ' }).iata).toBe('SAEZ');
   });
-  it('does not invent punctuality or historical samples for a catalogue route', () => {
-    const route = mapArcRoute(arc);
-    expect(route).toMatchObject({ origenId: 'uuid-a', destinoId: 'uuid-b', averageOtp15: null });
-    expect(route.aerolineas[0]).toMatchObject({ otp15: null, avgDelayMinutes: null, cancellationRate: null, sampleFlightsCount: 0 });
+
+  it('adapta la ruta sin recalcular su puntualidad y nombra las aerolíneas agrupadas', () => {
+    const vista = mapRutaMapa({ ...ruta, aerolineas: [{ iata: null, nombre: 'Uno' }, { iata: 'DO', nombre: 'Dos' }] });
+    expect(vista).toMatchObject({ origenId: 'uuid-a', destinoId: 'uuid-b', originIata: 'SAEZ', primaryAirline: '2 aerolíneas', flightType: 'direct' });
+    expect(vista.aerolineas[0]).toEqual({ codigoAerolinea: '—', nombreAerolinea: 'Uno' });
+    expect(vista.puntualidad).toBe(ruta.puntualidad);
   });
-  it('shares loaded catalogue state without duplicate HTTP requests', async () => {
-    const fetcher = vi.fn().mockResolvedValue([airport]); vi.stubGlobal('$fetch', fetcher);
-    await useCatalog().loadAirports(); await useCatalog().loadAirports();
+
+  it('envía el filtro de puntualidad y registra los aeropuertos y el período devueltos', async () => {
+    const fetcher = vi.fn().mockResolvedValue(lecturaFixture([ruta], '2026-07'));
+    vi.stubGlobal('$fetch', fetcher);
+    useFiltroPuntualidad().filtro.value = { periodo: '2026-07', aerolineaId: 'ar' };
+    const catalog = useCatalog();
+    await catalog.loadRoutes('uuid-a', 'uuid-b');
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith('/api/rutas/explorar', expect.objectContaining({
+      query: { origenId: 'uuid-a', destinoId: 'uuid-b', periodo: '2026-07', aerolineaId: 'ar', limit: 100, incluirRegreso: 'true' },
+    }));
+    expect(catalog.rutas.value[0]?.puntualidad.resultado).toEqual({ otp15: 0, nivel: 'BAJA' });
+    expect(catalog.aeropuertos.value.map(a => a.id)).toEqual(['uuid-a', 'uuid-b']);
+    expect(useFiltroPuntualidad().periodoVigente.value).toBe('2026-07');
+  });
+
+  it('vuelve a leer al cambiar el filtro y no repite una lectura vigente', async () => {
+    const fetcher = vi.fn().mockResolvedValue(lecturaFixture([ruta])); vi.stubGlobal('$fetch', fetcher);
+    const catalog = useCatalog();
+    await catalog.loadRoutes('uuid-a'); await catalog.loadRoutes('uuid-a');
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(useCatalog().aeropuertos.value[0]?.id).toBe('uuid-a');
+    useFiltroPuntualidad().filtro.value.periodo = '2026-06';
+    await catalog.loadRoutes('uuid-a');
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
-  it('keeps only the latest route response when requests finish out of order', async () => {
-    let finish: (value: ArcRoute[]) => void = () => {};
-    const pending = new Promise<ArcRoute[]>(resolve => { finish = resolve; });
-    const fetcher = vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce([]); vi.stubGlobal('$fetch', fetcher);
-    const catalog = useCatalog(); const first = catalog.loadRoutes('uuid-a');
-    await catalog.loadRoutes('uuid-b'); finish([arc]); await first;
-    expect(catalog.rutas.value).toEqual([]);
-    await catalog.loadRoutes('uuid-b'); expect(fetcher).toHaveBeenCalledTimes(2);
-  });
-  it('groups all published operadores for a directed segment without invented metricas', async () => {
-    const fetcher = vi.fn().mockResolvedValue([arc, { ...arc, id: 'other-route', aerolinea: { iata: 'ZZ', nombre: 'Other Aerolinea' } }]); vi.stubGlobal('$fetch', fetcher);
-    const catalog = useCatalog(); await catalog.loadRoutes('uuid-a', 'uuid-b');
+
+  it('conserva las rutas del par mientras relee por un cambio de filtro', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const fetcher = vi.fn().mockResolvedValueOnce(lecturaFixture([ruta])).mockReturnValueOnce(new Promise(r => { finish = r; }));
+    vi.stubGlobal('$fetch', fetcher);
+    const catalog = useCatalog();
+    await catalog.loadRoutes('uuid-a', 'uuid-b');
+    useFiltroPuntualidad().filtro.value.aerolineaId = 'ar';
+    const relectura = catalog.loadRoutes('uuid-a', 'uuid-b');
     expect(catalog.rutas.value).toHaveLength(1);
-    expect(catalog.rutas.value[0]?.aerolineas).toHaveLength(2);
-    expect(catalog.rutas.value[0]?.averageOtp15).toBeNull();
+    finish(lecturaFixture([])); await relectura;
+    expect(catalog.rutas.value).toEqual([]);
   });
-  it('surfaces unavailable catalogues and permits retry', async () => {
-    const fetcher = vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce([airport]); vi.stubGlobal('$fetch', fetcher);
-    const catalog = useCatalog(); await catalog.loadAirports();
-    expect(catalog.error.value).toBe('unavailable'); expect(catalog.aeropuertos.value).toEqual([]);
-    await catalog.loadAirports(); expect(catalog.error.value).toBeNull();
+
+  it('conserva solo la respuesta más reciente cuando terminan desordenadas', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const pending = new Promise(resolve => { finish = resolve; });
+    const fetcher = vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(lecturaFixture([])); vi.stubGlobal('$fetch', fetcher);
+    const catalog = useCatalog(); const first = catalog.loadRoutes('uuid-a');
+    await catalog.loadRoutes('uuid-b'); finish(lecturaFixture([ruta])); await first;
+    expect(catalog.rutas.value).toEqual([]);
+  });
+
+  it('permite reintentar una lectura fallida', async () => {
+    const fetcher = vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce(lecturaFixture([ruta])); vi.stubGlobal('$fetch', fetcher);
+    const catalog = useCatalog();
+    await catalog.loadRoutes('uuid-a'); await catalog.loadRoutes('uuid-a');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(catalog.rutas.value).toHaveLength(1);
   });
 });

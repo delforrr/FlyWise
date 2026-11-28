@@ -29,7 +29,6 @@ import {
 } from '@nestjs/swagger';
 import { LocalAuthGuard, JwtAuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { RegisterUserDto } from './dto/register-user.dto.js';
 import { CurrentUser } from '../users/decorators/current-user.decorator.js';
 import { UserDto } from '../users/dto/user.dto.js';
 
@@ -165,23 +164,6 @@ export class AuthController {
         res.clearCookie('refresh_token', this.cookieOptions());
       throw cause;
     }
-  }
-
-  @Post('/registrar')
-  @ApiOperation({
-    summary: 'Registra un nuevo usuario en la plataforma',
-  })
-  @ApiBody({ type: RegisterUserDto })
-  @ApiResponse({
-    status: 201,
-    description: 'Usuario registrado exitosamente.',
-  })
-  @ApiResponse({
-    status: 409,
-    description: 'Conflicto: el correo ya se encuentra registrado.',
-  })
-  async register(@Body() createUserDto: RegisterUserDto) {
-    return this.authService.register(createUserDto);
   }
 
   @ApiBearerAuth()

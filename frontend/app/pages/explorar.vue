@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useShortcuts } from "~/features/flight-map/composables/useShortcuts";
 import type { GlobalMapFilter } from '~/features/flight-map/composables/useGlobalMap';
+import { useFiltroPuntualidad } from '~/features/flight-map/composables/useFiltroPuntualidad';
 
 useSeoMeta({
   title: "FlyWise — Explorador Global de Rutas y Puntualidad",
@@ -8,16 +9,21 @@ useSeoMeta({
     "Exploración de rutas del catálogo histórico; la puntualidad se muestra solo cuando hay datos operativos.",
 });
 
-const { error, loadAirports, loadRoutes } = useCatalog();
+const { loadRoutes } = useCatalog();
 const { selectedOrigin, selectedDestination, clearSelection } = useFlightSelection();
 const globalMap = useGlobalMap();
+const { filtro, recarga } = useFiltroPuntualidad();
 const hasSelection = computed(() => Boolean(selectedOrigin.value || selectedDestination.value));
 const globalAirportsCount = computed(() =>
   new Set(globalMap.visibleRoutes.value.flatMap(r => [r.origenId, r.destinoId])).size,
 );
+// La puntualidad llega con cada lectura: cambiar el filtro vuelve a leer la vista actual.
+watch([() => filtro.value.periodo, () => filtro.value.aerolineaId, recarga], () => {
+  if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
+  else void globalMap.reload();
+});
 let applying = false;
 onMounted(() => {
-  void loadAirports();
   if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
   else { globalMap.isOpen.value = true; void globalMap.load(); }
 });
@@ -45,7 +51,7 @@ useShortcuts();
     <div
       v-if="!hasSelection"
       class="hud-panel absolute z-20 inset-x-4 bottom-24 p-4 text-sm text-text-main md:block md:bottom-5 md:left-6 md:right-auto md:w-80"
-      :class="{ hidden: !globalMap.loading.value && !globalMap.error.value }"
+      :class="{ hidden: !globalMap.loading.value && !globalMap.error.value && globalMap.visibleRoutes.value.length }"
     >
       <div aria-live="polite" aria-atomic="true" :aria-busy="globalMap.loading.value">
         <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-text-muted">En el mapa</p>
@@ -75,7 +81,6 @@ useShortcuts();
         <UButton label="Cambiar filtros" icon="i-lucide-sliders-horizontal" color="primary" variant="soft" block class="min-h-11 justify-center rounded-xl font-semibold" aria-haspopup="dialog" :aria-expanded="globalMap.isOpen.value" @click="globalMap.isOpen.value = true" />
       </div>
     </div>
-    <p v-if="error" role="alert" class="absolute z-50 bottom-4 left-4 rounded bg-surface-card p-3 text-error">{{ error }}</p>
     <!-- 1. Capa Base: Canvas WebGL MapLibre GL + Deck.gl -->
     <div class="absolute inset-0 z-0">
       <ClientOnly>

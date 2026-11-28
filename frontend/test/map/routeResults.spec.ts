@@ -8,28 +8,28 @@ import FromToDate from '../../app/features/route-audit/components/search/FromToD
 import MobileSearchDrawer from '../../app/features/route-audit/components/search/MobileSearchDrawer.vue';
 import { useFlightSelection } from '../../app/features/route-audit/composables/useFlightSelection';
 import Explorar from '../../app/pages/explorar.vue';
-import { useCatalog, type ArcRoute } from '../../app/shared/composables/useCatalog';
+import { useCatalog } from '../../app/shared/composables/useCatalog';
+import type { ExtremoRutaApi, LecturaMapa } from '../../app/types/route';
+import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 
-const eze: ArcRoute['origen'] = {
+const eze: ExtremoRutaApi = {
   id: 'uuid-eze', iata: 'EZE', icao: null, nombre: 'Ministro Pistarini',
   ciudad: 'Buenos Aires', pais: 'Argentina', coordenadas: [-58, -34],
 };
-const jfk: ArcRoute['destino'] = {
+const jfk: ExtremoRutaApi = {
   id: 'uuid-jfk', iata: 'JFK', icao: null, nombre: 'John F. Kennedy',
   ciudad: 'Nueva York', pais: 'Estados Unidos', coordenadas: [-73, 40],
 };
-const offer: ArcRoute = {
-  id: 'eze-jfk', origen: eze, destino: jfk, distanciaKm: 8525,
-  aerolinea: { iata: 'AA', nombre: 'American Airlines' }, escalas: 0, otp15: null,
-};
+const ida = lecturaFixture([rutaMapaFixture(eze, jfk, { aerolineas: [{ iata: 'AA', nombre: 'American Airlines' }] })]);
+const vacia = lecturaFixture([]);
 
-function mountExplorer(fetchRoutes: () => Promise<ArcRoute[]>) {
+function mountExplorer(fetchRoutes: () => Promise<LecturaMapa>) {
   vi.stubGlobal('useSeoMeta', vi.fn());
   vi.stubGlobal('useCatalog', useCatalog);
   vi.stubGlobal('useFlightSelection', useFlightSelection);
   vi.stubGlobal('useGlobalMap', useGlobalMap);
   vi.stubGlobal('$fetch', vi.fn((url: string) =>
-    url === '/api/rutas/explorar' ? fetchRoutes() : Promise.resolve([]),
+    url === '/api/rutas/explorar' ? fetchRoutes() : Promise.resolve(vacia),
   ));
 
   const selection = useFlightSelection();
@@ -47,7 +47,7 @@ function mountExplorer(fetchRoutes: () => Promise<ArcRoute[]>) {
         GlobalMapFilters: true, HudWrapper: true, AirportSelectInput: true,
         USeparator: true, UPopover: true, UCalendar: true,
         ClientOnly: true, FlightMap: true, MapTooltip: true, UButton: true, UIcon: true, RouteDirectCard: true,
-        RouteConnectingList: true, RouteHubConnections: true,
+        RouteHubConnections: true,
       },
     },
   });
@@ -57,7 +57,7 @@ function mountExplorer(fetchRoutes: () => Promise<ArcRoute[]>) {
 enableAutoUnmount(afterEach);
 
 it('muestra carga mientras EZE → JFK está pendiente y luego muestra la ida', async () => {
-  const response = Promise.withResolvers<ArcRoute[]>();
+  const response = Promise.withResolvers<LecturaMapa>();
   const { wrapper } = mountExplorer(() => response.promise);
 
   await flushPromises();
@@ -65,25 +65,36 @@ it('muestra carga mientras EZE → JFK está pendiente y luego muestra la ida', 
   expect(wrapper.get('[role="status"]').text()).toBe('Cargando rutas…');
   expect(wrapper.text()).not.toMatch(/0\s*rutas/);
 
-  response.resolve([offer]);
+  response.resolve(ida);
   await flushPromises();
   expect(wrapper.text()).toContain('Ida · EZE → JFK');
   expect(wrapper.text()).not.toContain('Cargando rutas');
 });
 
+it('abre el par dirigido al seleccionar una conexión del hub', async () => {
+  const { wrapper, selection } = mountExplorer(() => Promise.resolve(ida));
+  selection.setRoute(eze.id);
+  await flushPromises();
+
+  wrapper.getComponent({ name: 'RouteHubConnections' }).vm.$emit('selectDestination', jfk.id);
+  await flushPromises();
+
+  expect(wrapper.text()).toContain('Ida · EZE → JFK');
+});
+
 it('mantiene la búsqueda más reciente pendiente y solo muestra vacío al completarla', async () => {
-  const first = Promise.withResolvers<ArcRoute[]>();
-  const latest = Promise.withResolvers<ArcRoute[]>();
+  const first = Promise.withResolvers<LecturaMapa>();
+  const latest = Promise.withResolvers<LecturaMapa>();
   const fetchRoutes = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(latest.promise);
   const { wrapper, selection } = mountExplorer(fetchRoutes);
 
   selection.setRoute(eze.id, 'uuid-mad');
   await flushPromises();
-  first.resolve([offer]);
+  first.resolve(ida);
   await flushPromises();
   expect(wrapper.get('[role="status"]').text()).toBe('Cargando rutas…');
 
-  latest.resolve([]);
+  latest.resolve(vacia);
   await flushPromises();
   expect(wrapper.text()).toContain('Sin rutas disponibles');
   expect(wrapper.text()).not.toContain('Cargando rutas');
@@ -98,13 +109,13 @@ it('muestra un error en lugar de un resultado vacío cuando falla la búsqueda',
 });
 
 it('solo anuncia conteos de rutas cuando hay una respuesta válida', async () => {
-  const response = Promise.withResolvers<ArcRoute[]>();
+  const response = Promise.withResolvers<LecturaMapa>();
   const { wrapper } = mountExplorer(() => response.promise);
 
   await flushPromises();
   expect(wrapper.find('[aria-label="0 rutas disponibles"]').exists()).toBe(false);
 
-  response.resolve([]);
+  response.resolve(vacia);
   await flushPromises();
-  expect(wrapper.findAll('[aria-label="0 rutas disponibles"]')).toHaveLength(2);
+  expect(wrapper.findAll('[aria-label="0 rutas disponibles"]')).toHaveLength(1);
 });

@@ -80,6 +80,23 @@ describe('CRUD autenticado', () => {
     expect(crud.usuarios.value).toEqual([account]);
     expect(crud.saving.value).toBe(false);
   });
+  it('distingue el conflicto por el último administrador del correo duplicado', async () => {
+    const crud = useUsers();
+    crud.usuarios.value = [account];
+    fetcher.mockRejectedValueOnce({ statusCode: 409, data: { message: 'Debe quedar al menos una cuenta ADMIN' } });
+    const error = await crud.save({ correo: account.correo, password: '', rol: 'OPERATOR' }, account.id).catch((causa: unknown) => causa);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('Debe quedar al menos una cuenta de administrador.');
+    expect(crud.usuarios.value).toEqual([account]);
+  });
+  it('conserva los errores por campo de la API para el formulario', async () => {
+    const crud = useUsers();
+    fetcher.mockRejectedValueOnce({ statusCode: 400, data: { errores: { correo: ['Debe tener formato de correo'] } } });
+    const error = await crud.save({ correo: 'otro@flywise.com', password: 'password123', rol: 'OPERATOR' }).catch((causa: unknown) => causa);
+    expect(error).toMatchObject({ message: 'Debe tener formato de correo', campos: [{ name: 'correo', message: 'Debe tener formato de correo' }] });
+    fetcher.mockRejectedValueOnce({ statusCode: 403 });
+    await expect(crud.save({ correo: 'otro@flywise.com', password: 'password123', rol: 'ADMIN' })).rejects.toThrow('permiso');
+  });
   it('rechaza formularios antes de enviarlos y respuestas incompatibles', async () => {
     const crud = useUsers();
     await expect(crud.save({ correo: 'bad', password: '', rol: 'ADMIN' })).rejects.toThrow();

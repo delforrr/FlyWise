@@ -5,6 +5,8 @@ import type {
   ManagedUser,
   UserForm,
 } from "~/features/users/schemas/userSchemas";
+import type { FormError } from "@nuxt/ui";
+import { camposDe } from "~/shared/utils/erroresCampo";
 
 definePageMeta({
   layout: "admin",
@@ -28,6 +30,7 @@ const formOpen = ref(false);
 const editing = ref<ManagedUser | null>(null);
 const deleting = ref<ManagedUser | null>(null);
 const mutationError = ref("");
+const fieldErrors = ref<FormError[]>([]);
 const notice = ref("");
 const page = ref(1);
 const pageSize = 10;
@@ -48,17 +51,20 @@ onMounted(load);
 function openForm(user: ManagedUser | null = null) {
   editing.value = user;
   mutationError.value = "";
+  fieldErrors.value = [];
   formOpen.value = true;
 }
 
 async function submit(form: UserForm) {
   mutationError.value = "";
+  fieldErrors.value = [];
   try {
     if (await save(form, editing.value?.id)) {
       notice.value = editing.value ? "Cambios guardados." : "Usuario creado.";
       formOpen.value = false;
     }
   } catch (cause: unknown) {
+    fieldErrors.value = camposDe(cause);
     mutationError.value =
       cause instanceof Error ? cause.message : "No pudimos guardar el usuario.";
   }
@@ -100,9 +106,6 @@ function formatDate(date?: string) {
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Usuarios</h1>
-        <p class="mt-2 text-sm text-text-muted">
-          Cuentas y roles del equipo de operaciones de FlyWise.
-        </p>
       </div>
       <UButton
         color="neutral"
@@ -277,6 +280,7 @@ function formatDate(date?: string) {
                       variant="ghost"
                       icon="i-lucide-pencil"
                       :aria-label="`Editar ${user.correo}`"
+                      title="Editar usuario"
                       :disabled="saving"
                       @click="openForm(user)"
                     />
@@ -365,6 +369,7 @@ function formatDate(date?: string) {
       :user="editing"
       :saving="saving"
       :error="mutationError"
+      :errores-campo="fieldErrors"
       @save="submit"
     />
     <UModal

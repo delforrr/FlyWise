@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard, AdminGuard } from '../auth/auth.guard.js';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   CrearRutaDto,
@@ -24,7 +24,8 @@ import { RoutesService } from './routes.service.js';
 
 @ApiTags('Administración de rutas')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'OPERATOR')
 @Controller('administracion/rutas')
 export class AdministracionRutasController {
   constructor(private readonly service: RoutesService) {}

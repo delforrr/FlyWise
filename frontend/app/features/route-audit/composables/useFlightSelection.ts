@@ -8,6 +8,7 @@ import { findRouteBetween, queryMatchingRoutes } from "../utils/routeGraph";
 let hoverRafId: number | null = null;
 
 export const useFlightSelection = () => {
+  // Las rutas ya llegan con su puntualidad publicada desde la API.
   const rutas = useState<FlightRoute[]>("catalog_routes", () => []);
   // Estado base (usar undefined en lugar de null para compatibilidad estricta con UInputMenu de Nuxt UI)
   const selectedOrigin = useState<string | undefined>("flight_origin", () => undefined);

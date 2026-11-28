@@ -17,21 +17,46 @@ const props = withDefaults(defineProps<Props>(), {
   hasLogin: false,
 });
 
+// El panel de resultados y los controles se posicionan bajo el encabezado, sea cual sea su altura.
+// UHeader tiene varias raíces: su $el no es un elemento, así que se busca el <header> dentro de un envoltorio.
+const envoltorio = useTemplateRef<HTMLElement>("envoltorio");
+const elEncabezado = () => envoltorio.value?.querySelector("header") ?? envoltorio.value?.firstElementChild ?? null;
+let observador: ResizeObserver | undefined;
+function publicarAlto() {
+  const caja = elEncabezado()?.getBoundingClientRect();
+  if (caja) document.documentElement.style.setProperty("--header-bottom", `${Math.ceil(caja.bottom)}px`);
+}
+onMounted(() => {
+  publicarAlto();
+  const elemento = elEncabezado();
+  if (elemento) {
+    observador = new ResizeObserver(publicarAlto);
+    observador.observe(elemento);
+  }
+  window.addEventListener("resize", publicarAlto);
+});
+onBeforeUnmount(() => {
+  observador?.disconnect();
+  window.removeEventListener("resize", publicarAlto);
+  document.documentElement.style.removeProperty("--header-bottom");
+});
+
 const isPaletteOpen = useState("cockpit_command_palette_open", () => false);
 const { isOpen: isGlobalFilterOpen } = useGlobalMap();
 </script>
 
 <template>
+  <div ref="envoltorio" class="contents">
   <UHeader
     title="FlyWise"
     :toggle="false"
     :ui="{
       root: 'mt-2 sm:mt-4 sticky top-2 sm:top-4 z-50 mx-3 sm:mx-6 rounded-2xl bg-surface-card/95 dark:bg-surface-base/85 backdrop-blur-2xl border border-border-subtle shadow-[0_10px_25px_-5px_rgba(11,28,48,0.08),0_4px_6px_-2px_rgba(11,28,48,0.03)] dark:shadow-2xl transition-all duration-400 h-auto',
       container:
-        'w-full max-w-none px-3.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-3',
+        'w-full max-w-none px-3.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-2',
       left: 'flex-none flex items-center gap-3',
       center:
-        'hidden md:flex flex-1 items-center justify-center px-2 sm:px-4 min-w-0',
+        'hidden md:flex order-last basis-full xl:order-none xl:basis-auto xl:flex-1 items-center justify-center xl:px-4 min-w-0',
       right: 'flex-none flex items-center justify-end gap-2 sm:gap-3',
     }"
   >
@@ -57,7 +82,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
     <template #default>
       <FromToDate
         v-if="hasControls"
-        class="hidden md:flex w-full justify-center"
+        class="w-full justify-center"
       />
     </template>
 
@@ -113,6 +138,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
       />
     </template>
   </UHeader>
+  </div>
 
   <CommandPalette />
 </template>

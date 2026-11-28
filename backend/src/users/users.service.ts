@@ -7,10 +7,13 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Usuario } from './interfaces/users.interface.js';
+import type { Transaction } from '../prisma/db.js';
+import { bloquearAdministradores } from '../prisma/bloqueo-transaccional.js';
+import type { UserRole, Usuario } from './interfaces/users.interface.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UserDto } from './dto/user.dto.js';
+import { exigirCuentaAjena, type ActorUsuarios } from './politica-usuarios.js';
 
 @Injectable()
 export class UsersService {
@@ -76,8 +79,20 @@ export class UsersService {
       data.hashContrasena = await bcrypt.hash(updateData.password, 10);
     if (updateData.rol) data.rol = updateData.rol;
     try {
-      const updated = await this.usuarios.where({ id }).update(data);
-      if (!updated) throw new NotFoundException('El usuario no existe');
+      const updated = await this.prisma.db.transaction(async (tx) => {
+        if (data.rol && data.rol !== 'ADMIN')
+          await this.conservarUnAdmin(tx, id, data.rol);
+        const fila = await tx.orm.public.Usuario.select(
+          'id',
+          'correo',
+          'rol',
+          'creadoEn',
+        )
+          .where({ id })
+          .update(data);
+        if (!fila) throw new NotFoundException('El usuario no existe');
+        return fila;
+      });
       this.logger.log(`Usuario con id ${id} actualizado`);
       return this.toDto(updated);
     } catch (error) {
@@ -85,10 +100,14 @@ export class UsersService {
     }
   }
 
-  public async deleteUser(id: string): Promise<void> {
+  public async deleteUser(id: string, actor: ActorUsuarios): Promise<void> {
+    exigirCuentaAjena(actor, id);
     try {
-      const deleted = await this.prisma.models.Usuario.where({ id }).delete();
-      if (!deleted) throw new NotFoundException('El usuario no existe');
+      await this.prisma.db.transaction(async (tx) => {
+        await this.conservarUnAdmin(tx, id);
+        const deleted = await tx.orm.public.Usuario.where({ id }).delete();
+        if (!deleted) throw new NotFoundException('El usuario no existe');
+      });
       this.logger.log(`Se eliminó el usuario con id ${id}`);
     } catch (error) {
       this.rethrowPersistenceError(error);
@@ -99,6 +118,22 @@ export class UsersService {
     return this.prisma.models.Usuario.first({
       correo: correo.trim().toLowerCase(),
     });
+  }
+
+  /** Rechaza degradar o borrar la última cuenta ADMIN; el bloqueo ordena los intentos simultáneos. */
+  private async conservarUnAdmin(
+    tx: Transaction,
+    id: string,
+    rolNuevo?: UserRole,
+  ) {
+    await bloquearAdministradores(tx);
+    const objetivo = await tx.orm.public.Usuario.select('rol').first({ id });
+    if (objetivo?.rol !== 'ADMIN' || rolNuevo === 'ADMIN') return;
+    const { total } = await tx.orm.public.Usuario.where({
+      rol: 'ADMIN',
+    }).aggregate((u) => ({ total: u.count() }));
+    if (Number(total) <= 1)
+      throw new ConflictException('Debe quedar al menos una cuenta ADMIN');
   }
 
   private toDto(

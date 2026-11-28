@@ -3,6 +3,7 @@ import { userService } from '../../../services/userService';
 import { useAuth } from '../../auth/composables/useAuth';
 import { computed, ref } from 'vue';
 import { ZodError } from 'zod';
+import { ErrorSolicitud, erroresDeCampo } from '../../../shared/utils/erroresCampo';
 import { createUserSchema, updateUserSchema, userSchema, type ManagedUser, type UserForm } from '../schemas/userSchemas';
 
 export function useUsers() {
@@ -24,7 +25,14 @@ export function useUsers() {
       return await authenticatedRequest(action);
     } catch (cause: unknown) {
       const estado = (cause as { statusCode?: number }).statusCode;
-      if (estado === 409) throw new Error('Ese correo ya pertenece a otra cuenta.');
+      if (estado === 400) {
+        const campos = erroresDeCampo(cause);
+        throw new ErrorSolicitud(campos[0]?.message ?? 'Revisá los datos ingresados.', campos);
+      }
+      // El backend también responde 409 cuando el cambio dejaría al sistema sin ADMIN.
+      if (estado === 409 && /ADMIN/.test(String((cause as { data?: { message?: unknown } }).data?.message ?? '')))
+        throw new Error('Debe quedar al menos una cuenta de administrador.');
+      if (estado === 409) throw new ErrorSolicitud('Ese correo ya pertenece a otra cuenta.', [{ name: 'correo', message: 'Ese correo ya pertenece a otra cuenta.' }]);
       if (estado === 403) throw new Error('No tenés permiso para realizar esta acción.');
       if (estado === 404) throw new Error('La cuenta ya no existe. Actualizá el listado.');
       if (cause instanceof Error && !estado) throw cause;

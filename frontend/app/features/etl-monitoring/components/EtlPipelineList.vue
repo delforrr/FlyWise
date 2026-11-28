@@ -7,6 +7,7 @@ import EtlPipelineNavigator from "./EtlPipelineNavigator.vue";
 
 interface Props {
   pipelines: ProcesoEtl[];
+  cargando?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -23,7 +24,7 @@ const emit = defineEmits<{
 // Vista por defecto: "table", opcionalmente "cards"
 const viewMode = useState<"table" | "cards">("etl_view_mode", () => "table");
 const currentFilter = ref<"all" | "running" | "success" | "has_issues">(
-  "running",
+  "all",
 );
 const searchQuery = ref("");
 
@@ -66,7 +67,7 @@ const filterTabs = computed(() => [
   { label: "En ejecución", value: "running", count: counts.value.running },
   { label: "Al día", value: "success", count: counts.value.success },
   {
-    label: "Con descartes",
+    label: "Incidencias",
     value: "has_issues",
     count: counts.value.has_issues,
   },
@@ -95,7 +96,7 @@ const filterTabs = computed(() => [
         </div>
 
         <!-- Conmutador de Vista con UFieldGroup -->
-        <UFieldGroup class="shrink-0">
+        <UFieldGroup class="hidden shrink-0 md:flex">
           <UTooltip text="Vista en Lista / Tabla">
             <UButton
               size="xs"
@@ -138,7 +139,7 @@ const filterTabs = computed(() => [
       />
 
       <!-- Vista 2: Tarjetas -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" :class="{ 'md:hidden': viewMode === 'table' }">
         <EtlPipelineCard
           v-for="p in filteredPipelines"
           :key="p.id"
@@ -154,11 +155,11 @@ const filterTabs = computed(() => [
     </div>
 
     <!-- Estado vacío cuando el filtro no arroja resultados -->
+    <p v-else-if="cargando" role="status" class="p-4 text-sm text-text-muted">Cargando fuentes…</p>
     <UEmpty
       v-else
       icon="i-lucide-inbox"
-      title="No se encontraron pipelines"
-      description="Ningún dataset coincide con los criterios de búsqueda o filtro seleccionados."
+      :title="pipelines.length ? 'No hay fuentes que coincidan con los filtros' : 'No hay fuentes configuradas'"
       variant="naked"
       class="p-8 text-center rounded-xl border border-border-subtle bg-surface-card"
     />

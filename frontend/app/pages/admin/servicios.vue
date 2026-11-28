@@ -2,7 +2,6 @@
 import { ref } from "vue";
 import type {
   ProcesoEtl,
-  TargetEntity,
   TriggerSyncOptions,
 } from "~/features/etl-monitoring/types/etl";
 import {
@@ -17,6 +16,8 @@ import EtlPipelineWizardModal from "~/features/etl-monitoring/components/EtlPipe
 import EtlDeleteConfirmModal from "~/features/etl-monitoring/components/EtlDeleteConfirmModal.vue";
 import EtlPauseConfirmModal from "~/features/etl-monitoring/components/EtlPauseConfirmModal.vue";
 import EtlTriggerModal from "~/features/etl-monitoring/components/EtlTriggerModal.vue";
+import EtlOperationsModal from "~/features/etl-monitoring/components/EtlOperationsModal.vue";
+import EtlServiceHistoryModal from "~/features/etl-monitoring/components/EtlServiceHistoryModal.vue";
 import SourceIdentities from "~/features/etl-monitoring/components/SourceIdentities.vue";
 
 definePageMeta({
@@ -48,6 +49,10 @@ const { triggerSync } = useEtlMonitoring();
 const isWizardModalOpen = ref(false);
 const pipelineToEdit = ref<ProcesoEtl | null>(null);
 let wizardVersion = 0;
+const editarOperacion = ref(false);
+const servicioHistorial = ref<ProcesoEtl | null>(null);
+const ejecutando = ref(false);
+const conflictoActivo = ref<string>();
 
 const isDeleteModalOpen = ref(false);
 const pipelineToDelete = ref<ProcesoEtl | null>(null);
@@ -64,7 +69,13 @@ function handleOpenCreate() {
   isWizardModalOpen.value = true;
 }
 
+function handleOpenOperation(proceso: ProcesoEtl | null) {
+  pipelineToEdit.value = proceso;
+  editarOperacion.value = true;
+}
+
 function handleOpenEdit(proceso: ProcesoEtl) {
+  if (proceso.operacion) return handleOpenOperation(proceso);
   wizardVersion++;
   pipelineToEdit.value = proceso;
   isWizardModalOpen.value = true;
@@ -99,6 +110,7 @@ function handleConfirmPause(id: string) {
 }
 
 function handleOpenTrigger(proceso: ProcesoEtl) {
+  conflictoActivo.value = undefined;
   pipelineForTrigger.value = proceso;
   isTriggerModalOpen.value = true;
 }
@@ -122,9 +134,21 @@ async function handleConfirmDelete(id: string) {
   isDeleteModalOpen.value = false;
 }
 
-function handleConfirmTrigger(options: TriggerSyncOptions) {
-  triggerSync(options);
-  isTriggerModalOpen.value = false;
+async function handleConfirmTrigger(options: TriggerSyncOptions) {
+  if (ejecutando.value) return;
+  ejecutando.value = true;
+  conflictoActivo.value = undefined;
+  try {
+    await triggerSync(options);
+    isTriggerModalOpen.value = false;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'data' in error) {
+      const data = error.data as { ejecucionId?: string } | undefined;
+      conflictoActivo.value = data?.ejecucionId;
+    }
+  } finally {
+    ejecutando.value = false;
+  }
 }
 </script>
 
@@ -134,62 +158,26 @@ function handleConfirmTrigger(options: TriggerSyncOptions) {
     <EtlServiceManagementHeader
       :stats="serviceStats"
       @create-service="handleOpenCreate"
+      @create-operation="handleOpenOperation(null)"
     />
 
-    <!-- 2. Barra de Filtros y Herramientas -->
-    <div
-      class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-surface-card"
-    >
-      <!-- Filtros por Entidad y Tipo -->
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Filtro por Entidad -->
-        <div class="flex items-center gap-1 text-xs">
-          <label for="etl-entity-filter" class="text-[11px] text-text-muted font-semibold sr-only sm:not-sr-only">
-            Entidad:
-          </label>
-          <select
-            id="etl-entity-filter"
-            v-model="selectedEntityFilter"
-            class="rounded-lg border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main font-medium focus:border-primary focus:outline-none"
-          >
-            <option value="all">Todas las Entidades</option>
-            <option value="aeropuertos">Aeropuertos</option>
-            <option value="rutas">Rutas</option>
-            <option value="paises">Países</option>
-            <option value="aerolineas">Aerolíneas</option>
-            <option value="otp_metrics">Telemetría OTP</option>
-          </select>
-        </div>
-
-        <USeparator orientation="vertical" class="h-5 hidden sm:block" />
-
-        <!-- Filtro por Tipo de Origen -->
-        <div class="flex items-center gap-1 text-xs">
-          <label for="etl-origin-filter" class="text-[11px] text-text-muted font-semibold sr-only sm:not-sr-only">
-            Origen:
-          </label>
-          <select
-            id="etl-origin-filter"
-            v-model="selectedSourceTypeFilter"
-            class="rounded-lg border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main font-medium focus:border-primary focus:outline-none"
-          >
-            <option value="all">Todos los Orígenes</option>
-            <option value="system">Fuentes del Sistema</option>
-            <option value="custom">Personalizados</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Buscador por Texto -->
-      <div class="w-full lg:w-72">
-        <UInput
-          v-model="searchQuery"
-          icon="i-lucide-search"
-          placeholder="Buscar por nombre o endpoint..."
-          size="sm"
-          class="w-full text-xs"
-        />
-      </div>
+    <div class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-3 sm:p-5">
+      <UFormField label="Entidad">
+        <USelect v-model="selectedEntityFilter" class="w-full" :items="[
+          { label: 'Todas', value: 'all' }, { label: 'Aeropuertos', value: 'aeropuertos' },
+          { label: 'Rutas', value: 'rutas' }, { label: 'Países', value: 'paises' },
+          { label: 'Aerolíneas', value: 'aerolineas' }, { label: 'OTP', value: 'otp_metrics' },
+        ]" />
+      </UFormField>
+      <UFormField label="Origen">
+        <USelect v-model="selectedSourceTypeFilter" class="w-full" :items="[
+          { label: 'Todos', value: 'all' }, { label: 'Del sistema', value: 'system' },
+          { label: 'Personalizados', value: 'custom' },
+        ]" />
+      </UFormField>
+      <UFormField label="Buscar">
+        <UInput v-model="searchQuery" icon="i-lucide-search" placeholder="Nombre o URL" class="w-full" />
+      </UFormField>
     </div>
 
     <!-- 3. Tabla CRUD de Servicios -->
@@ -201,6 +189,7 @@ function handleConfirmTrigger(options: TriggerSyncOptions) {
         @delete="handleOpenDelete"
         @toggle-status="handleToggleStatus"
         @trigger-sync="handleOpenTrigger"
+        @history="servicioHistorial = $event"
       />
     </div>
 
@@ -233,6 +222,18 @@ function handleConfirmTrigger(options: TriggerSyncOptions) {
 
     <!-- Modales Operativos -->
     <SourceIdentities />
+    <UButton to="/admin/bts#bts-identities" variant="link" color="neutral">Correspondencias BTS</UButton>
+    <EtlOperationsModal
+      v-if="editarOperacion"
+      :servicio="pipelineToEdit"
+      @close="editarOperacion = false"
+    />
+    <EtlServiceHistoryModal
+      v-if="servicioHistorial"
+      :key="servicioHistorial.id"
+      :servicio="servicioHistorial"
+      @close="servicioHistorial = null"
+    />
     <EtlPipelineWizardModal
       :is-open="isWizardModalOpen"
       :pipeline-to-edit="pipelineToEdit"
@@ -257,6 +258,8 @@ function handleConfirmTrigger(options: TriggerSyncOptions) {
     <EtlTriggerModal
       :is-open="isTriggerModalOpen"
       :proceso="pipelineForTrigger"
+      :busy="ejecutando"
+      :conflicto-activo="conflictoActivo"
       @close="isTriggerModalOpen = false"
       @confirm="handleConfirmTrigger"
     />

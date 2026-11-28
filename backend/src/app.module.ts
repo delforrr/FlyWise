@@ -1,3 +1,4 @@
+import { MetricsModule } from './metrics/metrics.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validate } from './config/env.validation.js';
@@ -13,6 +14,9 @@ import { CountriesModule } from './countries/countries.module.js';
 import { AirlinesModule } from './airlines/airlines.module.js';
 import { RoutesModule } from './routes/routes.module.js';
 import { EtlModule } from './etl/etl.module.js';
+import { VuelosModule } from './vuelos/vuelos.module.js';
+import { ActividadModule } from './actividad/actividad.module.js';
+import { IndicadoresModule } from './indicadores/indicadores.module.js';
 
 @Module({
   imports: [
@@ -30,6 +34,10 @@ import { EtlModule } from './etl/etl.module.js';
     AirlinesModule,
     RoutesModule,
     EtlModule,
+    VuelosModule,
+    MetricsModule,
+    ActividadModule,
+    IndicadoresModule,
   ],
   controllers: [AppController],
   providers: [AppService],

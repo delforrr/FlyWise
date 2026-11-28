@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { FlightRoute } from "~/types/route";
+import type { FlightRoute, NivelOtp } from "~/types/route";
+import { textoOtp } from "~/shared/utils/nivelOtp";
 
 const props = defineProps<{
   selectedOrigin?: string | null;
@@ -32,18 +33,16 @@ function handleClick(route: FlightRoute) {
   emit("selectDestination", dest.id);
 }
 
-const highOtpCount = computed(() => {
-  return props.rutas.filter((r) => r.averageOtp15 !== null && r.averageOtp15 > 85).length;
-});
+// Los filtros agrupan los niveles que ya clasificó el backend.
+const nivelesPorFiltro: Record<Exclude<FilterType, "all">, NivelOtp[]> = {
+  high: ["ALTA"],
+  delayed: ["MEDIA", "BAJA"],
+};
+const enFiltro = (filtro: Exclude<FilterType, "all">) => (route: FlightRoute) =>
+  nivelesPorFiltro[filtro].includes(route.puntualidad.resultado.nivel);
 
-const delayedOtpCount = computed(() => {
-  return props.rutas.filter((r) => r.averageOtp15 !== null && r.averageOtp15 <= 85).length;
-});
-
-const averageHubOtp = computed(() => {
-  // OTP cannot be averaged without operation counts; v1 has no operational data.
-  return null;
-});
+const highOtpCount = computed(() => props.rutas.filter(enFiltro("high")).length);
+const delayedOtpCount = computed(() => props.rutas.filter(enFiltro("delayed")).length);
 
 const maxDistanceKm = computed(() => {
   if (props.rutas.length === 0) return 0;
@@ -88,11 +87,7 @@ const filterTabs = computed(() => {
 const filteredRoutes = computed(() => {
   let list = props.rutas;
 
-  if (activeFilter.value === "high") {
-    list = list.filter((r) => r.averageOtp15 !== null && r.averageOtp15 > 85);
-  } else if (activeFilter.value === "delayed") {
-    list = list.filter((r) => r.averageOtp15 !== null && r.averageOtp15 <= 85);
-  }
+  if (activeFilter.value !== "all") list = list.filter(enFiltro(activeFilter.value));
 
   const query = searchQuery.value.trim().toLowerCase();
   if (query) {
@@ -109,7 +104,7 @@ const filteredRoutes = computed(() => {
 
   const sorted = [...list];
   if (sortBy.value === "otp-desc") {
-    sorted.sort((a, b) => (b.averageOtp15 ?? -1) - (a.averageOtp15 ?? -1));
+    sorted.sort((a, b) => (b.puntualidad.resultado.otp15 ?? -1) - (a.puntualidad.resultado.otp15 ?? -1));
   } else if (sortBy.value === "dist-desc") {
     sorted.sort((a, b) => b.distanciaKm - a.distanciaKm);
   } else if (sortBy.value === "dist-asc") {
@@ -135,9 +130,7 @@ function getAriaLabel(
   route: FlightRoute,
   dest: ReturnType<typeof getConnectedDestination>,
 ): string {
-  const otpText = route.averageOtp15 === null
-    ? "sin datos"
-    : `${route.averageOtp15.toFixed(1)}% OTP-15`;
+  const otpText = textoOtp(route.puntualidad.resultado.otp15, route.puntualidad.resultado.nivel);
   return `Ruta hacia ${dest.ciudad} (${dest.iata}), operada por ${route.primaryAirline}. Distancia ${route.distanciaKm.toLocaleString()} kilómetros. Puntualidad ${otpText}. Presione para aislar y seleccionar como destino.`;
 }
 </script>
@@ -145,34 +138,7 @@ function getAriaLabel(
 <template>
   <div class="flex flex-col gap-3">
     <!-- 1. Tarjetas KPI Ejecutivas del Hub con UCard nativo -->
-    <div class="grid grid-cols-3 gap-2 font-mono">
-      <UCard
-        variant="subtle"
-        :ui="{
-          body: 'p-2 sm:p-2.5 flex flex-col items-center justify-center text-center',
-        }"
-        class="bg-surface-base/60 dark:bg-surface-elevated/40 border border-border-subtle/50 shadow-xs"
-      >
-        <span class="text-[9px] uppercase tracking-wider text-text-dim">
-          Puntualidad Media
-        </span>
-        <div class="flex items-center gap-1 mt-0.5">
-          <span
-            class="size-2 rounded-full shrink-0"
-            :class="
-              averageHubOtp === null ? 'bg-neutral-400' : (averageHubOtp ?? -1) > 85
-                ? 'bg-success'
-                : (averageHubOtp ?? -1) >= 60
-                  ? 'bg-warning'
-                  : 'bg-error'
-            "
-          />
-          <span class="text-xs font-bold font-mono text-text-main tabular-nums">
-            {{ averageHubOtp === null ? "Sin datos" : `${averageHubOtp}%` }}
-          </span>
-        </div>
-      </UCard>
-
+    <div class="grid grid-cols-2 gap-2 font-mono">
       <UCard
         variant="subtle"
         :ui="{
@@ -308,7 +274,7 @@ function getAriaLabel(
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
-            <OtpBadge :value="route.averageOtp15" />
+            <OtpBadge :nivel="route.puntualidad.resultado.nivel" :otp15="route.puntualidad.resultado.otp15" />
             <UIcon
               name="i-lucide-chevron-right"
               class="w-4 h-4 text-text-dim group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"

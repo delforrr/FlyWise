@@ -19,13 +19,18 @@ export function useEtlMonitoring() {
     const healthyStatus = activa ? 'syncing' : 'optimal';
     return { totalAeroRecords: totalRecords, totalDiscardedCount: totalDiscarded, activeJobsCount: activa,
       successRatePercent: totalRecords + totalDiscarded ? 100 * totalRecords / (totalRecords + totalDiscarded) : 0,
-      systemHealth: data.error.value || ejecuciones.value.some(j => j.estado === 'failed') ? 'attention_needed' : healthyStatus,
+      systemHealth: data.error.value || pipelines.value.some(p => p.estado === 'error') ? 'attention_needed' : healthyStatus,
       lastGlobalSync: ejecuciones.value.find(j => j.finalizadoEn)?.finalizadoEn ?? 'Sin ejecuciones',
     };
   });
   async function triggerSync(options: TriggerSyncOptions | string) {
     const id = typeof options === 'string' ? options : options.procesoId;
-    await request(`/etl/procesos/${id}/ejecutar`, { method: 'POST' }); await refresh();
+    const autorizadas = typeof options === 'string' ? undefined : options.autorizarCambioFuente;
+    await request(`/etl/procesos/${id}/ejecutar`, {
+      method: 'POST',
+      ...(autorizadas?.length && { body: { autorizarCambioFuente: autorizadas } }),
+    });
+    await refresh();
   }
   async function setPaused(id: string, pausado: boolean) {
     await request(`/etl/procesos/${id}`, { method: 'PATCH', body: { pausado } }); await refresh();

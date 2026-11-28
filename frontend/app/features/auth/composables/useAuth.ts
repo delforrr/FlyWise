@@ -1,6 +1,7 @@
 import { ref, toRef } from 'vue';
 import { authService, type AuthFetch, type LoginCredentials, type Usuario } from '../../../services/authService';
 export type { Usuario, AuthResponse } from '../../../services/authService';
+import { inicioAdministracion } from '../permisos';
 
 export interface UseAuthOptions {
   mockFetch?: AuthFetch;
@@ -40,9 +41,11 @@ export function useAuth(options?: UseAuthOptions) {
     error.value = null;
     try {
       const response = await authService.login(credentials, fetcher);
+      const inicio = inicioAdministracion(response.user.rol);
+      if (!inicio) throw new Error('Tu cuenta no tiene acceso al panel de administración.');
       token.value = response.accessToken;
       user.value = response.user;
-      await navigate('/admin');
+      await navigate(inicio);
       return true;
     } catch (cause: unknown) {
       const failure = cause as { data?: { message?: string | string[] }; message?: string };

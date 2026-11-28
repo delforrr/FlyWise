@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { findRouteBetween, queryMatchingRoutes } from '../../app/features/route-audit/utils/routeGraph';
-import { SEED_ROUTES } from '../../app/data/seedData';
+import { SEED_ROUTES } from '../fixtures/seedData';
 
 describe('Routes from the API', () => {
   const route = SEED_ROUTES[0]!;

@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard, AdminGuard } from '../auth/auth.guard.js';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   CrearAeropuertoDto,
@@ -22,7 +22,8 @@ import { AirportsService } from './airports.service.js';
 
 @ApiTags('Administración de aeropuertos')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'OPERATOR')
 @Controller('administracion/aeropuertos')
 export class AdministracionAeropuertosController {
   constructor(private readonly service: AirportsService) {}

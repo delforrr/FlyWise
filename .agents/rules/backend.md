@@ -6,31 +6,31 @@ Estas reglas aplican a todo el código en el directorio `backend/` y son de cump
 
 ## 1. Arquitectura y Estilo NestJS
 
-- **Modularidad de Dominio:** Cada funcionalidad debe residir en su propio módulo bajo `src/`:
-  - `src/airports/`: Búsqueda geoespacial y catálogo de aeropuertos.
-  - `src/routes/`: Tramos, cálculo de arcos geodésicos y agregaciones OTP-15.
-  - `src/etl/`: Ingesta asíncrona, parsers de datasets y jobs BullMQ.
-  - `src/metrics/`: Agregación estadística periódica.
-  - `src/auth/`: Control de acceso administrativo mediante JWT y Passport.
-- **Inyección de Dependencias:** Utilizar siempre el contenedor IoC nativo de NestJS (`@Injectable()`). Prohibido instanciar servicios manualmente.
+- **Límites por módulo:** En módulos migrados, `entities` conserva invariantes, `metrics` define la política de métricas e `ingestion` coordina casos de uso. El código de dominio y aplicación depende de contratos propios. Adaptadores e infraestructura implementan esos contratos.
+- **Composición:** Los módulos NestJS enlazan los puertos con sus implementaciones y exponen los casos de uso al transporte HTTP y a los workers. Mantener las interfaces junto a sus consumidores y limitar `common` a utilidades transversales.
 - **Validación Estricta de Entradas:**
   - Todos los endpoints deben tipar sus parámetros (`@Param`), query strings (`@Query`) y cuerpo (`@Body`) mediante DTOs dedicados.
   - Decorar cada propiedad del DTO con validadores de `class-validator` y transformadores de `class-transformer`.
   - El `ValidationPipe` global en `main.ts` debe permanecer activo con:
 
     ```typescript
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    // crearValidationPipe() (src/common/validation) aplica whitelist,
+    // forbidNonWhitelisted y transform, y agrega `errores` por campo.
+    app.useGlobalPipes(crearValidationPipe());
     ```
+- **Autorización por rol:** Proteger cada controlador administrativo con `@UseGuards(JwtAuthGuard, RolesGuard)` y `@Roles(...)`. `RolesGuard` falla cerrado si la ruta no declara roles. ETL y servicios de carga son solo `ADMIN`.
 
 - **Manejo de Errores y Promesas:**
   - Lanzar excepciones HTTP nativas (`NotFoundException`, `BadRequestException`, `ConflictException`, `UnauthorizedException`).
   - Evitar promesas flotantes (floating promises); manejar siempre con `await` o `void` explícito.
+
+### Calidad de código y principios SOLID
+
+- **Agrupar por responsabilidad.** Cada archivo agrupa código que cambia por el mismo motivo. Controllers traducen HTTP, workers traducen jobs, casos de uso coordinan y adaptadores ejecutan I/O. Separar config, historial, importación y publicación cuando cambian por razones distintas.
+- **Mantener las funciones pequeñas.** Nombrar por resultado observable. Usar retornos tempranos para errores y casos terminales. Extraer un método privado cuando represente un paso con nombre propio. Darle archivo propio cuando encapsule una regla o un detalle de infraestructura que se pueda verificar por su contrato. Evaluar longitud junto con anidamiento, estado compartido y cantidad de responsabilidades.
+- **Diseñar contratos desde el consumidor.** Diseñar interfaces pequeñas con las operaciones que necesita el consumidor y sus garantías de error, orden y atomía. Componer adaptadores en Nest y exigir que cada implementación preserve las garantías del contrato. Reutilizar el contrato existente cuando preserve la semántica y mantener cada invariante en un solo lugar. Reservar la extensión por interfaz para variaciones reales.
+- **Ubicar el dominio en TypeScript.** Mantener en el backend la elegibilidad, el cálculo OTP y la autoridad de publicación. PostgreSQL conserva integridad estructural, consultas parametrizadas, transacciones y operaciones PostGIS. Usar Prisma tipado cuando pueda expresar la operación. Dejar explícito qué adaptador abre la transacción y qué escrituras deben confirmarse juntas.
+- **Organizar por módulo.** Ubicar primero el código en el módulo dueño. Reservar `common` para utilidades transversales con consumidores reales. Al mover archivos, comprobar imports, exports de Nest, fixtures y arranque. Revisar el cambio con el [estándar de revisión](../../CODING_STANDARDS.md).
 
 ---
 

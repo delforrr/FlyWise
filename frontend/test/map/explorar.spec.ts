@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { ref, nextTick } from 'vue';
+import { ArcLayer } from '@deck.gl/layers';
 import Explorar from '../../app/pages/explorar.vue';
 import { useGlobalMap, type GlobalMapFilter } from '../../app/features/flight-map/composables/useGlobalMap';
+import { useFiltroPuntualidad } from '../../app/features/flight-map/composables/useFiltroPuntualidad';
+import { buildFlightMapLayers } from '../../app/features/flight-map/utils/mapLayers';
+import type { LecturaMapa, NivelOtp } from '../../app/types/route';
+import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 
 vi.mock('~/features/flight-map/composables/useShortcuts', () => ({ useShortcuts: vi.fn() }));
 
@@ -11,18 +16,20 @@ function setup(origen?: string, useMap?: typeof useGlobalMap) {
   const selectedDestination = ref<string>();
   const globalMap = {
     isOpen: ref(false), filter: ref<GlobalMapFilter>({ mode: 'global', limit: 50 }),
-    visibleRoutes: ref([]), loading: ref(false), error: ref(null), load: vi.fn(),
+    visibleRoutes: ref([]), loading: ref(false), error: ref(null), load: vi.fn(), reload: vi.fn(),
   };
   const clearSelection = () => { selectedOrigin.value = undefined; selectedDestination.value = undefined; };
   const loadRoutes = vi.fn();
   vi.stubGlobal('useSeoMeta', vi.fn());
-  vi.stubGlobal('useCatalog', () => ({ aeropuertos: ref([]), rutas: ref([]), error: ref(null), loadAirports: vi.fn(), loadRoutes }));
+  vi.stubGlobal('useCatalog', () => ({ aeropuertos: ref([]), rutas: ref([]), loadRoutes }));
   vi.stubGlobal('useFlightSelection', () => ({ selectedOrigin, selectedDestination, clearSelection }));
   vi.stubGlobal('useGlobalMap', useMap ?? (() => globalMap));
   const wrapper = shallowMount(Explorar, { global: { stubs: {
     GlobalMapFilters: { name: 'GlobalMapFilters', emits: ['apply'], template: '<div />' },
     UButton: { props: ['label'], template: '<button>{{ label }}</button>' },
-    ClientOnly: true, AppHeader: true, RouteResults: true, HudWrapper: true, MobileSearchDrawer: true,
+    ClientOnly: true, AppHeader: true, RouteResults: true, MobileSearchDrawer: true,
+    HudWrapper: true,
+    UPopover: { template: '<div><slot /><slot name="content" /></div>' },
     UIcon: true, FlightMap: true, MapTooltip: true,
   } } });
   return { wrapper, selectedOrigin, selectedDestination, globalMap, clearSelection, loadRoutes };
@@ -59,7 +66,7 @@ describe('Global map entry', () => {
     };
     const fetch = vi.fn()
       .mockRejectedValueOnce(new Error('[GET] "/api/rutas/globales?mode=paises": 502 Bad Gateway'))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce(lecturaFixture([]));
     vi.stubGlobal('$fetch', fetch);
     const { wrapper } = setup('airport-a', useGlobalMap);
     wrapper.findComponent({ name: 'GlobalMapFilters' }).vm.$emit('apply', filters);
@@ -76,7 +83,80 @@ describe('Global map entry', () => {
       expect(call).toEqual(['/api/rutas/globales', expect.objectContaining({ query: filters })]);
     }
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('No hay conexiones para estos filtros.');
+    const vacio = wrapper.get('.hud-panel');
+    expect(vacio.text()).toContain('No hay conexiones para estos filtros.');
+    expect(vacio.classes()).not.toContain('hidden');
     wrapper.unmount();
+  });
+
+  it.each([false, true])('relee la vista con el mes y la aerolínea y descarta lecturas atrasadas (falla: %s)', async (falla) => {
+    const ruta = (otp15: number, nivel: NivelOtp) => rutaMapaFixture('a', 'b', { otp15, nivel });
+    const anterior = Promise.withResolvers<LecturaMapa>();
+    const aviso = vi.fn();
+    vi.stubGlobal('useToast', () => ({ add: aviso }));
+    const fetch = vi.fn((path: string, options?: { query?: { periodo?: string; aerolineaId?: string } }) => {
+      if (path === '/api/metricas/mapa/opciones') return Promise.resolve({
+        periodoInicial: '2026-08', periodos: ['2026-08', '2026-07'],
+        aerolineas: [{ id: 'ar', nombre: 'Operador', iata: 'AR' }],
+      });
+      if (options?.query?.periodo === '2026-07') return anterior.promise;
+      if (options?.query?.aerolineaId) return Promise.resolve(lecturaFixture([ruta(85, 'MEDIA')], '2026-08'));
+      return Promise.resolve(lecturaFixture([ruta(0, 'BAJA')], '2026-08'));
+    });
+    vi.stubGlobal('$fetch', fetch);
+    const { wrapper } = setup(undefined, useGlobalMap);
+    try {
+      await flushPromises();
+      const mapa = useGlobalMap();
+      const { filtro, periodoVigente, cargarOpciones } = useFiltroPuntualidad();
+      await cargarOpciones();
+      expect(filtro.value.periodo).toBe('');
+      expect(periodoVigente.value).toBe('2026-08');
+      expect(mapa.visibleRoutes.value[0]?.puntualidad.resultado.nivel).toBe('BAJA');
+      filtro.value = { ...filtro.value, periodo: '2026-07' };
+      await nextTick();
+      filtro.value = { ...filtro.value, periodo: '2026-08' };
+      await nextTick();
+      filtro.value = { ...filtro.value, aerolineaId: 'ar' };
+      await nextTick();
+      if (falla) anterior.reject(new Error('502 Bad Gateway'));
+      else anterior.resolve(lecturaFixture([ruta(45, 'BAJA')], '2026-07'));
+      await flushPromises();
+      const rutas = mapa.visibleRoutes.value;
+      expect(rutas[0]?.puntualidad.resultado).toEqual({ otp15: 85, nivel: 'MEDIA' });
+      const [arcos] = buildFlightMapLayers({ isLight: true, matchingRoutes: rutas });
+      if (!(arcos instanceof ArcLayer) || typeof arcos.props.getSourceColor !== 'function')
+        throw new Error('Falta el color del arco');
+      expect(arcos.props.getSourceColor(rutas[0]!, { index: 0, data: rutas, target: [] }))
+        .toEqual([245, 158, 11, 220]);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(aviso).not.toHaveBeenCalled();
+      expect(fetch).toHaveBeenCalledWith('/api/rutas/globales', expect.objectContaining({
+        query: expect.objectContaining({ periodo: '2026-08', aerolineaId: 'ar' }),
+      }));
+      expect(fetch.mock.calls.some(([path]) => path === '/api/metricas/mapa')).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('vuelve al último mes publicado y a todas las aerolíneas cuando desaparecen del filtro', async () => {
+    const operador = { id: 'ar', nombre: 'Operador', iata: 'AR' };
+    const opciones = vi.fn()
+      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08', '2026-09'], aerolineas: [operador] })
+      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08'], aerolineas: [] });
+    vi.stubGlobal('$fetch', (path: string) => path.endsWith('/opciones') ? opciones() : Promise.resolve(lecturaFixture([])));
+    const { wrapper } = setup(undefined, useGlobalMap);
+    try {
+      await flushPromises();
+      const { filtro, cargarOpciones, actualizar } = useFiltroPuntualidad();
+      await cargarOpciones();
+      filtro.value = { periodo: '2026-09', aerolineaId: 'ar' };
+      await actualizar();
+      await flushPromises();
+      expect(filtro.value).toEqual({ periodo: '', aerolineaId: '' });
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

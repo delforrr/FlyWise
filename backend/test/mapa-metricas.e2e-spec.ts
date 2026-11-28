@@ -1,0 +1,234 @@
+import { jest } from '@jest/globals';
+import { Test } from '@nestjs/testing';
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
+import request from 'supertest';
+import { createDatabase } from '../src/prisma/db.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
+import { RoutesController } from '../src/routes/routes.controller.js';
+import { RoutesService } from '../src/routes/routes.service.js';
+import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
+import { crearOfertaFixture } from './helpers/oferta-fixture.js';
+
+describe('Lectura pública del mapa por HTTP', () => {
+  const db = createDatabase();
+  afterAll(() => db.close());
+  afterEach(() => jest.restoreAllMocks());
+
+  it('devuelve período, muestra y nivel por ruta dirigida sin confundir cero con ausencia', async () => {
+    // UTC is already in November while Buenos Aires is still in October.
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-11-01T02:59:59Z'));
+    const rollback = new Error('rollback mapa');
+    let app: INestApplication | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        const [origen, destino, sinDatos] = await Promise.all(
+          ['Origen mapa', 'Destino mapa', 'Sin datos mapa'].map((nombre) =>
+            tx.orm.public.Aeropuerto.create({
+              nombre,
+              nombrePais: 'Argentina',
+              latitud: 0,
+              longitud: 0,
+              ubicacion: ubicacionAeropuerto(0, 0),
+            }),
+          ),
+        );
+        const [operador, otro] = await Promise.all(
+          ['Operador mapa', 'Otro operador mapa'].map((nombre) =>
+            tx.orm.public.Aerolinea.create({ nombre }),
+          ),
+        );
+        const ida = { origenId: origen.id, destinoId: destino.id };
+        const vuelta = { origenId: destino.id, destinoId: origen.id };
+        const ausente = { origenId: origen.id, destinoId: sinDatos.id };
+        for (const par of [ida, vuelta, ausente])
+          await crearOfertaFixture(tx, {
+            ...par,
+            codigoAerolinea: par === vuelta ? 'VU' : 'ID',
+          });
+        const periodo = '2099-08-01';
+        await tx.orm.public.MetricaRuta.create({
+          ...ida,
+          periodo,
+          aerolineaId: operador.id,
+          vuelosTotales: 11,
+          vuelosCancelados: 1,
+          vuelosPuntuales: 9,
+          fuentes: ['BTS'],
+          actualizadoEn: '2099-09-01 12:00:00',
+          pendiente: true,
+        });
+        await tx.orm.public.MetricaRuta.create({
+          ...ida,
+          periodo,
+          aerolineaId: otro.id,
+          vuelosTotales: 2,
+          vuelosPuntuales: 0,
+          fuentes: ['Administrativa'],
+          actualizadoEn: '2099-09-01 14:00:00',
+        });
+        await tx.orm.public.MetricaRuta.create({
+          ...vuelta,
+          periodo,
+          aerolineaId: otro.id,
+          vuelosTotales: 1,
+          vuelosCancelados: 1,
+          fuentes: ['Administrativa'],
+          actualizadoEn: '2099-09-01 15:00:00',
+        });
+        await tx.orm.public.MetricaRuta.create({
+          ...ida,
+          periodo: '2099-09-01',
+          vuelosTotales: 0,
+          aerolineaId: otro.id,
+          pendiente: true,
+        });
+        await tx.orm.public.MetricaRuta.create({
+          ...ausente,
+          periodo,
+          aerolineaId: otro.id,
+          vuelosTotales: 0,
+          pendiente: true,
+        });
+        const module = await Test.createTestingModule({
+          controllers: [MetricsController, RoutesController],
+          providers: [
+            MetricsService,
+            RoutesService,
+            LecturaMapaService,
+            {
+              provide: PrismaService,
+              useValue: {
+                models: tx.orm.public,
+                db: {
+                  sql: tx.sql,
+                  raw: tx.raw,
+                  toSql: tx.toSql.bind(tx),
+                  query: tx.query.bind(tx),
+                },
+              },
+            },
+          ],
+        }).compile();
+        app = module.createNestApplication();
+        app.useGlobalPipes(
+          new ValidationPipe({
+            transform: true,
+            whitelist: true,
+            forbidNonWhitelisted: true,
+          }),
+        );
+        await app.init();
+        const api = request(app.getHttpServer() as Server);
+        const explorar = (consulta: Record<string, string>) =>
+          api
+            .get('/rutas/explorar')
+            .query({ origenId: origen.id, ...consulta });
+        const porPar = (body: unknown) => {
+          const { rutas } = body as {
+            rutas: {
+              origen: { id: string };
+              destino: { id: string };
+              aerolineas: unknown[];
+              puntualidad: Record<string, unknown>;
+            }[];
+          };
+          return (par: typeof ida) =>
+            rutas.find(
+              (r) =>
+                r.origen.id === par.origenId && r.destino.id === par.destinoId,
+            );
+        };
+        const combinadas = await explorar({ periodo: '2099-08' }).expect(200);
+        expect(combinadas.body).toMatchObject({
+          periodo: '2099-08',
+          aerolinea: null,
+        });
+        expect(JSON.stringify(combinadas.body)).not.toContain('pendiente');
+        const combinada = porPar(combinadas.body);
+        expect(combinada(ida)).toMatchObject({
+          aerolineas: [{ iata: 'ID' }],
+          puntualidad: {
+            periodo: '2099-08',
+            muestra: { observados: 13, elegibles: 12 },
+            resultado: { otp15: 75, nivel: 'MEDIA' },
+            actualizadoEn: '2099-09-01 12:00:00',
+            fuentes: ['Administrativa', 'BTS'],
+          },
+        });
+        expect(combinada(vuelta)?.puntualidad).toMatchObject({
+          muestra: { observados: 1, elegibles: 0 },
+          resultado: { otp15: null, nivel: 'SIN_OTP' },
+        });
+        expect(combinada(ausente)?.puntualidad).toMatchObject({
+          muestra: { observados: 0, elegibles: 0 },
+          resultado: { otp15: null, nivel: 'SIN_DATOS' },
+          fuentes: [],
+          actualizadoEn: null,
+        });
+        const filtradas = await explorar({
+          periodo: '2099-08',
+          aerolineaId: otro.id,
+        }).expect(200);
+        expect(filtradas.body).toMatchObject({
+          aerolinea: { id: otro.id, nombre: 'Otro operador mapa' },
+        });
+        expect(porPar(filtradas.body)(ida)?.puntualidad).toMatchObject({
+          aerolinea: { id: otro.id, nombre: 'Otro operador mapa' },
+          muestra: { observados: 2, elegibles: 2 },
+          resultado: { otp15: 0, nivel: 'BAJA' },
+        });
+        const rutas = await api
+          .get('/metricas/rutas')
+          .query({ periodo: '2099-08', ...ausente })
+          .expect(200);
+        expect(rutas.body).toMatchObject({ datos: [], total: 0 });
+        await explorar({ aerolineaId: origen.id }).expect(400);
+        const opciones = await api.get('/metricas/mapa/opciones').expect(200);
+        expect(opciones.body).toMatchObject({
+          periodoInicial: '2099-08',
+          periodos: [
+            '2099-09',
+            '2099-08',
+            '2099-07',
+            '2099-06',
+            '2099-05',
+            '2099-04',
+            '2099-03',
+            '2099-02',
+            '2099-01',
+            '2098-12',
+            '2098-11',
+            '2098-10',
+          ],
+          aerolineas: expect.arrayContaining([
+            expect.objectContaining({
+              id: operador.id,
+              nombre: 'Operador mapa',
+            }),
+          ]),
+        });
+        await explorar({}).expect(200, combinadas.body);
+        await explorar({ periodo: '' }).expect(200, combinadas.body);
+        for (const explicito of ['2099-09', '2098-10']) {
+          const vacio = await explorar({ periodo: explicito }).expect(200);
+          expect(vacio.body).toMatchObject({ periodo: explicito });
+          expect(porPar(vacio.body)(ida)?.puntualidad).toMatchObject({
+            periodo: explicito,
+            resultado: { otp15: null, nivel: 'SIN_DATOS' },
+          });
+        }
+        for (const fueraDeVentana of ['2099-10', '2098-09'])
+          await explorar({ periodo: fueraDeVentana }).expect(400);
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    } finally {
+      await app?.close();
+    }
+  }, 60000);
+});

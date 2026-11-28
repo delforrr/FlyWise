@@ -1,5 +1,7 @@
-import { groupArcRoutes, mapArcRoute, useCatalog, type ArcRoute } from '~/shared/composables/useCatalog';
+import { useCatalog } from '~/shared/composables/useCatalog';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
+import type { FlightRoute, LecturaMapa } from '~/types/route';
+import { useFiltroPuntualidad } from './useFiltroPuntualidad';
 
 export const MAP_CONTINENTS = [
   { value: 'AF', label: 'África' }, { value: 'NA', label: 'América del Norte' },
@@ -14,21 +16,14 @@ export interface GlobalMapFilter {
   continenteOrigen?: string;
   continenteDestino?: string;
 }
-export interface GlobalMapConnection {
-  id: string;
-  origenId: string;
-  destinoId: string;
-  ida: ArcRoute[];
-  vuelta: ArcRoute[];
-}
 interface MapCountry { id: string; nombre: string; codigoIso?: string | null; continent: string | null }
 
 export function useGlobalMap() {
   const request = useBackendRequest();
-  const { rememberRouteAirports } = useCatalog();
   const filter = useState<GlobalMapFilter>('global_map_filter', () => ({ mode: 'global', limit: 50 }));
   const isOpen = useState('global_map_modal', () => false);
-  const connections = useState<GlobalMapConnection[]>('global_map_connections', () => []);
+  /** Una ruta por conexión, ya elegida y con su puntualidad por el backend. */
+  const visibleRoutes = useState<FlightRoute[]>('global_map_routes', () => []);
   const loading = useState('global_map_loading', () => false);
   const error = useState<string | null>('global_map_error', () => null);
   const requestId = useState('global_map_request', () => 0);
@@ -36,30 +31,34 @@ export function useGlobalMap() {
   const countriesLoading = useState('global_map_countries_loading', () => false);
   const countriesError = useState<string | null>('global_map_countries_error', () => null);
   const fitTrigger = useState('global_map_fit', () => 0);
-  const visibleRoutes = computed(() => connections.value.flatMap((conexion) => {
-    const ida = groupArcRoutes(conexion.ida)[0];
-    if (ida) return [ida];
-    const vuelta = conexion.vuelta[0];
-    return vuelta ? [mapArcRoute({ ...vuelta, origen: vuelta.destino, destino: vuelta.origen })] : [];
-  }));
+  /** Un reencuadre pedido sobrevive a las recargas por filtro que lleguen antes de su respuesta. */
+  const encuadrePendiente = useState('global_map_fit_pending', () => false);
+  const { consulta } = useFiltroPuntualidad();
+  const { iniciarLectura, aplicarLectura } = useCatalog();
 
-  async function load() {
+  /** Con reencuadrar en false (cambio de puntualidad) se conservan los arcos y la cámara hasta la respuesta. */
+  async function leer(reencuadrar: boolean) {
     const id = ++requestId.value;
+    const turno = iniciarLectura();
     loading.value = true;
     error.value = null;
-    connections.value = [];
+    if (reencuadrar) { visibleRoutes.value = []; encuadrePendiente.value = true; }
     try {
-      const result = await request<GlobalMapConnection[]>('/rutas/globales', { query: { ...filter.value } });
+      const lectura = await request<LecturaMapa>('/rutas/globales', { query: { ...filter.value, ...consulta.value } });
       if (id !== requestId.value) return;
-      rememberRouteAirports(result.flatMap(connection => [...connection.ida, ...connection.vuelta]));
-      connections.value = result;
-      fitTrigger.value++;
+      const rutas = aplicarLectura(lectura, turno);
+      if (!rutas) return;
+      visibleRoutes.value = rutas;
+      if (encuadrePendiente.value) { encuadrePendiente.value = false; fitTrigger.value++; }
     } catch {
       if (id === requestId.value) error.value = 'No se pudieron cargar las conexiones. Intentá de nuevo.';
     } finally {
       if (id === requestId.value) loading.value = false;
     }
   }
+
+  const load = () => leer(true);
+  const reload = () => leer(false);
 
   async function loadCountries() {
     if (paises.value.length || countriesLoading.value) return;
@@ -73,5 +72,5 @@ export function useGlobalMap() {
     } finally { countriesLoading.value = false; }
   }
 
-  return { filter, isOpen, connections, visibleRoutes, loading, error, paises, countriesLoading, countriesError, fitTrigger, load, loadCountries };
+  return { filter, isOpen, visibleRoutes, loading, error, paises, countriesLoading, countriesError, fitTrigger, load, reload, loadCountries };
 }

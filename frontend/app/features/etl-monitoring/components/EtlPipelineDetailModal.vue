@@ -8,6 +8,8 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const estado = computed(() => props.proceso?.estadoEjecucion ?? props.proceso?.estado);
+const enCurso = computed(() => estado.value === 'pending' || estado.value === 'running');
 
 const emit = defineEmits<{
   (e: "close"): void;
@@ -93,29 +95,29 @@ const errorRateFormatted = computed<string>(() => {
           </div>
 
           <!-- Estado actual del proceso -->
-          <div class="shrink-0">
+          <div class="shrink-0" role="status">
             <UBadge
-              v-if="proceso.estado === 'success'"
+              v-if="estado === 'completed' || estado === 'success'"
               color="success"
               variant="subtle"
               size="sm"
               class="gap-1.5 border border-emerald-500/30 font-mono tabular-nums text-[11px]"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Al día
+              Completada
             </UBadge>
             <UBadge
-              v-else-if="proceso.estado === 'running'"
+              v-else-if="enCurso"
               color="info"
               variant="subtle"
               size="sm"
               class="gap-1.5 border border-sky-500/30 font-mono tabular-nums text-[11px]"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-ping" />
-              Sincronizando
+              {{ estado === 'pending' ? 'En cola' : 'Sincronizando' }}
             </UBadge>
             <UBadge
-              v-else-if="proceso.estado === 'pausado'"
+              v-else-if="estado === 'pausado'"
               color="warning"
               variant="subtle"
               size="sm"
@@ -125,14 +127,14 @@ const errorRateFormatted = computed<string>(() => {
               Pausado
             </UBadge>
             <UBadge
-              v-else-if="proceso.estado === 'error'"
+              v-else-if="estado === 'failed' || estado === 'error'"
               color="error"
               variant="subtle"
               size="sm"
               class="gap-1.5 border border-rose-500/30 font-mono tabular-nums text-[11px]"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              Error
+              Fallida
             </UBadge>
             <UBadge
               v-else
@@ -148,17 +150,17 @@ const errorRateFormatted = computed<string>(() => {
 
         <!-- 2. Progreso técnico activo si está corriendo o pausado -->
         <div
-          v-if="proceso.estado === 'running' || proceso.estado === 'pausado'"
+          v-if="enCurso"
           class="p-3 rounded-xl border border-border-subtle bg-surface-card space-y-1.5"
         >
           <div class="flex items-center justify-between text-[11px] font-mono">
             <span class="text-text-muted">Progreso de importación</span>
             <span class="font-bold text-text-main tabular-nums">
-              {{ proceso.estado === 'running' ? "Total pendiente" : `${proceso.progressPercent}%` }}
+              Total pendiente
             </span>
           </div>
           <UProgress
-            :model-value="proceso.estado === 'running' ? null : proceso.progressPercent"
+            :model-value="null"
             size="xs"
             color="primary"
             class="h-1.5 rounded-full"
@@ -170,6 +172,9 @@ const errorRateFormatted = computed<string>(() => {
             {{ proceso.currentStepMessage }}
           </p>
         </div>
+        <p v-if="(estado === 'failed' || estado === 'error') && proceso.currentStepMessage" role="alert" class="text-error">
+          {{ proceso.currentStepMessage }}
+        </p>
 
         <!-- 3. Métricas de Filas (Procesadas vs Descartadas) -->
         <div class="space-y-1.5">
@@ -195,9 +200,8 @@ const errorRateFormatted = computed<string>(() => {
                 >
                   {{ proceso.filasProcesadas.toLocaleString() }}
                 </span>
-                <span class="text-[10px] text-text-dim font-mono block mt-1">
-                  de ~{{ proceso.totalEstimatedRows.toLocaleString() }}
-                  estimadas
+                <span v-if="!enCurso" class="text-[10px] text-text-dim font-mono block mt-1">
+                  de {{ proceso.totalEstimatedRows.toLocaleString() }} leídas
                 </span>
               </div>
               <div
@@ -259,7 +263,7 @@ const errorRateFormatted = computed<string>(() => {
                   {{
                     proceso.filasDescartadas > 0
                       ? "Registros omitidos por integridad"
-                      : "100% registros conformes"
+                      : "Sin descartes registrados"
                   }}
                 </span>
               </div>
@@ -367,7 +371,7 @@ const errorRateFormatted = computed<string>(() => {
           <!-- Acciones de control operativas -->
           <template v-if="proceso">
             <UButton
-              v-if="proceso.estado === 'running' && !proceso.pausado"
+              v-if="enCurso && !proceso.pausado"
               size="sm"
               variant="outline"
               color="neutral"

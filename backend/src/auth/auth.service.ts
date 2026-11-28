@@ -11,7 +11,6 @@ import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { RedisService } from '../redis/redis.service.js';
-import { CreateUserDto } from '../users/dto/create-user.dto.js';
 import { timestampToDate } from '../prisma/timestamp.js';
 import { UserDto } from '../users/dto/user.dto.js';
 
@@ -43,10 +42,6 @@ export class AuthService {
     }
 
     return null;
-  }
-
-  async register(createUserDto: CreateUserDto): Promise<UserDto> {
-    return this.usersService.createUser({ ...createUserDto, rol: 'OPERATOR' });
   }
 
   login(user: UserDto, sessionId?: string) {

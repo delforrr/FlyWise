@@ -47,13 +47,54 @@ describe('protección de administración', () => {
     await middleware({ path: '/login' });
     expect(navigateTo).not.toHaveBeenCalled();
     useAuth().token.value = token;
+    useAuth().user.value = user;
     await middleware({ path: '/login' });
     expect(navigateTo).toHaveBeenCalledWith('/admin');
+  });
+
+  it('lleva al operador a su primera sección y le cierra las páginas de ETL y usuarios', async () => {
+    useAuth().token.value = token;
+    useAuth().user.value = { ...user, rol: 'OPERATOR' };
+    await middleware({ path: '/login' });
+    expect(navigateTo).toHaveBeenLastCalledWith('/admin/aeropuertos');
+    for (const path of ['/admin', '/admin/servicios', '/admin/indicadores', '/admin/bts', '/admin/actividad', '/admin/usuarios', '/admin/desconocida']) {
+      vi.mocked(navigateTo).mockClear();
+      await middleware({ path });
+      expect(navigateTo).toHaveBeenCalledWith('/admin/aeropuertos');
+    }
+    for (const path of ['/admin/aeropuertos', '/admin/aerolineas', '/admin/paises', '/admin/rutas', '/admin/vuelos']) {
+      vi.mocked(navigateTo).mockClear();
+      await middleware({ path });
+      expect(navigateTo).not.toHaveBeenCalled();
+    }
+  });
+
+  it('carga el usuario de la sesión cuando solo hay un token vigente', async () => {
+    useAuth().token.value = token;
+    useAuth().user.value = null;
+    fetcher.mockResolvedValueOnce({ accessToken: token, user: { ...user, rol: 'OPERATOR' } });
+    await middleware({ path: '/admin/servicios' });
+    expect(navigateTo).toHaveBeenCalledWith('/admin/aeropuertos');
   });
 
   it('no autoriza administración cuando el servidor de sesiones falla', async () => {
     fetcher.mockRejectedValueOnce({ statusCode: 503 });
     await expect(middleware({ path: '/admin' })).rejects.toEqual({ statusCode: 503 });
     expect(useAuth().isAuthenticated()).toBe(false);
+  });
+
+  it('no entra en bucle con una sesión sin rol reconocido', async () => {
+    for (const rol of [undefined, 'INVITADO']) {
+      useAuth().token.value = token;
+      useAuth().user.value = { ...user, rol } as never;
+      vi.mocked(navigateTo).mockClear();
+      await middleware({ path: '/login' });
+      expect(navigateTo).not.toHaveBeenCalled();
+      expect(useAuth().isAuthenticated()).toBe(false);
+      useAuth().token.value = token;
+      useAuth().user.value = { ...user, rol } as never;
+      await middleware({ path: '/admin/usuarios' });
+      expect(navigateTo).toHaveBeenCalledWith('/login');
+    }
   });
 });

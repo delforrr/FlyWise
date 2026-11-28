@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useCatalog } from "~/shared/composables/useCatalog";
 const { aeropuertos } = useCatalog();
-import { type FlightRoute } from "~/types/route";
 
 const {
   selectedOrigin,
@@ -12,11 +11,9 @@ const {
   selectedRouteData,
   selectedReturnData,
   openMobileSearch,
-  setRoute,
   setDestination,
   setOrigin,
   clearSelection,
-  triggerFit,
 } = useFlightSelection();
 
 const isExpanded = ref(true);
@@ -38,16 +35,6 @@ const destinationAirport = computed(() => {
   return aeropuertos.value.find(a => a.id === selectedDestination.value) ?? null;
 });
 
-// Rutas de escala o alternativas para el par seleccionado
-const connectingRoutes = computed<FlightRoute[]>(() => []);
-
-function handleFocusRoute(route: FlightRoute) {
-  setRoute(route.origenId, route.destinoId);
-  nextTick(() => {
-    triggerFit();
-  });
-}
-
 function handleBackToHub() {
   if (selectedOrigin.value) {
     setDestination(undefined);
@@ -66,7 +53,7 @@ function handleBackToHub() {
       variant="outline"
       size="sm"
       icon="i-lucide-panel-left-open"
-      class="fixed z-40 xs:top-18 sm:top-26 left-3 md:left-6 pointer-events-auto cursor-pointer bg-surface-card/95 backdrop-blur-xl border-border-subtle/80 hover:border-primary/50 shadow-xl font-mono font-bold text-xs"
+      class="fixed z-40 top-[calc(var(--header-bottom,4.5rem)+0.75rem)] left-3 md:left-6 pointer-events-auto cursor-pointer bg-surface-card/95 backdrop-blur-xl border-border-subtle/80 hover:border-primary/50 shadow-xl font-mono font-bold text-xs"
       title="Desplegar panel de resultados"
       aria-label="Desplegar panel de resultados"
       @click="isExpanded = true"
@@ -83,7 +70,7 @@ function handleBackToHub() {
     <!-- 2. Panel Lateral Izquierdo de Resultados (Contenedor Nativo UCard) -->
     <div
       v-if="(selectedOrigin || selectedDestination) && isExpanded"
-      class="fixed z-40 pointer-events-auto select-none bottom-3 inset-x-3 max-h-[85vh] md:max-h-none md:bottom-4 md:top-26 md:left-6 md:w-130 lg:w-140 xl:w-155 md:max-w-[calc(100vw-32px)] md:h-[calc(100vh-8rem)]"
+      class="fixed z-40 pointer-events-auto select-none bottom-3 inset-x-3 max-h-[85vh] md:max-h-none md:bottom-4 md:top-[calc(var(--header-bottom,5.75rem)+0.75rem)] md:left-6 md:w-130 lg:w-140 xl:w-155 md:max-w-[calc(100vw-32px)] md:h-[calc(100vh-var(--header-bottom,5.75rem)-1.75rem)]"
     >
       <UCard
         variant="subtle"
@@ -117,8 +104,8 @@ function handleBackToHub() {
         </p>
         <!-- CASO A: Par Origen - Destino seleccionado -->
         <template v-else-if="selectedOrigin && selectedDestination">
-          <!-- Subcaso A.1: Existen rutas directas o conexiones -->
-          <template v-if="selectedRouteData || selectedReturnData || connectingRoutes.length > 0">
+          <!-- Subcaso A.1: Existe la ida, la vuelta o ambas -->
+          <template v-if="selectedRouteData || selectedReturnData">
             <h2 v-if="selectedRouteData" class="text-base font-semibold text-text-main">Ida · {{ selectedRouteData.originIata }} → {{ selectedRouteData.destinationIata }}</h2>
             <p v-else class="text-sm text-text-muted">Sin ida disponible en el catálogo.</p>
             <RouteDirectCard
@@ -129,11 +116,6 @@ function handleBackToHub() {
               <h2 class="text-base font-semibold text-text-main">Vuelta · {{ selectedReturnData.originIata }} → {{ selectedReturnData.destinationIata }}</h2>
               <RouteDirectCard :route="selectedReturnData" />
             </template>
-
-            <RouteConnectingList
-              :rutas="connectingRoutes"
-              @focus-route="handleFocusRoute"
-            />
           </template>
 
           <!-- Subcaso A.2: Sin rutas coincidentes (Empty State) -->
@@ -186,7 +168,7 @@ function handleBackToHub() {
             v-if="matchingRoutes.length > 0"
             :selected-origin="selectedOrigin"
             :rutas="matchingRoutes"
-            @select-destino="setDestination"
+            @select-destination="setDestination"
           />
           <template v-else>
             <UEmpty

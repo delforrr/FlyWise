@@ -123,6 +123,11 @@ function swapAirports() {
       </div>
     </div>
 
+    <!-- Período de la puntualidad -->
+    <div class="mt-4 sm:mt-5">
+      <SelectorMes variante="hero" />
+    </div>
+
     <!-- Botón principal -->
     <div class="mt-4 sm:mt-5">
       <NuxtLink

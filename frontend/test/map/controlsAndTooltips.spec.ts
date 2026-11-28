@@ -5,6 +5,7 @@ import RouteTooltipContent from "../../app/features/flight-map/components/toolti
 import ControlButton from "../../app/features/flight-map/components/controls/ControlButton.vue";
 import type { Aeropuerto } from "../../app/types/airport";
 import type { FlightRoute } from "../../app/types/route";
+import { puntualidadFixture } from "../fixtures/routes";
 
 const UBadgeStub = {
   name: "UBadge",
@@ -20,8 +21,8 @@ const UIconStub = {
 
 const OtpBadgeStub = {
   name: "OtpBadge",
-  props: ["value"],
-  template: '<span class="otp-badge-stub" :data-otp="value">{{ value }}%</span>',
+  props: ["nivel", "otp15"],
+  template: '<span class="otp-badge-stub" :data-otp="otp15">{{ nivel }} {{ otp15 }}%</span>',
 };
 
 const UButtonStub = {
@@ -117,6 +118,8 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
   describe("RouteTooltipContent.vue — Ficha Táctica de Ruta y OTP-15", () => {
     const mockRoute: FlightRoute = {
       id: "R-EZE-MIA",
+      origenId: "EZE",
+      destinoId: "MIA",
       originIata: "EZE",
       originName: "Ministro Pistarini Int. Aeropuerto",
       originCity: "Buenos Aires",
@@ -126,17 +129,13 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       destinationCity: "Miami",
       destinationCoordinates: [-80.2906, 25.7959],
       distanciaKm: 7100,
-      averageOtp15: 88.5,
+      puntualidad: puntualidadFixture(88.5, "ALTA"),
       primaryAirline: "Aerolíneas Argentinas",
       flightType: "direct",
       aerolineas: [
         {
           codigoAerolinea: "AR",
           nombreAerolinea: "Aerolíneas Argentinas",
-          otp15: 88.5,
-          avgDelayMinutes: 11,
-          cancellationRate: 0.8,
-          sampleFlightsCount: 320,
         },
       ],
     };
@@ -165,7 +164,7 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       expect(wrapper.text()).toMatch(/3[.,]834\s*nm/);
     });
 
-    it("enlaza la métrica de puntualidad averageOtp15 con OtpBadge", () => {
+    it("presenta con OtpBadge el nivel y el resultado que publicó el backend", () => {
       const wrapper = mount(RouteTooltipContent, {
         props: { route: mockRoute },
         global: { stubs: { UIcon: UIconStub, OtpBadge: OtpBadgeStub } },
@@ -173,7 +172,8 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
 
       const otpBadge = wrapper.findComponent(OtpBadgeStub);
       expect(otpBadge.exists()).toBe(true);
-      expect(otpBadge.props("value")).toBe(88.5);
+      expect(otpBadge.props("nivel")).toBe("ALTA");
+      expect(otpBadge.props("otp15")).toBe(88.5);
     });
   });
 

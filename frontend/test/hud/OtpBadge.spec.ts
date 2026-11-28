@@ -4,144 +4,54 @@ import OtpBadge from "../../app/shared/components/hud/OtpBadge.vue";
 
 const UBadgeStub = {
   name: "UBadge",
-  props: ["color", "variant", "size", "rol", "ariaLabel"],
-  template: '<span class="u-badge-stub" :data-color="color" :role="rol" :aria-label="ariaLabel"><slot /></span>',
+  props: ["color", "variant", "size", "ariaLabel"],
+  template: '<span class="u-badge-stub" :data-color="color" :aria-label="ariaLabel"><slot /></span>',
 };
+const UIconStub = { name: "UIcon", props: ["name"], template: '<i class="u-icon-stub" />' };
 
-const UIconStub = {
-  name: "UIcon",
-  props: ["name"],
-  template: '<i class="u-icon-stub" :data-icon="nombre" />',
-};
+const montar = (props: Record<string, unknown>) =>
+  mount(OtpBadge, { props, global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } } });
 
-describe("OtpBadge.vue — Indicador Táctico de Puntualidad OTP-15", () => {
-  const mountBadge = (props = {}) => {
-    return mount(OtpBadge, {
-      props,
-      global: {
-        stubs: {
-          UBadge: UBadgeStub,
-          UIcon: UIconStub,
-        },
-      },
-    });
-  };
-
-  describe("Clasificación de Umbrales RNF-02 (Alta > 85%, Media 60-85%, Baja < 60%)", () => {
-    it("asigna nivel 'Alta', color 'success' e icono de escudo para valores > 85%", () => {
-      const wrapper = mountBadge({ value: 91.4 });
-
-      expect(wrapper.text()).toContain("Alta");
-      expect(wrapper.text()).toContain("91.4% OTP-15");
-
-      const badge = wrapper.findComponent(UBadgeStub);
-      expect(badge.props("color")).toBe("success");
-
-      const icon = wrapper.findComponent(UIconStub);
-      expect(icon.props("name")).toBe("i-lucide-shield-check");
-
-      const dot = wrapper.find(".bg-success");
-      expect(dot.exists()).toBe(true);
-    });
-
-    it("asigna nivel 'Media', color 'warning' e icono de advertencia para valores entre 60% y 84.9%", () => {
-      const wrapper = mountBadge({ value: 72.8 });
-
-      expect(wrapper.text()).toContain("Media");
-      expect(wrapper.text()).toContain("72.8% OTP-15");
-
-      const badge = wrapper.findComponent(UBadgeStub);
-      expect(badge.props("color")).toBe("warning");
-
-      const icon = wrapper.findComponent(UIconStub);
-      expect(icon.props("name")).toBe("i-lucide-alert-triangle");
-
-      const dot = wrapper.find(".bg-warning");
-      expect(dot.exists()).toBe(true);
-    });
-
-    it("asigna nivel 'Baja', color 'error' e icono de reloj de alerta para valores < 60%", () => {
-      const wrapper = mountBadge({ value: 48.2 });
-
-      expect(wrapper.text()).toContain("Baja");
-      expect(wrapper.text()).toContain("48.2% OTP-15");
-
-      const badge = wrapper.findComponent(UBadgeStub);
-      expect(badge.props("color")).toBe("error");
-
-      const icon = wrapper.findComponent(UIconStub);
-      expect(icon.props("name")).toBe("i-lucide-clock-alert");
-
-      const dot = wrapper.find(".bg-error");
-      expect(dot.exists()).toBe(true);
-    });
-
-    it("evalúa exactamente los límites de frontera (85.0%, 84.9%, 60.0%, 59.9%)", () => {
-      const at85 = mountBadge({ value: 85.0 });
-      expect(at85.findComponent(UBadgeStub).props("color")).toBe("warning");
-
-      const at849 = mountBadge({ value: 84.9 });
-      expect(at849.findComponent(UBadgeStub).props("color")).toBe("warning");
-
-      const at60 = mountBadge({ value: 60.0 });
-      expect(at60.findComponent(UBadgeStub).props("color")).toBe("warning");
-
-      const at599 = mountBadge({ value: 59.9 });
-      expect(at599.findComponent(UBadgeStub).props("color")).toBe("error");
-    });
+describe("OtpBadge — presentación del nivel publicado", () => {
+  it.each([
+    ["ALTA", 91.4, "Alta", "success", "i-lucide-shield-check", "bg-success"],
+    ["MEDIA", 72.8, "Media", "warning", "i-lucide-alert-triangle", "bg-warning"],
+    ["BAJA", 0, "Baja", "error", "i-lucide-clock-alert", "bg-error"],
+  ])("presenta %s con su resultado, color e icono", (nivel, otp15, etiqueta, color, icono, punto) => {
+    const wrapper = montar({ nivel, otp15 });
+    expect(wrapper.text()).toContain(etiqueta);
+    expect(wrapper.text()).toContain(`${otp15.toFixed(1)}% OTP-15`);
+    expect(wrapper.findComponent(UBadgeStub).props("color")).toBe(color);
+    expect(wrapper.findComponent(UIconStub).props("name")).toBe(icono);
+    expect(wrapper.find(`.${punto}`).exists()).toBe(true);
   });
 
-  describe("Fallback descriptivo cuando value es indefinido", () => {
-    it("utiliza props.message 'Alta' mostrando '> 85%'", () => {
-      const wrapper = mountBadge({ message: "Alta" });
-      expect(wrapper.text()).toContain("Alta");
-      expect(wrapper.text()).toContain("> 85%");
-      expect(wrapper.findComponent(UBadgeStub).props("color")).toBe("success");
-    });
-
-    it("utiliza props.message 'Media' mostrando '60% – 85%'", () => {
-      const wrapper = mountBadge({ message: "Media" });
-      expect(wrapper.text()).toContain("Media");
-      expect(wrapper.text()).toContain("60% – 85%");
-      expect(wrapper.findComponent(UBadgeStub).props("color")).toBe("warning");
-    });
-
-    it("utiliza props.message 'Baja' mostrando '< 60%'", () => {
-      const wrapper = mountBadge({ message: "Baja" });
-      expect(wrapper.text()).toContain("Baja");
-      expect(wrapper.text()).toContain("< 60%");
-      expect(wrapper.findComponent(UBadgeStub).props("color")).toBe("error");
-    });
+  it("no reclasifica: el nivel del backend manda sobre el número", () => {
+    const wrapper = montar({ nivel: "MEDIA", otp15: 85 });
+    expect(wrapper.findComponent(UBadgeStub).props("color")).toBe("warning");
   });
 
-  describe("Accesibilidad y Dual Sensory Encoding", () => {
-    it("incluye role='status' y aria-label dinámico para lectores de pantalla", () => {
-      const wrapper = mountBadge({ value: 88.5 });
-      const badge = wrapper.findComponent(UBadgeStub);
-
-      expect(badge.attributes("role")).toBe("status");
-      expect(badge.attributes("aria-label")).toBe(
-        "Confiabilidad Alta: 88.5% OTP-15",
-      );
-    });
-
-    it("reacciona dinámicamente si el valor cambia reactivamente", async () => {
-      const wrapper = mountBadge({ value: 90 });
-      expect(wrapper.text()).toContain("Alta");
-
-      await wrapper.setProps({ value: 55 });
-      expect(wrapper.text()).toContain("Baja");
-      expect(wrapper.findComponent(UBadgeStub).props("color")).toBe("error");
-    });
+  it.each([
+    ["ALTA", "> 85%"],
+    ["MEDIA", "60% – 85%"],
+    ["BAJA", "< 60%"],
+  ])("sin resultado muestra el rango de la leyenda para %s", (nivel, rango) => {
+    expect(montar({ nivel }).text()).toContain(rango);
   });
-});
 
-describe('Unknown punctuality', () => {
-  it('shows a neutral badge with an accessible absence label', () => {
-    const wrapper = mount(OtpBadge, { props: { value: null }, global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } } });
-    expect(wrapper.text()).toContain('Sin datos');
-    expect(wrapper.findComponent(UBadgeStub).props('color')).toBe('neutral');
-    expect(wrapper.findComponent(UBadgeStub).props('ariaLabel')).toContain('Sin datos');
-    expect(wrapper.text()).not.toContain('0.0%');
+  it("expone una etiqueta accesible con el resultado", () => {
+    const badge = montar({ nivel: "ALTA", otp15: 88.5 }).findComponent(UBadgeStub);
+    expect(badge.props("ariaLabel")).toBe("Confiabilidad Alta: 88.5% OTP-15");
+  });
+
+  it("distingue una muestra sin OTP de la ausencia de datos, ambas en neutro", () => {
+    const sinOtp = montar({ nivel: "SIN_OTP", otp15: null });
+    const sinDatos = montar({ nivel: "SIN_DATOS", otp15: null });
+    expect(sinOtp.text()).toContain("Sin datos de OTP");
+    expect(sinDatos.text()).toBe("Sin datos");
+    for (const w of [sinOtp, sinDatos]) {
+      expect(w.findComponent(UBadgeStub).props("color")).toBe("neutral");
+      expect(w.text()).not.toContain("0.0%");
+    }
   });
 });

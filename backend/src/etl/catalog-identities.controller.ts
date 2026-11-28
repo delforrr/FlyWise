@@ -1,3 +1,8 @@
+import { resolverIdentidadAeropuerto } from './resolver-identidad-aeropuerto.js';
+import {
+  cambiarRechazoIdentidadAeropuerto,
+  rechazarTodasIdentidadesAeropuerto,
+} from './rechazar-identidad-aeropuerto.js';
 import {
   Body,
   Controller,
@@ -6,18 +11,13 @@ import {
   Patch,
   Query,
   UseGuards,
-  NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsString, IsUUID, Length } from 'class-validator';
-import { JwtAuthGuard, AdminGuard } from '../auth/auth.guard.js';
+import { ApiBearerAuth, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsString, IsUUID, Length } from 'class-validator';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import { storeOurAirportsBatch } from './adapters/ourairports-store.js';
-import type { CatalogRecord } from './catalog.js';
-import { upsertCatalogBatch } from './catalog-store.js';
 import { escaparLike } from '../prisma/escape-like.js';
 
 class IdentityParams {
@@ -27,18 +27,35 @@ class IdentityParams {
 class ResolveIdentityDto {
   @IsUUID() aeropuertoId!: string;
 }
+class ConsultaIdentidadesDto extends ConsultaCatalogoDto {
+  @ApiPropertyOptional({
+    description: 'Listar rechazadas en lugar de pendientes',
+  })
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
+  @IsBoolean()
+  rechazadas: boolean = false;
+}
+class RechazoIdentityDto {
+  @IsBoolean() rechazado!: boolean;
+}
 
 @ApiTags('Correspondencias de fuentes')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
 @Controller('administracion/fuentes/identidades')
 export class CatalogIdentitiesController {
   constructor(private readonly prisma: PrismaService) {}
   @Get()
-  async pending(@Query() query: ConsultaCatalogoDto) {
+  async pending(@Query() query: ConsultaIdentidadesDto) {
     let rows = this.prisma.models.IdentidadAeropuertoFuente.where({
       aeropuertoId: null,
-    });
+    }).where((identity) => identity.fuente.in(['OurAirports', 'OpenFlights']));
+    rows = query.rechazadas
+      ? rows.where((i) => i.rechazadoEn.isNotNull())
+      : rows.where({ rechazadoEn: null });
     if (query.busqueda)
       rows = rows.where((i) =>
         i.identificador.ilike(`%${escaparLike(query.busqueda!)}%`),
@@ -49,54 +66,31 @@ export class CatalogIdentitiesController {
       .limit(query.limite)
       .all();
   }
+  @Patch('rechazar-todo')
+  async rechazarTodo() {
+    const rechazadas = await rechazarTodasIdentidadesAeropuerto(this.prisma.db);
+    return { rechazadas };
+  }
+  @Patch(':fuente/:identificador/rechazo')
+  async rechazar(
+    @Param() params: IdentityParams,
+    @Body() dto: RechazoIdentityDto,
+  ) {
+    return cambiarRechazoIdentidadAeropuerto(
+      this.prisma.db,
+      params,
+      dto.rechazado,
+    );
+  }
   @Patch(':fuente/:identificador')
   async resolve(
     @Param() params: IdentityParams,
     @Body() dto: ResolveIdentityDto,
   ) {
-    return escribirCatalogo(this.prisma.db, async (tx) => {
-      const identity =
-        await tx.orm.public.IdentidadAeropuertoFuente.first(params);
-      if (!identity) throw new NotFoundException('Identidad no encontrada');
-      const airport = await tx.orm.public.Aeropuerto.first({
-        id: dto.aeropuertoId,
-        archivadoEn: null,
-      });
-      if (!airport)
-        throw new BadRequestException('Aeropuerto inexistente o archivado');
-      if (identity.aeropuertoId && identity.aeropuertoId !== airport.id)
-        throw new BadRequestException('La identidad ya está resuelta');
-      await tx.orm.public.IdentidadAeropuertoFuente.where(params).update({
-        aeropuertoId: airport.id,
-      });
-      if (params.fuente === 'OpenFlights') {
-        const idOpenflights = Number(params.identificador);
-        if (
-          !Number.isInteger(idOpenflights) ||
-          idOpenflights <= 0 ||
-          idOpenflights > 2147483647 ||
-          (airport.idOpenflights !== null &&
-            airport.idOpenflights !== idOpenflights)
-        )
-          throw new BadRequestException(
-            'Identificador OpenFlights incompatible',
-          );
-        await tx.orm.public.Aeropuerto.where({ id: airport.id }).update({
-          idOpenflights,
-        });
-        await upsertCatalogBatch(tx, 'aeropuertos', [
-          {
-            ...(identity.observacion as CatalogRecord),
-            id: airport.id,
-            idOpenflights,
-          },
-        ]);
-      } else {
-        await storeOurAirportsBatch(tx, 'aeropuertos', [
-          identity.observacion as CatalogRecord,
-        ]);
-      }
-      return tx.orm.public.IdentidadAeropuertoFuente.firstOrThrow(params);
-    });
+    return resolverIdentidadAeropuerto(
+      this.prisma.db,
+      params,
+      dto.aeropuertoId,
+    );
   }
 }

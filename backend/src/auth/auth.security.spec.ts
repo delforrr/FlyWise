@@ -89,7 +89,7 @@ describe('Authentication and user permissions (HTTP)', () => {
     await app?.close();
   });
 
-  it('rejects a public intento to register an administrator', async () => {
+  it('no expone un registro público de cuentas', async () => {
     await request(app.getHttpServer())
       .post('/autenticacion/registrar')
       .send({
@@ -97,27 +97,31 @@ describe('Authentication and user permissions (HTTP)', () => {
         password: 'password123',
         rol: 'ADMIN',
       })
-      .expect(400);
+      .expect(404);
     expect(usuarios.createUser).not.toHaveBeenCalled();
   });
 
   it.each(['get', 'post', 'patch', 'delete'] as const)(
-    'blocks an operator from user management: %s',
+    'exige autenticación para gestionar usuarios: %s',
     async (method) => {
       const url =
         method === 'patch' || method === 'delete'
           ? '/usuarios/00000000-0000-4000-8000-000000000001'
           : '/usuarios';
-      await request(app.getHttpServer())
-        [method](url)
-        .set(
-          'Authorization',
-          `Bearer ${jwt.sign({ sub: operator.id, ...operator }, { audience: 'access' })}`,
-        )
-        .send({})
-        .expect(403);
+      await request(app.getHttpServer())[method](url).send({}).expect(401);
     },
   );
+
+  it('rechaza con 403 que un operador consulte usuarios', async () => {
+    await request(app.getHttpServer())
+      .get('/usuarios')
+      .set(
+        'Authorization',
+        `Bearer ${jwt.sign({ sub: operator.id, ...operator }, { audience: 'access' })}`,
+      )
+      .expect(403);
+    expect(usuarios.getUsers).not.toHaveBeenCalled();
+  });
 
   it('lets an administrator list usuarios', async () => {
     await request(app.getHttpServer())

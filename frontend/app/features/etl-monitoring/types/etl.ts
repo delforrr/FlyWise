@@ -105,10 +105,21 @@ export interface DiscardedRowRecord {
   timestamp: string;
 }
 
+export interface ServicioOperaciones {
+  proveedor: 'OAG' | 'BTS';
+  programable?: boolean;
+  periodo: string;
+  origenId?: string;
+  destinoId?: string;
+  tramos?: { origenId: string; destinoId: string }[];
+}
+
 export interface ProcesoEtl {
+  operacion?: ServicioOperaciones;
   intento?: number;
   id: PipelineId;
   latestJobId?: string;
+  estadoEjecucion?: EtlJobRecord['estado'];
   pausado?: boolean;
   nombre: string;
   nombreConjunto: string;
@@ -144,6 +155,7 @@ export interface EtlGlobalMetrics {
 
 export interface EtlLogEntry {
   intento?: number;
+  fuente?: string;
   id: string;
   timestamp: string;
   procesoId: PipelineId;
@@ -153,8 +165,15 @@ export interface EtlLogEntry {
   detail?: string;
 }
 
+export interface PoblacionOperacion {
+  origenId: string;
+  destinoId: string;
+  aerolineaId: string;
+}
+
 export interface TriggerSyncOptions {
   procesoId: PipelineId;
+  autorizarCambioFuente?: PoblacionOperacion[];
 }
 
 export type Pipeline = ProcesoEtl;
@@ -176,4 +195,4 @@ export interface EtlJobRecord {
   mensajeError: string | null;
   durationMs: number | null;
 }
-export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };
+export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };

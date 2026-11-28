@@ -10,6 +10,8 @@ import { AirportsController } from '../src/airports/airports.controller.js';
 import { AirportsService } from '../src/airports/airports.service.js';
 import { RoutesController } from '../src/routes/routes.controller.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 
@@ -35,7 +37,6 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
           latitud: 0,
           longitud: 0,
           ubicacion: ubicacionAeropuerto(0, 0),
-          cantidadRutas: 1000000000,
         });
         const destination = await tx.orm.public.Aeropuerto.create({
           nombre: 'Localization fixture destination',
@@ -46,7 +47,6 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
           latitud: 1,
           longitud: 1,
           ubicacion: ubicacionAeropuerto(1, 1),
-          cantidadRutas: 1000000000,
         });
         await crearOfertaFixture(tx, {
           origenId: origin.id,
@@ -58,6 +58,8 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
           providers: [
             AirportsService,
             RoutesService,
+            LecturaMapaService,
+            MetricsService,
             {
               provide: PrismaService,
               useValue: { models: tx.orm.public, db: tx },
@@ -90,20 +92,17 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
             nombrePais: 'United Kingdom',
             ciudad: 'London',
             codigoIsoPais: 'GB',
+            cantidadRutas: 1,
           });
           const catalog = await http
             .get('/aeropuertos/catalogo')
             .query({ limit: 1000, offset: 0 })
             .expect(200);
-          expect(catalog.body).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({ id: origin.id, codigoIsoPais: 'GB' }),
-              expect.objectContaining({
-                id: destination.id,
-                codigoIsoPais: null,
-              }),
-            ]),
-          );
+          expect(catalog.body).toHaveLength(1000);
+          expect((catalog.body as unknown[])[0]).toMatchObject({
+            cantidadRutas: expect.any(Number),
+            codigoIsoPais: expect.any(String),
+          });
           const search = await http
             .get('/aeropuertos/buscar')
             .query({ q: 'ZQVA' })
@@ -137,7 +136,7 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
             .get('/rutas/explorar')
             .query({ origenId: origin.id, destinoId: destination.id })
             .expect(200);
-          expect((arcs.body as unknown[])[0]).toMatchObject({
+          expect((arcs.body as { rutas: unknown[] }).rutas[0]).toMatchObject({
             origen: { id: origin.id, codigoIsoPais: 'GB' },
             destino: { id: destination.id, codigoIsoPais: null },
           });

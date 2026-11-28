@@ -8,7 +8,6 @@ import * as bcrypt from 'bcrypt';
 import { RedisService } from '../redis/redis.service.js';
 import { Usuario } from '../users/interfaces/users.interface.js';
 import { UserDto } from '../users/dto/user.dto.js';
-import { CreateUserDto } from '../users/dto/create-user.dto.js';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -127,23 +126,6 @@ describe('AuthService', () => {
 
       const result = await service.validateUser('unknown@flywise.com', 'any');
       expect(result).toBeNull();
-    });
-  });
-
-  describe('register', () => {
-    it('should create and return the user through usersService', async () => {
-      const createDto: CreateUserDto = {
-        correo: 'new@flywise.com',
-        password: 'pass',
-      };
-      usersService.createUser.mockResolvedValue(mockUserDto);
-
-      const result = await service.register(createDto);
-      expect(usersService.createUser).toHaveBeenCalledWith({
-        ...createDto,
-        rol: 'OPERATOR',
-      });
-      expect(result).toEqual(mockUserDto);
     });
   });
 

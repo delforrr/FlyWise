@@ -1,3 +1,5 @@
+import { consultaCantidadesRutas } from '../catalogos/cantidades-rutas.js';
+import { extremosDistintos } from '../entities/rutas/domain/ruta.js';
 import {
   includeRouteDetails,
   seleccionarConexiones,
@@ -7,7 +9,6 @@ import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   escribirCatalogo,
   proteccionManual,
-  recalcularCantidadRutas,
 } from '../catalogos/catalog-state.js';
 import { escaparLike } from '../prisma/escape-like.js';
 import type { Transaction } from '../prisma/db.js';
@@ -66,7 +67,6 @@ export interface DeckGlArcRoute {
   };
   distanciaKm: number | null;
   distanciaNm: number | null;
-  otp15: null;
   escalas: number;
 }
 
@@ -192,7 +192,7 @@ export class RoutesService {
       })
       .orderBy([
         (route, { fns }) =>
-          fns.raw`(SELECT cantidad_rutas FROM aeropuertos WHERE id = (SELECT origen_id FROM rutas WHERE id = ${route.rutaId}))`
+          fns.raw`COALESCE((SELECT cantidad FROM (${consultaCantidadesRutas(this.prisma.db)}) conteo WHERE aeropuerto_id = (SELECT origen_id FROM rutas WHERE id = ${route.rutaId})),0)`
             .returns('pg/int4@1')
             .desc(),
         (route) => route.id.asc(),
@@ -228,7 +228,7 @@ export class RoutesService {
       endpoints.push(aeropuertos[0].id);
     }
     const [origenId, destinoId] = endpoints;
-    if (origenId === destinoId)
+    if (!extremosDistintos(origenId, destinoId))
       throw new BadRequestException(
         'El origen y el destino deben ser aeropuertos distintos',
       );
@@ -294,20 +294,36 @@ export class RoutesService {
         destino: oferta.ruta.destino,
       };
     });
-    const missing = rows;
-    const distances = missing.length
-      ? await this.prisma.db.query(
-          this.prisma.db.raw.sql`
-          SELECT r.id, ST_DistanceSphere(o.ubicacion::geometry, d.ubicacion::geometry) / 1000 AS "distanciaKm"
-          FROM ofertas_ruta r JOIN rutas conexion ON conexion.id=r.ruta_id
-          JOIN aeropuertos o ON o.id = conexion.origen_id
-          JOIN aeropuertos d ON d.id = conexion.destino_id
-          WHERE r.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(missing.map((route) => route.id))}::jsonb))
-        `
-            .returnsRow({ id: 'pg/text@1', distanciaKm: 'pg/float8@1' })
-            .build(),
+    if (!rows.length) return [];
+    const { db } = this.prisma;
+    const { ofertas_ruta, rutas, aeropuertos } = db.sql.public;
+    const ids = JSON.stringify(rows.map(({ id }) => id));
+    const distances = await db.query(
+      ofertas_ruta
+        .as('offer')
+        .innerJoin(rutas.as('route'), (f, sql) =>
+          sql.eq(f.route.id, f.offer.ruta_id),
         )
-      : [];
+        .innerJoin(aeropuertos.as('origin'), (f, sql) =>
+          sql.eq(f.origin.id, f.route.origen_id),
+        )
+        .innerJoin(aeropuertos.as('destination'), (f, sql) =>
+          sql.eq(f.destination.id, f.route.destino_id),
+        )
+        .select((f, sql) => ({
+          id: f.offer.id,
+          distanciaKm: sql.raw`ST_DistanceSphere(
+                ${f.origin.ubicacion}::geometry,
+                ${f.destination.ubicacion}::geometry
+              ) / 1000`.returns('pg/float8@1'),
+        }))
+        .where((f, sql) =>
+          sql.raw`${f.offer.id} IN (SELECT jsonb_array_elements_text(${ids}::jsonb))`.returns(
+            'pg/bool@1',
+          ),
+        )
+        .build(),
+    );
     const byId = new Map(
       distances.map((route) => [route.id, route.distanciaKm]),
     );
@@ -354,7 +370,6 @@ export class RoutesService {
       },
       distanciaKm: Math.round(distanciaKm * 10) / 10,
       distanciaNm: Math.round((distanciaKm / 1.852) * 10) / 10,
-      otp15: null,
       escalas: route.escalas,
     };
   }
@@ -389,9 +404,7 @@ export class RoutesService {
         .offset((consulta.pagina - 1) * consulta.limite)
         .limit(consulta.limite)
         .all(),
-      patron
-        ? this.contarRutasPorBusqueda(patron, consulta.estado)
-        : query.aggregate((r) => ({ total: r.count() })),
+      query.aggregate((r) => ({ total: r.count() })),
     ]);
     return {
       datos,
@@ -399,31 +412,6 @@ export class RoutesService {
       pagina: consulta.pagina,
       limite: consulta.limite,
     };
-  }
-
-  private async contarRutasPorBusqueda(
-    patron: string,
-    estado: ConsultaCatalogoDto['estado'],
-  ) {
-    const [resumen] = await this.prisma.db.query(
-      this.prisma.db.raw.sql`
-        WITH aeropuertos_coincidentes AS MATERIALIZED (
-          SELECT id FROM aeropuertos
-          WHERE nombre ILIKE ${patron} OR iata ILIKE ${patron}
-        )
-        SELECT COUNT(*) AS total
-        FROM rutas
-        WHERE (${estado === 'todos'} OR (archivado_en IS NULL) = ${estado === 'vigentes'})
-          AND (
-            id ILIKE ${patron}
-            OR origen_id IN (SELECT id FROM aeropuertos_coincidentes)
-            OR destino_id IN (SELECT id FROM aeropuertos_coincidentes)
-          )
-      `
-        .returnsRow({ total: 'pg/int8@1' })
-        .build(),
-    );
-    return resumen;
   }
 
   async detalleAdmin(id: string) {
@@ -441,7 +429,7 @@ export class RoutesService {
     destinoId: string,
     aerolineaId?: string | null,
   ) {
-    if (origenId === destinoId)
+    if (!extremosDistintos(origenId, destinoId))
       throw new BadRequestException(
         'El origen y el destino deben ser distintos',
       );
@@ -473,7 +461,6 @@ export class RoutesService {
         ...datos,
         protegidoManualmente: true,
       });
-      await recalcularCantidadRutas(tx);
       return registro;
     });
   }
@@ -511,7 +498,6 @@ export class RoutesService {
           actual.protegidoManualmente,
         ),
       });
-      await recalcularCantidadRutas(tx);
       return registro;
     });
   }
@@ -527,7 +513,6 @@ export class RoutesService {
           .replace('T', ' ')
           .replace('Z', ''),
       });
-      await recalcularCantidadRutas(tx);
     });
   }
 
@@ -558,7 +543,6 @@ export class RoutesService {
         fuente: 'Administrativa',
         protegidoManualmente: true,
       });
-      await recalcularCantidadRutas(tx);
       return oferta;
     });
   }
@@ -593,7 +577,6 @@ export class RoutesService {
           actual.protegidoManualmente,
         ),
       });
-      await recalcularCantidadRutas(tx);
       return oferta;
     });
   }
@@ -610,7 +593,6 @@ export class RoutesService {
             .replace('T', ' ')
             .replace('Z', ''),
         });
-      await recalcularCantidadRutas(tx);
     });
   }
 }

@@ -1,11 +1,12 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { LoginRequestDto } from './login-request.dto.js';
-import { RegisterUserDto } from './register-user.dto.js';
 import { CreateUserDto } from '../../users/dto/create-user.dto.js';
 import { UpdateUserDto } from '../../users/dto/update-user.dto.js';
 
-describe.each([LoginRequestDto, RegisterUserDto, CreateUserDto, UpdateUserDto])(
+type Credenciales = new () => { correo?: string; password?: string };
+
+describe.each<Credenciales>([LoginRequestDto, CreateUserDto, UpdateUserDto])(
   '%s credentials',
   (Dto) => {
     it('normalizes correo while preserving the exact password, including symbols and spaces', () => {

@@ -64,6 +64,24 @@ describe("Administración de catálogos", () => {
     scope.stop();
   });
 
+  it("entrega los errores por campo del DTO para mostrarlos junto a cada input", async () => {
+    const { crud, scope } = catalogo("aerolineas");
+    request.mockRejectedValueOnce({
+      data: {
+        message: ["No puede quedar vacío.", "Debe ser verdadero o falso."],
+        errores: { nombre: ["No puede quedar vacío."], activa: ["Debe ser verdadero o falso."] },
+      },
+    });
+    const error = await crud.guardar({ nombre: "" } as never).catch((causa: unknown) => causa);
+    expect(error).toMatchObject({
+      campos: [
+        { name: "nombre", message: "No puede quedar vacío." },
+        { name: "actividad", message: "Debe ser verdadero o falso." },
+      ],
+    });
+    scope.stop();
+  });
+
   it("retrocede de página al archivar su última fila y vuelve a consultar", async () => {
     const { crud, scope } = catalogo();
     request.mockResolvedValue({ datos: [{ id: "ultimo" }], total: 21 });

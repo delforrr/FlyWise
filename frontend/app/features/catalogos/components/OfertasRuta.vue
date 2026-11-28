@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from "@nuxt/ui";
+import type { FormError, FormSubmitEvent } from "@nuxt/ui";
 import {
   ofertaRutaSchema,
   type RegistroCatalogo,
@@ -12,6 +12,7 @@ const props = defineProps<{
   ruta: RegistroCatalogo | null;
   guardando: boolean;
   error: string;
+  erroresCampo?: FormError[];
 }>();
 const emit = defineEmits<{
   cerrar: [];
@@ -41,6 +42,12 @@ watch(
     editar(null);
     archivando.value = null;
   },
+);
+// Los errores de los DTO del backend se muestran junto a su campo.
+const formulario = useTemplateRef<{ setErrors: (errores: FormError[]) => void }>("formulario");
+watch(
+  () => props.erroresCampo,
+  (errores) => formulario.value?.setErrors(errores ?? []),
 );
 function guardar(evento: FormSubmitEvent<z.output<typeof ofertaRutaSchema>>) {
   emit("guardar", evento.data, editando.value?.id);
@@ -152,6 +159,7 @@ function guardar(evento: FormSubmitEvent<z.output<typeof ofertaRutaSchema>>) {
         >
         <UForm
           v-if="!ruta?.archivadoEn"
+          ref="formulario"
           :schema="ofertaRutaSchema"
           :state="estado"
           class="space-y-4 border-t border-border-subtle pt-4"

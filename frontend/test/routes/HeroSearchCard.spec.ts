@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import HeroSearchCard from '../../app/features/route-audit/components/search/HeroSearchCard.vue';
 import InputCard from '../../app/features/route-audit/components/search/InputCard.vue';
 import { useFlightSelection } from '../../app/features/route-audit/composables/useFlightSelection';
-import { useCatalog, type CatalogAirport } from '../../app/shared/composables/useCatalog';
+import { mapCatalogAirport, useCatalog, type CatalogAirport } from '../../app/shared/composables/useCatalog';
 
 const eze: CatalogAirport = {
   id: 'd4991c93-f06d-4fa1-83eb-841fe8866941', iata: 'EZE', icao: 'SAEZ',
@@ -37,8 +37,9 @@ describe('HeroSearchCard', () => {
       expect(wrapper.text()).not.toContain(eze.id);
       expect(wrapper.text()).not.toContain(jfk.id);
 
-      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue([eze, jfk, withoutIata]));
-      await useCatalog().loadAirports();
+      // Los aeropuertos se conocen al buscarlos o al llegar con las rutas.
+      for (const airport of [eze, jfk, withoutIata]) useCatalog().rememberAirport(mapCatalogAirport(airport));
+      await wrapper.vm.$nextTick();
 
       const origin = () => wrapper.get('fieldset[data-type="origen"]').text();
       const destination = () => wrapper.get('fieldset[data-type="destino"]').text();

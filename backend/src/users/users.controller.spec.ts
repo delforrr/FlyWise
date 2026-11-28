@@ -15,6 +15,8 @@ describe('UsersController', () => {
     rol: 'ADMIN',
   };
 
+  const actor = { id: 'actor', rol: 'ADMIN' as const };
+
   beforeEach(async () => {
     const mockService = {
       getUsers: jest.fn().mockResolvedValue([mockUserDto]),
@@ -87,8 +89,11 @@ describe('UsersController', () => {
 
   describe('deleteUser', () => {
     it('should call deleteUser on the service', async () => {
-      await controller.deleteUser(mockUserDto.id);
-      expect(userService.deleteUser).toHaveBeenCalledWith(mockUserDto.id);
+      await controller.deleteUser(mockUserDto.id, actor);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        mockUserDto.id,
+        actor,
+      );
     });
   });
 });

@@ -1,18 +1,4 @@
 <script setup lang="ts">
-import {
-  type DateValue,
-  today,
-  getLocalTimeZone,
-} from "@internationalized/date";
-
-interface FromToDateProps {
-  hasDate?: boolean;
-}
-
-const props = withDefaults(defineProps<FromToDateProps>(), {
-  hasDate: false,
-});
-
 const {
   selectedOrigin,
   selectedDestination,
@@ -23,7 +9,11 @@ const {
   triggerFit,
 } = useFlightSelection();
 
-const defaultDate = shallowRef<DateValue>(today(getLocalTimeZone()));
+// Con una sola ruta el contador no aporta nada: solo se muestra si hay varias.
+const mostrarContador = computed(() =>
+  routeSearchStatus.value === "success"
+  && !!(selectedOrigin.value || selectedDestination.value)
+  && matchingRoutes.value.length > 1);
 const rotation = ref(0);
 
 function swapAirports() {
@@ -39,7 +29,7 @@ function handleSearch() {
 <template>
   <HudContainer
     variant="pill"
-    class="flex items-center w-full max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-2xl 2xl:max-w-3xl focus-within:max-w-md md:focus-within:max-w-lg lg:focus-within:max-w-xl xl:focus-within:max-w-2xl gap-1 sm:gap-1.5 lg:gap-2 flex-nowrap px-2 sm:px-2.5 lg:px-3 py-1.5 min-w-0 mx-auto transition-all duration-300 ease-out"
+    class="flex items-center w-full max-w-3xl gap-1 sm:gap-1.5 lg:gap-2 flex-nowrap px-2 sm:px-2.5 lg:px-3 py-1.5 min-w-0 mx-auto"
   >
     <!-- Selector Origen -->
     <AirportSelectInput
@@ -69,34 +59,13 @@ function handleSearch() {
       icon="i-lucide-plane-landing"
     />
 
-    <USeparator
-      v-if="hasDate"
-      orientation="vertical"
-      class="h-4 hidden xl:block shrink-0"
-      size="sm"
-    />
+    <USeparator orientation="vertical" class="h-4 shrink-0" size="sm" />
 
-    <!-- Selector de Fecha (Desktop) -->
-    <div v-if="hasDate" class="hidden xl:flex items-center shrink-0">
-      <UPopover arrow>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-lucide-calendar"
-          :label="defaultDate.toString()"
-          class="font-mono text-xs text-text-muted hover:text-text-main h-8 sm:h-9"
-          aria-label="Seleccionar fecha de vuelo"
-        />
-
-        <template #content>
-          <UCalendar v-model="defaultDate" class="p-2" />
-        </template>
-      </UPopover>
-    </div>
+    <!-- Mes observado: mismo filtro que el mapa y la bienvenida -->
+    <SelectorMes variante="hud" />
 
     <USeparator
-      v-if="routeSearchStatus === 'success' && (selectedOrigin || selectedDestination)"
+      v-if="mostrarContador"
       orientation="vertical"
       class="h-4 hidden xl:block shrink-0 mx-1 sm:mx-2"
       size="sm"
@@ -104,7 +73,7 @@ function handleSearch() {
 
     <!-- Contador de Rutas Coincidentes (si hay filtro activo) -->
     <RouteCounterBadge
-      v-if="routeSearchStatus === 'success' && (selectedOrigin || selectedDestination)"
+      v-if="mostrarContador"
       :count="matchingRoutes.length"
       class="hidden xl:inline-flex shrink-0"
     />

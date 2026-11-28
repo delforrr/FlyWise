@@ -25,52 +25,70 @@ const items = computed(() => {
     label: [r.iata, r.nombre].filter(Boolean).join(" · "),
   }));
 });
+type Opcion = (typeof items.value)[number];
+const ultimaSeleccion = ref<Opcion>();
+const seleccion = computed({
+  get: () =>
+    items.value.find((item) => item.value === modelo.value) ??
+    (ultimaSeleccion.value?.value === modelo.value ? ultimaSeleccion.value : undefined),
+  set: (item: Opcion | null | undefined) => {
+    ultimaSeleccion.value = item ?? undefined;
+    modelo.value = item?.value ?? null;
+  },
+});
+const busquedaRemota = computed(() =>
+  props.recurso === "paises" || buscar.value === seleccion.value?.label
+    ? ""
+    : buscar.value.trim(),
+);
 watch(
-  [() => props.recurso, buscar],
-  async (_valor, _anterior, limpiar) => {
-    if (props.recurso === "paises" && opciones.value.length) return;
+  [() => props.recurso, busquedaRemota],
+  ([recurso, busqueda], anterior, limpiar) => {
+    if (recurso !== anterior?.[0] || busqueda) opciones.value = [];
     const controller = new AbortController();
-    limpiar(() => controller.abort());
     cargando.value = true;
     error.value = "";
-    try {
-      if (props.recurso === "paises")
-        opciones.value = await request<ReferenciaCatalogo[]>("/paises", {
-          signal: controller.signal,
-        });
-      else {
-        const pagina = await request<{ datos: ReferenciaCatalogo[] }>(
-          `/administracion/${props.recurso}`,
-          {
-            query: { busqueda: buscar.value, limite: 20, estado: "vigentes" },
-            signal: controller.signal,
-          },
-        );
-        opciones.value = pagina.datos;
+    const { signal } = controller;
+    async function cargar() {
+      try {
+        const registros = recurso === "paises"
+          ? await request<ReferenciaCatalogo[]>("/paises", { signal })
+          : (await request<{ datos: ReferenciaCatalogo[] }>(`/administracion/${recurso}`, {
+            query: { busqueda, limite: 20, estado: "vigentes" },
+            signal,
+          })).datos;
+        if (!signal.aborted) opciones.value = registros;
+      } catch {
+        if (!signal.aborted) error.value = "No pudimos cargar las opciones.";
+      } finally {
+        if (!signal.aborted) cargando.value = false;
       }
-    } catch {
-      if (!controller.signal.aborted)
-        error.value = "No pudimos cargar las opciones.";
-    } finally {
-      if (!controller.signal.aborted) cargando.value = false;
     }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    limpiar(() => {
+      clearTimeout(timer);
+      controller.abort();
+    });
+    if (recurso === anterior?.[0]) timer = setTimeout(cargar, 250);
+    else void cargar();
   },
   { immediate: true },
 );
 </script>
 
 <template>
-  <USelectMenu
-    v-model="modelo"
+  <UInputMenu
+    v-model="seleccion"
     v-model:search-term="buscar"
     :items="items"
-    value-key="value"
+    by="value"
     :aria-label="label"
     :loading="cargando"
     :disabled="disabled"
     :ignore-filter="recurso !== 'paises'"
-    placeholder="Seleccionar…"
+    placeholder="Buscar…"
     class="w-full"
+    open-on-click
     clear
   />
   <p v-if="error" role="alert" class="mt-1 text-sm text-error">{{ error }}</p>

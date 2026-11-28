@@ -1,3 +1,6 @@
+import type { NivelOtp } from "~/types/route";
+import { PRESENTACION_NIVEL } from "~/shared/utils/nivelOtp";
+
 export type RGBAColor = [number, number, number, number];
 
 export const MAP_STYLES = {
@@ -14,15 +17,6 @@ export const DEFAULT_MAP_CAMERA = {
   bearing: 0,
 } as const;
 
-/**
- * Retorna el color RGBA correspondiente según la métrica OTP-15 estándar:
- * - >= 85%: Verde Esmeralda (Alta puntualidad)
- * - >= 60%: Ámbar / Amarillo (Puntualidad media)
- * - < 60%: Rojo Carmesí (Puntualidad crítica / altas demoras)
- */
-export function getOtpColor(otp15: number | null, alpha: number = 210): RGBAColor {
-  if (otp15 === null || !Number.isFinite(otp15)) return [148, 163, 184, alpha];
-  if (otp15 > 85) return [16, 185, 129, alpha]; // 🟢 OTP-Good (Emerald)
-  if (otp15 >= 60) return [245, 158, 11, alpha]; // 🟡 OTP-Warning (Amber)
-  return [239, 68, 68, alpha]; // 🔴 OTP-Critical (Crimson)
+export function getOtpColor(nivel: NivelOtp, alpha = 210): RGBAColor {
+  return [...PRESENTACION_NIVEL[nivel].rgb, alpha];
 }

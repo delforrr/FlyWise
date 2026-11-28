@@ -1,0 +1,50 @@
+import type { NivelOtp } from '~/types/route';
+
+type ColorSemantico = 'success' | 'warning' | 'error' | 'neutral';
+
+/** Cómo se ve cada nivel que clasifica el backend; el cliente no evalúa umbrales. */
+export interface PresentacionNivel {
+  etiqueta: string;
+  /** Texto de la leyenda para los niveles con resultado. */
+  rango: string | null;
+  color: ColorSemantico;
+  icono: string;
+  punto: string;
+  texto: string;
+  borde: string;
+  rgb: [number, number, number];
+}
+
+const SIN_RESULTADO: Omit<PresentacionNivel, 'etiqueta'> = {
+  rango: null,
+  color: 'neutral',
+  icono: 'i-lucide-circle-help',
+  punto: 'bg-neutral-400',
+  texto: 'text-text-muted',
+  borde: 'border-l-neutral-400',
+  rgb: [148, 163, 184],
+};
+
+export const PRESENTACION_NIVEL: Record<NivelOtp, PresentacionNivel> = {
+  ALTA: {
+    etiqueta: 'Alta', rango: '> 85%', color: 'success', icono: 'i-lucide-shield-check', punto: 'bg-success',
+    texto: 'text-emerald-500 dark:text-emerald-400', borde: 'border-l-emerald-500', rgb: [16, 185, 129],
+  },
+  MEDIA: {
+    etiqueta: 'Media', rango: '60% – 85%', color: 'warning', icono: 'i-lucide-alert-triangle', punto: 'bg-warning',
+    texto: 'text-amber-500 dark:text-amber-400', borde: 'border-l-amber-500', rgb: [245, 158, 11],
+  },
+  BAJA: {
+    etiqueta: 'Baja', rango: '< 60%', color: 'error', icono: 'i-lucide-clock-alert', punto: 'bg-error',
+    texto: 'text-rose-500 dark:text-rose-400', borde: 'border-l-rose-500', rgb: [239, 68, 68],
+  },
+  SIN_OTP: { ...SIN_RESULTADO, etiqueta: 'Sin datos de OTP' },
+  SIN_DATOS: { ...SIN_RESULTADO, etiqueta: 'Sin datos' },
+};
+
+export const tieneResultado = (nivel: NivelOtp) => nivel === 'ALTA' || nivel === 'MEDIA' || nivel === 'BAJA';
+
+/** Texto accesible del resultado publicado, sin recalcularlo. */
+export function textoOtp(otp15: number | null, nivel: NivelOtp) {
+  return otp15 === null ? PRESENTACION_NIVEL[nivel].etiqueta.toLowerCase() : `${otp15.toFixed(1)}% OTP-15`;
+}

@@ -9,6 +9,8 @@ import {
 } from "../schemas/catalogos";
 import EditorCatalogo from "./EditorCatalogo.vue";
 import OfertasRuta from "./OfertasRuta.vue";
+import type { FormError } from "@nuxt/ui";
+import { camposDe } from "~/shared/utils/erroresCampo";
 
 const props = defineProps<{ recurso: RecursoCatalogo; titulo: string }>();
 const {
@@ -33,6 +35,7 @@ const editando = ref<RegistroCatalogo | null>(null);
 const archivando = ref<RegistroCatalogo | null>(null);
 const ofertas = ref<RegistroCatalogo | null>(null);
 const errorMutacion = ref("");
+const erroresCampo = ref<FormError[]>([]);
 let lecturaDetalle: AbortController | undefined;
 onScopeDispose(() => lecturaDetalle?.abort());
 const columns: TableColumn<RegistroCatalogo>[] = [
@@ -59,6 +62,7 @@ function nombre(r: RegistroCatalogo) {
     : (r.nombre ?? r.id);
 }
 function fallo(causa: unknown) {
+  erroresCampo.value = camposDe(causa);
   errorMutacion.value =
     causa instanceof Error
       ? causa.message
@@ -80,6 +84,7 @@ async function editar(r: RegistroCatalogo | null) {
 }
 async function enviar(datos: DatosCatalogo) {
   errorMutacion.value = "";
+  erroresCampo.value = [];
   try {
     if (await guardar(datos, editando.value?.id)) abierto.value = false;
   } catch (causa) {
@@ -118,6 +123,7 @@ async function verOfertas(r: RegistroCatalogo) {
 async function enviarOferta(datos: DatosOferta, id?: string) {
   if (!ofertas.value) return;
   errorMutacion.value = "";
+  erroresCampo.value = [];
   try {
     if (await guardarOferta(ofertas.value.id, datos, id))
       ofertas.value = await detalle(ofertas.value.id);
@@ -142,10 +148,6 @@ async function confirmarArchivoOferta(id: string) {
     <header class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold">{{ titulo }}</h1>
-        <p class="mt-2 text-sm text-text-muted">
-          Administrá el catálogo y conservá sus relaciones al archivar
-          registros.
-        </p>
       </div>
       <UButton icon="i-lucide-plus" :disabled="guardando" @click="editar(null)"
         >Crear registro</UButton
@@ -292,12 +294,14 @@ async function confirmarArchivoOferta(id: string) {
       :registro="editando"
       :guardando="guardando"
       :error="errorMutacion"
+      :errores-campo="erroresCampo"
       @guardar="enviar"
     />
     <OfertasRuta
       :ruta="ofertas"
       :guardando="guardando"
       :error="errorMutacion"
+      :errores-campo="erroresCampo"
       @cerrar="ofertas = null"
       @guardar="enviarOferta"
       @archivar="confirmarArchivoOferta"

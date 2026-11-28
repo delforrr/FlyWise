@@ -1,6 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { mockCollection } from '../../test/helpers/prisma-mock.js';
 import { EtlProcessor } from './etl.processor.js';
-import { EtlService } from './etl.service.js';
+import { CatalogImportService } from './catalog-import.service.js';
 import { PipelinesService } from './pipelines.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -9,14 +10,28 @@ describe('EtlProcessor', () => {
   const eventos = mockCollection();
   const importCatalog = jest.fn();
   const run = jest.fn();
+  const cerrarCargaLocal = jest.fn();
+  const config = {
+    conexion: {},
+    configuracionProgramacion: { tiempoLimiteSegundos: 300 },
+  };
+  const validateConfiguration = jest.fn().mockResolvedValue(config);
+  const record = {
+    fuente: 'aeropuertos',
+    instantaneaConfiguracion: config,
+  };
   const processor = new EtlProcessor(
-    { importCatalog } as unknown as EtlService,
+    { importCatalog } as unknown as CatalogImportService,
     {
       models: { EjecucionEtl: ejecuciones, EventoEjecucionEtl: eventos },
     } as unknown as PrismaService,
-    { run } as unknown as PipelinesService,
+    {
+      run,
+      cerrarCargaLocal,
+      validateConfiguration,
+    } as unknown as PipelinesService,
   );
-  const crearJob = (dataset = 'all') =>
+  const crearJob = (dataset = 'aeropuertos') =>
     ({
       name: 'process-dataset',
       attemptsMade: 0,
@@ -25,9 +40,7 @@ describe('EtlProcessor', () => {
   const job = crearJob();
   beforeEach(() => {
     jest.clearAllMocks();
-    ejecuciones.firstOrThrow.mockResolvedValue({
-      instantaneaConfiguracion: null,
-    });
+    ejecuciones.firstOrThrow.mockResolvedValue(record);
     importCatalog.mockResolvedValue({
       total: 3,
       processed: 2,
@@ -35,19 +48,19 @@ describe('EtlProcessor', () => {
       discarded: 1,
     });
   });
-  it('clears intento counters and imports references before rutas', async () => {
+  it('clears intento counters and imports the configured source', async () => {
     await expect(processor.process(job)).resolves.toEqual({
       success: true,
-      filasProcesadas: 8,
-      filasInsertadas: 4,
-      filasDescartadas: 4,
+      filasProcesadas: 2,
+      filasInsertadas: 1,
+      filasDescartadas: 1,
     });
-    expect(importCatalog.mock.calls.map((call: unknown[]) => call[0])).toEqual([
-      'paises',
+    expect(importCatalog).toHaveBeenCalledWith(
       'aeropuertos',
-      'aerolineas',
-      'rutas',
-    ]);
+      expect.objectContaining({ pipe: expect.any(Function) }),
+      'job-1',
+      config,
+    );
     expect(ejecuciones.update).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -63,33 +76,58 @@ describe('EtlProcessor', () => {
       expect.objectContaining({ estado: 'completed' }),
     );
   });
-  it('acepta un trabajo persistido con el nombre anterior del conjunto', async () => {
-    await processor.process(crearJob('airports'));
-    expect(importCatalog).toHaveBeenCalledWith(
-      'aeropuertos',
-      expect.stringContaining('airports.dat'),
-      'job-1',
-      undefined,
-    );
+  it('rejects old local jobs permanently before opening a source', async () => {
+    const local = { ...record, instantaneaConfiguracion: null };
+    ejecuciones.firstOrThrow.mockResolvedValueOnce(local);
+    await expect(processor.process(crearJob('all'))).rejects.toMatchObject({
+      name: 'UnrecoverableError',
+    });
+    expect(cerrarCargaLocal).toHaveBeenCalledWith(local);
+    expect(importCatalog).not.toHaveBeenCalled();
   });
 
   it('does not silently complete unsupported datasets', async () => {
+    ejecuciones.firstOrThrow.mockResolvedValueOnce({
+      ...record,
+      fuente: 'unknown',
+    });
     await expect(processor.process(crearJob('unknown'))).rejects.toThrow();
     expect(importCatalog).not.toHaveBeenCalled();
     expect(ejecuciones.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ estado: 'failed' }),
     );
   });
-  it('keeps internal failure details out of job responses and retries through BullMQ', async () => {
-    importCatalog.mockRejectedValueOnce(new Error('password=secret'));
-    await expect(processor.process(job)).rejects.toThrow(/Falló/);
-    expect(ejecuciones.update).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        estado: 'failed',
-        mensajeError: expect.not.stringContaining('secret'),
-      }),
-    );
-  });
+  it.each([
+    ['42703', 'column "vuelos_sin_evidencia" does not exist', true],
+    ['42P01', 'relation "identidades_aerolinea_fuente" does not exist', true],
+    [undefined, 'password=secret', false],
+  ])(
+    'logs only schema error details (%s)',
+    async (sqlState, detalle, visible) => {
+      const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      importCatalog.mockRejectedValueOnce(
+        Object.assign(new Error(detalle), { sqlState }),
+      );
+      try {
+        await expect(processor.process(job)).rejects.toThrow(
+          /^Falló la lectura/,
+        );
+        expect(ejecuciones.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            estado: 'failed',
+            mensajeError: expect.not.stringContaining(detalle),
+          }),
+        );
+        expect(log).toHaveBeenCalledWith(
+          visible
+            ? expect.stringContaining(`[PostgreSQL ${sqlState}] ${detalle}`)
+            : expect.not.stringContaining(detalle),
+        );
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
   it('scheduled invocations capture a new execution through the proceso service', async () => {
     await processor.process({
       ...job,

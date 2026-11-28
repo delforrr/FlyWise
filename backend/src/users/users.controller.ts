@@ -12,6 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service.js';
+import { CurrentUser } from './decorators/current-user.decorator.js';
+import type { ActorUsuarios } from './politica-usuarios.js';
 import { type UserDto } from './dto/user.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -23,12 +25,16 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { AdminGuard, JwtAuthGuard } from '../auth/auth.guard.js';
+import { RolesGuard, Roles, JwtAuthGuard } from '../auth/auth.guard.js';
 
 @ApiTags('Usuarios')
-@ApiResponse({ status: 403, description: 'Se requiere el rol ADMIN' })
+@ApiResponse({
+  status: 403,
+  description: 'Se requiere el rol ADMIN',
+})
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, AdminGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
 @Controller('usuarios')
 export class UsersController {
   constructor(private readonly userService: UsersService) {}
@@ -149,7 +155,8 @@ export class UsersController {
   })
   async deleteUser(
     @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() actor: ActorUsuarios,
   ): Promise<void> {
-    await this.userService.deleteUser(id);
+    await this.userService.deleteUser(id, actor);
   }
 }

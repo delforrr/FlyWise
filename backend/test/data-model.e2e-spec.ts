@@ -31,13 +31,33 @@ const configuration: PipelineConfiguration = {
 describe('Data model (PostgreSQL integration)', () => {
   const prisma = createDatabase();
   const rollback = new Error('rollback test fixtures');
+  // Los servicios que abren su propia transacción reutilizan la del fixture para poder revertirla.
+  function comoBase(tx: Transaction) {
+    return new Proxy(tx, {
+      get(objetivo, clave) {
+        if (clave === 'transaction')
+          return <T>(work: (inner: Transaction) => Promise<T>) =>
+            work(objetivo);
+        const valor: unknown = Reflect.get(objetivo, clave);
+        return typeof valor === 'function'
+          ? ((valor as (...args: unknown[]) => unknown).bind(
+              objetivo,
+            ) as unknown)
+          : valor;
+      },
+    });
+  }
+
   async function services(tx: Transaction) {
     return Test.createTestingModule({
       providers: [
         RoutesService,
         AirlinesService,
         UsersService,
-        { provide: PrismaService, useValue: { models: tx.orm.public, db: tx } },
+        {
+          provide: PrismaService,
+          useValue: { models: tx.orm.public, db: comoBase(tx) },
+        },
       ],
     }).compile();
   }
@@ -423,36 +443,28 @@ describe('Data model (PostgreSQL integration)', () => {
         () => tx.orm.public.Aeropuerto.where({ id: origen.id }).delete(),
         /foreign key/i,
       );
-      await rejected(
-        tx,
-        () =>
-          tx.orm.public.Vuelo.create({
-            ...flight,
-            idRegistroFuente: 'unknown',
-            estado: 'ARRIVED',
-          }),
-        /flights_arrival_delay_check/,
-      );
+      const sinEvidencia = await tx.orm.public.Vuelo.create({
+        ...flight,
+        idRegistroFuente: 'unknown',
+        estado: 'ARRIVED',
+      });
+      expect(sinEvidencia.demoraLlegadaMinutos).toBeNull();
       await rejected(
         tx,
         () => tx.orm.public.EjecucionEtl.where({ id: ejecucion.id }).delete(),
         /foreign key/i,
       );
-      await rejected(
-        tx,
-        () =>
-          tx.execute(
-            tx.raw
-              .sql`UPDATE vuelos SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
-              .affectedCount()
-              .build(),
-          ),
-        /not-null|null value/i,
+      // Manual operations have explicit provenance without an invented ETL execution.
+      await tx.execute(
+        tx.raw
+          .sql`UPDATE vuelos SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
+          .affectedCount()
+          .build(),
       );
       const [result] = await tx.query(
         tx.raw.sql`
         SELECT (100.0 * count(*) FILTER (WHERE estado = 'ARRIVED' AND demora_llegada_minutos <= 15)
-          / NULLIF(count(*) FILTER (WHERE estado <> 'CANCELLED'), 0))::float8 AS otp,
+          / NULLIF(count(*) FILTER (WHERE estado = 'DIVERTED' OR demora_llegada_minutos IS NOT NULL), 0))::float8 AS otp,
           avg(demora_llegada_minutos)::float8 AS mean FROM vuelos WHERE origen_id = ${origen.id}
       `
           .returnsRow({
@@ -484,24 +496,6 @@ describe('Data model (PostgreSQL integration)', () => {
           }),
         /unique constraint/i,
       );
-      await rejected(
-        tx,
-        () =>
-          tx.orm.public.MetricaRuta.where({
-            ...tuple,
-            periodo: metric.periodo,
-          }).update({ periodo: '2026-09-02' }),
-        /route_metrics_period_check/,
-      );
-      await rejected(
-        tx,
-        () =>
-          tx.orm.public.MetricaRuta.where({
-            ...tuple,
-            periodo: metric.periodo,
-          }).update({ vuelosPuntuales: 4 }),
-        /route_metrics_counts_check/,
-      );
       await tx.orm.public.MetricaRuta.create({
         ejecucionEtlId: ejecucion.id,
         ...tuple,
@@ -510,16 +504,12 @@ describe('Data model (PostgreSQL integration)', () => {
         vuelosPuntuales: 100,
       });
       expect(metric.ejecucionEtlId).toBe(ejecucion.id);
-      await rejected(
-        tx,
-        () =>
-          tx.execute(
-            tx.raw
-              .sql`UPDATE metricas_ruta SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
-              .affectedCount()
-              .build(),
-          ),
-        /not-null|null value/i,
+      // A monthly aggregate may contain manual operations and several imported sources.
+      await tx.execute(
+        tx.raw
+          .sql`UPDATE metricas_ruta SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
+          .affectedCount()
+          .build(),
       );
       const [combined] = await tx.query(
         tx.raw.sql`

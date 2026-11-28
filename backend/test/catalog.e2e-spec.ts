@@ -1,12 +1,12 @@
+import { catalogFile, openFlightsFixture } from './helpers/catalog-file.js';
+import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
 import { createDatabase, type Transaction } from '../src/prisma/db.js';
 import { OPENFLIGHTS_FILES } from '../src/etl/catalog.js';
-import { EtlService } from '../src/etl/etl.service.js';
+import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import type { Queue } from 'bullmq';
-import { resolve } from 'node:path';
 import { RoutesService } from '../src/routes/routes.service.js';
 
-// Stream the real checked-in catalogues; rollback preserves the developer's database.
+// Stream the pinned OpenFlights fixtures; rollback preserves the developer's database.
 describe('OpenFlights complete import (PostgreSQL)', () => {
   const db = createDatabase();
   afterAll(async () => {
@@ -18,6 +18,8 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
       await db.transaction(async (tx) => {
         const database = {
           raw: tx.raw,
+          toSql: tx.toSql.bind(tx),
+          sql: tx.sql,
           query: tx.query.bind(tx),
           execute: tx.execute.bind(tx),
           transaction: async <T>(work: (inner: Transaction) => Promise<T>) =>
@@ -27,12 +29,14 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
           models: tx.orm.public,
           db: database,
         } as unknown as PrismaService;
-        const service = new EtlService({} as Queue, prisma);
+        const service = new CatalogImportService(prisma);
         const job = await tx.orm.public.EjecucionEtl.create({
           fuente: 'all',
           estado: 'running',
         });
-        const results: Awaited<ReturnType<EtlService['importCatalog']>>[] = [];
+        const results: Awaited<
+          ReturnType<CatalogImportService['importCatalog']>
+        >[] = [];
         for (const target of [
           'paises',
           'aeropuertos',
@@ -42,7 +46,7 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
           results.push(
             await service.importCatalog(
               target,
-              resolve('data', OPENFLIGHTS_FILES[target]),
+              catalogFile(openFlightsFixture(OPENFLIGHTS_FILES[target])),
               job.id,
             ),
           );
@@ -81,7 +85,10 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
           JOIN aeropuertos origen ON origen.id=r.origen_id
           JOIN aeropuertos destino ON destino.id=r.destino_id
           JOIN aerolineas a ON a.id=o.aerolinea_id
-          WHERE a.id_openflights=410 AND origen.id_openflights=2965 AND destino.id_openflights=2990
+          JOIN identidades_aerolinea_fuente ai ON ai.aerolinea_id=a.id AND ai.fuente='OpenFlights'
+          JOIN identidades_aeropuerto_fuente oi ON oi.aeropuerto_id=origen.id AND oi.fuente='OpenFlights'
+          JOIN identidades_aeropuerto_fuente di ON di.aeropuerto_id=destino.id AND di.fuente='OpenFlights'
+          WHERE ai.identificador='410' AND oi.identificador='2965' AND di.identificador='2990'
             AND o.codigo_aerolinea='2B' AND NOT o.codigo_compartido AND o.escalas=0
         `
             .returnsRow({ id: 'pg/text@1', aerolineaId: 'pg/text@1' })
@@ -102,7 +109,7 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
         });
         const repeated = await service.importCatalog(
           'rutas',
-          resolve('data/routes.dat'),
+          catalogFile(openFlightsFixture('routes.dat')),
         );
         expect(repeated).toMatchObject({
           processed: 66197,
@@ -112,13 +119,12 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
         const after = await tx.orm.public.OfertaRuta.aggregate((a) => ({
           count: a.count(),
         }));
-        const aeropuerto = await tx.orm.public.Aeropuerto.firstOrThrow({
-          idOpenflights: 1,
-        });
+        const aeropuerto = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
         const aerolinea = await tx.orm.public.Aerolinea.orderBy((a) =>
           a.id.asc(),
         ).firstOrThrow();
         await tx.orm.public.Aeropuerto.where({ id: aeropuerto.id }).update({
+          fuente: 'OpenFlights',
           nombre: 'Edición manual conservada',
           protegidoManualmente: true,
         });
@@ -127,9 +133,12 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
         });
         await service.importCatalog(
           'aeropuertos',
-          resolve('data/airports.dat'),
+          catalogFile(openFlightsFixture('airports.dat')),
         );
-        await service.importCatalog('aerolineas', resolve('data/airlines.dat'));
+        await service.importCatalog(
+          'aerolineas',
+          catalogFile(openFlightsFixture('airlines.dat')),
+        );
         expect(
           await tx.orm.public.Aeropuerto.first({ id: aeropuerto.id }),
         ).toMatchObject({ nombre: 'Edición manual conservada' });
@@ -142,11 +151,14 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
         });
         await service.importCatalog(
           'aeropuertos',
-          resolve('data/airports.dat'),
+          catalogFile(openFlightsFixture('airports.dat')),
         );
         expect(
           await tx.orm.public.Aeropuerto.first({ id: aeropuerto.id }),
-        ).toMatchObject({ nombre: aeropuerto.nombre });
+        ).toMatchObject({
+          nombre: aeropuerto.nombre,
+          fuente: aeropuerto.fuente,
+        });
         expect(after.count).toBe(before.count);
         expect(
           await tx.orm.public.OfertaRuta.first({ id: protegida.id }),

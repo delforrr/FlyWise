@@ -29,20 +29,20 @@ export function useEtlData() {
         else if (job?.estado === 'completed') estado = 'success';
         return {
           ...p, icon: 'i-lucide-database', latestJobId: job?.id, intento: job?.intento ?? 0,
-          estado,
+          estado, estadoEjecucion: job?.estado,
           filasProcesadas: job?.filasProcesadas ?? 0, filasDescartadas: job?.filasDescartadas ?? 0,
           totalEstimatedRows: job?.filasTotales ?? 0,
           progressPercent: job?.estado === 'completed' ? 100 : 0,
           lastSyncAt: job?.finalizadoEn ?? null, nextScheduledSync: scheduleDescription, scheduleDescription,
           averageSpeedRowsPerSec: job?.durationMs ? Math.round(job.filasProcesadas * 1000 / job.durationMs) : 0,
-          currentStepMessage: job?.mensajeError ?? (job?.estado === 'running' ? 'Procesando; total definitivo al finalizar.' : 'Listo para ejecutar.'),
+          currentStepMessage: job?.mensajeError ?? (job?.estado === 'running' ? 'Procesando; total definitivo al finalizar.' : job?.estado === 'pending' ? 'Esperando al worker.' : 'Listo para ejecutar.'),
           muestrasDescartadas: [],
         } satisfies ProcesoEtl;
       });
       const recent = history.slice(0, 10);
       logs.value = (await Promise.all(recent.map(async job => {
         const eventos = await request<{ id: string; creadoEn: string; nivel: EtlLogEntry['nivel']; mensaje: string }[]>(`/etl/ejecuciones/${job.id}/eventos`);
-        return eventos.map(e => ({ ...e, timestamp: e.creadoEn, procesoId: job.procesoId ?? job.fuente, pipelineName: stored.find(p => p.id === job.procesoId)?.nombre ?? job.fuente }));
+        return eventos.map(e => ({ ...e, timestamp: e.creadoEn, procesoId: job.procesoId ?? job.fuente, fuente: job.fuente, pipelineName: stored.find(p => p.id === job.procesoId)?.nombre ?? job.fuente }));
       }))).flat().sort((a,b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 100);
       error.value = null;
       latencyMs.value = Math.round(performance.now() - start);

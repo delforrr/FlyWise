@@ -34,11 +34,10 @@
           class="flex flex-col gap-2.5"
           aria-label="Niveles de puntualidad y confiabilidad OTP-15"
         >
-          <!-- Nivel Alta: ≥ 85% -->
           <li
             class="flex items-center justify-between gap-2 p-1 rounded-md transition-colors hover:bg-surface-elevated/40"
           >
-            <OtpBadge message="Alta" />
+            <OtpBadge nivel="ALTA" />
             <span class="text-[11px] font-medium text-text-muted text-right">
               Alta puntualidad
             </span>
@@ -48,7 +47,7 @@
           <li
             class="flex items-center justify-between gap-2 p-1 rounded-md transition-colors hover:bg-surface-elevated/40"
           >
-            <OtpBadge message="Media" />
+            <OtpBadge nivel="MEDIA" />
             <span class="text-[11px] font-medium text-text-muted text-right">
               Puntualidad moderada
             </span>
@@ -58,12 +57,15 @@
           <li
             class="flex items-start sm:items-center justify-between gap-2 p-1 rounded-md transition-colors hover:bg-surface-elevated/40"
           >
-            <OtpBadge message="Baja" class="shrink-0" />
+            <OtpBadge nivel="BAJA" class="shrink-0" />
             <span
               class="text-[11px] font-medium text-text-muted text-right leading-tight"
             >
               Baja puntualidad / alta demora
             </span>
+          </li>
+          <li class="p-1">
+            <OtpBadge nivel="SIN_DATOS" />
           </li>
         </ul>
 

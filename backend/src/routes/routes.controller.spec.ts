@@ -1,54 +1,54 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { RoutesController } from './routes.controller.js';
 import { RoutesService } from './routes.service.js';
+import { LecturaMapaService } from './lectura-mapa.service.js';
 
 describe('RoutesController', () => {
   let controller: RoutesController;
-  let routesService: {
-    explore: jest.Mock;
-    findDirect: jest.Mock;
-  };
+  let routesService: { findDirect: jest.Mock };
+  let lecturaMapa: { explorar: jest.Mock; globales: jest.Mock };
 
-  const mockArc = {
-    id: 'route-uuid-1',
-    origen: { iata: 'EZE', coordenadas: [-58.5358, -34.8222] },
-    destino: { iata: 'MIA', coordenadas: [-80.2906, 25.7959] },
-    distanciaKm: 7098.5,
-  };
+  const lectura = { periodo: '2026-08', aerolinea: null, rutas: [] };
 
   beforeEach(async () => {
     routesService = {
-      explore: jest.fn().mockResolvedValue([mockArc]),
       findDirect: jest.fn().mockResolvedValue({
         origen: { iata: 'EZE' },
         destino: { iata: 'MIA' },
       }),
     };
+    lecturaMapa = {
+      explorar: jest.fn().mockResolvedValue(lectura),
+      globales: jest.fn().mockResolvedValue(lectura),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [RoutesController],
       providers: [
-        {
-          provide: RoutesService,
-          useValue: routesService,
-        },
+        { provide: RoutesService, useValue: routesService },
+        { provide: LecturaMapaService, useValue: lecturaMapa },
       ],
     }).compile();
 
     controller = module.get<RoutesController>(RoutesController);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('delega la exploración del mapa en la lectura compuesta', async () => {
+    const res = await controller.explore({ limit: 100, periodo: '2026-08' });
+    expect(lecturaMapa.explorar).toHaveBeenCalledWith({
+      limit: 100,
+      periodo: '2026-08',
+    });
+    expect(res).toBe(lectura);
   });
 
-  it('should call explore and return Deck.gl formatted rutas', async () => {
-    const res = await controller.explore({ limit: 100 });
-    expect(routesService.explore).toHaveBeenCalledWith({ limit: 100 });
-    expect(res).toEqual([mockArc]);
+  it('delega las conexiones globales en la lectura compuesta', async () => {
+    const filtro = { mode: 'global' as const, limit: 50 };
+    expect(await controller.global(filtro)).toBe(lectura);
+    expect(lecturaMapa.globales).toHaveBeenCalledWith(filtro);
   });
 
-  it('should call findDirect and return route details', async () => {
+  it('consulta los detalles de una ruta directa', async () => {
     const res = await controller.findDirect({
       origen: 'EZE',
       destino: 'MIA',

@@ -64,8 +64,6 @@ it('descarta respuestas tardías y conserva la etiqueta al montar otro selector'
 
   input.vm.$emit('update:modelValue', { id: 'eze' });
   expect(wrapper.emitted('update:modelValue')).toEqual([['eze']]);
-  request.mockResolvedValueOnce([]);
-  await useCatalog().loadAirports();
   const hud = mount(AirportSelectInput, { props: { mode: 'hud', modelValue: 'eze' }, global });
   expect(hud.findComponent(menu).props('modelValue')).toEqual(
     expect.objectContaining({ id: 'eze', label: expect.stringContaining('EZE') }),

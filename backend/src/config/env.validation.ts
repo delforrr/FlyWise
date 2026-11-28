@@ -42,6 +42,18 @@ export class EnvironmentVariables {
   @IsOptional()
   REDIS_PORT: number = 6379;
 
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  @IsOptional()
+  OAG_PAGE_SIZE: number = 10;
+
+  @IsInt()
+  @Min(0)
+  @Max(60_000)
+  @IsOptional()
+  OAG_MIN_REQUEST_INTERVAL_MS: number = 0;
+
   @IsString()
   @Matches(/^\S{32,}$/)
   JWT_SECRET!: string;

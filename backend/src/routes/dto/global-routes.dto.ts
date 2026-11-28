@@ -2,12 +2,14 @@ import { ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsUUID, ValidateIf } from 'class-validator';
 import { CONTINENTS, type Continent } from '../../countries/continents.js';
+import { FiltroPuntualidadDto } from '../../metrics/dto/consulta-mapa.dto.js';
 
 @ApiSchema({
   name: 'ListarPares',
-  description: 'Filtros de agrupaciones y cantidad de pares.',
+  description:
+    'Filtros de agrupaciones, cantidad de pares y puntualidad publicada.',
 })
-export class GlobalRoutesDto {
+export class GlobalRoutesDto extends FiltroPuntualidadDto {
   @IsIn(['global', 'domestic', 'paises', 'continents'])
   @ApiPropertyOptional({
     description:

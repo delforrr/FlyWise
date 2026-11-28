@@ -1,12 +1,16 @@
+import { openFlightsFixture } from './helpers/catalog-file.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { createDatabase, type Transaction } from '../src/prisma/db.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { EtlService } from '../src/etl/etl.service.js';
-import { EtlProcessor } from '../src/etl/etl.processor.js';
-import { PipelinesService } from '../src/etl/pipelines.service.js';
+import { CatalogImportService } from '../src/etl/catalog-import.service.js';
+import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
+
+await mockCatalogHttp(openFlightsFixture('airlines.dat'));
+const { EtlProcessor } = await import('../src/etl/etl.processor.js');
+const { PipelinesService } = await import('../src/etl/pipelines.service.js');
 
 describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
   const db = createDatabase();
@@ -34,7 +38,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
         await db.transaction(async (tx) => {
           const module = await Test.createTestingModule({
             providers: [
-              EtlService,
+              CatalogImportService,
               EtlProcessor,
               PipelinesService,
               { provide: getQueueToken('etl-queue'), useValue: queue },
@@ -72,6 +76,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
           const record = await tx.orm.public.EjecucionEtl.create({
             fuente: 'aerolineas',
             estado: 'pending',
+            instantaneaConfiguracion: { ...catalogSnapshot('aerolineas') },
           });
           const job = await queue.add(
             'process-dataset',

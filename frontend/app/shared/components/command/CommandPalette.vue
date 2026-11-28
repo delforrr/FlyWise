@@ -6,6 +6,8 @@ const route = useRoute();
 const colorMode = useColorMode();
 const flightMap = useFlightMap();
 const flightSelection = useFlightSelection();
+const { findAirportByCode } = useCatalog();
+const toast = useToast();
 
 interface PaletteItem {
   id: string;
@@ -29,7 +31,14 @@ interface PaletteGroup {
 async function selectAirport(iata: string) {
   isPaletteOpen.value = false;
   searchTerm.value = "";
-  flightSelection.setOrigin(iata);
+  // La selección usa el ID del aeropuerto; el código del atajo se resuelve en la API.
+  try {
+    const { id } = await findAirportByCode(iata, new AbortController().signal);
+    flightSelection.setOrigin(id);
+  } catch {
+    toast.add({ title: "No se pudo encontrar el aeropuerto", color: "error" });
+    return;
+  }
   if (route.path !== "/explorar") {
     await navigateTo("/explorar");
   }

@@ -1,7 +1,7 @@
 import { nextTick } from 'vue';
 import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
-import { SEED_AIRPORTS } from "../../app/data/seedData";
+import { SEED_AIRPORTS } from "../fixtures/seedData";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock de maplibre-gl y @deck.gl/mapbox

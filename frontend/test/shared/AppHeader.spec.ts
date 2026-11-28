@@ -53,3 +53,17 @@ it('permite cambiar el idioma de países y mapa y conservarlo al volver a montar
   expect(again.get('[role="tab"]:first-child').attributes('aria-selected')).toBe('true');
   again.unmount();
 });
+
+it('publica el borde inferior del encabezado aunque UHeader tenga varias raíces', () => {
+  vi.stubGlobal('useGlobalMap', () => ({ isOpen: ref(false) }));
+  const wrapper = shallowMount(AppHeader, {
+    global: { stubs: {
+      // Como el UHeader real: un fragmento cuyo $el no es un elemento.
+      UHeader: { template: '<header><slot name="right" /></header><div />' },
+      CommandPalette: true,
+    } },
+  });
+  expect(document.documentElement.style.getPropertyValue('--header-bottom')).toMatch(/^\d+px$/);
+  wrapper.unmount();
+  expect(document.documentElement.style.getPropertyValue('--header-bottom')).toBe('');
+});

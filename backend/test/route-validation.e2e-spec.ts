@@ -8,6 +8,8 @@ import type { INestApplication } from '@nestjs/common';
 import { createDatabase } from '../src/prisma/db.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
+import { MetricsService } from '../src/metrics/metrics.service.js';
 import { RoutesController } from '../src/routes/routes.controller.js';
 
 describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
@@ -43,6 +45,8 @@ describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
           controllers: [RoutesController],
           providers: [
             RoutesService,
+            LecturaMapaService,
+            MetricsService,
             {
               provide: PrismaService,
               useValue: { models: tx.orm.public, db: tx },

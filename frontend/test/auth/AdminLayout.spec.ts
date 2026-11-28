@@ -4,10 +4,6 @@ import { nextTick, ref } from 'vue';
 import AdminLayout from '~/layouts/admin.vue';
 import type { Usuario } from '~/services/authService';
 
-vi.mock('~/features/etl-monitoring/composables/useEtlMonitoring', () => ({
-  useEtlMonitoring: () => ({}),
-}));
-
 describe('Identidad en la cabecera administrativa', () => {
   const user = ref<Usuario | null>(null);
 
@@ -23,7 +19,7 @@ describe('Identidad en la cabecera administrativa', () => {
         mocks: { $route: { path: '/admin' } },
         stubs: {
           NuxtLink: true, USeparator: true, UBadge: true,
-          UButton: true, ThemeToggle: true,
+          UButton: true, ThemeToggle: true, UDrawer: true, UNavigationMenu: true,
           UAvatar: { props: ['alt'], template: '<span role="img" :aria-label="alt" />' },
         },
       },
@@ -44,5 +40,24 @@ describe('Identidad en la cabecera administrativa', () => {
     user.value = null;
     await nextTick();
     expect(wrapper.find('[role="img"]').exists()).toBe(false);
+  });
+
+  it.each([
+    ['ADMIN', ['Monitoreo', 'Servicios', 'Indicadores', 'Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos', 'Usuarios']],
+    ['OPERATOR', ['Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos']],
+  ] as const)('muestra a %s solo las secciones que puede usar', async (rol, esperadas) => {
+    user.value = { id: '1', correo: 'cuenta@flywise.aero', rol };
+    const wrapper = shallowMount(AdminLayout, {
+      global: {
+        stubs: {
+          NuxtLink: true, USeparator: true, UButton: true, ThemeToggle: true, UAvatar: true,
+          UDrawer: { template: '<div><slot /><slot name="body" /></div>' },
+          UNavigationMenu: { props: ['items'], template: '<nav><a v-for="i in items" :key="i.to">{{ i.label }}</a></nav>' },
+        },
+      },
+    });
+    await nextTick();
+    const etiquetas = [...new Set(wrapper.findAll('nav a').map(a => a.text()))];
+    expect(etiquetas).toEqual(esperadas);
   });
 });

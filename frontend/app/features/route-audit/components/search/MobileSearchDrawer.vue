@@ -139,20 +139,14 @@ function handleSearch() {
 
           <!-- Selectores Origen y Destino -->
           <div class="flex flex-col gap-2.5">
-            <div>
-              <span
-                class="block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1"
-              >
-                Aeropuerto de Origen
-              </span>
+            <TarjetaCampo etiqueta="Aeropuerto de Origen" icono="i-lucide-plane-takeoff">
               <AirportSelectInput
                 v-model="selectedOrigin"
-                mode="drawer"
+                mode="hero"
                 placeholder="Seleccionar origen (ej. EZE)"
-                icon="i-lucide-plane-takeoff"
                 aria-label="Aeropuerto de Origen"
               />
-            </div>
+            </TarjetaCampo>
 
             <!-- Botón Swap Centrado -->
             <div class="flex items-center justify-center -my-1">
@@ -167,20 +161,20 @@ function handleSearch() {
               />
             </div>
 
-            <div>
-              <span
-                class="block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1"
-              >
-                Aeropuerto de Destino
-              </span>
+            <TarjetaCampo etiqueta="Aeropuerto de Destino" icono="i-lucide-plane-landing">
               <AirportSelectInput
                 v-model="selectedDestination"
-                mode="drawer"
+                mode="hero"
                 placeholder="Seleccionar destino (ej. MAD)"
-                icon="i-lucide-plane-landing"
                 aria-label="Aeropuerto de Destino"
               />
-            </div>
+            </TarjetaCampo>
+          </div>
+
+          <!-- Mes observado -->
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Mes observado</span>
+            <SelectorMes variante="hero" />
           </div>
 
           <!-- Hubs Sugeridos Rápidos -->

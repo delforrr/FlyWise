@@ -45,9 +45,10 @@
 
             <!-- Badges de Confiabilidad -->
             <div class="flex flex-col gap-2">
-              <OtpBadge message="Alta" />
-              <OtpBadge message="Media" />
-              <OtpBadge message="Baja" />
+              <OtpBadge nivel="ALTA" />
+              <OtpBadge nivel="MEDIA" />
+              <OtpBadge nivel="BAJA" />
+              <OtpBadge nivel="SIN_DATOS" />
             </div>
           </div>
         </template>

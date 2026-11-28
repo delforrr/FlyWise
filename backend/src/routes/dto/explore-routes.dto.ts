@@ -2,12 +2,14 @@ import { ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { IsOptional, IsUUID, IsString, IsInt, Min, Max } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { IsBoolean } from 'class-validator';
+import { FiltroPuntualidadDto } from '../../metrics/dto/consulta-mapa.dto.js';
 
 @ApiSchema({
   name: 'ListarEnlaces',
-  description: 'Filtros de extremos, entidad y cantidad de enlaces.',
+  description:
+    'Filtros de extremos, entidad, cantidad de enlaces y puntualidad publicada.',
 })
-export class ExploreRoutesDto {
+export class ExploreRoutesDto extends FiltroPuntualidadDto {
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     value === 'true' ? true : value === 'false' ? false : value,
