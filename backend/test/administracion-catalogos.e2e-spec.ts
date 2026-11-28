@@ -333,6 +333,24 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .patch(`/administracion/rutas/${vacia.id}`)
         .send({ origenId: otro.id })
         .expect(200);
+      const listarRutas = async (ofertas?: string) =>
+        (
+          (
+            await api
+              .get('/administracion/rutas')
+              .query({ busqueda: prefijo, ...(ofertas && { ofertas }) })
+              .expect(200)
+          ).body as { datos: { id: string }[] }
+        ).datos.map(({ id }) => id);
+      expect(await listarRutas('sin')).toEqual([vacia.id]);
+      expect(await listarRutas('con')).toEqual([ruta.id]);
+      expect(await listarRutas()).toEqual(
+        expect.arrayContaining([ruta.id, vacia.id]),
+      );
+      await api
+        .get('/administracion/rutas')
+        .query({ ofertas: 'algunas' })
+        .expect(400);
       await api.delete(`${urlOfertas}/${segunda.id}`).expect(204);
       const detalle: Awaited<ReturnType<RoutesService['detalleAdmin']>> = (
         await api.get(`/administracion/rutas/${ruta.id}`).expect(200)

@@ -23,34 +23,37 @@ export const pipelineIdentitySchema = z.object({
 
 export type PipelineIdentityForm = z.infer<typeof pipelineIdentitySchema>;
 
+// URL de una conexión HTTP; un archivo subido no la tiene.
+const urlEndpointSchema = z
+  .string('La URL del endpoint es obligatoria.')
+  .trim()
+  .min(1, 'La URL del endpoint es obligatoria.')
+  .refine(
+    (v) => v !== 'https://' && v !== 'http://',
+    'La URL del endpoint es obligatoria.',
+  )
+  .refine(
+    (v) => v.startsWith('http://') || v.startsWith('https://'),
+    'La URL debe comenzar con http:// o https://.',
+  )
+  .refine((v) => {
+    const sanitized = v.replace(/\{[^}]+\}/g, 'placeholder');
+    try {
+      new URL(sanitized);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'La sintaxis de la URL es inválida.');
+
 // 2. Esquema Zod para Endpoint & Conexión (Paso 2)
 export const pipelineConnectionSchema = z
   .object({
-    tipoFuente: z.literal('http_stream'),
+    tipoFuente: z.enum(['http_stream', 'archivo']),
     proveedor: z.enum(['openflights', 'ourairports']).optional(),
-    metodoHttp: z.literal('GET'),
+    metodoHttp: z.literal('GET').optional(),
     formatoDatos: z.literal('csv'),
-    urlEndpoint: z
-      .string('La URL del endpoint es obligatoria.')
-      .trim()
-      .min(1, 'La URL del endpoint es obligatoria.')
-      .refine(
-        (val) => val !== 'https://' && val !== 'http://',
-        'La URL del endpoint es obligatoria.',
-      )
-      .refine(
-        (val) => val.startsWith('http://') || val.startsWith('https://'),
-        'La URL debe comenzar con http:// o https://.',
-      )
-      .refine((val) => {
-        const sanitized = val.replace(/\{[^}]+\}/g, 'placeholder');
-        try {
-          new URL(sanitized);
-          return true;
-        } catch {
-          return false;
-        }
-      }, 'La sintaxis de la URL es inválida.'),
+    urlEndpoint: z.string().optional(),
     separadorCsv: z.string().optional(),
     csvConCabecera: z.boolean().optional(),
     rootJsonPath: z.string().optional(),
@@ -62,6 +65,12 @@ export const pipelineConnectionSchema = z
         }),
       )
       .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.tipoFuente !== 'http_stream') return;
+    const res = urlEndpointSchema.safeParse(data.urlEndpoint);
+    if (!res.success)
+      for (const issue of res.error.issues) ctx.addIssue({ ...issue, path: ['urlEndpoint'] });
   })
   .refine(
     (data) => {
@@ -164,33 +173,21 @@ export const pipelineSchema = z.unknown().superRefine((val, ctx) => {
     }
   }
 
-  // 3. Endpoint URL (en conexion.urlEndpoint)
-  const url = data.conexion?.urlEndpoint;
-  const urlRes = z
-    .string('La URL del endpoint es obligatoria.')
-    .trim()
-    .min(1, 'La URL del endpoint es obligatoria.')
-    .refine(
-      (v) => v !== 'https://' && v !== 'http://',
-      'La URL del endpoint es obligatoria.',
-    )
-    .refine(
-      (v) => v.startsWith('http://') || v.startsWith('https://'),
-      'La URL debe comenzar con http:// o https://.',
-    )
-    .refine((v) => {
-      const sanitized = v.replace(/\{[^}]+\}/g, 'placeholder');
-      try {
-        new URL(sanitized);
-        return true;
-      } catch {
-        return false;
+  // 3. Endpoint URL (en conexion.urlEndpoint); un archivo se sube a mano y no programa ejecuciones
+  if (data.conexion?.tipoFuente === 'archivo') {
+    if (data.configuracionProgramacion?.expresionCron) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Un servicio de archivo se carga a mano; no admite programación.',
+        path: ['expresionCron'],
+      });
+    }
+  } else {
+    const urlRes = urlEndpointSchema.safeParse(data.conexion?.urlEndpoint);
+    if (!urlRes.success) {
+      for (const issue of urlRes.error.issues) {
+        ctx.addIssue({ ...issue, path: ['urlEndpoint'] });
       }
-    }, 'La sintaxis de la URL es inválida.')
-    .safeParse(url);
-  if (!urlRes.success) {
-    for (const issue of urlRes.error.issues) {
-      ctx.addIssue({ ...issue, path: ['urlEndpoint'] });
     }
   }
 

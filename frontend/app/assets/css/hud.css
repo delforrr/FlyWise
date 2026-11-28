@@ -293,3 +293,12 @@
     opacity: 1;
   }
 }
+
+/* Ausencia de datos: rayado sobre el gris para no depender solo del color. */
+.otp-sin-datos {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.45) 0 2px,
+    transparent 2px 5px
+  );
+}

@@ -19,6 +19,12 @@ import EtlTriggerModal from "~/features/etl-monitoring/components/EtlTriggerModa
 import EtlOperationsModal from "~/features/etl-monitoring/components/EtlOperationsModal.vue";
 import EtlServiceHistoryModal from "~/features/etl-monitoring/components/EtlServiceHistoryModal.vue";
 import SourceIdentities from "~/features/etl-monitoring/components/SourceIdentities.vue";
+import CorrespondenciasBts from "~/features/bts/components/CorrespondenciasBts.vue";
+
+const pestanasCorrespondencias = [
+  { label: "Catálogos (OurAirports y OpenFlights)", slot: "catalogos" as const },
+  { label: "BTS", slot: "bts" as const },
+];
 
 definePageMeta({
   layout: "admin",
@@ -41,7 +47,17 @@ const {
   deletePipeline,
   duplicatePipeline,
   togglePipelineStatus,
+  sincronizarTodo,
+  pausarTodo,
 } = usePipelineCrud();
+const toast = useToast();
+async function handleSyncAll() {
+  const encolados = await sincronizarTodo().catch(() => null);
+  if (encolados !== null) toast.add({ title: `${encolados} catálogos en cola`, color: "success" });
+}
+async function handlePauseAll() {
+  await pausarTodo().catch(() => undefined);
+}
 
 const { triggerSync } = useEtlMonitoring();
 
@@ -159,6 +175,8 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
       :stats="serviceStats"
       @create-service="handleOpenCreate"
       @create-operation="handleOpenOperation(null)"
+      @sync-all="handleSyncAll"
+      @pause-all="handlePauseAll"
     />
 
     <div class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-3 sm:p-5">
@@ -220,9 +238,19 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
       </template>
     </UEmpty>
 
+    <!-- Códigos de las fuentes sin vínculo con el catálogo -->
+    <section aria-labelledby="correspondencias-titulo" class="space-y-3">
+      <div>
+        <h2 id="correspondencias-titulo" class="text-lg font-semibold">Correspondencias de fuentes</h2>
+        <p class="mt-1 text-sm text-text-muted">Códigos que una carga no pudo vincular sola con el catálogo.</p>
+      </div>
+      <UTabs :items="pestanasCorrespondencias" variant="link" :unmount-on-hide="false">
+        <template #catalogos><SourceIdentities class="mt-3" /></template>
+        <template #bts><UCard class="mt-3"><CorrespondenciasBts /></UCard></template>
+      </UTabs>
+    </section>
+
     <!-- Modales Operativos -->
-    <SourceIdentities />
-    <UButton to="/admin/bts#bts-identities" variant="link" color="neutral">Correspondencias BTS</UButton>
     <EtlOperationsModal
       v-if="editarOperacion"
       :servicio="pipelineToEdit"

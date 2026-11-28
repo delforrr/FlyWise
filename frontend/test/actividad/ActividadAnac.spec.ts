@@ -72,7 +72,7 @@ describe("Actividad ANAC", () => {
               filasProcesadas: 2,
               uri: "https://datos.transporte.gob.ar/datos.csv",
             },
-            fuente: "ANAC — CC BY 4.0",
+            fuente: "Fuente: ANAC, licencia CC BY 4.0.",
           });
         return Promise.resolve([]);
       },
@@ -101,7 +101,7 @@ describe("Actividad ANAC", () => {
       },
     });
     await flushPromises();
-    expect(wrapper.text()).toContain("ANAC — CC BY 4.0");
+    expect(wrapper.text()).toContain("Fuente: ANAC, licencia CC BY 4.0.");
     expect(wrapper.text()).toContain("PROVISORIO");
     expect(wrapper.text()).not.toContain("PAX");
     await wrapper.get('input[type="month"]').setValue("2026-08");

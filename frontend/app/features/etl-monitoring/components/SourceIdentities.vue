@@ -73,15 +73,13 @@ onMounted(load);
     </template>
     <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
     <p v-if="notice" role="status" class="text-sm">{{ notice }}</p>
-    <p v-else-if="!identities.length" class="text-sm text-text-muted">
-      <template v-if="verRechazadas">No hay correspondencias rechazadas.</template>
-      <template v-else>
-        {{ pagina === 1
-          ? 'No hay aeropuertos pendientes de vincular.'
-          : 'No hay correspondencias en esta página.' }}
-        Las coincidencias ambiguas de los catálogos aparecerán aquí.
-      </template>
-    </p>
+    <UEmpty
+      v-else-if="!identities.length"
+      variant="naked"
+      icon="i-lucide-link-2"
+      :title="verRechazadas ? 'No hay correspondencias rechazadas' : pagina === 1 ? 'No hay aeropuertos pendientes de vincular' : 'No hay correspondencias en esta página'"
+      :description="verRechazadas ? undefined : 'Las coincidencias ambiguas de los catálogos aparecerán aquí.'"
+    />
     <div v-if="confirmandoMasivo" role="alertdialog" aria-label="Confirmar rechazo masivo" class="mb-4 rounded-md border border-error/40 bg-error/5 p-3 text-sm">
       <p class="font-medium">¿Rechazar todas las correspondencias pendientes?</p>
       <p class="text-text-muted">

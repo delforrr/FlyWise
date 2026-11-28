@@ -41,7 +41,13 @@ import {
 } from './http-source.js';
 import { timestampToDate } from '../prisma/timestamp.js';
 import { OPENFLIGHTS_COLUMNS, OPENFLIGHTS_FILES } from './catalog.js';
-import type { PipelineConfiguration } from './interfaces/pipeline-configuration.js';
+import { borrarCarga, type ArchivoSubido } from './cargas-archivo.js';
+import {
+  uriFuenteDe,
+  type ConexionHttp,
+  type PipelineConfiguration,
+  type PipelineConnectionConfig,
+} from './interfaces/pipeline-configuration.js';
 
 export const CARGA_LOCAL_RETIRADA =
   'La carga local fue retirada. Ejecutá un proceso de catálogo configurado.';
@@ -310,17 +316,33 @@ export class PipelinesService implements OnModuleInit {
       { type: 'body', metatype: PipelineExecutionDto },
     )) as PipelineExecutionDto;
     this.validate(dto);
+    // validate() ya comprobó que la conexión cumple su variante (HTTP o archivo).
     return {
-      conexion: dto.conexion,
+      conexion: dto.conexion as PipelineConnectionConfig,
       mapeoEsquema: dto.mapeoEsquema,
       configuracionProgramacion: dto.configuracionProgramacion,
-    };
+    } satisfies PipelineConfiguration;
   }
 
   private validate(dto: PipelineExecutionDto) {
     validarProgramacion(dto.configuracionProgramacion);
-    validateSourceUrl(dto.conexion.urlEndpoint);
-    sourceHeaders(dto.conexion);
+    if (dto.conexion.tipoFuente === 'archivo') {
+      if (
+        dto.conexion.urlEndpoint ||
+        dto.conexion.headers?.length ||
+        dto.conexion.proveedor
+      )
+        throw new BadRequestException(
+          'Un servicio de archivo no usa URL, cabeceras ni proveedor',
+        );
+      if (dto.configuracionProgramacion.expresionCron)
+        throw new BadRequestException(
+          'Un servicio de archivo se carga a mano; no admite programación',
+        );
+    } else {
+      validateSourceUrl(dto.conexion.urlEndpoint ?? '');
+      sourceHeaders(dto.conexion as PipelineConnectionConfig);
+    }
     if (dto.conexion.proveedor === 'ourairports') {
       if (
         !['paises', 'aeropuertos'].includes(dto.entidadDestino) ||
@@ -536,6 +558,10 @@ export class PipelinesService implements OnModuleInit {
       mapeoEsquema: row.mapeoEsquema,
       configuracionProgramacion: row.configuracionProgramacion,
     } as PipelineConfiguration;
+    if (configuration.conexion.tipoFuente === 'archivo')
+      throw new BadRequestException(
+        'Este servicio se carga con un archivo. Subilo para ejecutarlo.',
+      );
     return this.enqueue(
       row.entidadDestino,
       configuration,
@@ -543,6 +569,36 @@ export class PipelinesService implements OnModuleInit {
       solicitanteId,
       disparo,
     );
+  }
+
+  /** Ejecuta un servicio de tipo archivo con el archivo recién subido; si no se admite, lo borra. */
+  async runArchivo(id: string, archivo: ArchivoSubido, solicitanteId: string) {
+    try {
+      const row = await this.find(id);
+      const conexion = row.conexion as PipelineConnectionConfig;
+      if (conexion.tipoFuente !== 'archivo')
+        throw new BadRequestException('Este servicio no se carga con archivos');
+      if (row.pausado) throw new ConflictException('Pipeline pausado');
+      const resultado = await this.enqueue(
+        row.entidadDestino,
+        {
+          conexion: {
+            ...conexion,
+            archivoId: archivo.filename,
+            nombreArchivo: archivo.originalname.slice(0, 255),
+          },
+          mapeoEsquema: row.mapeoEsquema,
+          configuracionProgramacion: row.configuracionProgramacion,
+        } as PipelineConfiguration,
+        row.id,
+        solicitanteId,
+      );
+      if (!resultado) throw new ConflictException('La ejecución cambió');
+      return resultado;
+    } catch (error) {
+      await borrarCarga(archivo.filename).catch(() => undefined);
+      throw error;
+    }
   }
 
   private async enqueue(
@@ -559,7 +615,7 @@ export class PipelinesService implements OnModuleInit {
       solicitanteId,
       instantaneaConfiguracion: configuration,
       estado: 'pending',
-      uriFuente: configuration.conexion.urlEndpoint,
+      uriFuente: uriFuenteDe(configuration.conexion),
     };
     const record =
       disparo && procesoId
@@ -686,7 +742,10 @@ export class PipelinesService implements OnModuleInit {
     return resultado;
   }
 
-  async probe(conexion: PipelineConnectionDto) {
+  async probe(dto: PipelineConnectionDto) {
+    if (dto.tipoFuente !== 'http_stream')
+      throw new BadRequestException('Solo se prueban conexiones por URL');
+    const conexion = dto as ConexionHttp;
     const start = performance.now();
     let statusCode = 0,
       contentType = '';

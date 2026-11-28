@@ -3,7 +3,8 @@ export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success
 export type StandardPipelineId = 'ourairports' | 'openflights' | 'bts-transtats' | 'anac';
 export type PipelineId = StandardPipelineId | (string & {});
 
-export type IngestionSourceType = 'http_stream';
+/** URL HTTPS leída por el servidor o archivo que el administrador sube a mano. */
+export type IngestionSourceType = 'http_stream' | 'archivo';
 export type IngestionDataFormat = 'csv';
 export type TargetEntity = 'paises' | 'aeropuertos' | 'aerolineas' | 'rutas' | 'otp_metrics';
 
@@ -69,8 +70,10 @@ export interface PipelineHeader {
 export interface PipelineConnectionConfig {
   proveedor?: 'openflights' | 'ourairports';
   tipoFuente: IngestionSourceType;
-  urlEndpoint: string;
-  metodoHttp: 'GET';
+  /** Solo HTTP. */
+  urlEndpoint?: string;
+  /** Solo HTTP. */
+  metodoHttp?: 'GET';
   headers?: PipelineHeader[];
   formatoDatos: IngestionDataFormat;
   separadorCsv?: string;
@@ -174,6 +177,8 @@ export interface PoblacionOperacion {
 export interface TriggerSyncOptions {
   procesoId: PipelineId;
   autorizarCambioFuente?: PoblacionOperacion[];
+  /** Solo servicios de tipo archivo: el CSV que se sube y se ejecuta. */
+  archivo?: File;
 }
 
 export type Pipeline = ProcesoEtl;

@@ -20,6 +20,7 @@ const {
   limite,
   busqueda,
   estado,
+  filtroOfertas,
   cargando,
   guardando,
   error,
@@ -60,6 +61,13 @@ function nombre(r: RegistroCatalogo) {
   return props.recurso === "rutas"
     ? `${r.origen?.iata ?? r.origen?.nombre} → ${r.destino?.iata ?? r.destino?.nombre}`
     : (r.nombre ?? r.id);
+}
+/** Por qué un registro no se puede editar; vacío si se puede. Espeja las reglas del backend. */
+function motivoSinEdicion(r: RegistroCatalogo) {
+  if (r.archivadoEn) return "Está archivado.";
+  if (props.recurso === "rutas" && r.ofertas?.length)
+    return "Tiene ofertas, así que sus aeropuertos no se pueden cambiar. Editá sus ofertas.";
+  return "";
 }
 function fallo(causa: unknown) {
   erroresCampo.value = camposDe(causa);
@@ -176,6 +184,15 @@ async function confirmarArchivoOferta(id: string) {
               { label: 'Archivados', value: 'archivados' },
               { label: 'Todos', value: 'todos' },
             ]"
+          /><USelect
+            v-if="recurso === 'rutas'"
+            v-model="filtroOfertas"
+            aria-label="Rutas según sus ofertas"
+            :items="[
+              { label: 'Con y sin ofertas', value: 'todas' },
+              { label: 'Con ofertas', value: 'con' },
+              { label: 'Sin ofertas', value: 'sin' },
+            ]"
           /><UButton
             icon="i-lucide-refresh-cw"
             variant="outline"
@@ -192,6 +209,13 @@ async function confirmarArchivoOferta(id: string) {
           ></template
         ></UAlert
       >
+      <UEmpty
+        v-else-if="!cargando && !registros.length"
+        variant="naked"
+        icon="i-lucide-search-x"
+        title="Sin registros"
+        description="Probá con otra búsqueda o creá un registro."
+      />
       <UTable
         v-else
         :data="registros"
@@ -235,18 +259,19 @@ async function confirmarArchivoOferta(id: string) {
               @click="verOfertas(row.original)"
               >Ofertas</UButton
             >
-            <UButton
-              icon="i-lucide-pencil"
-              variant="ghost"
-              color="neutral"
-              :aria-label="`Editar ${nombre(row.original)}`"
-              :disabled="
-                guardando ||
-                !!row.original.archivadoEn ||
-                (recurso === 'rutas' && !!row.original.ofertas?.length)
-              "
-              @click="editar(row.original)"
-            />
+            <UTooltip :text="motivoSinEdicion(row.original)" :disabled="!motivoSinEdicion(row.original)">
+              <!-- El span recibe el puntero: un botón deshabilitado no dispara el tooltip. -->
+              <span class="inline-flex">
+                <UButton
+                  icon="i-lucide-pencil"
+                  variant="ghost"
+                  color="neutral"
+                  :aria-label="motivoSinEdicion(row.original) ? `Editar ${nombre(row.original)}: ${motivoSinEdicion(row.original)}` : `Editar ${nombre(row.original)}`"
+                  :disabled="guardando || !!motivoSinEdicion(row.original)"
+                  @click="editar(row.original)"
+                />
+              </span>
+            </UTooltip>
             <UButton
               v-if="
                 recurso !== 'rutas' &&
@@ -271,13 +296,8 @@ async function confirmarArchivoOferta(id: string) {
               "
             /></div
         ></template>
-        <template #empty
-          ><UEmpty
-            title="Sin registros"
-            description="Probá con otra búsqueda o creá un registro."
-        /></template>
       </UTable>
-      <template #footer
+      <template v-if="total" #footer
         ><div class="flex flex-wrap items-center justify-between gap-3">
           <span class="text-sm text-text-muted">{{ total }} registros</span
           ><UPagination

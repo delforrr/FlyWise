@@ -13,9 +13,6 @@ const enCurso = computed(() => estado.value === 'pending' || estado.value === 'r
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "trigger-sync", proceso: ProcesoEtl): void;
-  (e: "pause", id: ProcesoEtl["id"]): void;
-  (e: "resume", id: ProcesoEtl["id"]): void;
   (e: "view-discarded", proceso: ProcesoEtl): void;
 }>();
 
@@ -368,41 +365,17 @@ const errorRateFormatted = computed<string>(() => {
             Cerrar
           </UButton>
 
-          <!-- Acciones de control operativas -->
-          <template v-if="proceso">
-            <UButton
-              v-if="enCurso && !proceso.pausado"
-              size="sm"
-              variant="outline"
-              color="neutral"
-              icon="i-lucide-pause"
-              class="text-xs font-semibold cursor-pointer"
-              @click="emit('pause', proceso.id)"
-            >
-              Pausar programación
-            </UButton>
-            <UButton
-              v-else-if="proceso.pausado"
-              size="sm"
-              color="primary"
-              icon="i-lucide-play"
-              class="text-xs font-semibold cursor-pointer text-white"
-              @click="emit('resume', proceso.id)"
-            >
-              Reanudar
-            </UButton>
-            <UButton
-              v-else
-              size="sm"
-              variant="outline"
-              color="primary"
-              icon="i-lucide-refresh-cw"
-              class="text-xs font-semibold cursor-pointer"
-              @click="emit('trigger-sync', proceso)"
-            >
-              Sincronizar ahora
-            </UButton>
-          </template>
+          <!-- Monitoreo es de lectura: las acciones viven en Servicios. -->
+          <UButton
+            to="/admin/servicios"
+            variant="link"
+            color="neutral"
+            size="sm"
+            icon="i-lucide-settings"
+            class="text-xs"
+          >
+            Gestionar en Servicios
+          </UButton>
         </div>
       </div>
     </template>

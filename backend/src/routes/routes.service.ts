@@ -5,7 +5,6 @@ import {
   seleccionarConexiones,
   type RouteWithRelations,
 } from './route-queries.js';
-import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   escribirCatalogo,
   proteccionManual,
@@ -17,6 +16,7 @@ import {
   EditarRutaDto,
   CrearOfertaRutaDto,
   EditarOfertaRutaDto,
+  ConsultaRutasAdminDto,
 } from './dto/administrar-ruta.dto.js';
 import { and, or, type Condition } from '@prisma/orm-postgres/orm-client';
 import {
@@ -374,7 +374,7 @@ export class RoutesService {
     };
   }
 
-  async listarAdmin(consulta: ConsultaCatalogoDto) {
+  async listarAdmin(consulta: ConsultaRutasAdminDto) {
     let query = this.prisma.models.Ruta.include('origen')
       .include('destino')
       .include('ofertas', (ofertas) => ofertas.include('aerolinea'));
@@ -382,6 +382,10 @@ export class RoutesService {
       query = query.where({ archivadoEn: null });
     if (consulta.estado === 'archivados')
       query = query.where((r) => r.archivadoEn.isNotNull());
+    if (consulta.ofertas === 'sin')
+      query = query.where((r) => r.ofertas.none());
+    if (consulta.ofertas === 'con')
+      query = query.where((r) => r.ofertas.some());
     const patron = consulta.busqueda
       ? `%${escaparLike(consulta.busqueda)}%`
       : null;

@@ -141,3 +141,50 @@ it('terminar de guardar un pipeline anterior no cierra el editor actual', async 
   expect(wizard.props('isOpen')).toBe(true);
   wrapper.unmount();
 });
+
+const archivoPaises = () => ({
+  ...pipeline('c', 'Países por archivo'),
+  entidadDestino: 'paises',
+  conexion: { tipoFuente: 'archivo', formatoDatos: 'csv', separadorCsv: ',', csvConCabecera: true },
+  mapeoEsquema: [{ columnaOrigen: 'nombre', campoDestino: 'nombre' }],
+}) as ProcesoEtl;
+
+it('un servicio de archivo no pide URL, cabeceras ni programación y detecta columnas de un ejemplo', async () => {
+  request.mockResolvedValueOnce(archivoPaises());
+  const wrapper = openWizard();
+  await flushPromises();
+  expect((wrapper.get('#etl-tipoFuente').element as HTMLSelectElement).value).toBe('archivo');
+  expect(wrapper.find('#etl-urlEndpoint').exists()).toBe(false);
+  expect(wrapper.find('#etl-metodoHttp').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('Cabeceras HTTP');
+
+  const input = wrapper.get('#etl-archivoMuestra');
+  Object.defineProperty(input.element, 'files', { value: [new File(['nombre,codigoIso\nArgentina,AR\n'], 'paises.csv')] });
+  await input.trigger('change');
+  await flushPromises();
+  expect(wrapper.get('[role=status]').text()).toContain('nombre, codigoIso');
+
+  await wrapper.findAll('button').find(b => b.text().includes('Paso 4'))!.trigger('click');
+  expect(wrapper.text()).toContain('Sin programación');
+  await wrapper.findAll('button').find(b => b.text() === 'Guardar Cambios')!.trigger('click');
+  const [[payload]] = wrapper.emitted('save') as [[ProcesoEtl]];
+  expect(payload.conexion).toEqual({ tipoFuente: 'archivo', formatoDatos: 'csv', separadorCsv: ',', csvConCabecera: true });
+  expect(payload.configuracionProgramacion?.expresionCron).toBe('');
+  wrapper.unmount();
+});
+
+it('pasar un servicio HTTP a archivo descarta la URL, el proveedor y la programación', async () => {
+  const detail = pipeline('a', 'Detalle A');
+  detail.configuracionProgramacion!.expresionCron = '0 4 * * *';
+  request.mockResolvedValueOnce(detail);
+  const wrapper = openWizard();
+  await flushPromises();
+  await wrapper.get('#etl-tipoFuente').setValue('archivo');
+  await wrapper.findAll('button').find(b => b.text().includes('Paso 4'))!.trigger('click');
+  await wrapper.findAll('button').find(b => b.text() === 'Guardar Cambios')!.trigger('click');
+  const [[payload]] = wrapper.emitted('save') as [[ProcesoEtl]];
+  expect(payload.conexion).not.toHaveProperty('urlEndpoint');
+  expect(payload.conexion).not.toHaveProperty('headers');
+  expect(payload.configuracionProgramacion?.expresionCron).toBe('');
+  wrapper.unmount();
+});

@@ -14,13 +14,14 @@ const registros: RegistroCatalogo[] = [
   { id: "b", nombre: "B", archivadoEn: null, protegidoManualmente: false },
 ];
 
-function montar() {
+function montar(recurso: "aeropuertos" | "rutas" = "aeropuertos") {
   return shallowMount(AdministracionCatalogo, {
-    props: { recurso: "aeropuertos", titulo: "Aeropuertos" },
+    props: { recurso, titulo: "Catálogo" },
     global: {
       stubs: {
         UCard: { template: "<div><slot /></div>" },
-        UButton: { template: "<button><slot /></button>" },
+        UButton: { props: ["disabled"], template: '<button :disabled="disabled"><slot /></button>' },
+        UTooltip: { props: ["text"], template: '<span :data-tooltip="text"><slot /></span>' },
         UTable: defineComponent({
           setup(_, { slots }) {
             return () =>
@@ -100,5 +101,25 @@ describe("Selección del editor de catálogos", () => {
       AbortSignal | undefined;
     wrapper.unmount();
     expect(ultima?.aborted).toBe(true);
+  });
+
+  it("explica por qué no se edita una ruta con ofertas o un registro archivado", async () => {
+    const conOfertas = { id: "a", nombre: "A", archivadoEn: null, protegidoManualmente: false, ofertas: [{ id: "o" }] };
+    const archivada = { id: "b", nombre: "B", archivadoEn: "2026-11-01", protegidoManualmente: false };
+    registros.splice(0, 2, conOfertas as RegistroCatalogo, archivada as RegistroCatalogo);
+    try {
+      const wrapper = montar("rutas");
+      await flushPromises();
+      const botones = wrapper.findAll('button[aria-label^="Editar"]');
+      expect(botones.map((b) => b.attributes("disabled"))).toEqual(["", ""]);
+      expect(wrapper.findAll("[data-tooltip]").map((t) => t.attributes("data-tooltip"))).toEqual([
+        "Tiene ofertas, así que sus aeropuertos no se pueden cambiar. Editá sus ofertas.",
+        "Está archivado.",
+      ]);
+    } finally {
+      registros.splice(0, 2,
+        { id: "a", nombre: "A", archivadoEn: null, protegidoManualmente: false },
+        { id: "b", nombre: "B", archivadoEn: null, protegidoManualmente: false });
+    }
   });
 });

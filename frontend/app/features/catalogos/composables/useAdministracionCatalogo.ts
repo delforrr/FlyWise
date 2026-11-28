@@ -33,6 +33,8 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
   const busqueda = ref("");
   const busquedaAplicada = ref("");
   const estado = ref("vigentes");
+  /** Solo rutas: "con" o "sin" ofertas; "todas" no filtra. */
+  const filtroOfertas = ref<"todas" | "con" | "sin">("todas");
   const cargando = ref(false);
   const guardando = ref(false);
   const error = ref("");
@@ -52,6 +54,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
           query: {
             busqueda: busquedaAplicada.value,
             estado: estado.value,
+            ofertas: recurso === "rutas" && filtroOfertas.value !== "todas" ? filtroOfertas.value : undefined,
             pagina: pagina.value,
             limite,
           },
@@ -72,13 +75,12 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
     const timer = setTimeout(() => { busquedaAplicada.value = texto; }, 250);
     onCleanup(() => clearTimeout(timer));
   });
-  watch([busquedaAplicada, estado, pagina], ([texto, filtro], [textoAnterior, filtroAnterior]) => {
-    if ((texto !== textoAnterior || filtro !== filtroAnterior) && pagina.value !== 1) {
-      pagina.value = 1;
-      return;
-    }
-    void cargar();
+  // Un filtro nuevo vuelve a la primera página; ese cambio de página dispara la lectura.
+  watch([busquedaAplicada, estado, filtroOfertas], () => {
+    if (pagina.value !== 1) pagina.value = 1;
+    else void cargar();
   });
+  watch(pagina, () => void cargar());
 
   async function detalle(id: string, signal?: AbortSignal) {
     try {
@@ -176,6 +178,7 @@ export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
     limite,
     busqueda,
     estado,
+    filtroOfertas,
     cargando,
     guardando,
     error,

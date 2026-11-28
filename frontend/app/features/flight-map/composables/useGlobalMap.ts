@@ -67,8 +67,9 @@ export function useGlobalMap() {
     try {
       const result = await request<MapCountry[]>('/paises');
       paises.value = result.filter(pais => pais.continent);
-    } catch (err) {
-      countriesError.value = err instanceof Error ? err.message : 'No se pudieron cargar los países';
+    } catch {
+      // Vista pública: sin detalles internos de la petición.
+      countriesError.value = 'No se pudieron cargar los países.';
     } finally { countriesLoading.value = false; }
   }
 

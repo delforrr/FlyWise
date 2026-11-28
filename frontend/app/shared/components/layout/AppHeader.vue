@@ -54,10 +54,10 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
       root: 'mt-2 sm:mt-4 sticky top-2 sm:top-4 z-50 mx-3 sm:mx-6 rounded-2xl bg-surface-card/95 dark:bg-surface-base/85 backdrop-blur-2xl border border-border-subtle shadow-[0_10px_25px_-5px_rgba(11,28,48,0.08),0_4px_6px_-2px_rgba(11,28,48,0.03)] dark:shadow-2xl transition-all duration-400 h-auto',
       container:
         'w-full max-w-none px-3.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-2',
-      left: 'flex-none flex items-center gap-3',
+      left: 'flex-none lg:flex-none flex items-center gap-3',
       center:
         'hidden md:flex order-last basis-full xl:order-none xl:basis-auto xl:flex-1 items-center justify-center xl:px-4 min-w-0',
-      right: 'flex-none flex items-center justify-end gap-2 sm:gap-3',
+      right: 'flex-none lg:flex-none flex items-center justify-end gap-2 sm:gap-3',
     }"
   >
     <!-- Logo & Título de Precisión Aeronáutica -->
@@ -98,7 +98,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         title="Filtrar mapa"
         @click="isGlobalFilterOpen = true"
       >
-        <span class="hidden lg:inline">Filtrar mapa</span>
+        <span class="hidden 2xl:inline">Filtrar mapa</span>
       </UButton>
       <UButton
         icon="i-lucide-command"
@@ -109,8 +109,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         title="Buscar comandos (⌘K)"
         @click="isPaletteOpen = true"
       >
-        <span class="hidden 2xl:inline font-mono">Buscar...</span>
-        <span class="hidden lg:inline-flex items-center gap-0.5">
+        <span class="hidden 2xl:inline-flex items-center gap-0.5">
           <UKbd value="meta" />
           <UKbd value="k" />
         </span>
@@ -134,7 +133,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         class="rounded-xl font-semibold text-xs sm:text-sm text-text-main hover:text-primary hover:bg-surface-accent border border-border-subtle dark:border-border-subtle/60 transition-all active:scale-[0.98]"
         aria-label="Acceso administrativo"
         label="Acceso Admin"
-        :ui="{ label: 'hidden xl:inline' }"
+        :ui="{ label: 'hidden 2xl:inline' }"
       />
     </template>
   </UHeader>

@@ -72,9 +72,6 @@ describe('BTS mensual por HTTP y jobs', () => {
     const configuracionPreviaOag = await db.orm.public.ProcesoEtl.first({
       id: PROCESO_OAG_ID,
     });
-    const configuracionPreviaBts = await db.orm.public.ConfiguracionBts.first({
-      id: true,
-    });
     const ids: string[] = [];
     let procesoId: string | undefined;
     let ejecucionId: string | undefined;
@@ -114,56 +111,7 @@ describe('BTS mensual por HTTP y jobs', () => {
         origenId: ids[0],
         destinoId: ids[1],
       });
-      const expresionCron = '0 4 15 * *';
-      const configBts = bts(primera, cola);
       await configOag.inicializar();
-      const manualOag = {
-        periodo,
-        origenId: ids[0],
-        destinoId: ids[1],
-        pausado: false,
-      };
-      const manualBts = { periodo, pausado: false, expresionCron: '' };
-      const cronOag = { ...manualOag, expresionCron };
-      const cronBts = { ...manualBts, expresionCron };
-      await configOag.configurar({ ...manualOag, expresionCron: '' });
-      await configBts.configurar(manualBts);
-      const resultados = await Promise.allSettled([
-        configOag.configurar(cronOag),
-        configBts.configurar(cronBts),
-      ]);
-      expect(
-        resultados.filter(({ status }) => status === 'fulfilled'),
-      ).toHaveLength(1);
-      expect(
-        resultados.find(({ status }) => status === 'rejected'),
-      ).toMatchObject({
-        reason: { status: 409 },
-      });
-      if (resultados[0].status === 'fulfilled') {
-        expect(await configBts.configuracion()).toEqual(manualBts);
-        expect(await colaOag.getJobScheduler('oag-mensual')).toMatchObject({
-          pattern: expresionCron,
-        });
-        await configOag.configurar({ ...manualOag, expresionCron: '' });
-        await configBts.configurar(cronBts);
-      } else {
-        expect(await configOag.configuracion()).toEqual(manualOag);
-        expect(await cola.getJobScheduler('bts-mensual')).toMatchObject({
-          pattern: expresionCron,
-        });
-        await configBts.configurar(manualBts);
-        await configOag.configurar(cronOag);
-        await expect(configBts.configurar(cronBts)).rejects.toMatchObject({
-          status: 409,
-        });
-        await configOag.configurar({ ...manualOag, expresionCron: '' });
-        await configBts.configurar(cronBts);
-      }
-      await expect(configOag.configurar(cronOag)).rejects.toMatchObject({
-        status: 409,
-      });
-      expect(await configOag.configuracion()).toEqual(manualOag);
 
       jest
         .spyOn(cola, 'add')
@@ -172,7 +120,7 @@ describe('BTS mensual por HTTP y jobs', () => {
           await interrumpir;
           throw new Error('Conexión interrumpida después del commit');
         });
-      solicitud = bts(primera, cola).ejecutar(periodo, undefined, true);
+      solicitud = bts(primera, cola).ejecutar(periodo);
       ejecucionId = await Promise.race([
         intentoEncolado,
         solicitud.then(() => {
@@ -214,16 +162,6 @@ describe('BTS mensual por HTTP y jobs', () => {
         });
       } else {
         await db.orm.public.ProcesoEtl.where({ id: PROCESO_OAG_ID }).delete();
-      }
-      if (configuracionPreviaBts) {
-        const { pausado, periodo, expresionCron } = configuracionPreviaBts;
-        await db.orm.public.ConfiguracionBts.where({ id: true }).update({
-          pausado,
-          periodo,
-          expresionCron,
-        });
-      } else {
-        await db.orm.public.ConfiguracionBts.where({ id: true }).delete();
       }
       await colaReplica.obliterate();
       await Promise.all([cola.close(), colaReplica.close(), colaOag.close()]);
@@ -330,28 +268,13 @@ describe('BTS mensual por HTTP y jobs', () => {
         await app.init();
         const api = request(app.getHttpServer() as Server);
         try {
+          // La programación de BTS vive en Servicios: el cron mensual legado ya no existe.
+          await api.get('/administracion/bts/configuracion').expect(404);
+          await api.post('/administracion/bts/ejecutar').send({}).expect(400);
           await api
-            .patch('/administracion/bts/configuracion')
-            .send({ periodo: '2026-13', pausado: true, expresionCron: '' })
+            .post('/administracion/bts/ejecutar')
+            .send({ periodo: '2026-13' })
             .expect(400);
-          await api
-            .patch('/administracion/bts/configuracion')
-            .send({
-              periodo: '2026-08',
-              pausado: true,
-              expresionCron: '',
-              extra: true,
-            })
-            .expect(400);
-          await api
-            .patch('/administracion/bts/configuracion')
-            .send({ periodo: '2026-08', pausado: true, expresionCron: '' })
-            .expect(200);
-          expect(
-            (await api.get('/administracion/bts/configuracion').expect(200))
-              .body,
-          ).toMatchObject({ periodo: '2026-08', pausado: true });
-          await api.post('/administracion/bts/ejecutar').expect(409);
           const job = await tx.orm.public.EjecucionEtl.create({
             fuente: 'BTS',
             estado: 'pending',
@@ -411,22 +334,16 @@ describe('BTS mensual por HTTP y jobs', () => {
               motivo: 'Faltan correspondencias BTS explícitas',
             }),
           ]);
-          await api
-            .patch('/administracion/bts/configuracion')
-            .send({
-              periodo: '2026-08',
-              pausado: false,
-              expresionCron: '* * * * *',
-            })
-            .expect(400);
-          await api
-            .patch('/administracion/bts/configuracion')
-            .send({ periodo: '2026-08', pausado: false, expresionCron: '' })
-            .expect(200);
           const { ejecucionId } = (
-            await api.post('/administracion/bts/ejecutar').expect(201)
+            await api
+              .post('/administracion/bts/ejecutar')
+              .send({ periodo: '2026-08' })
+              .expect(201)
           ).body as { ejecucionId: string };
-          await api.post('/administracion/bts/ejecutar').expect(409);
+          await api
+            .post('/administracion/bts/ejecutar')
+            .send({ periodo: '2026-08' })
+            .expect(409);
           await (await queue.getJob(ejecucionId))!.remove();
           await module.get(BtsService).onModuleInit();
           expect(await queue.getJob(ejecucionId)).toBeDefined();
@@ -717,10 +634,6 @@ describe('BTS mensual por HTTP y jobs', () => {
             longitud: 2,
             ubicacion: ubicacionAeropuerto(2, 2),
           });
-          await api
-            .patch('/administracion/bts/configuracion')
-            .send({ periodo: '2026-08', pausado: true, expresionCron: '' })
-            .expect(200);
           const { ejecucionId: partialId } = (
             await api
               .post('/administracion/bts/ejecutar')
@@ -910,7 +823,7 @@ describe('BTS mensual por HTTP y jobs', () => {
             }),
           ]);
           rol = 'USER';
-          await api.get('/administracion/bts/configuracion').expect(403);
+          await api.get('/administracion/bts/correspondencias').expect(403);
         } finally {
           await app.close();
         }

@@ -57,7 +57,7 @@ describe('protección de administración', () => {
     useAuth().user.value = { ...user, rol: 'OPERATOR' };
     await middleware({ path: '/login' });
     expect(navigateTo).toHaveBeenLastCalledWith('/admin/aeropuertos');
-    for (const path of ['/admin', '/admin/servicios', '/admin/indicadores', '/admin/bts', '/admin/actividad', '/admin/usuarios', '/admin/desconocida']) {
+    for (const path of ['/admin', '/admin/servicios', '/admin/indicadores', '/admin/usuarios', '/admin/desconocida']) {
       vi.mocked(navigateTo).mockClear();
       await middleware({ path });
       expect(navigateTo).toHaveBeenCalledWith('/admin/aeropuertos');

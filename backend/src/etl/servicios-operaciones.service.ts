@@ -307,7 +307,6 @@ export class ServiciosOperacionesService {
         return this.bts.ejecutar(
           config.periodo,
           solicitanteId,
-          true,
           autorizadas,
           referencia,
         );

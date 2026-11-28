@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { describirProgramacion } from '../utils/programacion';
 
 const cron = defineModel<string>('cron', { required: true });
 const zona = defineModel<string>('zona', { required: true });
@@ -48,7 +49,8 @@ function actualizar() {
         <UInput v-model="hora" type="time" class="w-full" required @update:model-value="actualizar" />
       </UFormField>
     </div>
-    <UFormField v-if="frecuencia === 'custom'" label="Expresión cron" name="expresionCron" required>
+    <UFormField v-if="frecuencia === 'custom'" label="Expresión cron" name="expresionCron" required
+      :help="personalizada ? `Se ejecutará: ${describirProgramacion(personalizada, zona)}.` : 'Cinco campos: minuto, hora, día, mes y día de la semana.'">
       <UInput v-model="personalizada" placeholder="0 4 15 * *" maxlength="100" class="w-full"
         required @update:model-value="actualizar" />
     </UFormField>

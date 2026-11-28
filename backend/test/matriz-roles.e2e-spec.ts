@@ -193,7 +193,6 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     ['post', '/administracion/oag/ejecutar', {}],
     ['get', '/administracion/oag/ejecuciones'],
     ['post', `/administracion/oag/ejecuciones/${randomUUID()}/reintentar`],
-    ['patch', '/administracion/bts/configuracion', {}],
     ['post', '/administracion/bts/ejecutar', {}],
     ['get', '/administracion/bts/ejecuciones'],
     ['post', '/administracion/actividad-anac/ejecutar', {}],
@@ -239,7 +238,7 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
       /^\/(administracion|usuarios|etl)(\/|$)/.test(url),
     );
     // Piso de cobertura: si el escaneo dejara de ver controladores, la prueba no pasa vacía.
-    expect(administrativas.length).toBeGreaterThanOrEqual(79);
+    expect(administrativas.length).toBeGreaterThanOrEqual(78);
     expect(administrativas.filter((r) => !r.roles?.length)).toEqual([]);
     const deOperador =
       /^\/administracion\/(aeropuertos|aerolineas|rutas|paises|vuelos)(\/|$)/;

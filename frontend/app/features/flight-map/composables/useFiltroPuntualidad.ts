@@ -5,8 +5,13 @@ export interface FiltroPuntualidad {
   periodo: string;
   aerolineaId: string;
 }
-interface OpcionesPuntualidad {
+export interface OpcionesPuntualidad {
+  /** Último mes publicado de la ventana; null si no hay ninguno. */
+  periodoInicial: string | null;
+  /** Doce meses cerrados que acepta el backend, del más reciente al más antiguo. */
   periodos: string[];
+  /** Meses de la ventana con puntualidad publicada. */
+  publicados: string[];
   aerolineas: { id: string; nombre: string; iata: string | null }[];
 }
 

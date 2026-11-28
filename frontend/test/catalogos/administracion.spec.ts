@@ -142,3 +142,26 @@ it.each(["aeropuertos", "aerolineas", "rutas"] as const)(
     scope.stop();
   },
 );
+
+it("filtra rutas por ofertas, vuelve a la primera página y no envía el filtro en otros catálogos", async () => {
+  request.mockResolvedValue({ datos: [], total: 100 });
+  const rutas = catalogo("rutas");
+  rutas.crud.pagina.value = 2;
+  await nextTick();
+  rutas.crud.filtroOfertas.value = "sin";
+  await nextTick();
+  await flushPromises();
+  expect(request.mock.lastCall?.[1].query).toMatchObject({ ofertas: "sin", pagina: 1 });
+  rutas.crud.filtroOfertas.value = "todas";
+  await nextTick();
+  await flushPromises();
+  expect(request.mock.lastCall?.[1].query.ofertas).toBeUndefined();
+  rutas.scope.stop();
+
+  const aeropuertos = catalogo("aeropuertos");
+  aeropuertos.crud.filtroOfertas.value = "con";
+  await nextTick();
+  await flushPromises();
+  expect(request.mock.lastCall?.[1].query.ofertas).toBeUndefined();
+  aeropuertos.scope.stop();
+});

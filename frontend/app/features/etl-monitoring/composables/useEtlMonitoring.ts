@@ -8,9 +8,23 @@ export function useEtlMonitoring() {
   const refreshInterval = useState('etl_refresh_interval', () => 5000);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let mounted = false;
+  /** La primera lectura ocurre siempre; después, con la pestaña oculta no se consulta y al volver se actualiza. */
+  let consultando = false;
+  let primeraLectura = true;
   async function tick() {
-    await refresh();
+    if (consultando) return;
+    consultando = true;
+    clearTimeout(timer);
+    try {
+      if (primeraLectura || document.visibilityState !== 'hidden') await refresh();
+      primeraLectura = false;
+    } finally {
+      consultando = false;
+    }
     if (mounted && refreshInterval.value > 0) timer = setTimeout(tick, refreshInterval.value);
+  }
+  function alCambiarVisibilidad() {
+    if (mounted && document.visibilityState === 'visible') void tick();
   }
   const globalMetrics = computed<EtlGlobalMetrics>(() => {
     const totalRecords = ejecuciones.value.reduce((sum,j) => sum + j.filasProcesadas, 0);
@@ -26,30 +40,30 @@ export function useEtlMonitoring() {
   async function triggerSync(options: TriggerSyncOptions | string) {
     const id = typeof options === 'string' ? options : options.procesoId;
     const autorizadas = typeof options === 'string' ? undefined : options.autorizarCambioFuente;
+    const archivo = typeof options === 'string' ? undefined : options.archivo;
+    if (archivo) {
+      const body = new FormData();
+      body.append('archivo', archivo, archivo.name);
+      await request(`/etl/procesos/${id}/archivo`, { method: 'POST', body });
+      return refresh();
+    }
     await request(`/etl/procesos/${id}/ejecutar`, {
       method: 'POST',
       ...(autorizadas?.length && { body: { autorizarCambioFuente: autorizadas } }),
     });
     await refresh();
   }
-  async function setPaused(id: string, pausado: boolean) {
-    await request(`/etl/procesos/${id}`, { method: 'PATCH', body: { pausado } }); await refresh();
-  }
-  async function retryFailed(id: string) {
-    const ejecucionId = pipelines.value.find(p => p.id === id)?.latestJobId;
-    if (ejecucionId) { await request(`/etl/ejecuciones/${ejecucionId}/reintentar`, { method: 'POST' }); await refresh(); }
-  }
-  async function syncAll() { for (const p of pipelines.value.filter(p => !p.pausado && p.entidadDestino !== 'otp_metrics').sort((a,b) => ['paises','aeropuertos','aerolineas','rutas'].indexOf(a.entidadDestino ?? '') - ['paises','aeropuertos','aerolineas','rutas'].indexOf(b.entidadDestino ?? ''))) await triggerSync(p.id); }
-  async function pauseAll() { for (const p of pipelines.value) await setPaused(p.id, true); }
-  function setRefreshInterval(ms: number) {
-    refreshInterval.value = ms; clearTimeout(timer);
-    if (mounted && ms > 0) timer = setTimeout(tick, ms);
-  }
   if (getCurrentInstance()) {
-    onMounted(() => { mounted = true; void tick(); });
-    onUnmounted(() => { mounted = false; clearTimeout(timer); });
+    onMounted(() => {
+      mounted = true;
+      document.addEventListener('visibilitychange', alCambiarVisibilidad);
+      void tick();
+    });
+    onUnmounted(() => {
+      mounted = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+    });
   }
-  return { ...data, globalMetrics, refreshInterval, setRefreshInterval, triggerManualRefresh: refresh,
-    triggerSync, pausePipeline: (id: string) => setPaused(id, true), resumePipeline: (id: string) => setPaused(id, false),
-    retryFailed, syncAll, pauseAll, clearLogs: () => { logs.value = []; } };
+  return { ...data, globalMetrics, refreshInterval, triggerSync, clearLogs: () => { logs.value = []; } };
 }

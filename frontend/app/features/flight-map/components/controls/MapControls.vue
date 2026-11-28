@@ -16,7 +16,7 @@
           color="neutral"
           variant="ghost"
           title="Leyenda"
-          aria-label="Ver leyenda de confiabilidad"
+          aria-label="Ver leyenda de colores"
           class="relative flex items-center justify-center w-10 h-10 min-w-10 min-h-10 p-0 rounded-xl text-primary hover:text-primary hover:bg-surface-accent/80 border border-transparent hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200"
         />
 
@@ -24,32 +24,8 @@
           <div
             class="w-68 p-3.5 bg-surface-elevated/95 backdrop-blur-xl border border-border-subtle/90 rounded-2xl shadow-2xl flex flex-col gap-2.5 select-none"
           >
-            <!-- Cabecera de la Leyenda -->
-            <div
-              class="flex items-center gap-2 pb-2 border-b border-border-subtle/60"
-            >
-              <div
-                class="w-2 h-2 rounded-full bg-primary animate-pulse shrink-0"
-              />
-              <div class="flex flex-col min-w-0">
-                <span
-                  class="text-xs font-bold font-mono text-text-main uppercase tracking-wider truncate"
-                >
-                  Leyenda OTP
-                </span>
-                <span class="text-[10px] text-text-muted truncate">
-                  Retraso ≤ 15 min del horario programado
-                </span>
-              </div>
-            </div>
-
-            <!-- Badges de Confiabilidad -->
-            <div class="flex flex-col gap-2">
-              <OtpBadge nivel="ALTA" />
-              <OtpBadge nivel="MEDIA" />
-              <OtpBadge nivel="BAJA" />
-              <OtpBadge nivel="SIN_DATOS" />
-            </div>
+            <p class="text-sm font-semibold text-text-main">Leyenda</p>
+            <LeyendaNiveles />
           </div>
         </template>
       </UPopover>

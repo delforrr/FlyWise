@@ -7,6 +7,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CARGA_LOCAL_RETIRADA, PipelinesService } from './pipelines.service.js';
 import { CATALOG_TARGETS } from './dto/pipeline.dto.js';
 import { openCsvSource } from './http-source.js';
+import {
+  borrarCarga,
+  CARGA_NO_DISPONIBLE,
+  leerCarga,
+} from './cargas-archivo.js';
 import { ServiciosOperacionesService } from './servicios-operaciones.service.js';
 import type { DisparoServicio } from '../ingestion/infrastructure/programacion-servicio.js';
 
@@ -95,10 +100,16 @@ export class EtlProcessor
         dataset,
         record.instantaneaConfiguracion,
       );
+      const conexion = config.conexion;
       const fuente = Readable.from(
         (async function* () {
+          if (conexion.tipoFuente === 'archivo') {
+            if (!conexion.archivoId) throw new Error(CARGA_NO_DISPONIBLE);
+            yield* await leerCarga(conexion.archivoId);
+            return;
+          }
           yield* await openCsvSource(
-            config.conexion,
+            conexion,
             config.configuracionProgramacion.tiempoLimiteSegundos,
           );
         })(),
@@ -135,6 +146,13 @@ export class EtlProcessor
         nivel: 'success',
         mensaje: 'Ingesta completada',
       });
+      // Un archivo subido se conserva mientras pueda reintentarse; completado, se borra.
+      if (conexion.tipoFuente === 'archivo' && conexion.archivoId)
+        await borrarCarga(conexion.archivoId).catch(() =>
+          this.logger.warn(
+            `${ejecucionId}: no se pudo borrar el archivo cargado`,
+          ),
+        );
       return {
         success: true,
         filasProcesadas,
@@ -143,7 +161,9 @@ export class EtlProcessor
       };
     } catch (error) {
       const mensaje =
-        'Falló la lectura o persistencia del catálogo; el reintento es idempotente';
+        error instanceof Error && error.message === CARGA_NO_DISPONIBLE
+          ? CARGA_NO_DISPONIBLE
+          : 'Falló la lectura o persistencia del catálogo; el reintento es idempotente';
       const detalleEsquema =
         error instanceof Error &&
         'sqlState' in error &&

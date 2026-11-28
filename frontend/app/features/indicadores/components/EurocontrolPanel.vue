@@ -349,6 +349,13 @@ onMounted(refresh);
       No son cancelaciones.
     </p>
     <p v-if="loading" role="status">Consultando indicadores…</p>
+    <UEmpty
+      v-else-if="!datos.length"
+      variant="subtle"
+      icon="i-lucide-chart-no-axes-column"
+      title="Sin indicadores"
+      description="No hay indicadores completos para estos filtros."
+    />
     <div v-else class="overflow-x-auto border border-border-subtle rounded">
       <table class="w-full text-sm">
         <thead>
@@ -396,15 +403,10 @@ onMounted(refresh);
               {{ count(row, "MISSING_SCHED") }}
             </td>
           </tr>
-          <tr v-if="!datos.length">
-            <td colspan="7" class="p-8 text-center text-text-muted">
-              No hay indicadores completos para estos filtros.
-            </td>
-          </tr>
         </tbody>
       </table>
     </div>
-    <div class="flex justify-between text-sm items-center">
+    <div v-if="datos.length || pagina > 1" class="flex justify-between text-sm items-center">
       <p>{{ total }} indicadores · Página {{ pagina }}</p>
       <div class="flex gap-3">
         <UButton color="neutral" variant="ghost"

@@ -3,7 +3,11 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { get } from 'node:https';
 import type { IncomingMessage } from 'node:http';
-import type { PipelineConnectionConfig } from './interfaces/pipeline-configuration.js';
+import {
+  cabecerasDe,
+  type ConexionHttp,
+  type PipelineConnectionConfig,
+} from './interfaces/pipeline-configuration.js';
 
 function envList(nombre: string, fallback = ''): string[] {
   return (process.env[nombre] ?? fallback)
@@ -50,7 +54,7 @@ export function sourceHeaders(
 ): Record<string, string> {
   const headers: Record<string, string> = {};
   const allowed = envList('ETL_ALLOWED_CREDENTIAL_REFS');
-  for (const header of conexion.headers ?? []) {
+  for (const header of cabecerasDe(conexion)) {
     if (
       !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(header.key) ||
       /^(host|connection|content-length|transfer-encoding|proxy-.*|cookie)$/i.test(
@@ -89,7 +93,7 @@ function publicAddress(address: string): boolean {
 
 // Pin the validated IPv4 address so a second DNS lookup cannot bypass SSRF checks.
 export async function openCsvSource(
-  conexion: PipelineConnectionConfig,
+  conexion: ConexionHttp,
   tiempoLimiteSegundos = 300,
   allowedHosts?: readonly string[],
 ): Promise<IncomingMessage> {
@@ -168,7 +172,7 @@ export function redactSourceRow(
   row: Record<string, string>,
   conexion: PipelineConnectionConfig,
 ): Record<string, string> {
-  const secrets = (conexion.headers ?? [])
+  const secrets = cabecerasDe(conexion)
     .map(({ referenciaCredencial }) => process.env[referenciaCredencial])
     .filter((value): value is string => Boolean(value));
   return Object.fromEntries(

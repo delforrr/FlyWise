@@ -37,11 +37,17 @@ onMounted(cargar);
       <UAlert v-if="error" color="error" :description="error" role="alert">
         <template #actions><UButton variant="outline" color="neutral" @click="cargar">Reintentar</UButton></template>
       </UAlert>
+      <UEmpty
+        v-else-if="!cargando && !paises.length"
+        variant="naked"
+        icon="i-lucide-search-x"
+        title="Sin países"
+        description="Probá con otra búsqueda."
+      />
       <UTable v-else :data="paises" :columns="columnas" :loading="cargando">
         <template #codigoIso-cell="{ row }">{{ row.original.codigoIso ?? "—" }}</template>
-        <template #empty><UEmpty title="Sin países" description="Probá con otra búsqueda." /></template>
       </UTable>
-      <template #footer>
+      <template v-if="total" #footer>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <span class="text-sm text-text-muted">{{ total }} países</span>
           <UPagination v-model:page="pagina" :total="total" :items-per-page="limite" :disabled="cargando" />

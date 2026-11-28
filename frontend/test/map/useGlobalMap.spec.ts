@@ -86,7 +86,7 @@ describe('Mapa global', () => {
       { id: 'ar', nombre: 'Argentina', continent: 'SA' }, { id: 'xx', nombre: 'Unknown', continent: null },
     ]));
     const map = useGlobalMap(); await map.loadCountries();
-    expect(map.countriesError.value).toBe('paises unavailable');
+    expect(map.countriesError.value).toBe('No se pudieron cargar los países.');
     await map.loadCountries(); expect(map.paises.value.map(c => c.id)).toEqual(['ar']);
     expect(map.countriesError.value).toBeNull();
   });

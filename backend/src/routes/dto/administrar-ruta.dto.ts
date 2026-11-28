@@ -5,9 +5,11 @@ import {
 } from '../../entities/rutas/domain/ruta.js';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
+import { ConsultaCatalogoDto } from '../../common/dto/consulta-catalogo.dto.js';
 import {
   IsBoolean,
   IsDefined,
+  IsIn,
   IsInt,
   IsOptional,
   IsUUID,
@@ -71,4 +73,14 @@ export class EditarOfertaRutaDto extends PartialType(CrearOfertaRutaDto, {
   @IsOptional()
   @IsBoolean()
   protegidoManualmente?: boolean;
+}
+
+export class ConsultaRutasAdminDto extends ConsultaCatalogoDto {
+  @ApiPropertyOptional({
+    enum: ['con', 'sin'],
+    description: 'Solo rutas con ofertas o solo rutas sin ofertas',
+  })
+  @IsOptional()
+  @IsIn(['con', 'sin'])
+  ofertas?: 'con' | 'sin';
 }

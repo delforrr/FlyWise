@@ -8,6 +8,8 @@ import { useFiltroPuntualidad } from '../../app/features/flight-map/composables/
 import { buildFlightMapLayers } from '../../app/features/flight-map/utils/mapLayers';
 import type { LecturaMapa, NivelOtp } from '../../app/types/route';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
+import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
+import ResumenPuntualidadMapa from '../../app/features/flight-map/components/ResumenPuntualidadMapa.vue';
 
 vi.mock('~/features/flight-map/composables/useShortcuts', () => ({ useShortcuts: vi.fn() }));
 
@@ -24,7 +26,8 @@ function setup(origen?: string, useMap?: typeof useGlobalMap) {
   vi.stubGlobal('useCatalog', () => ({ aeropuertos: ref([]), rutas: ref([]), loadRoutes }));
   vi.stubGlobal('useFlightSelection', () => ({ selectedOrigin, selectedDestination, clearSelection }));
   vi.stubGlobal('useGlobalMap', useMap ?? (() => globalMap));
-  const wrapper = shallowMount(Explorar, { global: { stubs: {
+  const wrapper = shallowMount(Explorar, { global: { components: { ResumenPuntualidadMapa }, stubs: {
+    ResumenPuntualidadMapa: false,
     GlobalMapFilters: { name: 'GlobalMapFilters', emits: ['apply'], template: '<div />' },
     UButton: { props: ['label'], template: '<button>{{ label }}</button>' },
     ClientOnly: true, AppHeader: true, RouteResults: true, MobileSearchDrawer: true,
@@ -89,6 +92,19 @@ describe('Global map entry', () => {
     wrapper.unmount();
   });
 
+  it('reintentar con conexiones a la vista las conserva y relee sin reencuadrar', async () => {
+    const state = setup();
+    await flushPromises();
+    state.globalMap.load.mockClear();
+    state.globalMap.visibleRoutes.value = [mapRutaMapa(rutaMapaFixture('a', 'b', { otp15: 90, nivel: 'ALTA' }))] as never;
+    state.globalMap.error.value = 'No se pudieron cargar las conexiones. Intentá de nuevo.' as never;
+    await nextTick();
+    await state.wrapper.findAll('button').find(button => button.text() === 'Reintentar')!.trigger('click');
+    expect(state.globalMap.reload).toHaveBeenCalledTimes(1);
+    expect(state.globalMap.load).not.toHaveBeenCalled();
+    state.wrapper.unmount();
+  });
+
   it.each([false, true])('relee la vista con el mes y la aerolínea y descarta lecturas atrasadas (falla: %s)', async (falla) => {
     const ruta = (otp15: number, nivel: NivelOtp) => rutaMapaFixture('a', 'b', { otp15, nivel });
     const anterior = Promise.withResolvers<LecturaMapa>();
@@ -96,7 +112,7 @@ describe('Global map entry', () => {
     vi.stubGlobal('useToast', () => ({ add: aviso }));
     const fetch = vi.fn((path: string, options?: { query?: { periodo?: string; aerolineaId?: string } }) => {
       if (path === '/api/metricas/mapa/opciones') return Promise.resolve({
-        periodoInicial: '2026-08', periodos: ['2026-08', '2026-07'],
+        periodoInicial: '2026-08', periodos: ['2026-08', '2026-07'], publicados: ['2026-08'],
         aerolineas: [{ id: 'ar', nombre: 'Operador', iata: 'AR' }],
       });
       if (options?.query?.periodo === '2026-07') return anterior.promise;
@@ -143,8 +159,8 @@ describe('Global map entry', () => {
   it('vuelve al último mes publicado y a todas las aerolíneas cuando desaparecen del filtro', async () => {
     const operador = { id: 'ar', nombre: 'Operador', iata: 'AR' };
     const opciones = vi.fn()
-      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08', '2026-09'], aerolineas: [operador] })
-      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08'], aerolineas: [] });
+      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08', '2026-09'], publicados: ['2026-08'], aerolineas: [operador] })
+      .mockResolvedValueOnce({ periodoInicial: '2026-08', periodos: ['2026-08'], publicados: ['2026-08'], aerolineas: [] });
     vi.stubGlobal('$fetch', (path: string) => path.endsWith('/opciones') ? opciones() : Promise.resolve(lecturaFixture([])));
     const { wrapper } = setup(undefined, useGlobalMap);
     try {

@@ -1,6 +1,5 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { defaultRepeatStrategy } from 'bullmq';
-import type { Transaction } from '../../prisma/db.js';
 
 export function validarCronMensual(expresion: string) {
   if (!expresion) return;
@@ -14,22 +13,6 @@ export function validarCronMensual(expresion: string) {
     defaultRepeatStrategy(Date.now(), { pattern: expresion, tz: 'UTC' });
   } catch {
     throw new BadRequestException('Expresión cron inválida');
-  }
-}
-
-export class CronExclusivo<Clave extends string> {
-  constructor(
-    private readonly activos: Record<
-      Clave,
-      (tx: Transaction) => Promise<boolean>
-    >,
-  ) {}
-
-  async exigirDisponible(tx: Transaction, clave: Clave) {
-    for (const alternativa of Object.keys(this.activos) as Clave[]) {
-      if (alternativa !== clave && (await this.activos[alternativa](tx)))
-        throw new ConflictException(`El cron de ${alternativa} está activo`);
-    }
   }
 }
 

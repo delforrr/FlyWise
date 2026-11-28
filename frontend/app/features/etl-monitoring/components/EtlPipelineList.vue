@@ -13,10 +13,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  (e: "trigger-sync", proceso: ProcesoEtl): void;
-  (e: "pause", id: ProcesoEtl["id"]): void;
-  (e: "resume", id: ProcesoEtl["id"]): void;
-  (e: "retry", id: ProcesoEtl["id"]): void;
   (e: "view-discarded", proceso: ProcesoEtl): void;
   (e: "view-detail", proceso: ProcesoEtl): void;
 }>();
@@ -130,10 +126,6 @@ const filterTabs = computed(() => [
       <EtlPipelineTable
         v-if="viewMode === 'table'"
         :pipelines="filteredPipelines"
-        @trigger-sync="emit('trigger-sync', $event)"
-        @pause="emit('pause', $event)"
-        @resume="emit('resume', $event)"
-        @retry="emit('retry', $event)"
         @view-discarded="emit('view-discarded', $event)"
         @view-detail="emit('view-detail', $event)"
       />
@@ -144,10 +136,6 @@ const filterTabs = computed(() => [
           v-for="p in filteredPipelines"
           :key="p.id"
           :proceso="p"
-          @trigger-sync="emit('trigger-sync', $event)"
-          @pause="emit('pause', $event)"
-          @resume="emit('resume', $event)"
-          @retry="emit('retry', $event)"
           @view-discarded="emit('view-discarded', $event)"
           @view-detail="emit('view-detail', $event)"
         />

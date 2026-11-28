@@ -30,8 +30,8 @@ const normalizedItems = computed<NavigatorItem[]>(() =>
     variant="link"
     :content="false"
     size="sm"
-    class="max-w-full overflow-x-auto"
-    :ui="{ trigger: 'whitespace-nowrap px-2' }"
+    class="max-w-full"
+    :ui="{ trigger: 'whitespace-nowrap px-1.5 sm:px-2' }"
   >
     <template #trailing="{ item }">
       <span v-if="item.count !== undefined || item.badge !== undefined">

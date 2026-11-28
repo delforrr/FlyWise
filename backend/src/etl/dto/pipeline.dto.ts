@@ -21,6 +21,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -72,20 +73,45 @@ export class PipelineConnectionDto {
   @IsOptional()
   @IsIn(['openflights', 'ourairports'])
   proveedor?: 'openflights' | 'ourairports';
-  @ApiProperty({ description: 'Tipo de conexión', enum: ['http_stream'] })
-  @IsIn(['http_stream'])
-  tipoFuente!: 'http_stream';
   @ApiProperty({
     description:
-      'URL HTTPS autorizada, sin credenciales, consulta ni fragmento',
+      'Tipo de conexión: URL HTTPS o archivo subido a mano desde Servicios',
+    enum: ['http_stream', 'archivo'],
+  })
+  @IsIn(['http_stream', 'archivo'])
+  tipoFuente!: 'http_stream' | 'archivo';
+  @ApiPropertyOptional({
+    description:
+      'URL HTTPS autorizada, sin credenciales, consulta ni fragmento. Solo HTTP.',
     maxLength: 2048,
   })
+  @ValidateIf((c: PipelineConnectionDto) => c.tipoFuente === 'http_stream')
   @IsString()
   @Length(1, 2048)
-  urlEndpoint!: string;
-  @ApiProperty({ description: 'Método de lectura', enum: ['GET'] })
+  urlEndpoint?: string;
+  @ApiPropertyOptional({
+    description: 'Método de lectura. Solo HTTP.',
+    enum: ['GET'],
+  })
+  @ValidateIf((c: PipelineConnectionDto) => c.tipoFuente === 'http_stream')
   @IsIn(['GET'])
-  metodoHttp!: 'GET';
+  metodoHttp?: 'GET';
+  @ApiPropertyOptional({
+    description: 'Archivo cargado; lo registra la ejecución, no el servicio',
+  })
+  @ValidateIf((c: PipelineConnectionDto) => c.tipoFuente === 'archivo')
+  @IsOptional()
+  @Matches(/^[a-f0-9]{32}$/)
+  archivoId?: string;
+  @ApiPropertyOptional({
+    description: 'Nombre original del archivo cargado',
+    maxLength: 255,
+  })
+  @ValidateIf((c: PipelineConnectionDto) => c.tipoFuente === 'archivo')
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  nombreArchivo?: string;
   @ApiProperty({ description: 'Formato de entrada', enum: ['csv'] })
   @IsIn(['csv'])
   formatoDatos!: 'csv';

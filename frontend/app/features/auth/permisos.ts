@@ -7,8 +7,6 @@ export interface SeccionAdministracion {
   to: string;
   icon: string;
   roles: readonly Rol[];
-  /** Las páginas ocultas siguen protegidas pero no aparecen en la navegación. */
-  oculta?: boolean;
 }
 
 const SOLO_ADMIN: readonly Rol[] = ["ADMIN"];
@@ -19,8 +17,6 @@ export const seccionesAdministracion: readonly SeccionAdministracion[] = [
   { label: "Monitoreo", to: "/admin", icon: "i-lucide-activity", roles: SOLO_ADMIN },
   { label: "Servicios", to: "/admin/servicios", icon: "i-lucide-server", roles: SOLO_ADMIN },
   { label: "Indicadores", to: "/admin/indicadores", icon: "i-lucide-chart-line", roles: SOLO_ADMIN },
-  { label: "BTS mensual", to: "/admin/bts", icon: "i-lucide-database", roles: SOLO_ADMIN, oculta: true },
-  { label: "Actividad ANAC", to: "/admin/actividad", icon: "i-lucide-database", roles: SOLO_ADMIN, oculta: true },
   { label: "Aeropuertos", to: "/admin/aeropuertos", icon: "i-lucide-map-pin", roles: ADMIN_Y_OPERADOR },
   { label: "Aerolíneas", to: "/admin/aerolineas", icon: "i-lucide-plane", roles: ADMIN_Y_OPERADOR },
   { label: "Países", to: "/admin/paises", icon: "i-lucide-flag", roles: ADMIN_Y_OPERADOR },
@@ -38,7 +34,7 @@ function seccionDe(path: string) {
 
 /** Secciones que el rol puede ver en la navegación. */
 export function navegacionPara(rol: Rol | undefined) {
-  return seccionesAdministracion.filter((s) => !s.oculta && !!rol && s.roles.includes(rol));
+  return seccionesAdministracion.filter((s) => !!rol && s.roles.includes(rol));
 }
 
 /** Una ruta administrativa desconocida solo se permite a ADMIN. */

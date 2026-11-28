@@ -13,12 +13,12 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
-import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   CrearRutaDto,
   EditarRutaDto,
   CrearOfertaRutaDto,
   EditarOfertaRutaDto,
+  ConsultaRutasAdminDto,
 } from './dto/administrar-ruta.dto.js';
 import { RoutesService } from './routes.service.js';
 
@@ -29,7 +29,7 @@ import { RoutesService } from './routes.service.js';
 @Controller('administracion/rutas')
 export class AdministracionRutasController {
   constructor(private readonly service: RoutesService) {}
-  @Get() listar(@Query() consulta: ConsultaCatalogoDto) {
+  @Get() listar(@Query() consulta: ConsultaRutasAdminDto) {
     return this.service.listarAdmin(consulta);
   }
   @Get(':id') detalle(@Param('id', new ParseUUIDPipe()) id: string) {

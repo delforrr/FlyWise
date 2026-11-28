@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describirProgramacion } from "../utils/programacion";
 import { ref, computed, watch } from "vue";
 import type {
   ProcesoEtl,
@@ -21,6 +22,7 @@ import EtlEndpointProbeCard from "./EtlEndpointProbeCard.vue";
 import EtlSchemaMapper from "./EtlSchemaMapper.vue";
 import EtlScheduleFields from "./EtlScheduleFields.vue";
 import { usePipelineCrud } from "../composables/usePipelineCrud";
+import { columnasDeArchivo } from "../utils/columnasCsv";
 
 interface Props {
   isOpen: boolean;
@@ -63,6 +65,11 @@ const formatoDatos = ref<IngestionDataFormat>("csv");
 const separadorCsv = ref<string | undefined>(",");
 const csvConCabecera = ref<boolean | undefined>(true);
 const headersList = ref<{ key: string; referenciaCredencial: string }[]>([]);
+/** Un servicio de archivo no tiene URL ni programación: se ejecuta al subir el archivo desde Servicios. */
+const esArchivo = computed(() => tipoFuente.value === "archivo");
+// Archivo de ejemplo: solo se lee su primera fila en el navegador para detectar columnas.
+const archivoMuestra = ref<File | null>(null);
+const errorMuestra = ref("");
 
 // Test Endpoint Probe
 const isTesting = ref(false);
@@ -208,7 +215,12 @@ const targetEntityOptions = [
   },
 ];
 
-const connectionConfig = computed<PipelineConnectionConfig>(() => ({
+const connectionConfig = computed<PipelineConnectionConfig>(() => esArchivo.value ? {
+  tipoFuente: "archivo",
+  formatoDatos: formatoDatos.value,
+  separadorCsv: separadorCsv.value,
+  csvConCabecera: csvConCabecera.value,
+} : ({
   proveedor: proveedor.value,
   tipoFuente: tipoFuente.value,
   urlEndpoint: urlEndpoint.value,
@@ -262,8 +274,8 @@ watch(
         const { conexion, mapeoEsquema: rules, configuracionProgramacion: schedule } = detail;
         tipoFuente.value = conexion.tipoFuente;
         proveedor.value = conexion.proveedor;
-        urlEndpoint.value = conexion.urlEndpoint;
-        metodoHttp.value = conexion.metodoHttp;
+        urlEndpoint.value = conexion.urlEndpoint ?? "https://";
+        metodoHttp.value = conexion.metodoHttp ?? "GET";
         formatoDatos.value = conexion.formatoDatos;
         separadorCsv.value = conexion.separadorCsv;
         csvConCabecera.value = conexion.csvConCabecera;
@@ -298,10 +310,41 @@ watch(
         maximoReintentos.value = 2;
         detectedColumns.value = [];
       }
+      archivoMuestra.value = null;
+      errorMuestra.value = "";
     }
   },
   { immediate: true },
 );
+
+// Al pasar a archivo se descartan la programación, el proveedor instalado y la prueba de la URL.
+watch(tipoFuente, (tipo) => {
+  if (tipo !== "archivo") return;
+  cron.value = "";
+  proveedor.value = undefined;
+  probeResult.value = null;
+});
+
+async function detectarDesdeMuestra() {
+  const archivo = archivoMuestra.value;
+  const version = editorVersion;
+  if (!archivo) return;
+  try {
+    const columnas = await columnasDeArchivo(archivo, separadorCsv.value, csvConCabecera.value);
+    if (version !== editorVersion || archivo !== archivoMuestra.value) return;
+    errorMuestra.value = columnas.length ? "" : "El archivo no tiene filas para detectar columnas.";
+    detectedColumns.value = columnas;
+  } catch {
+    if (version === editorVersion) errorMuestra.value = "No se pudo leer el archivo de ejemplo.";
+  }
+}
+
+function elegirMuestra(event: Event) {
+  archivoMuestra.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+  void detectarDesdeMuestra();
+}
+
+watch([separadorCsv, csvConCabecera], () => void detectarDesdeMuestra());
 
 function addHeader() {
   headersList.value.push({ key: "", referenciaCredencial: "" });
@@ -410,7 +453,7 @@ function handleSave() {
     entidadDestino: entidadDestino.value,
     conexion: connectionConfig.value,
     mapeoEsquema: mapeoEsquema.value,
-    scheduleDescription: cron.value ? `${cron.value} (${zona.value})` : "Solo manual",
+    scheduleDescription: describirProgramacion(cron.value, zona.value),
     configuracionProgramacion: {
       expresionCron: cron.value,
       zonaHoraria: zona.value,
@@ -453,7 +496,7 @@ function handleSave() {
           <button
             v-for="step in [
               { num: 1, label: 'Identidad' },
-              { num: 2, label: 'Endpoint & Conexión' },
+              { num: 2, label: esArchivo ? 'Archivo' : 'Endpoint & Conexión' },
               { num: 3, label: 'Mapeo' },
               { num: 4, label: 'Planificación' },
             ]"
@@ -609,10 +652,11 @@ function handleSave() {
                 class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
               >
                 <option value="http_stream">HTTP GET (CSV / .dat)</option>
+                <option value="archivo">Archivo (carga manual)</option>
               </select>
             </div>
 
-            <div>
+            <div v-if="!esArchivo">
               <label for="etl-metodoHttp" class="block font-semibold text-text-main mb-1">
                 Método HTTP *
               </label>
@@ -639,8 +683,30 @@ function handleSave() {
             </div>
           </div>
 
+          <!-- Archivo de ejemplo (carga manual) -->
+          <div v-if="esArchivo" class="space-y-1">
+            <label for="etl-archivoMuestra" class="block font-semibold text-text-main mb-1">
+              Archivo de ejemplo
+            </label>
+            <input
+              id="etl-archivoMuestra"
+              type="file"
+              accept=".csv,.dat,.txt,.tsv"
+              class="block w-full text-xs text-text-main file:mr-3 file:rounded-md file:border file:border-border-subtle file:bg-surface-accent file:px-2.5 file:py-1.5 file:text-xs file:text-text-main"
+              @change="elegirMuestra"
+            >
+            <p v-if="errorMuestra" role="alert" class="text-rose-500 text-[11px] font-medium">{{ errorMuestra }}</p>
+            <p v-else-if="archivoMuestra && detectedColumns.length" role="status" class="text-[11px] text-text-muted">
+              {{ detectedColumns.length }} columnas detectadas: {{ detectedColumns.join(", ") }}
+            </p>
+            <p v-else class="text-[10px] text-text-dim">
+              Opcional. Se lee solo la primera fila en el navegador para proponer columnas en el mapeo.
+              El archivo a importar se sube desde Servicios, con el botón de ejecutar del servicio.
+            </p>
+          </div>
+
           <!-- URL del Endpoint -->
-          <div>
+          <div v-else>
             <label for="etl-urlEndpoint" class="block font-semibold text-text-main mb-1">
               URL del Endpoint / Recurso Remoto *
             </label>
@@ -697,7 +763,7 @@ function handleSave() {
           </div>
 
           <!-- Cabeceras HTTP de Autenticación -->
-          <div class="space-y-2 pt-2 border-t border-border-subtle">
+          <div v-if="!esArchivo" class="space-y-2 pt-2 border-t border-border-subtle">
             <div class="flex items-center justify-between">
               <span class="font-semibold text-xs text-text-main">
                 Cabeceras HTTP Personalizadas (Tokens / API Keys)
@@ -745,6 +811,7 @@ function handleSave() {
 
           <!-- Widget de Verificación Activa (Probe & Ping) -->
           <EtlEndpointProbeCard
+            v-if="!esArchivo"
             :conexion="connectionConfig"
             :probe-result="probeResult"
             :is-loading="isTesting"
@@ -789,8 +856,11 @@ function handleSave() {
         <!-- PASO 4: Planificación & Guardrails RNF-04       -->
         <!-- ============================================== -->
         <div v-show="currentStep === 4" class="space-y-4">
-          <EtlScheduleFields v-if="currentStep === 4 && !detailLoading"
+          <EtlScheduleFields v-if="currentStep === 4 && !detailLoading && !esArchivo"
             v-model:cron="cron" v-model:zona="zona" />
+          <p v-else-if="esArchivo" class="text-sm text-text-muted">
+            Sin programación: el servicio se ejecuta cada vez que subís un archivo desde Servicios.
+          </p>
           <p v-if="hasAttemptedStep4 && customCronError" class="text-sm text-error">{{ customCronError }}</p>
           <p v-if="!pipelineToEdit" class="text-sm text-muted">El servicio se crea pausado.</p>
 

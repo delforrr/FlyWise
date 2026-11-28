@@ -31,7 +31,7 @@ const ariaLabel = computed(() =>
     class="font-mono font-medium rounded-full select-none gap-1.5 inline-flex items-center"
   >
     <span class="inline-flex items-center gap-1 shrink-0" aria-hidden="true">
-      <span class="inline-block w-1.5 h-1.5 rounded-full animate-pulse shrink-0" :class="presentacion.punto" />
+      <span class="inline-block w-1.5 h-1.5 rounded-full shrink-0" :class="presentacion.punto" />
       <UIcon :name="presentacion.icono" class="w-3.5 h-3.5 shrink-0" />
     </span>
     <span>{{ presentacion.etiqueta }}</span>

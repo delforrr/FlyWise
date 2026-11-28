@@ -1,0 +1,45 @@
+import { defineComponent } from 'vue';
+import { mount } from '@vue/test-utils';
+import { expect, it } from 'vitest';
+import EtlTriggerModal from '~/features/etl-monitoring/components/EtlTriggerModal.vue';
+import type { ProcesoEtl } from '~/features/etl-monitoring/types/etl';
+
+const servicio = (tipoFuente: 'archivo' | 'http_stream') => ({
+  id: 'p1', nombre: 'Países', estado: 'idle', pausado: false,
+  conexion: { tipoFuente, formatoDatos: 'csv' },
+}) as ProcesoEtl;
+
+function montar(proceso: ProcesoEtl) {
+  return mount(EtlTriggerModal, {
+    props: { isOpen: true, proceso },
+    global: {
+      components: {
+        UModal: defineComponent({ props: ['title'], template: '<div><h2>{{ title }}</h2><slot name="body" /><slot name="footer" /></div>' }),
+        UButton: defineComponent({ props: ['disabled', 'loading'], emits: ['click'], template: '<button type="button" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' }),
+      },
+      stubs: { EtlCambiosFuente: true },
+    },
+  });
+}
+
+it('un servicio de archivo exige elegir el archivo y lo envía al confirmar', async () => {
+  const wrapper = montar(servicio('archivo'));
+  expect(wrapper.text()).toContain('Subir archivo para Países');
+  const ejecutar = wrapper.findAll('button').find(b => b.text() === 'Subir y ejecutar')!;
+  expect(ejecutar.attributes('disabled')).toBeDefined();
+
+  const archivo = new File(['nombre\nArgentina\n'], 'paises.csv');
+  const input = wrapper.get('#etl-archivoCarga');
+  Object.defineProperty(input.element, 'files', { value: [archivo] });
+  await input.trigger('change');
+  expect(ejecutar.attributes('disabled')).toBeUndefined();
+  await ejecutar.trigger('click');
+  expect(wrapper.emitted('confirm')).toEqual([[{ procesoId: 'p1', archivo }]]);
+});
+
+it('un servicio HTTP se sincroniza sin archivo', async () => {
+  const wrapper = montar(servicio('http_stream'));
+  expect(wrapper.find('#etl-archivoCarga').exists()).toBe(false);
+  await wrapper.findAll('button').find(b => b.text() === 'Ejecutar sincronización')!.trigger('click');
+  expect(wrapper.emitted('confirm')).toEqual([[{ procesoId: 'p1' }]]);
+});

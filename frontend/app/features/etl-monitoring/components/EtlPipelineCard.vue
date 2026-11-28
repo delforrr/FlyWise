@@ -9,10 +9,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  (e: "trigger-sync", proceso: ProcesoEtl): void;
-  (e: "pause", id: ProcesoEtl["id"]): void;
-  (e: "resume", id: ProcesoEtl["id"]): void;
-  (e: "retry", id: ProcesoEtl["id"]): void;
   (e: "view-discarded", proceso: ProcesoEtl): void;
   (e: "view-detail", proceso: ProcesoEtl): void;
 }>();
@@ -235,46 +231,6 @@ const errorRateFormatted = computed<string>(() => {
           </span>
         </div>
 
-        <!-- Acciones de control -->
-        <div class="flex items-center gap-1.5">
-          <!-- Pausar si está corriendo -->
-          <UButton
-            v-if="proceso.estado === 'running' && !proceso.pausado"
-            size="xs"
-            variant="outline"
-            color="neutral"
-            icon="i-lucide-pause"
-            class="text-xs font-semibold cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
-            @click="emit('pause', proceso.id)"
-          >
-            Pausar programación
-          </UButton>
-
-          <!-- Reanudar si está pausado -->
-          <UButton
-            v-else-if="proceso.pausado"
-            size="xs"
-            color="primary"
-            icon="i-lucide-play"
-            class="text-xs font-semibold cursor-pointer text-white transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
-            @click="emit('resume', proceso.id)"
-          >
-            Reanudar
-          </UButton>
-
-          <!-- Sincronizar bajo demanda si está idle o success -->
-          <UButton
-            v-else
-            size="xs"
-            variant="outline"
-            color="primary"
-            icon="i-lucide-refresh-cw"
-            class="text-xs font-semibold cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
-            @click="emit('trigger-sync', proceso)"
-          >
-            Sincronizar
-          </UButton>
-        </div>
       </div>
     </template>
   </UCard>

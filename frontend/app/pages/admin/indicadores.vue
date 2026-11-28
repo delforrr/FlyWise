@@ -86,7 +86,7 @@ const fuentes = [
         </template>
         <template #content>
           <div class="border-t border-border-subtle px-4 pb-6 pt-5 sm:px-5">
-            <ActividadAnac v-if="fuente.id === 'anac'" embedded />
+            <ActividadAnac v-if="fuente.id === 'anac'" />
             <EurocontrolPanel v-else-if="fuente.id === 'eurocontrol'" embedded />
           </div>
         </template>

@@ -10,10 +10,6 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  (e: "trigger-sync", proceso: ProcesoEtl): void;
-  (e: "pause", id: ProcesoEtl["id"]): void;
-  (e: "resume", id: ProcesoEtl["id"]): void;
-  (e: "retry", id: ProcesoEtl["id"]): void;
   (e: "view-discarded", proceso: ProcesoEtl): void;
   (e: "view-detail", proceso: ProcesoEtl): void;
 }>();
@@ -43,7 +39,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
   },
   {
     id: "actions",
-    header: "Acciones",
+    header: "Detalle",
   },
 ];
 </script>
@@ -191,39 +187,6 @@ const columns: TableColumn<ProcesoEtl>[] = [
             @click="emit('view-discarded', row.original)"
           />
 
-          <!-- Controles de ejecución (Pausar / Reanudar / Sincronizar) -->
-          <UButton
-            v-if="row.original.estado === 'running' && !row.original.pausado"
-            size="xs"
-            variant="outline"
-            color="neutral"
-            icon="i-lucide-pause"
-            title="Pausar programación; las ejecuciones encoladas terminan"
-            aria-label="Pausar programación"
-            class="cursor-pointer"
-            @click="emit('pause', row.original.id)"
-          />
-          <UButton
-            v-else-if="row.original.pausado"
-            size="xs"
-            color="primary"
-            icon="i-lucide-play"
-            title="Reanudar proceso"
-            aria-label="Reanudar proceso"
-            class="cursor-pointer text-white"
-            @click="emit('resume', row.original.id)"
-          />
-          <UButton
-            v-else
-            size="xs"
-            variant="outline"
-            color="primary"
-            icon="i-lucide-refresh-cw"
-            title="Sincronizar ahora"
-            aria-label="Sincronizar ahora"
-            class="cursor-pointer"
-            @click="emit('trigger-sync', row.original)"
-          />
         </div>
       </template>
     </UTable>

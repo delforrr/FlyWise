@@ -66,6 +66,8 @@ function montar() {
             '<select :value="modelValue" @change="$emit(\'update:modelValue\',$event.target.value)"><option v-for="item in items" :value="item.value">{{item.label}}</option></select>',
         },
         SelectorCatalogo: { template: "<input />" },
+        UPopover: { template: "<div><slot /><slot name=\"content\" /></div>" },
+        UEmpty: { props: ["title", "description"], template: '<div data-test="vacio">{{ title }} {{ description }}</div>' },
       },
     },
   });
@@ -93,6 +95,48 @@ describe("Consulta de operaciones", () => {
     }));
     const chips = wrapper.findAll("tbody span[data-color]");
     expect(chips.map((chip) => chip.attributes("data-color"))).toEqual(["success", "error"]);
+  });
+
+  it("elige el mes con el calendario del mapa y no ofrece meses futuros", async () => {
+    const [anio, mes] = new Date().toISOString().slice(0, 7).split("-").map(Number) as [number, number];
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get(`button[aria-label="Enero de ${anio}"]`).trigger("click");
+    await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
+    await flushPromises();
+    expect(request).toHaveBeenLastCalledWith("/administracion/vuelos", expect.objectContaining({
+      query: expect.objectContaining({ periodo: `${anio}-01` }),
+    }));
+    if (mes < 12) {
+      const siguiente = wrapper.findAll('[role="group"] button')[mes]!;
+      expect(siguiente.attributes("disabled")).toBeDefined();
+      expect(siguiente.attributes("aria-label")).toContain("todavía no comenzó");
+    }
+  });
+
+  it("filtra por fuente con un select y no envía la opción Todas", async () => {
+    const wrapper = montar();
+    await flushPromises();
+    expect(request).toHaveBeenLastCalledWith("/administracion/vuelos", expect.objectContaining({
+      query: expect.objectContaining({ fuente: undefined }),
+    }));
+    const fuente = wrapper.findAll("select").find((s) => s.text().includes("Todas las fuentes"))!;
+    expect(fuente.findAll("option").map((o) => o.text())).toEqual(["Todas las fuentes", "OAG", "BTS"]);
+    await fuente.setValue("OAG");
+    await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
+    await flushPromises();
+    expect(request).toHaveBeenLastCalledWith("/administracion/vuelos", expect.objectContaining({
+      query: expect.objectContaining({ fuente: "OAG" }),
+    }));
+  });
+
+  it("sin operaciones muestra un estado vacío en lugar de la tabla y sin paginación", async () => {
+    request.mockResolvedValue({ datos: [], total: 0 });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.get('[data-test="vacio"]').text()).toContain("No hay operaciones para estos filtros.");
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.find('nav[aria-label="Páginas de operaciones"]').exists()).toBe(false);
   });
 
   it.each([

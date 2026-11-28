@@ -11,7 +11,7 @@ vi.mock('~/features/flight-map/composables/useFiltroPuntualidad', () => ({
 function montar(variante: 'hud' | 'hero') {
   estado.filtro = ref({ periodo: '', aerolineaId: '' });
   estado.periodoVigente = ref('2026-10');
-  estado.opciones = ref({ periodos: ['2026-09', '2026-10'], aerolineas: [] });
+  estado.opciones = ref({ periodoInicial: '2026-10', periodos: ['2026-09', '2026-10'], publicados: ['2026-10'], aerolineas: [] });
   return mount(SelectorMes, {
     props: { variante },
     global: { stubs: {
@@ -38,6 +38,27 @@ describe('SelectorMes', () => {
     expect(filtro.value.periodo).toBe('2026-09');
     await wrapper.findAll('button').find((boton) => boton.text() === 'Último publicado')!.trigger('click');
     expect(filtro.value.periodo).toBe('');
+    wrapper.unmount();
+  });
+
+  it('marca los meses con puntualidad publicada y deja elegir los de la ventana sin datos', () => {
+    const wrapper = montar('hud');
+    const etiquetas = wrapper.findAll('[role="group"] button').map((boton) => boton.attributes('aria-label'));
+    expect(etiquetas).toContain('Octubre de 2026, con puntualidad publicada');
+    expect(etiquetas).toContain('Septiembre de 2026, sin puntualidad publicada');
+    expect(etiquetas).toContain('Noviembre de 2026, fuera de los doce meses cerrados');
+    expect(wrapper.text()).toContain('oct 2026');
+    wrapper.unmount();
+  });
+
+  it('no acepta meses fuera de la ventana de doce meses cerrados', async () => {
+    const wrapper = montar('hud');
+    const noviembre = wrapper.findAll('[role="group"] button').find((boton) => boton.text() === 'nov')!;
+    expect(noviembre.attributes('disabled')).toBeDefined();
+    // Aunque el botón se habilitara, elegir() rechaza el mes.
+    (noviembre.element as HTMLButtonElement).disabled = false;
+    await noviembre.trigger('click');
+    expect(estado.filtro.value.periodo).toBe('');
     wrapper.unmount();
   });
 });

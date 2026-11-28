@@ -12,7 +12,6 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "retry-all"): void;
 }>();
 
 const fieldFilter = ref<string>("all");
@@ -232,15 +231,6 @@ function exportDiscardedCsv() {
             @click="emit('close')"
           >
             Cerrar
-          </UButton>
-          <UButton
-            color="primary"
-            size="sm"
-            icon="i-lucide-rotate-cw"
-            class="text-xs font-bold cursor-pointer text-white shadow-xs"
-            @click="emit('retry-all')"
-          >
-            Reintentar ejecución completa
           </UButton>
         </div>
       </div>

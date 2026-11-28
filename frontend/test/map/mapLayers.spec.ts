@@ -314,6 +314,24 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       }
     });
 
+    it("en la vista global atenúa y adelgaza los arcos sin resultado y deja 0 % en rojo pleno", () => {
+      const base = SEED_ROUTES[0]!;
+      const conNivel = (otp15: number | null, nivel: FlightRoute["puntualidad"]["resultado"]["nivel"]) =>
+        ({ ...base, puntualidad: puntualidadFixture(otp15, nivel) });
+      const cero = conNivel(0, "BAJA");
+      const sinDatos = conNivel(null, "SIN_DATOS");
+      const arcos = buildFlightMapLayers({ isLight: false, aeropuertos: SEED_AIRPORTS, matchingRoutes: [cero, sinDatos] })
+        .find((l) => l.id === "flight-rutas-arc")!.props as unknown as {
+          getSourceColor: (ruta: FlightRoute) => number[];
+          getWidth: (ruta: FlightRoute) => number;
+        };
+
+      expect(arcos.getSourceColor(cero)).toEqual([239, 68, 68, 220]);
+      expect(arcos.getSourceColor(sinDatos)).toEqual([148, 163, 184, 132]);
+      expect(arcos.getWidth(cero)).toBe(2.5);
+      expect(arcos.getWidth(sinDatos)).toBe(1.5);
+    });
+
     it("soporta rutas con coordenadas en el antimeridiano (-180° / +180°) y polos sin distorsión", () => {
       const antimeridianRoute: FlightRoute = {
         id: "R-ANTI",

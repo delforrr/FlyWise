@@ -188,7 +188,7 @@ function guardar(evento: FormSubmitEvent<z.output<typeof ofertaRutaSchema>>) {
           <UFormField
             name="codigoAerolinea"
             label="Código de aerolínea"
-            help="Permite conservar el código de la fuente cuando todavía no se identifica su aerolínea."
+            hint="Opcional"
             ><UInput
               v-model="estado.codigoAerolinea"
               class="w-full"

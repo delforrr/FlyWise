@@ -13,13 +13,20 @@ body {
   width: 100%;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
   transition:
     background-color 0.3s ease,
     color 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * El desborde horizontal se recorta solo en body: así el navegador lo traslada al viewport y la
+ * barra de scroll es la del documento. Si html también declara overflow, el scroll pasa a html y el
+ * bloqueo de los modales (que oculta el de body y compensa su barra con padding) desplaza el contenido.
+ */
+body {
+  overflow-x: hidden;
 }
 
 #__nuxt {

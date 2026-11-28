@@ -63,7 +63,6 @@ interface Configuracion {
   pausado: boolean;
 }
 const request = useBackendRequest();
-defineProps<{ embedded?: boolean }>();
 const base = "/administracion/actividad-anac";
 const today = new Date();
 const periodo = ref(
@@ -291,13 +290,9 @@ onMounted(async () => {
 <template>
   <section class="space-y-6">
     <div class="flex flex-wrap justify-between items-start gap-4">
-      <div v-if="!embedded">
-        <h1 class="text-2xl font-semibold">Actividad ANAC</h1>
-        <p class="text-sm text-text-muted mt-1">
-          ANAC — CC BY 4.0
-        </p>
-      </div>
-      <div class="flex gap-2" :class="embedded ? 'ms-auto' : ''">
+      <!-- Atribución exigida por la licencia de los datos abiertos de ANAC. -->
+      <p class="text-sm text-text-muted">Fuente: ANAC, licencia CC BY 4.0.</p>
+      <div class="ms-auto flex gap-2">
         <UButton
           color="neutral"
           variant="outline"

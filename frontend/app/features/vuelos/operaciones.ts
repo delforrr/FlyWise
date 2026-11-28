@@ -69,3 +69,10 @@ export function horarioUtc(valor: string | null | undefined) {
 export const UMBRAL_PUNTUAL_MINUTOS = 15;
 export const colorDemora = (minutos: number) =>
   PRESENTACION_NIVEL[minutos <= UMBRAL_PUNTUAL_MINUTOS ? "ALTA" : "BAJA"].color;
+
+/** Proveedores que ingieren operaciones (`servicio-operaciones.dto.ts` del backend). "todas" no filtra. */
+export const fuentesOperacion = [
+  { label: "Todas las fuentes", value: "todas" },
+  { label: "OAG", value: "OAG" },
+  { label: "BTS", value: "BTS" },
+] as const;

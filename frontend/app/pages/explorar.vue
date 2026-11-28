@@ -14,9 +14,6 @@ const { selectedOrigin, selectedDestination, clearSelection } = useFlightSelecti
 const globalMap = useGlobalMap();
 const { filtro, recarga } = useFiltroPuntualidad();
 const hasSelection = computed(() => Boolean(selectedOrigin.value || selectedDestination.value));
-const globalAirportsCount = computed(() =>
-  new Set(globalMap.visibleRoutes.value.flatMap(r => [r.origenId, r.destinoId])).size,
-);
 // La puntualidad llega con cada lectura: cambiar el filtro vuelve a leer la vista actual.
 watch([() => filtro.value.periodo, () => filtro.value.aerolineaId, recarga], () => {
   if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
@@ -41,6 +38,10 @@ function applyGlobalFilters(next: GlobalMapFilter) {
   globalMap.isOpen.value = false;
   void globalMap.load();
 }
+/** Con conexiones a la vista se reintenta sin vaciarlas; solo una vista vacía se vuelve a cargar y encuadrar. */
+function reintentarGlobal() {
+  void (globalMap.visibleRoutes.value.length ? globalMap.reload() : globalMap.load());
+}
 // Inicializar atajos de teclado aeronáuticos del cockpit
 useShortcuts();
 </script>
@@ -48,39 +49,15 @@ useShortcuts();
 <template>
   <div class="relative h-screen w-screen overflow-hidden bg-background">
     <GlobalMapFilters @apply="applyGlobalFilters" />
-    <div
+    <ResumenPuntualidadMapa
       v-if="!hasSelection"
-      class="hud-panel absolute z-20 inset-x-4 bottom-24 p-4 text-sm text-text-main md:block md:bottom-5 md:left-6 md:right-auto md:w-80"
-      :class="{ hidden: !globalMap.loading.value && !globalMap.error.value && globalMap.visibleRoutes.value.length }"
-    >
-      <div aria-live="polite" aria-atomic="true" :aria-busy="globalMap.loading.value">
-        <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-text-muted">En el mapa</p>
-        <p v-if="globalMap.loading.value" class="flex items-center gap-2 py-2">
-          <UIcon name="i-lucide-loader-circle" class="size-4 motion-safe:animate-spin text-primary" aria-hidden="true" />
-          Cargando conexiones…
-        </p>
-        <template v-else-if="!globalMap.error.value">
-          <dl class="grid grid-cols-2 divide-x divide-border-subtle">
-            <div class="pr-3">
-              <dt class="flex items-center gap-1.5 text-xs text-text-muted"><UIcon name="i-lucide-route" class="size-3.5 shrink-0" aria-hidden="true" />{{ globalMap.visibleRoutes.value.length === 1 ? 'Conexión' : 'Conexiones' }}</dt>
-              <dd class="mt-1 font-mono text-3xl font-semibold tracking-tight tabular-nums">{{ globalMap.visibleRoutes.value.length }}</dd>
-            </div>
-            <div class="pl-3">
-              <dt class="flex items-center gap-1.5 text-xs text-text-muted"><UIcon name="i-lucide-plane" class="size-3.5 shrink-0" aria-hidden="true" />{{ globalAirportsCount === 1 ? 'Aeropuerto' : 'Aeropuertos' }}</dt>
-              <dd class="mt-1 font-mono text-3xl font-semibold tracking-tight tabular-nums">{{ globalAirportsCount }}</dd>
-            </div>
-          </dl>
-          <p v-if="!globalMap.visibleRoutes.value.length" class="mt-3 text-xs text-text-muted">No hay conexiones para estos filtros. Prueba otra zona de búsqueda.</p>
-        </template>
-      </div>
-      <div v-if="globalMap.error.value" class="mt-2">
-        <p role="alert" class="text-error">{{ globalMap.error.value }}</p>
-        <UButton label="Reintentar" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" class="mt-2 min-h-11" @click="globalMap.load" />
-      </div>
-      <div class="mt-4 border-t border-border-subtle pt-3">
-        <UButton label="Cambiar filtros" icon="i-lucide-sliders-horizontal" color="primary" variant="soft" block class="min-h-11 justify-center rounded-xl font-semibold" aria-haspopup="dialog" :aria-expanded="globalMap.isOpen.value" @click="globalMap.isOpen.value = true" />
-      </div>
-    </div>
+      class="absolute z-20 inset-x-3 bottom-24 md:bottom-5 md:left-6 md:right-auto md:w-80"
+      :rutas="globalMap.visibleRoutes.value"
+      :cargando="globalMap.loading.value"
+      :error="globalMap.error.value"
+      @cambiar-filtros="globalMap.isOpen.value = true"
+      @reintentar="reintentarGlobal"
+    />
     <!-- 1. Capa Base: Canvas WebGL MapLibre GL + Deck.gl -->
     <div class="absolute inset-0 z-0">
       <ClientOnly>

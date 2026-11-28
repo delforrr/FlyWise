@@ -1,35 +1,16 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import type { EtlGlobalMetrics } from "../types/etl";
 
-interface Props {
-  metricas: EtlGlobalMetrics;
-}
-
-defineProps<Props>();
-
-const emit = defineEmits<{
-  (e: "sync-all"): void;
-  (e: "pause-all"): void;
-}>();
-
-const isConfirmSyncAllOpen = ref(false);
-
-function confirmSyncAll() {
-  emit("sync-all");
-  isConfirmSyncAllOpen.value = false;
-}
-
+defineProps<{ metricas: EtlGlobalMetrics }>();
 </script>
 
 <template>
   <div class="space-y-5">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Monitoreo de ingestas</h1>
-      <div class="flex flex-wrap gap-2">
-        <UButton icon="i-lucide-pause" color="neutral" variant="outline" @click="emit('pause-all')">Pausar todo</UButton>
-        <UButton icon="i-lucide-play" color="neutral" @click="isConfirmSyncAllOpen = true">Sincronizar todo</UButton>
-      </div>
+      <UButton to="/admin/servicios" icon="i-lucide-settings" color="neutral" variant="outline">
+        Gestionar en Servicios
+      </UButton>
     </header>
     <UCard variant="subtle" :ui="{ body: 'p-0 sm:p-0' }">
       <dl class="grid grid-cols-2 lg:grid-cols-4">
@@ -51,12 +32,5 @@ function confirmSyncAll() {
         </div>
       </dl>
     </UCard>
-    <UModal v-model:open="isConfirmSyncAllOpen" title="Sincronizar fuentes"
-      description="Se encolarán los catálogos habilitados. Las ejecuciones activas terminarán primero.">
-      <template #footer>
-        <UButton variant="ghost" color="neutral" @click="isConfirmSyncAllOpen = false">Cancelar</UButton>
-        <UButton color="neutral" @click="confirmSyncAll">Iniciar sincronización</UButton>
-      </template>
-    </UModal>
   </div>
 </template>

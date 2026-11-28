@@ -13,7 +13,6 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
 import { BtsService } from './bts.service.js';
 import {
-  ConfiguracionBtsDto,
   ConsultaBtsDto,
   ConsultaDescartesBtsDto,
   CorrespondenciaBtsDto,
@@ -28,21 +27,14 @@ import {
 @Controller('administracion/bts')
 export class BtsController {
   constructor(private readonly bts: BtsService) {}
-  @Get('configuracion') configuracion() {
-    return this.bts.configuracion();
-  }
-  @Patch('configuracion') configurar(@Body() dto: ConfiguracionBtsDto) {
-    return this.bts.configurar(dto);
-  }
   @Post('ejecutar') ejecutar(
     @Req() req: { user: { id?: string } },
     @Body() dto: EjecutarBtsDto,
   ) {
     return this.bts.ejecutar(
-      dto?.periodo,
+      dto.periodo,
       req.user.id,
-      !!dto?.periodo,
-      dto?.autorizarCambioFuente,
+      dto.autorizarCambioFuente,
     );
   }
   @Get('cobertura') cobertura() {

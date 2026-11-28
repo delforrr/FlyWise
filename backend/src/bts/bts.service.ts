@@ -1,16 +1,7 @@
-import {
-  reconciliarCronMensual,
-  validarCronMensual,
-} from '../ingestion/infrastructure/cron-mensual.js';
-import {
-  bloquearConfiguracionCron,
-  cronOperaciones,
-} from '../ingestion/infrastructure/cron-operaciones.js';
 import { or } from '@prisma/orm-postgres/orm-client';
 import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
 import {
   admitirDisparo,
-  admitirDisparoBtsLegado,
   exigirIngestaDisponible,
   exigirServicioDisponible,
   type ServicioAdmitido,
@@ -18,7 +9,6 @@ import {
 import {
   DisparoOmitido,
   mesCalendarioAnterior,
-  type DisparoServicio,
   type ProgramacionServicio,
 } from '../ingestion/infrastructure/programacion-servicio.js';
 import { fechaInformadaBts } from '../adapters/bts/operacion-bts.js';
@@ -41,7 +31,6 @@ import { UnrecoverableError, type Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Transaction } from '../prisma/db.js';
 import type {
-  ConfiguracionBtsDto,
   ConsultaBtsDto,
   PoblacionBtsDto,
   CorrespondenciaBtsDto,
@@ -79,11 +68,12 @@ export class BtsService implements OnModuleInit {
       { every: 5000 },
       { name: 'recuperar', opts: { removeOnComplete: 10, removeOnFail: 10 } },
     );
+    // La programación de BTS vive en Servicios; se retira el cron mensual legado si quedó en Redis.
+    await this.queue.removeJobScheduler('bts-mensual');
     await this.recuperar();
   }
 
   async recuperar() {
-    await this.sincronizarCron();
     let cursor = '';
     for (;;) {
       const jobs = await this.prisma.models.EjecucionEtl.where({
@@ -151,70 +141,14 @@ export class BtsService implements OnModuleInit {
   private bloquear(tx: Transaction) {
     return bloquearRecurso(tx, 'bts');
   }
-  async configuracion(): Promise<ConfiguracionBtsDto> {
-    const config = await this.prisma.models.ConfiguracionBts.select(
-      'periodo',
-      'pausado',
-      'expresionCron',
-    ).first({ id: true });
-    return config ?? { periodo: '', pausado: true, expresionCron: '' };
-  }
-  async configurar(dto: ConfiguracionBtsDto) {
-    if (dto.periodo >= new Date().toISOString().slice(0, 7))
-      throw new BadRequestException(
-        'Selecciona un mes finalizado; no se realiza backfill automático',
-      );
-    const { periodo, pausado, expresionCron } = dto;
-    validarCronMensual(expresionCron);
-    const valores = { periodo, pausado, expresionCron };
-    await this.prisma.db.transaction(async (tx) => {
-      await bloquearConfiguracionCron(tx);
-      if (!pausado && expresionCron)
-        await cronOperaciones.exigirDisponible(tx, 'BTS');
-      await tx.orm.public.ConfiguracionBts.upsert({
-        create: { id: true, ...valores },
-        update: valores,
-      });
-    });
-    await this.sincronizarCron();
-    return this.configuracion();
-  }
-  private async sincronizarCron() {
-    try {
-      const { pausado, expresionCron } = await this.configuracion();
-      const cron = pausado ? '' : expresionCron;
-      const id = 'bts-mensual';
-      await reconciliarCronMensual(cron, {
-        leer: () => this.queue.getJobScheduler(id),
-        quitar: () => this.queue.removeJobScheduler(id),
-        guardar: () =>
-          this.queue.upsertJobScheduler(
-            id,
-            { pattern: cron, tz: 'UTC' },
-            {
-              name: 'programada',
-              data: { cron },
-              opts: { removeOnComplete: 10, removeOnFail: 10 },
-            },
-          ),
-      });
-    } catch {
-      this.logger.warn('BTS: sincronización de cron pendiente de recuperación');
-    }
-  }
   async ejecutar(
-    periodo?: string,
+    periodo: string | undefined,
     solicitanteId?: string,
-    manual = false,
     autorizarCambioFuente: PoblacionBtsDto[] = [],
     servicio?: ServicioAdmitido,
-    disparoLegado?: Omit<DisparoServicio, 'revision'>,
     programacionOriginal?: ProgramacionServicio,
   ) {
-    const config = await this.configuracion();
-    if (config.pausado && !manual) throw new ConflictException('BTS pausado');
-    periodo ??= config.periodo;
-    if (!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(periodo))
+    if (!periodo || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(periodo))
       throw new BadRequestException('Selecciona un mes');
     if (
       periodo >
@@ -230,16 +164,6 @@ export class BtsService implements OnModuleInit {
       const disparo = servicio?.disparo;
       if (servicio && disparo) {
         if (!(await admitirDisparo(tx, { ...servicio, disparo }, periodo)))
-          return null;
-      } else if (disparoLegado) {
-        if (
-          !(await admitirDisparoBtsLegado(
-            tx,
-            disparoLegado,
-            periodo,
-            config.periodo,
-          ))
-        )
           return null;
       } else {
         await exigirIngestaDisponible(tx);
@@ -264,9 +188,7 @@ export class BtsService implements OnModuleInit {
             ),
           },
           mapeoEsquema: [],
-          configuracionProgramacion: disparo ??
-            disparoLegado ??
-            programacionOriginal ?? { ...config },
+          configuracionProgramacion: disparo ?? programacionOriginal ?? null,
         },
       });
       await tx.orm.public.EventoEjecucionEtl.create({
@@ -344,12 +266,10 @@ export class BtsService implements OnModuleInit {
     return this.ejecutar(
       periodo,
       solicitanteId,
-      true,
       [],
       proceso
         ? { id: proceso.id, actualizadoEn: proceso.actualizadoEn }
         : undefined,
-      undefined,
       (
         job.instantaneaConfiguracion as {
           configuracionProgramacion?: ProgramacionServicio;

@@ -93,6 +93,25 @@ export function usePipelineCrud() {
     const fuente = pipelines.value.find(p => p.id === id);
     if (fuente) await updatePipeline(id, { pausado: !fuente.pausado });
   }
+  /**
+   * Encola los catálogos activos en orden de dependencias. Las operaciones se cargan desde su servicio
+   * y los servicios de archivo, al subir el archivo.
+   */
+  async function sincronizarTodo() {
+    const orden = ['paises', 'aeropuertos', 'aerolineas', 'rutas'];
+    const catalogos = pipelines.value
+      .filter(p => !p.pausado && p.conexion?.tipoFuente !== 'archivo' && orden.includes(p.entidadDestino ?? ''))
+      .sort((a, b) => orden.indexOf(a.entidadDestino ?? '') - orden.indexOf(b.entidadDestino ?? ''));
+    for (const p of catalogos) await request(`/etl/procesos/${p.id}/ejecutar`, { method: 'POST' });
+    await refresh();
+    return catalogos.length;
+  }
+  /** Pausa la programación de todos los servicios activos; lo que ya está en curso termina. */
+  async function pausarTodo() {
+    for (const p of pipelines.value.filter(p => !p.pausado))
+      await request(`/etl/procesos/${p.id}`, { method: 'PATCH', body: { pausado: true } });
+    await refresh();
+  }
   return { pipelines, filteredServices, serviceStats, selectedEntityFilter, selectedSourceTypeFilter, searchQuery,
-    validatePipeline, isTestingEndpoint, lastProbeResult, loadPipeline, testEndpoint, createPipeline, updatePipeline, deletePipeline, duplicatePipeline, togglePipelineStatus };
+    validatePipeline, isTestingEndpoint, lastProbeResult, loadPipeline, testEndpoint, createPipeline, updatePipeline, deletePipeline, duplicatePipeline, togglePipelineStatus, sincronizarTodo, pausarTodo };
 }

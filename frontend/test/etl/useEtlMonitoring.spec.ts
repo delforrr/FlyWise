@@ -104,13 +104,36 @@ describe('Real ETL monitoring', () => {
     expect(monitor.pipelines.value[0]).toMatchObject({ estado: 'running', progressPercent: 0 });
     expect(monitor.globalMetrics.value.systemHealth).toBe('syncing');
   });
-  it('triggers full ejecuciones, pauses future runs and retries a whole execution', async () => {
+  it('dispara una ejecución completa del servicio', async () => {
     const monitor = useEtlMonitoring(); await monitor.refresh();
-    await monitor.triggerSync('p1'); await monitor.pausePipeline('p1'); await monitor.resumePipeline('p1'); await monitor.retryFailed('p1');
+    await monitor.triggerSync('p1');
     expect(fetcher).toHaveBeenCalledWith('/api/etl/procesos/p1/ejecutar', expect.objectContaining({ method: 'POST' }));
-    expect(fetcher).toHaveBeenCalledWith('/api/etl/procesos/p1', expect.objectContaining({ method: 'PATCH', body: { pausado: true } }));
-    expect(fetcher).toHaveBeenCalledWith('/api/etl/procesos/p1', expect.objectContaining({ method: 'PATCH', body: { pausado: false } }));
-    expect(fetcher).toHaveBeenCalledWith('/api/etl/ejecuciones/j1/reintentar', expect.objectContaining({ method: 'POST' }));
+  });
+  it('sube el archivo de un servicio de archivo como multipart en lugar de ejecutarlo', async () => {
+    const monitor = useEtlMonitoring(); await monitor.refresh();
+    const archivo = new File(['nombre\nArgentina\n'], 'paises.csv');
+    await monitor.triggerSync({ procesoId: 'p1', archivo });
+    const llamada = fetcher.mock.calls.find(([url]) => url === '/api/etl/procesos/p1/archivo');
+    expect(llamada?.[1]).toMatchObject({ method: 'POST' });
+    expect((llamada?.[1] as { body: FormData }).body.get('archivo')).toBeInstanceOf(File);
+    expect(fetcher).not.toHaveBeenCalledWith('/api/etl/procesos/p1/ejecutar', expect.anything());
+  });
+  it('reintenta desde el historial del servicio una ejecución fallida o con descartes', async () => {
+    const fallida = { ...job, id: 'j2', estado: 'failed', filasDescartadas: 0, mensajeError: 'HTTP 500' };
+    const sinDescartes = { ...job, id: 'j3', filasDescartadas: 0 };
+    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] : url.endsWith('/historial') ? [job, fallida, sinDescartes] : []);
+    const monitor = useEtlMonitoring(); await monitor.refresh();
+    const wrapper = mount(EtlServiceHistoryModal, {
+      props: { servicio: monitor.pipelines.value[0]! },
+      global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` } } },
+    });
+    await flushPromises();
+    const botones = wrapper.findAll('li button');
+    expect(botones).toHaveLength(2);
+    await botones[1]!.trigger('click');
+    await flushPromises();
+    expect(fetcher).toHaveBeenCalledWith('/api/etl/ejecuciones/j2/reintentar', expect.objectContaining({ method: 'POST' }));
+    wrapper.unmount();
   });
   it('loads persisted samples without changing immutable discard totals', async () => {
     const monitor = useEtlMonitoring(); await monitor.refresh();
@@ -121,9 +144,8 @@ describe('Real ETL monitoring', () => {
   });
   it('surfaces network errors and recovers without inventing successful state', async () => {
     const monitor = useEtlMonitoring(); fetcher.mockRejectedValueOnce(new Error('offline')); await monitor.refresh();
-    expect(monitor.error.value).toBe('offline'); expect(monitor.globalMetrics.value.systemHealth).toBe('attention_needed');
+    expect(monitor.error.value).toBe('No se pudo consultar el monitoreo. Se reintentará en unos segundos.'); expect(monitor.globalMetrics.value.systemHealth).toBe('attention_needed');
     await monitor.refresh(); expect(monitor.error.value).toBeNull();
-    monitor.setRefreshInterval(0); expect(monitor.refreshInterval.value).toBe(0);
   });
   it('keeps failures in the history after a successful retry without flagging the source', async () => {
     fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] :
@@ -150,5 +172,68 @@ describe('Real ETL monitoring', () => {
       { fuente: 'OAG', pipelineName: 'Tramos OAG', mensaje: 'Carga OAG solicitada' },
       { fuente: 'BTS', pipelineName: 'BTS', mensaje: 'Carga BTS solicitada' },
     ]);
+  });
+
+  describe('consultas del monitoreo', () => {
+    const eventosPedidos = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith('/eventos')).length;
+
+    it('confirma una vez los eventos de una ejecución terminada y después no los vuelve a pedir', async () => {
+      const monitor = useEtlMonitoring();
+      for (let i = 0; i < 4; i++) await monitor.refresh();
+      expect(eventosPedidos()).toBe(2);
+    });
+
+    it('alcanza el evento final escrito después de marcar la ejecución como terminada', async () => {
+      let eventos: { id: string; creadoEn: string; nivel: string; mensaje: string }[] = [];
+      fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso]
+        : url === '/api/etl/historial' ? [job] : url.endsWith('/eventos') ? eventos : []);
+      const monitor = useEtlMonitoring();
+      await monitor.refresh();
+      eventos = [{ id: 'e1', creadoEn: '2026-10-24T00:00:03Z', nivel: 'info', mensaje: 'Ingesta completada' }];
+      await monitor.refresh();
+      await monitor.refresh();
+      expect(monitor.logs.value.map((l) => l.mensaje)).toEqual(['Ingesta completada']);
+    });
+
+    it('sigue pidiendo los eventos mientras la ejecución está en curso y una vez más al terminar', async () => {
+      let estado = 'running';
+      fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso]
+        : url === '/api/etl/historial' ? [{ ...job, estado, finalizadoEn: estado === 'running' ? null : job.finalizadoEn }] : []);
+      const monitor = useEtlMonitoring();
+      await monitor.refresh();
+      await monitor.refresh();
+      expect(eventosPedidos()).toBe(2);
+      estado = 'completed';
+      for (let i = 0; i < 3; i++) await monitor.refresh();
+      expect(eventosPedidos()).toBe(4);
+    });
+
+    it('muestra el mensaje del backend o uno legible, nunca la petición cruda', async () => {
+      fetcher.mockRejectedValueOnce(Object.assign(new Error('[GET] "/api/etl/procesos": 500 Internal Server Error'), { data: {} }));
+      const monitor = useEtlMonitoring();
+      await monitor.refresh();
+      expect(monitor.error.value).toBe('No se pudo consultar el monitoreo. Se reintentará en unos segundos.');
+    });
+
+    it('carga al montar aunque la pestaña esté oculta, no sondea oculta y actualiza al volver', async () => {
+      vi.useFakeTimers();
+      const visibilidad = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      const wrapper = mount({ setup: () => useEtlMonitoring(), template: '<div />' });
+      try {
+        await flushPromises();
+        expect(fetcher).toHaveBeenCalledWith('/api/etl/procesos', expect.anything());
+        fetcher.mockClear();
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(fetcher).not.toHaveBeenCalled();
+        visibilidad.mockReturnValue('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await flushPromises();
+        expect(fetcher).toHaveBeenCalledWith('/api/etl/procesos', expect.anything());
+      } finally {
+        wrapper.unmount();
+        visibilidad.mockRestore();
+        vi.useRealTimers();
+      }
+    });
   });
 });

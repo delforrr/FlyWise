@@ -201,6 +201,8 @@ describe('Lectura pública del mapa por HTTP', () => {
             '2098-11',
             '2098-10',
           ],
+          // 2099-09 solo tiene una métrica sin vuelos: no cuenta como publicado.
+          publicados: ['2099-08'],
           aerolineas: expect.arrayContaining([
             expect.objectContaining({
               id: operador.id,

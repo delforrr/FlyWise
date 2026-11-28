@@ -2,32 +2,17 @@ import {
   ArrayMaxSize,
   IsArray,
   ValidateNested,
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
-  IsString,
   IsUUID,
   Matches,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
-export class ConfiguracionBtsDto {
-  @ApiProperty({ example: '2026-08' })
-  @Matches(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/)
-  periodo!: string;
-  @ApiProperty() @IsBoolean() pausado!: boolean;
-  @ApiProperty({
-    description: 'Cron mensual UTC; vacío deshabilita programación',
-  })
-  @IsString()
-  @MaxLength(100)
-  expresionCron!: string;
-}
 export class PoblacionBtsDto {
   @IsUUID() origenId!: string;
   @IsUUID() destinoId!: string;
@@ -41,9 +26,9 @@ export class EjecutarBtsDto {
   @ValidateNested({ each: true })
   @Type(() => PoblacionBtsDto)
   autorizarCambioFuente?: PoblacionBtsDto[];
-  @IsOptional()
+  @ApiProperty({ example: '2026-08', description: 'Mes cerrado a importar' })
   @Matches(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/)
-  periodo?: string;
+  periodo!: string;
 }
 export class ConsultaBtsDto {
   @IsOptional() @IsIn(['aeropuertos', 'operadores']) tipo:

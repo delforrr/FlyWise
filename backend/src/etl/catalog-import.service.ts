@@ -19,6 +19,7 @@ import {
 import { upsertCatalogBatch, resolveRouteBatch } from './catalog-store.js';
 import { redactSourceRow } from './http-source.js';
 import {
+  proveedorDe,
   MAX_DISCARDED_SAMPLES_PER_JOB,
   type PipelineConfiguration,
 } from './interfaces/pipeline-configuration.js';
@@ -149,7 +150,8 @@ export class CatalogImportService {
         }
         if (rows.length) {
           const resultado =
-            configuration?.conexion.proveedor === 'ourairports'
+            (configuration && proveedorDe(configuration.conexion)) ===
+            'ourairports'
               ? await storeOurAirportsBatch(tx, dataset, rows)
               : await upsertCatalogBatch(tx, dataset, rows);
           inserted += resultado.insertadas;
@@ -204,7 +206,10 @@ export class CatalogImportService {
           const sample = JSON.stringify(safe).slice(0, 4096);
           try {
             let mapped: Record<string, unknown> = {};
-            if (configuration?.conexion.proveedor === 'ourairports') {
+            if (
+              (configuration && proveedorDe(configuration.conexion)) ===
+              'ourairports'
+            ) {
               mapped = readOurAirportsRow(dataset, raw);
             } else if (configuration) {
               for (const rule of configuration.mapeoEsquema) {
@@ -246,7 +251,8 @@ export class CatalogImportService {
               mapped = readOpenFlightsRow(dataset, raw);
             }
             const normalized =
-              configuration?.conexion.proveedor === 'ourairports'
+              (configuration && proveedorDe(configuration.conexion)) ===
+              'ourairports'
                 ? (mapped as CatalogRecord)
                 : normalizeCatalogRow(dataset, mapped);
             if (dataset === 'rutas')

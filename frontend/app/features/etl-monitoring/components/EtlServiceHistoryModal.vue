@@ -21,6 +21,20 @@ const estados: Record<EtlJobRecord['estado'], string> = {
   failed: 'Fallida',
 };
 const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
+const reintentando = ref<string>();
+/** Se reintenta una ejecución fallida o completada con descartes; el backend valida el resto. */
+const reintentable = (trabajo: EtlJobRecord) =>
+  trabajo.estado === 'failed' || (trabajo.estado === 'completed' && trabajo.filasDescartadas > 0);
+
+async function reintentar(trabajo: EtlJobRecord) {
+  reintentando.value = trabajo.id;
+  try {
+    // Un fallo se informa con el aviso compartido de useBackendRequest.
+    await request(`/etl/ejecuciones/${trabajo.id}/reintentar`, { method: 'POST' });
+    await cargar();
+  } catch { /* aviso ya mostrado */ }
+  finally { reintentando.value = undefined; }
+}
 
 async function cargar() {
   if (cargando.value || signal.aborted) return;
@@ -66,6 +80,18 @@ onScopeDispose(() => {
           <p>{{ trabajo.id }}</p>
           <p>{{ trabajo.filasProcesadas }} procesadas · {{ trabajo.filasDescartadas }} descartadas</p>
           <p v-if="trabajo.mensajeError" class="text-error">{{ trabajo.mensajeError }}</p>
+          <UButton
+            v-if="reintentable(trabajo)"
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-rotate-cw"
+            :loading="reintentando === trabajo.id"
+            :disabled="!!reintentando"
+            @click="reintentar(trabajo)"
+          >
+            Reintentar
+          </UButton>
         </li>
       </ul>
       <section v-if="omitidos.length" class="mt-4 space-y-2">

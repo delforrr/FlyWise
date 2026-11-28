@@ -2,6 +2,7 @@ import { ArcLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import type { Aeropuerto } from "~/types/airport";
 import type { FlightRoute } from "~/types/route";
 import { getOtpColor } from "./mapUtils";
+import { tieneResultado } from "~/shared/utils/nivelOtp";
 
 export interface BuildLayersOptions {
   isLight: boolean;
@@ -50,9 +51,15 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
     : matchingRoutes;
   const isDirectActive = (route: FlightRoute) => hasBoth &&
     (isSelectedDirection(route) || isReverseDirection(route));
-  const colorRuta = (route: FlightRoute) => getOtpColor(
-    route.puntualidad.resultado.nivel, isDirectActive(route) ? 255 : hasBoth ? 140 : hasSelection ? 240 : 220,
-  );
+  // Sin resultado publicado, el arco gris queda detrás de los medidos salvo que sea el tramo elegido.
+  const sinResultado = (route: FlightRoute) => !tieneResultado(route.puntualidad.resultado.nivel);
+  const colorRuta = (route: FlightRoute) => {
+    const alpha = isDirectActive(route) ? 255 : hasBoth ? 140 : hasSelection ? 240 : 220;
+    return getOtpColor(
+      route.puntualidad.resultado.nivel,
+      sinResultado(route) && !isDirectActive(route) ? Math.round(alpha * 0.6) : alpha,
+    );
+  };
 
   // 2. Aeropuertos visibles (despejar pantalla si hay selección, o todos si está en vista general)
   const visibleAirports = getVisibleAirports(
@@ -82,12 +89,12 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
       getSourceColor: colorRuta,
       getTargetColor: colorRuta,
       getWidth: (d: FlightRoute) => {
-        if (!hasSelection) return 2.5;
+        if (!hasSelection) return sinResultado(d) ? 1.5 : 2.5;
         if (isDirectActive(d)) return 8.0;
         if (hasBoth) return 3.0;
         return 4.5;
       },
-      widthMinPixels: 2.0,
+      widthMinPixels: 1,
       updateTriggers: {
         getWidth: [orig, dest],
         getSourceColor: [orig, dest],

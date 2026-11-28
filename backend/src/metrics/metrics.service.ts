@@ -197,8 +197,9 @@ export class MetricsService {
     return metricas;
   }
 
-  private async periodoInicialMapa(periodos: string[]) {
-    const mes = await this.prisma.models.MetricaRuta.where((m) =>
+  /** Meses de la ventana con al menos una métrica publicada, del más reciente al más antiguo. */
+  private async periodosPublicadosMapa(periodos: string[]) {
+    const filas = await this.prisma.models.MetricaRuta.where((m) =>
       m.periodo.gte(periodos.at(-1) + '-01'),
     )
       .where((m) => m.periodo.lte(periodos[0] + '-01'))
@@ -206,17 +207,27 @@ export class MetricsService {
       .where((m) => m.vuelosTotales.gt(0))
       .select('periodo')
       .orderBy((m) => m.periodo.desc())
-      .first();
-    return mes?.periodo.slice(0, 7) ?? null;
+      .distinctOn('periodo')
+      .all();
+    return filas.map(({ periodo }) => periodo.slice(0, 7));
+  }
+
+  private async periodoInicialMapa(periodos: string[]) {
+    return (await this.periodosPublicadosMapa(periodos))[0] ?? null;
   }
 
   async opcionesMapa() {
     const periodos = periodosCerradosMapa();
-    const [periodoInicial, aerolineas] = await Promise.all([
-      this.periodoInicialMapa(periodos),
+    const [publicados, aerolineas] = await Promise.all([
+      this.periodosPublicadosMapa(periodos),
       this.listarAerolineasDelMapa(periodos),
     ]);
-    return { periodoInicial, periodos, aerolineas };
+    return {
+      periodoInicial: publicados[0] ?? null,
+      periodos,
+      publicados,
+      aerolineas,
+    };
   }
 
   private listarAerolineasDelMapa(periodos: string[]) {

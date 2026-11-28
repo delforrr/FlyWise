@@ -146,6 +146,12 @@ const columns: TableColumn<ProcesoEtl>[] = [
       <!-- 3. Endpoint & Conexión -->
       <template #endpoint-cell="{ row }">
         <span v-if="row.original.operacion">{{ row.original.operacion.proveedor }} · {{ row.original.operacion.periodo || 'Sin mes' }}</span>
+        <div v-else-if="row.original.conexion?.tipoFuente === 'archivo'" class="min-w-36 max-w-48 space-y-1 py-1">
+          <UBadge color="neutral" variant="outline" size="xs" class="font-mono uppercase text-[9px] px-1 py-0">
+            {{ row.original.conexion.formatoDatos }}
+          </UBadge>
+          <span class="text-[11px] text-text-dim block">Archivo · carga manual</span>
+        </div>
         <div v-else class="min-w-36 max-w-48 space-y-1 py-1">
           <div class="flex items-center gap-1.5">
             <UBadge
@@ -262,15 +268,15 @@ const columns: TableColumn<ProcesoEtl>[] = [
       <!-- 6. Acciones -->
       <template #actions-cell="{ row }">
         <div class="flex items-center gap-1 min-w-32 justify-end whitespace-nowrap">
-          <UTooltip text="Iniciar Ingesta Manual">
+          <UTooltip :text="row.original.conexion?.tipoFuente === 'archivo' ? 'Subir archivo' : 'Iniciar Ingesta Manual'">
             <UButton
               size="xs"
               variant="ghost"
               color="primary"
-              icon="i-lucide-play"
+              :icon="row.original.conexion?.tipoFuente === 'archivo' ? 'i-lucide-upload' : 'i-lucide-play'"
               class="cursor-pointer"
               @click="emit('trigger-sync', row.original)"
-              :aria-label="`Iniciar ingesta ${row.original.nombre}`"
+              :aria-label="row.original.conexion?.tipoFuente === 'archivo' ? `Subir archivo para ${row.original.nombre}` : `Iniciar ingesta ${row.original.nombre}`"
             />
           </UTooltip>
 

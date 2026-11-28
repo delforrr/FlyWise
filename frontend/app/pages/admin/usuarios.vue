@@ -99,6 +99,10 @@ function formatDate(date?: string) {
       }).format(new Date(date))
     : "—";
 }
+function limpiarFiltros() {
+  search.value = "";
+  rol.value = "all";
+}
 </script>
 
 <template>
@@ -183,28 +187,14 @@ function formatDate(date?: string) {
             >Reintentar</UButton
           >
         </div>
-        <div v-else-if="!rows.length" class="space-y-3 px-5 py-12 text-center">
-          <h3 class="text-base font-medium">
-            {{ usuarios.length ? "Sin coincidencias" : "Todavía no hay usuarios" }}
-          </h3>
-          <p class="text-sm text-text-muted">
-            {{
-              usuarios.length
-                ? "Probá con otro correo o cambiá el rol."
-                : "Creá una cuenta para sumar a tu equipo de operaciones."
-            }}
-          </p>
-          <UButton
-            v-if="usuarios.length"
-            color="neutral"
-            variant="outline"
-            @click="
-              search = '';
-              rol = 'all';
-            "
-            >Limpiar filtros</UButton
-          >
-        </div>
+        <UEmpty
+          v-else-if="!rows.length"
+          variant="naked"
+          :icon="usuarios.length ? 'i-lucide-search-x' : 'i-lucide-users'"
+          :title="usuarios.length ? 'Sin coincidencias' : 'Todavía no hay usuarios'"
+          :description="usuarios.length ? 'Probá con otro correo o cambiá el rol.' : 'Creá una cuenta para sumar a tu equipo de operaciones.'"
+          :actions="usuarios.length ? [{ label: 'Limpiar filtros', color: 'neutral', variant: 'outline', onClick: limpiarFiltros }] : []"
+        />
         <template v-else>
           <table class="w-full text-left text-sm">
             <caption class="sr-only">

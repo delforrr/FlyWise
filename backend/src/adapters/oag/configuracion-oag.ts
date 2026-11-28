@@ -7,7 +7,6 @@ import {
 } from '../../ingestion/infrastructure/cron-mensual.js';
 import {
   bloquearConfiguracionCron,
-  cronOperaciones,
   expresionCronOag,
   PROCESO_OAG_ID as PROCESO_ID,
 } from '../../ingestion/infrastructure/cron-operaciones.js';
@@ -99,7 +98,6 @@ export class ConfiguracionOag {
       const actual = await tx.orm.public.ProcesoEtl.first({ id: PROCESO_ID });
       const cron =
         expresionCron ?? expresionCronOag(actual?.configuracionProgramacion);
-      if (!pausado && cron) await cronOperaciones.exigirDisponible(tx, 'OAG');
       await tx.orm.public.ProcesoEtl.where({ id: PROCESO_ID }).update({
         pausado,
         conexion: {

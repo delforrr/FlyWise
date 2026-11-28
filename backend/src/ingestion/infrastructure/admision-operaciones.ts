@@ -59,33 +59,6 @@ export async function admitirDisparo(
   return !activa;
 }
 
-export async function admitirDisparoBtsLegado(
-  tx: Transaction,
-  disparo: Omit<DisparoServicio, 'revision'>,
-  periodo: string,
-  configurado: string,
-) {
-  const activa = await ingestaActiva(tx);
-  const actual = await tx.orm.public.ConfiguracionBts.first({ id: true });
-  if (
-    !actual ||
-    actual.pausado ||
-    disparo.expresionCron !== actual.expresionCron ||
-    configurado !== actual.periodo
-  )
-    return false;
-  const nuevo = await registrarDisparo(
-    tx,
-    null,
-    disparo.id,
-    periodo,
-    activa?.id,
-  );
-  if (!nuevo) return false;
-  if (activa) registrarOmision(disparo.id, 'BTS', periodo, activa.id);
-  return !activa;
-}
-
 export async function exigirServicioDisponible(
   tx: Transaction,
   { id, actualizadoEn }: ServicioAdmitido,

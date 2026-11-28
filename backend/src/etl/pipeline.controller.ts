@@ -15,11 +15,15 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
   Query,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -35,6 +39,12 @@ import {
 } from './dto/pipeline.dto.js';
 import { PipelinesService } from './pipelines.service.js';
 import { SampleQueryDto } from './dto/sample-query.dto.js';
+import {
+  DIRECTORIO_CARGAS,
+  TAMANO_MAXIMO_CARGA,
+  filtrarExtension,
+  type ArchivoSubido,
+} from './cargas-archivo.js';
 
 @ApiTags('Cargas de datos')
 @ApiResponse({ status: 403, description: 'Se requiere el rol ADMIN' })
@@ -128,6 +138,27 @@ export class PipelineController {
         'La autorización sólo corresponde a ingestas de operaciones',
       );
     return this.service.run(id, user.id);
+  }
+  @Post('procesos/:id/archivo')
+  @ApiOperation({
+    summary:
+      'Sube un archivo CSV para un servicio de tipo archivo y lo ejecuta',
+  })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('archivo', {
+      dest: DIRECTORIO_CARGAS,
+      limits: { fileSize: TAMANO_MAXIMO_CARGA, files: 1 },
+      fileFilter: filtrarExtension,
+    }),
+  )
+  runArchivo(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() user: UserDto,
+    @UploadedFile() archivo: ArchivoSubido | undefined,
+  ) {
+    if (!archivo) throw new BadRequestException('Adjuntá un archivo');
+    return this.service.runArchivo(id, archivo, user.id);
   }
   @Get('procesos/:id/cambios-de-fuente')
   cambiosDeFuente(

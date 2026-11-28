@@ -44,7 +44,7 @@ import { CatalogIdentitiesController } from './catalog-identities.controller.js'
         mensual: BtsService,
       ): CargasVuelos => ({
         coberturaMensual: 'Vuelos domésticos de Estados Unidos',
-        mensual: ({ periodo }, actor) => mensual.ejecutar(periodo, actor, true),
+        mensual: ({ periodo }, actor) => mensual.ejecutar(periodo, actor),
         tramo: (consulta, actor) => porTramo.ejecutarTramo(consulta, actor),
       }),
     },
