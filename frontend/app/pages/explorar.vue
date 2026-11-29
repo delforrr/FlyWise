@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useShortcuts } from "~/features/mapa-vuelos/composables/useShortcuts";
-import type { GlobalMapFilter } from '~/features/mapa-vuelos/composables/useGlobalMap';
-import { useFiltroPuntualidad } from '~/features/mapa-vuelos/composables/useFiltroPuntualidad';
+import { useExplorador } from "~/features/map/composables/useExplorador";
+import { useShortcuts } from "~/features/map/composables/useShortcuts";
 
 useSeoMeta({
   title: "FlyWise — Explorador Global de Rutas y Puntualidad",
@@ -9,39 +8,7 @@ useSeoMeta({
     "Exploración de rutas del catálogo histórico; la puntualidad se muestra solo cuando hay datos operativos.",
 });
 
-const { loadRoutes } = useCatalog();
-const { selectedOrigin, selectedDestination, clearSelection } = useFlightSelection();
-const globalMap = useGlobalMap();
-const { filtro, recarga } = useFiltroPuntualidad();
-const hasSelection = computed(() => Boolean(selectedOrigin.value || selectedDestination.value));
-// La puntualidad llega con cada lectura: cambiar el filtro vuelve a leer la vista actual.
-watch([() => filtro.value.periodo, () => filtro.value.aerolineaId, recarga], () => {
-  if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
-  else void globalMap.reload();
-});
-let applying = false;
-onMounted(() => {
-  if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
-  else { globalMap.isOpen.value = true; void globalMap.load(); }
-});
-onUnmounted(() => { globalMap.isOpen.value = false; });
-watch([selectedOrigin, selectedDestination], ([origen, destino]) => {
-  if (origen || destino) { void loadRoutes(origen, destino); return; }
-  if (applying) { applying = false; return; }
-  globalMap.isOpen.value = true;
-  void globalMap.load();
-});
-function applyGlobalFilters(next: GlobalMapFilter) {
-  applying = hasSelection.value;
-  globalMap.filter.value = next;
-  clearSelection();
-  globalMap.isOpen.value = false;
-  void globalMap.load();
-}
-/** Con conexiones a la vista se reintenta sin vaciarlas; solo una vista vacía se vuelve a cargar y encuadrar. */
-function reintentarGlobal() {
-  void (globalMap.visibleRoutes.value.length ? globalMap.reload() : globalMap.load());
-}
+const { globalMap, hasSelection, applyGlobalFilters, reintentarGlobal } = useExplorador();
 // Inicializar atajos de teclado aeronáuticos del cockpit
 useShortcuts();
 </script>

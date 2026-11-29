@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBackendRequest } from '../../app/shared/composables/useBackendRequest';
-import { useAuth } from '../../app/features/autenticacion/composables/useAuth';
+import { useAuth } from '../../app/features/auth/composables/useAuth';
 
 const fetcher = vi.fn();
 beforeEach(() => { fetcher.mockReset(); vi.stubGlobal('$fetch', fetcher); });

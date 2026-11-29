@@ -32,12 +32,11 @@ export const ICONOS_SERVICIO = [
   'i-lucide-map-pin', 'i-lucide-git-commit-horizontal', 'i-lucide-globe', 'i-lucide-radio', 'i-lucide-cpu',
 ];
 
-export const ENTIDADES_DESTINO: { value: TargetEntity; label: string; descripcion: string; disabled?: boolean }[] = [
+export const ENTIDADES_DESTINO: { value: TargetEntity; label: string; descripcion: string }[] = [
   { value: 'paises', label: 'Países', descripcion: 'Nombre y código ISO opcional.' },
   { value: 'aerolineas', label: 'Aerolíneas', descripcion: 'Identidad, códigos y estado del catálogo.' },
-  { value: 'aeropuertos', label: 'Catálogo de Aeropuertos y Pistas', descripcion: 'Coordenadas SRID 4326, pistas y códigos ICAO/IATA.' },
+  { value: 'aeropuertos', label: 'Catálogo de Aeropuertos', descripcion: 'Coordenadas SRID 4326 y códigos ICAO/IATA.' },
   { value: 'rutas', label: 'Red de Conexiones y Rutas', descripcion: 'Pares origen-destino, operadoras y arcos geodésicos.' },
-  { value: 'otp_metrics', label: 'OTP-15 (próxima entrega)', descripcion: 'Vuelos, demoras en minutos, cancelaciones y métricas.', disabled: true },
 ];
 
 /** Guardrail RNF-04: lotes de 1.000 a 5.000 filas por chunk de BullMQ. */

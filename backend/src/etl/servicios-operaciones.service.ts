@@ -180,7 +180,8 @@ export class ServiciosOperacionesService {
       throw new NotFoundException('Servicio de operaciones no encontrado');
     const { proveedor, periodo, tramos, origenId, destinoId } =
       servicio.operacion;
-    if (!periodo) return [];
+    const vacio = { datos: [], total: 0, pagina, limite };
+    if (!periodo) return vacio;
     const tramosOag =
       tramos ?? (origenId && destinoId ? [{ origenId, destinoId }] : []);
     let metricas = this.prisma.models.MetricaRuta.where({
@@ -198,7 +199,7 @@ export class ServiciosOperacionesService {
       ),
     );
     if (proveedor === 'OAG') {
-      if (!tramosOag.length) return [];
+      if (!tramosOag.length) return vacio;
       metricas = metricas.where((m) =>
         or(
           ...tramosOag.map((tramo) =>
@@ -207,20 +208,24 @@ export class ServiciosOperacionesService {
         ),
       );
     }
-    return metricas
-      .select('origenId', 'destinoId', 'aerolineaId', 'fuentes')
-      .include('origen', (a) => a.select('nombre', 'iata'))
-      .include('destino', (a) => a.select('nombre', 'iata'))
-      .include('aerolinea', (a) => a.select('nombre'))
-      .include('ejecucionEtl', (e) => e.select('fuente'))
-      .orderBy([
-        (m) => m.origenId.asc(),
-        (m) => m.destinoId.asc(),
-        (m) => m.aerolineaId.asc(),
-      ])
-      .offset((pagina - 1) * limite)
-      .limit(limite)
-      .all();
+    const [datos, { total }] = await Promise.all([
+      metricas
+        .select('origenId', 'destinoId', 'aerolineaId', 'fuentes')
+        .include('origen', (a) => a.select('nombre', 'iata'))
+        .include('destino', (a) => a.select('nombre', 'iata'))
+        .include('aerolinea', (a) => a.select('nombre'))
+        .include('ejecucionEtl', (e) => e.select('fuente'))
+        .orderBy([
+          (m) => m.origenId.asc(),
+          (m) => m.destinoId.asc(),
+          (m) => m.aerolineaId.asc(),
+        ])
+        .offset((pagina - 1) * limite)
+        .limit(limite)
+        .all(),
+      metricas.aggregate((m) => ({ total: m.count() })),
+    ]);
+    return { datos, total, pagina, limite };
   }
 
   async ejecutar(

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useAtajosAbiertos } from '~/shared/composables/useEstadoUi';
 import { ATAJOS_MAPA, ATAJOS_SISTEMA, TECLA_MANUAL } from '~/shared/utils/atajos';
 
 /**
  * Estado reactivo compartido para el modal de atajos de cabina.
  * Compartido con useShortcuts() y activable mediante tecla '?' o botón HUD.
  */
-const isOpen = useState<boolean>('cockpit_shortcuts_modal', () => false);
+const isOpen = useAtajosAbiertos();
 
 defineShortcuts({
   [TECLA_MANUAL]: () => {

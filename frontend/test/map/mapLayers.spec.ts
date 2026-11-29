@@ -3,14 +3,14 @@ import {
   getVisibleAirports as getVisibleFromCatalog,
   buildFlightMapLayers,
   type BuildLayersOptions,
-} from "../../app/features/mapa-vuelos/utils/mapLayers";
+} from "../../app/features/map/utils/mapLayers";
 import { SEED_AIRPORTS as AIRPORT_FIXTURES, SEED_ROUTES } from "../fixtures/seedData";
-import type { FlightRoute, LecturaMapa, RutaMapaApi } from "../../app/types/route";
+import type { FlightRoute, LecturaMapa, RutaMapaApi } from "../../app/shared/types/route";
 import { puntualidadFixture, aeropuertoFixture } from "../fixtures/routes";
-import type { Aeropuerto } from "../../app/types/airport";
+import type { Aeropuerto } from "../../app/shared/types/airport";
 
-import { useCatalog } from "../../app/features/rutas/composables/useCatalog";
-import { useGlobalMap } from "../../app/features/mapa-vuelos/composables/useGlobalMap";
+import { useCatalog } from "../../app/features/map/composables/useCatalog";
+import { useGlobalMap } from "../../app/features/map/composables/useGlobalMap";
 
 /** Los accesores de deck.gl se prueban como funciones puras sobre una ruta. */
 type Accesor = (ruta: FlightRoute) => unknown;

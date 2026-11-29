@@ -2,6 +2,7 @@
 import { useCopiado } from "~/shared/composables/useCopiado";
 import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
+import { PRESENTACION_ENTIDAD } from "../utils/entidadEtl";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
 interface Props {
@@ -9,6 +10,9 @@ interface Props {
 }
 
 defineProps<Props>();
+
+/** Un servicio sin entidad declarada es de operaciones (OTP-15). */
+const entidad = (servicio: ProcesoEtl) => PRESENTACION_ENTIDAD[servicio.entidadDestino ?? 'otp_metrics'];
 
 const emit = defineEmits<{
   edit: [service: ProcesoEtl];
@@ -98,35 +102,9 @@ const columns: TableColumn<ProcesoEtl>[] = [
       <!-- 2. Entidad Destino -->
       <template #entity-cell="{ row }">
         <div class="min-w-28">
-          <UBadge
-            v-if="row.original.entidadDestino === 'aeropuertos'"
-            color="primary"
-            variant="subtle"
-            size="xs"
-            class="gap-1 font-mono text-3xs"
-          >
-            <UIcon name="i-lucide-map-pin" class="w-3 h-3" />
-            Aeropuertos
-          </UBadge>
-          <UBadge
-            v-else-if="row.original.entidadDestino === 'rutas'"
-            color="info"
-            variant="subtle"
-            size="xs"
-            class="gap-1 font-mono text-3xs"
-          >
-            <UIcon name="i-lucide-route" class="w-3 h-3" />
-            Rutas
-          </UBadge>
-          <UBadge
-            v-else
-            color="secondary"
-            variant="subtle"
-            size="xs"
-            class="gap-1 font-mono text-3xs"
-          >
-            <UIcon name="i-lucide-timer" class="w-3 h-3" />
-            {{ row.original.entidadDestino === 'paises' ? 'Países' : row.original.entidadDestino === 'aerolineas' ? 'Aerolíneas' : 'OTP-15' }}
+          <UBadge :color="entidad(row.original).color" variant="subtle" size="xs" class="gap-1 font-mono text-3xs">
+            <UIcon :name="entidad(row.original).icono" class="w-3 h-3" />
+            {{ entidad(row.original).etiqueta }}
           </UBadge>
         </div>
       </template>

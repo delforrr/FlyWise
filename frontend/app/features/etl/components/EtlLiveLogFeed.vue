@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useCopiado } from "~/shared/composables/useCopiado";
 import { ref, computed, watch, nextTick } from "vue";
-import type { EtlLogEntry, PipelineId } from "../types/etl";
+import type { EtlLogEntry } from "../types/etl";
+import { etiquetaFuente } from "../utils/entidadEtl";
 
 interface Props {
   logs: EtlLogEntry[];
@@ -14,7 +15,7 @@ const emit = defineEmits<{
 }>();
 
 const levelFilter = ref<"all" | "success" | "warn_error">("all");
-const selectedSource = ref<"all" | PipelineId>("all");
+const selectedSource = ref("all");
 const searchQuery = ref("");
 const isAutoScroll = ref(true);
 const { copiado: copiedId, copiar } = useCopiado();
@@ -27,14 +28,13 @@ const levelTabs = [
   { label: "Incidencias", value: "warn_error" },
 ];
 
-const sourceOptions = [
+// Las opciones salen de las fuentes presentes: así siempre coinciden con lo que registró el backend.
+const sourceOptions = computed(() => [
   { label: "Todas las fuentes", value: "all" },
-  { label: "OurAirports", value: "ourairports" },
-  { label: "OpenFlights", value: "openflights" },
-  { label: "BTS TranStats", value: "BTS" },
-  { label: "OAG", value: "OAG" },
-  { label: "ANAC Argentina", value: "anac-arg" },
-];
+  ...[...new Set(props.logs.flatMap((log) => (log.fuente ? [log.fuente] : [])))]
+    .map((fuente) => ({ label: etiquetaFuente(fuente), value: fuente }))
+    .sort((a, b) => a.label.localeCompare(b.label, "es")),
+]);
 
 
 function exportLogsAsJson() {
@@ -68,11 +68,7 @@ const filteredLogs = computed(() => {
     }
 
     // 2. Filtro por fuente
-    if (
-      selectedSource.value !== "all" &&
-      log.procesoId !== selectedSource.value &&
-      log.fuente !== selectedSource.value
-    ) {
+    if (selectedSource.value !== "all" && log.fuente !== selectedSource.value) {
       return false;
     }
 

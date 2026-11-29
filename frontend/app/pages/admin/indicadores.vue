@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ActividadAnac from "~/features/actividad/components/ActividadAnac.vue";
-import EurocontrolPanel from "~/features/indicadores/components/EurocontrolPanel.vue";
+import ActividadAnac from "~/features/indicators/components/ActividadAnac.vue";
+import EurocontrolPanel from "~/features/indicators/components/EurocontrolPanel.vue";
 
 definePageMeta({ layout: "admin" });
 useSeoMeta({ title: "FlyWise — Indicadores" });

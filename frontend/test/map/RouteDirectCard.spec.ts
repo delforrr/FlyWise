@@ -1,9 +1,9 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
-import RouteDirectCard from '../../app/features/rutas/components/results/RouteDirectCard.vue';
+import RouteDirectCard from '../../app/features/map/components/results/RouteDirectCard.vue';
 import { SEED_ROUTES } from '../fixtures/seedData';
-import type { FlightRoute } from '../../app/types/route';
+import type { FlightRoute } from '../../app/shared/types/route';
 
 const Tabs = defineComponent({
   props: {

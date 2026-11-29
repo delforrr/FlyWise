@@ -1,8 +1,8 @@
-import type { Periodo } from '~/types/periodo';
+import type { EjecucionEtl, EstadoEjecucion, ProveedorOperaciones } from '~/shared/types/ejecucion';
+import type { Periodo } from '~/shared/types/periodo';
 export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success';
 
-export type StandardPipelineId = 'ourairports' | 'openflights' | 'bts-transtats' | 'anac';
-export type PipelineId = StandardPipelineId | (string & {});
+export type PipelineId = string;
 
 /** URL HTTPS leída por el servidor o archivo que el administrador sube a mano. */
 export type IngestionSourceType = 'http_stream' | 'archivo';
@@ -100,18 +100,8 @@ export interface ProbeEndpointResult {
   estimatedTotalSize?: string;
 }
 
-export interface DiscardedRowRecord {
-  intento?: number;
-  id: string;
-  numeroFila: number;
-  muestraOriginal: string;
-  motivo: string;
-  campo: string;
-  timestamp: string;
-}
-
 export interface ServicioOperaciones {
-  proveedor: 'OAG' | 'BTS';
+  proveedor: ProveedorOperaciones;
   periodo: Periodo;
   origenId?: string;
   destinoId?: string;
@@ -123,7 +113,7 @@ export interface ProcesoEtl {
   intento?: number;
   id: PipelineId;
   latestJobId?: string;
-  estadoEjecucion?: EtlJobRecord['estado'];
+  estadoEjecucion?: EstadoEjecucion;
   pausado?: boolean;
   nombre: string;
   nombreConjunto: string;
@@ -183,19 +173,8 @@ export interface TriggerSyncOptions {
 
 
 
-export interface EtlJobRecord {
-  intento?: number;
-  id: string;
-  procesoId: string | null;
-  fuente: string;
-  estado: 'pending' | 'running' | 'completed' | 'failed';
-  filasTotales: number;
-  filasProcesadas: number;
-  filasInsertadas: number;
-  filasDescartadas: number;
-  iniciadoEn: string | null;
-  finalizadoEn: string | null;
-  mensajeError: string | null;
-  durationMs: number | null;
-}
+/** Ejecución del historial ETL, con la duración que calcula el backend. */
+export type EjecucionHistorial = EjecucionEtl & { durationMs: number | null };
+/** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
+export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
 export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ButtonProps } from "@nuxt/ui";
-import { navegacionPara } from "~/features/autenticacion/utils/permisos";
+import { navegacionPara } from "~/features/auth/utils/permisos";
 const { user, logout } = useAuth();
 const username = computed(() => user.value?.correo.split("@")[0] ?? "");
 const signingOut = ref(false);

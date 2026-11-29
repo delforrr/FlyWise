@@ -1,3 +1,5 @@
+import type { Coordenadas } from '../types/geo';
+
 /** Formatos de presentación compartidos; la UI está en español rioplatense. */
 const LOCALE = 'es-AR';
 const ZONA_ARGENTINA = 'America/Argentina/Buenos_Aires';
@@ -14,4 +16,18 @@ const numero = new Intl.NumberFormat(LOCALE);
 /** Cantidad con separador de miles; «Sin dato» si el backend no la informa. */
 export function formatearCantidad(valor: number | null | undefined): string {
   return valor == null ? 'Sin dato' : numero.format(valor);
+}
+
+/** Latitud y longitud con su hemisferio (p. ej. «34.82°S», «58.54°W») a partir de [lon, lat] SRID 4326. */
+export function partesCoordenadas([longitud, latitud]: Coordenadas, decimales = 2) {
+  const grados = (valor: number, positivo: string, negativo: string) =>
+    `${Math.abs(valor).toFixed(decimales)}°${valor >= 0 ? positivo : negativo}`;
+  return { latitud: grados(latitud, 'N', 'S'), longitud: grados(longitud, 'E', 'W') };
+}
+
+/** «34.82°S, 58.54°W»; «--» si no hay coordenadas. */
+export function formatearCoordenadas(coordenadas: Coordenadas | null | undefined, decimales = 2): string {
+  if (!coordenadas) return '--';
+  const { latitud, longitud } = partesCoordenadas(coordenadas, decimales);
+  return `${latitud}, ${longitud}`;
 }

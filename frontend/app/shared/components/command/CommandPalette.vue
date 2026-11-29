@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useAtajosAbiertos, usePaletaComandosAbierta } from "~/shared/composables/useEstadoUi";
 import { crearGruposPaleta } from "~/shared/utils/gruposPaleta";
 
-const isPaletteOpen = useState("cockpit_command_palette_open", () => false);
+const isPaletteOpen = usePaletaComandosAbierta();
+const atajosAbiertos = useAtajosAbiertos();
 const searchTerm = ref("");
 
 const route = useRoute();
@@ -9,8 +11,6 @@ const colorMode = useColorMode();
 const flightMap = useFlightMap();
 const flightSelection = useFlightSelection();
 const globalMap = useGlobalMap();
-const { findAirportByCode } = useCatalog();
-const toast = useToast();
 
 function cerrar() {
   isPaletteOpen.value = false;
@@ -27,23 +27,11 @@ const enMapa = (accion: () => void) => async () => {
 };
 
 const groups = computed(() => crearGruposPaleta({
-  // La selección usa el ID del aeropuerto; el código del atajo se resuelve en la API.
-  async seleccionarAeropuerto(iata) {
-    cerrar();
-    try {
-      const { id } = await findAirportByCode(iata, new AbortController().signal);
-      flightSelection.setOrigin(id);
-    } catch {
-      toast.add({ title: "No se pudo encontrar el aeropuerto", color: "error" });
-      return;
-    }
-    await irA("/explorar");
-  },
   filtrarMapa: enMapa(() => { globalMap.isOpen.value = true; }),
   alternar3D: enMapa(() => flightMap.toggle3D()),
   orientarNorte: enMapa(() => flightMap.resetNorth()),
   encuadrarRuta: enMapa(() => flightSelection.triggerFit()),
-  verAtajos: enMapa(() => { useState("cockpit_shortcuts_modal", () => false).value = true; }),
+  verAtajos: enMapa(() => { atajosAbiertos.value = true; }),
   limpiarSeleccion() {
     cerrar();
     flightSelection.clearSelection();

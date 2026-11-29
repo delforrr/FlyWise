@@ -290,11 +290,13 @@ describe('BTS mensual por HTTP y jobs', () => {
             (await api.get('/administracion/bts/cobertura').expect(200)).body,
           ).toEqual([]);
           const catalogPending = (
-            await api
-              .get('/administracion/fuentes/identidades')
-              .query({ busqueda: '10397' })
-              .expect(200)
-          ).body;
+            (
+              await api
+                .get('/administracion/fuentes/identidades')
+                .query({ busqueda: '10397' })
+                .expect(200)
+            ).body as { datos: unknown[] }
+          ).datos;
           expect(catalogPending).not.toEqual(
             expect.arrayContaining([
               expect.objectContaining({ fuente: 'BTS' }),

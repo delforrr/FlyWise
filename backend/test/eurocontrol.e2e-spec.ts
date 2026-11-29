@@ -198,6 +198,8 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             .expect(200);
           expect(result.body).toMatchObject({
             total: 3,
+            pagina: 1,
+            limite: 20,
             datos: expect.arrayContaining([
               expect.objectContaining({
                 entidad: 'Spain',
@@ -351,7 +353,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
                 producto: 'network',
                 ultimaEjecucion: expect.objectContaining({
                   estado: 'failed',
-                  filas_procesadas: 1000,
+                  filasProcesadas: 1000,
                 }),
               }),
             ]),

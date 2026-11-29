@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { margenAdaptativo, margenGlobal } from '../../app/features/mapa-vuelos/utils/camaraMapa';
-import { cambioPorClic, objetoDelMapa } from '../../app/features/mapa-vuelos/utils/seleccionDesdeMapa';
-import type { Aeropuerto } from '../../app/types/airport';
-import type { FlightRoute } from '../../app/types/route';
+import { margenAdaptativo, margenGlobal } from '../../app/features/map/utils/camaraMapa';
+import { cambioPorClic, objetoDelMapa } from '../../app/features/map/utils/seleccionDesdeMapa';
+import type { Aeropuerto } from '../../app/shared/types/airport';
+import type { FlightRoute } from '../../app/shared/types/route';
 
 const aeropuerto = (id: string) => ({ id, iata: id.toUpperCase() }) as Aeropuerto;
 const ruta = { origen: aeropuerto('eze'), destino: aeropuerto('mad') } as FlightRoute;

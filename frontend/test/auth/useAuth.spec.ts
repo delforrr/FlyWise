@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useAuth } from '../../app/features/autenticacion/composables/useAuth';
-import type { AuthResponse } from '../../app/features/autenticacion/types/sesion';
+import { useAuth } from '../../app/features/auth/composables/useAuth';
+import type { AuthResponse } from '../../app/features/auth/types/sesion';
 
 const validToken = `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }))}.signature`;
 

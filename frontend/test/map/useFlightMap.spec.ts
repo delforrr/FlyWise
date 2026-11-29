@@ -4,9 +4,9 @@ import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-sp
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { SEED_AIRPORTS } from "../fixtures/seedData";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { FlightRoute } from "../../app/types/route";
+import type { FlightRoute } from "../../app/shared/types/route";
 
-import { useFlightMap } from "../../app/features/mapa-vuelos/composables/useFlightMap";
+import { useFlightMap } from "../../app/features/map/composables/useFlightMap";
 
 // Mock de maplibre-gl y @deck.gl/mapbox
 const mockEaseTo = vi.fn();

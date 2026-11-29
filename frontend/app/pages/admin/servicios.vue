@@ -1,26 +1,16 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { datosError } from "~/shared/services/http";
-import type {
-  ProcesoEtl,
-  TriggerSyncOptions,
-} from "~/features/etl/types/etl";
-import {
-  usePipelineCrud,
-  validatePipeline,
-} from "~/features/etl/composables/usePipelineCrud";
-import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
+import { useServiciosPagina } from "~/features/etl/composables/useServiciosPagina";
+import { FILTRO_ENTIDADES } from "~/features/etl/utils/entidadEtl";
 
 import EtlServiceManagementHeader from "~/features/etl/components/EtlServiceManagementHeader.vue";
 import EtlServiceTable from "~/features/etl/components/EtlServiceTable.vue";
 import EtlPipelineWizardModal from "~/features/etl/components/EtlPipelineWizardModal.vue";
-import EtlDeleteConfirmModal from "~/features/etl/components/EtlDeleteConfirmModal.vue";
-import EtlPauseConfirmModal from "~/features/etl/components/EtlPauseConfirmModal.vue";
 import EtlTriggerModal from "~/features/etl/components/EtlTriggerModal.vue";
+import EtlCategoriaServicio from "~/features/etl/components/EtlCategoriaServicio.vue";
 import EtlOperationsModal from "~/features/etl/components/EtlOperationsModal.vue";
 import EtlServiceHistoryModal from "~/features/etl/components/EtlServiceHistoryModal.vue";
-import SourceIdentities from "~/features/etl/components/SourceIdentities.vue";
-import CorrespondenciasBts from "~/features/bts/components/CorrespondenciasBts.vue";
+import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
+import CorrespondenciasBts from "~/features/otp/components/CorrespondenciasBts.vue";
 
 const pestanasCorrespondencias = [
   { label: "Catálogos (OurAirports y OpenFlights)", slot: "catalogos" as const },
@@ -38,132 +28,20 @@ useSeoMeta({
 });
 
 const {
-  filteredServices,
-  serviceStats,
-  selectedEntityFilter,
-  selectedSourceTypeFilter,
-  searchQuery,
-  createPipeline,
-  updatePipeline,
-  deletePipeline,
-  duplicatePipeline,
-  togglePipelineStatus,
-  sincronizarTodo,
-  pausarTodo,
-} = usePipelineCrud();
-const toast = useToast();
-async function handleSyncAll() {
-  const encolados = await sincronizarTodo().catch(() => null);
-  if (encolados !== null) toast.add({ title: `${encolados} catálogos en cola`, color: "success" });
-}
-async function handlePauseAll() {
-  await pausarTodo().catch(() => undefined);
-}
+  filteredServices, serviceStats, selectedEntityFilter, selectedSourceTypeFilter, searchQuery, duplicatePipeline,
+  isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
+  isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
+  handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
+  handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
+  limpiarFiltros,
+} = useServiciosPagina();
 
-const { triggerSync } = useEtlMonitoring();
-
-// Estado de modales
-const isWizardModalOpen = ref(false);
-const pipelineToEdit = ref<ProcesoEtl | null>(null);
-let wizardVersion = 0;
-const editarOperacion = ref(false);
-const servicioHistorial = ref<ProcesoEtl | null>(null);
-const ejecutando = ref(false);
-const conflictoActivo = ref<string>();
-
-const isDeleteModalOpen = ref(false);
-const pipelineToDelete = ref<ProcesoEtl | null>(null);
-
-const isPauseModalOpen = ref(false);
-const pipelineToPause = ref<ProcesoEtl | null>(null);
-
-const isTriggerModalOpen = ref(false);
-const pipelineForTrigger = ref<ProcesoEtl | null>(null);
-
-function handleOpenCreate() {
-  wizardVersion++;
-  pipelineToEdit.value = null;
-  isWizardModalOpen.value = true;
-}
-
-function handleOpenOperation(proceso: ProcesoEtl | null) {
-  pipelineToEdit.value = proceso;
-  editarOperacion.value = true;
-}
-
-function handleOpenEdit(proceso: ProcesoEtl) {
-  if (proceso.operacion) return handleOpenOperation(proceso);
-  wizardVersion++;
-  pipelineToEdit.value = proceso;
-  isWizardModalOpen.value = true;
-}
-
-function handleOpenDelete(proceso: ProcesoEtl) {
-  pipelineToDelete.value = proceso;
-  isDeleteModalOpen.value = true;
-}
-
-function handleToggleStatus(target: ProcesoEtl | string) {
-  const proceso =
-    typeof target === "string"
-      ? filteredServices.value.find((p) => p.id === target)
-      : target;
-  if (!proceso) return;
-
-  if (proceso.estado === "pausado") {
-    // Reanudación directa sin diálogo bloqueante
-    togglePipelineStatus(proceso.id);
-  } else {
-    // Pausar requiere confirmación de seguridad
-    pipelineToPause.value = proceso;
-    isPauseModalOpen.value = true;
-  }
-}
-
-function handleConfirmPause(id: string) {
-  togglePipelineStatus(id);
-  isPauseModalOpen.value = false;
-  pipelineToPause.value = null;
-}
-
-function handleOpenTrigger(proceso: ProcesoEtl) {
-  conflictoActivo.value = undefined;
-  pipelineForTrigger.value = proceso;
-  isTriggerModalOpen.value = true;
-}
-
-async function handleSavePipeline(data: Partial<ProcesoEtl>) {
-  const validation = validatePipeline(data);
-  if (!validation.isValid) {
-    return;
-  }
-  const version = wizardVersion;
-  if (pipelineToEdit.value) {
-    await updatePipeline(pipelineToEdit.value.id, data);
-  } else {
-    await createPipeline(data);
-  }
-  if (version === wizardVersion) isWizardModalOpen.value = false;
-}
-
-async function handleConfirmDelete(id: string) {
-  await deletePipeline(id);
-  isDeleteModalOpen.value = false;
-}
-
-async function handleConfirmTrigger(options: TriggerSyncOptions) {
-  if (ejecutando.value) return;
-  ejecutando.value = true;
-  conflictoActivo.value = undefined;
-  try {
-    await triggerSync(options);
-    isTriggerModalOpen.value = false;
-  } catch (error) {
-    const ejecucionId = datosError(error)?.ejecucionId;
-    conflictoActivo.value = typeof ejecucionId === 'string' ? ejecucionId : undefined;
-  } finally {
-    ejecutando.value = false;
-  }
+/** El alta empieza eligiendo la categoría: catálogo (asistente) u OTP-15 (servicio de operaciones). */
+const eligiendoCategoria = ref(false);
+function elegirCategoria(categoria: "catalogo" | "operaciones") {
+  eligiendoCategoria.value = false;
+  if (categoria === "catalogo") handleOpenCreate();
+  else handleOpenOperation(null);
 }
 </script>
 
@@ -172,20 +50,14 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
     <!-- 1. Cabecera y Resumen de Servicios -->
     <EtlServiceManagementHeader
       :stats="serviceStats"
-      @create-service="handleOpenCreate"
-      @create-operation="handleOpenOperation(null)"
+      @create="eligiendoCategoria = true"
       @sync-all="handleSyncAll"
       @pause-all="handlePauseAll"
     />
 
     <div class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-3 sm:p-5">
       <UFormField label="Entidad">
-        <USelect
-          v-model="selectedEntityFilter" class="w-full" :items="[
-          { label: 'Todas', value: 'all' }, { label: 'Aeropuertos', value: 'aeropuertos' },
-          { label: 'Rutas', value: 'rutas' }, { label: 'Países', value: 'paises' },
-          { label: 'Aerolíneas', value: 'aerolineas' }, { label: 'OTP', value: 'otp_metrics' },
-        ]" />
+        <USelect v-model="selectedEntityFilter" class="w-full" :items="FILTRO_ENTIDADES" />
       </UFormField>
       <UFormField label="Origen">
         <USelect
@@ -228,11 +100,7 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
           color="primary"
           icon="i-lucide-refresh-cw"
           class="cursor-pointer"
-          @click="
-            selectedEntityFilter = 'all';
-            selectedSourceTypeFilter = 'all';
-            searchQuery = '';
-          "
+          @click="limpiarFiltros"
         >
           Limpiar Filtros
         </UButton>
@@ -252,6 +120,11 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
     </section>
 
     <!-- Modales Operativos -->
+    <EtlCategoriaServicio
+      :open="eligiendoCategoria"
+      @close="eligiendoCategoria = false"
+      @elegir="elegirCategoria"
+    />
     <EtlOperationsModal
       v-if="editarOperacion"
       :servicio="pipelineToEdit"
@@ -270,19 +143,37 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
       @save="handleSavePipeline"
     />
 
-    <EtlDeleteConfirmModal
-      :is-open="isDeleteModalOpen"
-      :proceso="pipelineToDelete"
-      @close="isDeleteModalOpen = false"
+    <ConfirmModal
+      v-model:open="isDeleteModalOpen"
+      title="Eliminar servicio de ingesta"
+      description="Se eliminan el proceso, su configuración de conexión y sus tareas programadas."
+      confirm-label="Eliminar definitivamente"
+      confirm-icon="i-lucide-trash-2"
+      :loading="eliminando"
       @confirm="handleConfirmDelete"
-    />
+    >
+      <p v-if="pipelineToDelete" class="text-sm">
+        ¿Eliminar <strong>{{ pipelineToDelete.nombre }}</strong>?
+        <span class="mt-1 block truncate font-mono text-xs text-text-dim">
+          {{ pipelineToDelete.conexion?.urlEndpoint || "Sin endpoint registrado" }}
+        </span>
+      </p>
+    </ConfirmModal>
 
-    <EtlPauseConfirmModal
-      :is-open="isPauseModalOpen"
-      :proceso="pipelineToPause"
-      @close="isPauseModalOpen = false"
+    <ConfirmModal
+      v-model:open="isPauseModalOpen"
+      title="Pausar servicio de ingesta"
+      description="Las ejecuciones programadas se suspenden hasta que lo reanudes."
+      confirm-label="Pausar"
+      confirm-color="warning"
+      confirm-icon="i-lucide-pause"
       @confirm="handleConfirmPause"
-    />
+    >
+      <p v-if="pipelineToPause" class="text-sm">
+        ¿Pausar <strong>{{ pipelineToPause.nombre }}</strong>
+        <span v-if="pipelineToPause.entidadDestino">({{ pipelineToPause.entidadDestino }})</span>?
+      </p>
+    </ConfirmModal>
 
     <EtlTriggerModal
       :is-open="isTriggerModalOpen"

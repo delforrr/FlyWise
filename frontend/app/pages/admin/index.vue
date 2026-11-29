@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { DiscardedRowRecord, ProcesoEtl } from "~/features/etl/types/etl";
+import type { ProcesoEtl } from "~/features/etl/types/etl";
+import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
 import EtlPipelineDetailModal from "~/features/etl/components/EtlPipelineDetailModal.vue";
@@ -34,7 +35,7 @@ onMounted(() => {
 const fallidas = computed(() => pipelines.value.filter((pipeline) => pipeline.estado === "error"));
 
 const procesoDescartes = ref<ProcesoEtl | null>(null);
-const muestrasDescartes = ref<DiscardedRowRecord[]>([]);
+const muestrasDescartes = ref<MuestraDescartada[]>([]);
 const detalleId = ref<ProcesoEtl["id"]>();
 const procesoDetalle = computed(() => pipelines.value.find((proceso) => proceso.id === detalleId.value) ?? null);
 

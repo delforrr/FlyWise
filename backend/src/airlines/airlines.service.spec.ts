@@ -48,7 +48,7 @@ describe('AirlinesService', () => {
     prismaService.models.Aerolinea.all.mockResolvedValue([mockAirline]);
     prismaService.db.query
       .mockResolvedValueOnce([mockAirline])
-      .mockResolvedValueOnce([{ totalItems: 1 }]);
+      .mockResolvedValueOnce([{ total: 1 }]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -71,8 +71,8 @@ describe('AirlinesService', () => {
     it('should return paginated aerolineas', async () => {
       const res = await service.findAll({ page: 1, limit: 10 });
       expect(prismaService.db.query).toHaveBeenCalledTimes(2);
-      expect(res.data).toEqual([mockAirline]);
-      expect(res.pagination.totalItems).toBe(1);
+      expect(res.datos).toEqual([mockAirline]);
+      expect(res.total).toBe(1);
     });
   });
 

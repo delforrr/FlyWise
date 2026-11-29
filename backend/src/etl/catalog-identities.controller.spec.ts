@@ -24,6 +24,7 @@ describe('API de correspondencias pendientes', () => {
 
   beforeAll(async () => {
     identidades.all.mockResolvedValue([]);
+    identidades.aggregate.mockResolvedValue({ total: 0 });
     identidades.first.mockResolvedValue(pendiente);
     identidades.update.mockResolvedValue(pendiente);
     identidades.updateAndCount.mockResolvedValue(7);
@@ -62,7 +63,7 @@ describe('API de correspondencias pendientes', () => {
   it('oculta las identidades rechazadas por defecto', async () => {
     await request(app.getHttpServer())
       .get('/administracion/fuentes/identidades')
-      .expect(200, []);
+      .expect(200, { datos: [], total: 0, pagina: 1, limite: 20 });
     expect(identidades.where).toHaveBeenCalledWith({ aeropuertoId: null });
     expect(identidades.where).toHaveBeenCalledWith({ rechazadoEn: null });
   });
@@ -70,7 +71,7 @@ describe('API de correspondencias pendientes', () => {
   it('permite consultar las identidades rechazadas', async () => {
     await request(app.getHttpServer())
       .get('/administracion/fuentes/identidades?rechazadas=true')
-      .expect(200, []);
+      .expect(200, { datos: [], total: 0, pagina: 1, limite: 20 });
     expect(identidades.where).toHaveBeenCalledWith(expect.any(Function));
     expect(identidades.where).not.toHaveBeenCalledWith({ rechazadoEn: null });
   });

@@ -1,16 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { useGlobalMap } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
-import RouteCounterBadge from '../../app/features/rutas/components/indicators/RouteCounterBadge.vue';
-import RouteHeader from '../../app/features/rutas/components/results/RouteHeader.vue';
-import RouteResults from '../../app/features/rutas/components/results/RouteResults.vue';
-import FromToDate from '../../app/features/rutas/components/search/FromToDate.vue';
-import MobileSearchDrawer from '../../app/features/rutas/components/search/MobileSearchDrawer.vue';
-import { useFlightSelection } from '../../app/features/rutas/composables/useFlightSelection';
+import { useGlobalMap } from '../../app/features/map/composables/useGlobalMap';
+import RouteCounterBadge from '../../app/features/map/components/indicators/RouteCounterBadge.vue';
+import RouteHeader from '../../app/features/map/components/results/RouteHeader.vue';
+import RouteResults from '../../app/features/map/components/results/RouteResults.vue';
+import FromToDate from '../../app/features/map/components/search/FromToDate.vue';
+import MobileSearchDrawer from '../../app/features/map/components/search/MobileSearchDrawer.vue';
+import { useFlightSelection } from '../../app/features/map/composables/useFlightSelection';
 import Explorar from '../../app/pages/explorar.vue';
-import { useCatalog } from '../../app/features/rutas/composables/useCatalog';
-import type { ExtremoRutaApi } from '../../app/types/airport';
-import type { LecturaMapa } from '../../app/types/route';
+import { useCatalog } from '../../app/features/map/composables/useCatalog';
+import type { ExtremoRutaApi } from '../../app/shared/types/airport';
+import type { LecturaMapa } from '../../app/shared/types/route';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 
 const eze: ExtremoRutaApi = {
@@ -45,7 +45,7 @@ function mountExplorer(fetchRoutes: () => Promise<LecturaMapa>) {
         HudContainer: { template: '<div><slot /></div>' },
         UDrawer: { template: '<div><slot name="footer" /></div>' },
         UBadge: { template: '<span><slot /></span>' },
-        GlobalMapFilters: true, HudWrapper: true, AirportSelectInput: true,
+        GlobalMapFilters: true, HudWrapper: true, SelectorAeropuerto: true,
         USeparator: true, UPopover: true, UCalendar: true,
         ClientOnly: true, FlightMap: true, MapTooltip: true, UButton: true, UIcon: true, RouteDirectCard: true,
         RouteHubConnections: true,

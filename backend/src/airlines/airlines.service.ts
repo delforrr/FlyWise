@@ -40,7 +40,7 @@ export class AirlinesService {
             : []),
         ),
       );
-    const [data, [{ totalItems }]] = await Promise.all([
+    const [datos, [{ total }]] = await Promise.all([
       db.query(
         aerolineas
           .select((a) => ({
@@ -63,19 +63,10 @@ export class AirlinesService {
           .limit(limit)
           .build(),
       ),
-      db.query(
-        aerolineas.select('totalItems', (_a, sql) => sql.count()).build(),
-      ),
+      db.query(aerolineas.select('total', (_a, sql) => sql.count()).build()),
     ]);
-    return {
-      data,
-      pagination: {
-        page,
-        limit,
-        totalItems,
-        totalPages: Math.ceil(totalItems / limit),
-      },
-    };
+    // Mismo envelope que el resto de los listados paginados.
+    return { datos, total, pagina: page, limite: limit };
   }
 
   async findByCode(code: string) {

@@ -1,5 +1,6 @@
-import { useAuth } from '../../features/autenticacion/composables/useAuth';
+import { useAuth } from '../../features/auth/composables/useAuth';
 import type { BackendRequest, OpcionesSolicitud } from '../services/http';
+import { mensajeError } from '../utils/errores';
 
 /** Rutas que exigen sesión: un 401 intenta renovar el JWT antes de fallar. */
 const requiereSesion = (path: string) => path.startsWith('/etl/') || path.startsWith('/administracion/');
@@ -19,7 +20,7 @@ export function useBackendRequest({ notificarError = true } = {}): BackendReques
     try {
       return requiereSesion(path) ? await auth.authenticatedRequest(perform) : await perform(auth.token.value);
     } catch (error) {
-      if (notificarError && options.method && options.method !== 'GET') toast.add({ title: 'No se pudo completar la operación', description: error instanceof Error ? error.message : 'Error del servidor', color: 'error' });
+      if (notificarError && options.method && options.method !== 'GET') toast.add({ title: 'No se pudo completar la operación', description: mensajeError(error, 'Error del servidor'), color: 'error' });
       throw error;
     }
   };

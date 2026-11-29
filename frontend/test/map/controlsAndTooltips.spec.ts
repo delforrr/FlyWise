@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { ref, shallowRef } from "vue";
-import AirportTooltipContent from "../../app/features/mapa-vuelos/components/tooltips/AirportTooltipContent.vue";
-import RouteTooltipContent from "../../app/features/mapa-vuelos/components/tooltips/RouteTooltipContent.vue";
-import ControlButton from "../../app/features/mapa-vuelos/components/controls/ControlButton.vue";
-import type { Aeropuerto } from "../../app/types/airport";
-import type { FlightRoute } from "../../app/types/route";
+import AirportTooltipContent from "../../app/features/map/components/tooltips/AirportTooltipContent.vue";
+import RouteTooltipContent from "../../app/features/map/components/tooltips/RouteTooltipContent.vue";
+import ControlButton from "../../app/features/map/components/controls/ControlButton.vue";
+import type { Aeropuerto } from "../../app/shared/types/airport";
+import type { FlightRoute } from "../../app/shared/types/route";
 import { puntualidadFixture, aeropuertoFixture } from "../fixtures/routes";
 
 const UBadgeStub = {
@@ -98,6 +98,7 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       origen: aeropuertoFixture({ id: "EZE", iata: "EZE", nombre: "Ministro Pistarini Int. Aeropuerto", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
       destino: aeropuertoFixture({ id: "MIA", iata: "MIA", nombre: "Miami International Aeropuerto", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
       distanciaKm: 7100,
+      distanciaNm: 3833.7,
       puntualidad: puntualidadFixture(88.5, "ALTA"),
       primaryAirline: "Aerolíneas Argentinas",
       flightType: "direct",
@@ -122,15 +123,15 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       expect(wrapper.text()).toContain("Aerolíneas Argentinas");
     });
 
-    it("calcula y formatea la distancia en kilómetros y millas náuticas (1 nm = 1.852 km)", () => {
+    it("presenta la distancia en kilómetros y millas náuticas que publica el backend", () => {
       const wrapper = mount(RouteTooltipContent, {
         props: { route: mockRoute },
         global: { stubs: { UIcon: UIconStub, OtpBadge: OtpBadgeStub } },
       });
 
-      // 7100 km / 1.852 ≈ 3834 nm (compatible con separador de miles '.' o ',')
+      // Separador de miles '.' o ',' según el locale del entorno.
       expect(wrapper.text()).toMatch(/7[.,]100\s*km/);
-      expect(wrapper.text()).toMatch(/3[.,]834\s*nm/);
+      expect(wrapper.text()).toMatch(/3[.,]833[.,]7\s*nm/);
     });
 
     it("presenta con OtpBadge el nivel y el resultado que publicó el backend", () => {

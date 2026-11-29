@@ -1,5 +1,6 @@
+import type { EstadoEjecucion } from '~/shared/types/ejecucion';
 import type { BadgeProps } from '@nuxt/ui';
-import type { EtlJobRecord, PipelineStatus } from '../types/etl';
+import type { PipelineStatus } from '../types/etl';
 
 /** Estado que muestra un badge: el del servicio o, en el detalle, "en cola" de la ejecución. */
 export type EstadoVisible = PipelineStatus | 'pending';
@@ -33,7 +34,7 @@ export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
 };
 
 /** El detalle muestra la última ejecución si la hay; si no, el estado del servicio. */
-export function estadoDeEjecucion(estado: EtlJobRecord['estado'] | PipelineStatus): EstadoVisible {
+export function estadoDeEjecucion(estado: EstadoEjecucion | PipelineStatus): EstadoVisible {
   if (estado === 'completed') return 'success';
   if (estado === 'failed') return 'error';
   return estado;

@@ -50,7 +50,7 @@ export class AirportsController {
     summary: 'Consulta un punto por código',
   })
   @ApiParam({
-    name: 'code',
+    name: 'codigo',
     description: 'Código iata o icao del punto',
     example: 'EZE',
   })

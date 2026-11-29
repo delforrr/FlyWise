@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createSSRApp, h, nextTick } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import ResumenPuntualidadMapa from '../../app/features/mapa-vuelos/components/ResumenPuntualidadMapa.vue';
-import LeyendaNiveles from '../../app/features/rutas/components/indicators/LeyendaNiveles.vue';
-import { useFiltroPuntualidad } from '../../app/features/mapa-vuelos/composables/useFiltroPuntualidad';
+import ResumenPuntualidadMapa from '../../app/features/map/components/ResumenPuntualidadMapa.vue';
+import LeyendaNiveles from '../../app/features/map/components/indicators/LeyendaNiveles.vue';
+import { useFiltroPuntualidad } from '../../app/features/map/composables/useFiltroPuntualidad';
 import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
 import { resumirNiveles } from '../../app/shared/utils/nivelOtp';
-import type { NivelOtp } from '../../app/types/route';
+import type { NivelOtp } from '../../app/shared/types/route';
 import { rutaMapaFixture } from '../fixtures/lecturaMapa';
 
 const UButton = {

@@ -60,11 +60,15 @@ export class CatalogIdentitiesController {
       rows = rows.where((i) =>
         i.identificador.ilike(`%${escaparLike(query.busqueda!)}%`),
       );
-    return rows
-      .orderBy((i) => i.identificador.asc())
-      .offset((query.pagina - 1) * query.limite)
-      .limit(query.limite)
-      .all();
+    const [datos, { total }] = await Promise.all([
+      rows
+        .orderBy((i) => i.identificador.asc())
+        .offset((query.pagina - 1) * query.limite)
+        .limit(query.limite)
+        .all(),
+      rows.aggregate((i) => ({ total: i.count() })),
+    ]);
+    return { datos, total, pagina: query.pagina, limite: query.limite };
   }
   @Patch('rechazar-todo')
   async rechazarTodo() {

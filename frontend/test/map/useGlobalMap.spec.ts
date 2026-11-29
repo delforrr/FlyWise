@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { useGlobalMap } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
-import { useCatalog } from '../../app/features/rutas/composables/useCatalog';
-import { useFiltroPuntualidad } from '../../app/features/mapa-vuelos/composables/useFiltroPuntualidad';
+import { useGlobalMap } from '../../app/features/map/composables/useGlobalMap';
+import { useCatalog } from '../../app/features/map/composables/useCatalog';
+import { useFiltroPuntualidad } from '../../app/features/map/composables/useFiltroPuntualidad';
 import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
-import type { LecturaMapa } from '../../app/types/route';
+import type { LecturaMapa } from '../../app/shared/types/route';
 
 const ruta = rutaMapaFixture('a', 'b', { otp15: 90, nivel: 'ALTA' });
 

@@ -1,0 +1,57 @@
+import type { Aeropuerto, ExtremoRutaApi } from './airport'
+import type { Periodo } from './periodo'
+import type { AerolineaRef } from './aerolinea'
+
+/** Nivel OTP-15 que clasifica el backend; el cliente solo lo presenta. */
+export type NivelOtp = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_OTP' | 'SIN_DATOS'
+
+/** Resultado OTP-15 publicado por el backend; otp15 es null cuando no hay métrica. */
+export interface ResultadoOtp { otp15: number | null; nivel: NivelOtp }
+
+/** Puntualidad publicada de una ruta dirigida tal como la devuelve la API. */
+export interface PuntualidadRuta {
+  periodo: Periodo | null
+  aerolinea: Pick<AerolineaRef, 'id' | 'nombre'> | null
+  resultado: ResultadoOtp
+}
+
+/** Aerolínea que opera una ruta del mapa, con su OTP-15 individual. */
+export type AerolineaDeRuta = Pick<AerolineaRef, 'iata' | 'nombre'> & { puntualidad: ResultadoOtp }
+
+/** Ruta del mapa compuesta por el backend: ofertas agrupadas y puntualidad. */
+export interface RutaMapaApi {
+  id: string
+  origen: ExtremoRutaApi
+  destino: ExtremoRutaApi
+  distanciaKm: number | null
+  distanciaNm: number | null
+  escalas: number
+  aerolineas: AerolineaDeRuta[]
+  puntualidad: PuntualidadRuta
+}
+
+export interface LecturaMapa {
+  periodo: Periodo | null
+  aerolinea: PuntualidadRuta['aerolinea']
+  rutas: RutaMapaApi[]
+}
+
+export interface RouteAirline {
+  codigoAerolinea: string
+  nombreAerolinea: string
+  /** OTP-15 individual de la aerolínea en la ruta y el mes elegidos. */
+  puntualidad?: ResultadoOtp
+}
+
+export interface FlightRoute {
+  id: string
+  origen: Aeropuerto
+  destino: Aeropuerto
+  distanciaKm: number
+  /** Millas náuticas calculadas por el backend junto con los km. */
+  distanciaNm: number
+  aerolineas: RouteAirline[]
+  primaryAirline: string
+  flightType: 'direct' | 'connecting'
+  puntualidad: PuntualidadRuta
+}

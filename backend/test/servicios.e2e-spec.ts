@@ -160,13 +160,16 @@ describe('Servicios de operaciones', () => {
           const cambios = await api
             .get(`${servicio}/cambios-de-fuente`)
             .expect(200);
-          expect(cambios.body).toMatchObject([
-            {
-              aerolineaId: operador.id,
-              fuentes: ['OAG', 'BTS'],
-              ejecucionEtl: null,
-            },
-          ]);
+          expect(cambios.body).toMatchObject({
+            total: 1,
+            datos: [
+              {
+                aerolineaId: operador.id,
+                fuentes: ['OAG', 'BTS'],
+                ejecucionEtl: null,
+              },
+            ],
+          });
           const corrida = await api
             .post(`${servicio}/ejecutar`)
             .send({})

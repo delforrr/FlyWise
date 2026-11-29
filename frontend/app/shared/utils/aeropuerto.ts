@@ -1,4 +1,4 @@
-import type { Aeropuerto, AeropuertoApi } from '~/types/airport';
+import type { Aeropuerto, AeropuertoApi } from '~/shared/types/airport';
 
 /** Etiqueta visible de un aeropuerto: IATA, o ICAO, o su nombre cuando no tiene códigos. */
 export const etiquetaAeropuerto = (a: Pick<AeropuertoApi, 'iata' | 'icao' | 'nombre'>) => a.iata ?? a.icao ?? a.nombre;

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAuth } from '../../app/features/autenticacion/composables/useAuth';
+import { useAuth } from '../../app/features/auth/composables/useAuth';
 
 type Middleware = (to: { path: string }) => Promise<unknown>;
 let middleware: Middleware;

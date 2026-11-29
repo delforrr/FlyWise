@@ -166,15 +166,30 @@ export class EurocontrolService implements OnModuleInit {
         return {
           ...programacion,
           programacionUtc: '0 4 1 * *',
+          // La consulta lateral devuelve columnas SQL; la API expone camelCase
+          // como el resto de las ejecuciones.
           ultimaEjecucion: ejecucion
             ? {
-                ...ejecucion,
-                iniciado_en:
+                id: ejecucion.id,
+                fuente: ejecucion.fuente,
+                estado: ejecucion.estado,
+                intento: ejecucion.intento,
+                filasTotales: ejecucion.filas_totales,
+                filasProcesadas: ejecucion.filas_procesadas,
+                filasInsertadas: ejecucion.filas_insertadas,
+                filasDescartadas: ejecucion.filas_descartadas,
+                iniciadoEn:
                   ejecucion.iniciado_en &&
                   timestampToJson(ejecucion.iniciado_en),
-                finalizado_en:
+                finalizadoEn:
                   ejecucion.finalizado_en &&
                   timestampToJson(ejecucion.finalizado_en),
+                mensajeError: ejecucion.mensaje_error,
+                procesoId: ejecucion.proceso_id,
+                solicitanteId: ejecucion.solicitante_id,
+                instantaneaConfiguracion: ejecucion.instantanea_configuracion,
+                uriFuente: ejecucion.uri_fuente,
+                checksumFuente: ejecucion.checksum_fuente,
               }
             : null,
         };
@@ -380,7 +395,13 @@ export class EurocontrolService implements OnModuleInit {
   async list(query: ConsultaIndicadoresDto) {
     const { producto, ambito, entidad, granularidad, mes, instantaneaId } =
       query;
-    if (mes?.startsWith('0000-')) return { total: 0, datos: [] };
+    if (mes?.startsWith('0000-'))
+      return {
+        datos: [],
+        total: 0,
+        pagina: query.pagina,
+        limite: query.limite,
+      };
 
     const { InstantaneaIndicador, IndicadorExterno } = this.prisma.models;
     const instantaneas = await InstantaneaIndicador.where({
@@ -395,7 +416,13 @@ export class EurocontrolService implements OnModuleInit {
       ])
       .distinctOn('producto')
       .all();
-    if (!instantaneas.length) return { total: 0, datos: [] };
+    if (!instantaneas.length)
+      return {
+        datos: [],
+        total: 0,
+        pagina: query.pagina,
+        limite: query.limite,
+      };
 
     const porId = new Map(instantaneas.map((i) => [i.id, i]));
     let filtrados = IndicadorExterno.where({
@@ -426,6 +453,8 @@ export class EurocontrolService implements OnModuleInit {
     ]);
     return {
       total,
+      pagina: query.pagina,
+      limite: query.limite,
       datos: pagina.map((indicador) => {
         const instantanea = porId.get(indicador.instantaneaId)!;
         return {
@@ -460,6 +489,8 @@ export class EurocontrolService implements OnModuleInit {
 
     return {
       total,
+      pagina: query.pagina,
+      limite: query.limite,
       datos: pagina.map(({ creadoEn, ...fila }) => ({
         ...fila,
         actualizadoEn: timestampToJson(creadoEn),

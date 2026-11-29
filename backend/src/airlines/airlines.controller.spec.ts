@@ -18,8 +18,10 @@ describe('AirlinesController', () => {
   beforeEach(async () => {
     airlinesService = {
       findAll: jest.fn().mockResolvedValue({
-        data: [mockAirline],
-        pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
+        datos: [mockAirline],
+        total: 1,
+        pagina: 1,
+        limite: 10,
       }),
       findByCode: jest.fn().mockResolvedValue(mockAirline),
     };
@@ -47,7 +49,7 @@ describe('AirlinesController', () => {
       page: 1,
       limit: 10,
     });
-    expect(res.data).toHaveLength(1);
+    expect(res.datos).toHaveLength(1);
   });
 
   it('should call findByCode and return specific aerolinea', async () => {

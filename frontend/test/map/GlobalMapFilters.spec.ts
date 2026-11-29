@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick, defineComponent } from 'vue';
-import GlobalMapFilters from '../../app/features/mapa-vuelos/components/GlobalMapFilters.vue';
-import { useGlobalMap } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
+import GlobalMapFilters from '../../app/features/map/components/GlobalMapFilters.vue';
+import { useGlobalMap } from '../../app/features/map/composables/useGlobalMap';
 
 const modal = defineComponent({ props: ['open'], template: '<div v-if="open"><slot name="body"/><slot name="footer"/></div>' });
 const button = defineComponent({ props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' });

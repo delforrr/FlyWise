@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCountryLocale } from "../../composables/useCountryLocale";
+import { usePaletaComandosAbierta } from "../../composables/useEstadoUi";
 
 const { locale } = useCountryLocale();
 const languages = [
@@ -13,7 +14,6 @@ interface Props {
 
 withDefaults(defineProps<Props>(), {
   hasControls: false,
-  navs: () => [],
   hasLogin: false,
 });
 
@@ -41,7 +41,7 @@ onBeforeUnmount(() => {
   document.documentElement.style.removeProperty("--header-bottom");
 });
 
-const isPaletteOpen = useState("cockpit_command_palette_open", () => false);
+const isPaletteOpen = usePaletaComandosAbierta();
 const { isOpen: isGlobalFilterOpen } = useGlobalMap();
 </script>
 

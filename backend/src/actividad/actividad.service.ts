@@ -583,11 +583,14 @@ export class ActividadService implements OnModuleInit {
   async correspondencias(dto: ConsultaActividadDto) {
     const { db } = this.prisma;
     const tablas = db.sql.public;
-    return db.query(
+    const periodo = dto.periodo + '-01';
+    // Códigos únicos (origen y destino) de la revisión publicada del mes; la
+    // página se aplica dentro del lateral y el total se cuenta sin ella.
+    const codigosPublicados = (paginar: boolean) =>
       tablas.actividad_publicaciones
         .as('publicacion')
-        .lateralJoin('codigos', (lateral) =>
-          lateral
+        .lateralJoin('codigos', (lateral) => {
+          const codigos = lateral
             .from(tablas.movimientos_aeropuerto.as('filaAnac'))
             .select(
               'codigo',
@@ -606,30 +609,42 @@ export class ActividadService implements OnModuleInit {
               sql.eq(f.filaAnac.revision_id, f.publicacion.revision_id),
             )
             .distinct()
-            .orderBy('codigo')
-            .limit(dto.limite)
-            .offset((dto.pagina - 1) * dto.limite),
-        )
-        .outerLeftJoin(
-          tablas.identidades_aeropuerto_fuente.as('identidad'),
-          (f, sql) =>
-            sql.and(
-              sql.eq(f.identidad.fuente, 'ANAC'),
-              sql.eq(f.identidad.identificador, f.codigos.codigo),
-            ),
-        )
-        .outerLeftJoin(tablas.aeropuertos.as('aeropuerto'), (f, sql) =>
-          sql.eq(f.aeropuerto.id, f.identidad.aeropuerto_id),
-        )
-        .select((f) => ({
-          codigo: f.codigos.codigo,
-          aeropuertoId: f.identidad.aeropuerto_id,
-          nombre: f.aeropuerto.nombre,
-        }))
-        .where((f, sql) => sql.eq(f.publicacion.periodo, dto.periodo + '-01'))
-        .orderBy('codigo')
-        .build(),
-    );
+            .orderBy('codigo');
+          return paginar
+            ? codigos.limit(dto.limite).offset((dto.pagina - 1) * dto.limite)
+            : codigos;
+        });
+    const [datos, [{ total }]] = await Promise.all([
+      db.query(
+        codigosPublicados(true)
+          .outerLeftJoin(
+            tablas.identidades_aeropuerto_fuente.as('identidad'),
+            (f, sql) =>
+              sql.and(
+                sql.eq(f.identidad.fuente, 'ANAC'),
+                sql.eq(f.identidad.identificador, f.codigos.codigo),
+              ),
+          )
+          .outerLeftJoin(tablas.aeropuertos.as('aeropuerto'), (f, sql) =>
+            sql.eq(f.aeropuerto.id, f.identidad.aeropuerto_id),
+          )
+          .select((f) => ({
+            codigo: f.codigos.codigo,
+            aeropuertoId: f.identidad.aeropuerto_id,
+            nombre: f.aeropuerto.nombre,
+          }))
+          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
+          .orderBy('codigo')
+          .build(),
+      ),
+      db.query(
+        codigosPublicados(false)
+          .select('total', (_f, sql) => sql.count())
+          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
+          .build(),
+      ),
+    ]);
+    return { datos, total, pagina: dto.pagina, limite: dto.limite };
   }
 
   async resolver(dto: CorrespondenciaAnacDto) {

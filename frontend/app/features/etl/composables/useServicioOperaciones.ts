@@ -1,32 +1,31 @@
-import { createCatalogosService } from '~/features/catalogos/services/catalogosService';
-import { useCatalog } from '~/features/rutas/composables/useCatalog';
+import { ref } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
+import { createAeropuertosService } from '~/shared/services/aeropuertos';
+import type { Aeropuerto } from '~/shared/types/airport';
 import { mapAeropuerto } from '~/shared/utils/aeropuerto';
-import type { AeropuertoCatalogoApi } from '~/types/airport';
 import type { DatosServicioOperaciones } from '../services/etlService';
 import { useEtlData } from './useEtlData';
 
 /** Alta y edición de un servicio de operaciones (OAG o BTS). */
 export function useServicioOperaciones() {
   const { servicio, refresh } = useEtlData();
-  const catalogos = createCatalogosService(useBackendRequest());
-  const { rememberAirport } = useCatalog();
+  const aeropuertosService = createAeropuertosService(useBackendRequest());
+  /** Extremos ya configurados, para que los selectores de tramo muestren su etiqueta. */
+  const aeropuertosTramos = ref<Aeropuerto[]>([]);
 
-  /**
-   * Los selectores de tramo muestran aeropuertos conocidos por la sesión: los extremos ya
-   * configurados se leen del catálogo. Un fallo deja el selector con el identificador.
-   */
+  /** Un fallo deja el selector sin etiqueta: la selección se conserva igual. */
   function precargarAeropuertos(ids: (string | undefined)[]) {
     for (const id of new Set(ids)) {
       if (!id) continue;
-      void catalogos.detalle('aeropuertos', id)
-        .then(a => rememberAirport(mapAeropuerto({ ...(a as unknown as Omit<AeropuertoCatalogoApi, 'cantidadRutas'>), cantidadRutas: 0 })))
+      void aeropuertosService.detalle(id)
+        .then((registro) => { aeropuertosTramos.value = [...aeropuertosTramos.value, mapAeropuerto({ ...registro, cantidadRutas: 0 })]; })
         .catch(() => undefined);
     }
   }
 
   return {
     guardar: (datos: DatosServicioOperaciones, id?: string) => servicio.guardarServicioOperaciones(datos, id),
+    aeropuertosTramos,
     precargarAeropuertos,
     refresh,
   };

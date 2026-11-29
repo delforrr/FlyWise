@@ -1,14 +1,15 @@
+import type { EstadoEjecucion } from '~/shared/types/ejecucion';
 import type { EventoEjecucion } from '../services/etlService';
-import type { EtlJobRecord, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
+import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
 import { describirProgramacion } from './programacion';
 
-const MENSAJE_PASO: Partial<Record<EtlJobRecord['estado'], string>> = {
+const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
   running: 'Procesando; total definitivo al finalizar.',
   pending: 'Esperando al worker.',
 };
 
 /** Estado visible de un servicio: una ejecución activa manda sobre la pausa; la pausa, sobre el último resultado. */
-function estadoProceso(pausado: boolean, ejecucion: EtlJobRecord | undefined): ProcesoEtl['estado'] {
+function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefined): ProcesoEtl['estado'] {
   if (ejecucion?.estado === 'running' || ejecucion?.estado === 'pending') return 'running';
   if (pausado) return 'pausado';
   if (ejecucion?.estado === 'failed') return 'error';
@@ -17,7 +18,7 @@ function estadoProceso(pausado: boolean, ejecucion: EtlJobRecord | undefined): P
 }
 
 /** Combina la configuración de un servicio con su última ejecución (el historial llega del más reciente al más antiguo). */
-export function procesoDesdeApi(guardado: StoredPipeline, historial: EtlJobRecord[]): ProcesoEtl {
+export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHistorial[]): ProcesoEtl {
   const ejecucion = historial.find(j => j.procesoId === guardado.id);
   const plan = guardado.configuracionProgramacion;
   const programacion = describirProgramacion(plan?.expresionCron, plan?.zonaHoraria);
@@ -41,7 +42,7 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EtlJobRecor
 }
 
 /** Eventos de una ejecución como entradas del registro en vivo. */
-export function registrosDeEjecucion(ejecucion: EtlJobRecord, eventos: EventoEjecucion[], guardados: StoredPipeline[]): EtlLogEntry[] {
+export function registrosDeEjecucion(ejecucion: EjecucionHistorial, eventos: EventoEjecucion[], guardados: StoredPipeline[]): EtlLogEntry[] {
   const pipelineName = guardados.find(p => p.id === ejecucion.procesoId)?.nombre ?? ejecucion.fuente;
   return eventos.map(e => ({
     ...e,

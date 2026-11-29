@@ -53,7 +53,6 @@ defineProps<{ errores: { nombre: string; nombreConjunto: string } }>();
           v-for="opcion in ENTIDADES_DESTINO"
           :key="opcion.value"
           :aria-pressed="form.entidadDestino === opcion.value"
-          :disabled="opcion.disabled"
           type="button"
           class="cursor-pointer rounded-xl border p-3 text-left transition-all"
           :class="form.entidadDestino === opcion.value

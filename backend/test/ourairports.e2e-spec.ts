@@ -248,7 +248,7 @@ describe('OurAirports: ingesta de catálogo', () => {
             .get('/administracion/fuentes/identidades')
             .query({ busqueda: String(pair[0]) })
             .expect(200);
-          expect(corregida.body).toEqual(
+          expect((corregida.body as { datos: unknown[] }).datos).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
                 observacion: expect.objectContaining({
@@ -264,7 +264,7 @@ describe('OurAirports: ingesta de catálogo', () => {
               .get('/administracion/fuentes/identidades')
               .query({ busqueda: String(id) })
               .expect(200);
-            expect(pendingPair.body).toEqual(
+            expect((pendingPair.body as { datos: unknown[] }).datos).toEqual(
               expect.arrayContaining([
                 expect.objectContaining({
                   fuente: 'OpenFlights',
@@ -317,7 +317,7 @@ describe('OurAirports: ingesta de catálogo', () => {
             .get('/administracion/fuentes/identidades')
             .query({ busqueda: pendingId })
             .expect(200);
-          expect(pending.body).toEqual(
+          expect((pending.body as { datos: unknown[] }).datos).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
                 identificador: pendingId,
@@ -335,7 +335,7 @@ describe('OurAirports: ingesta de catálogo', () => {
             .get('/administracion/fuentes/identidades')
             .query({ busqueda: pendingId })
             .expect(200);
-          expect(resolved.body).not.toEqual(
+          expect((resolved.body as { datos: unknown[] }).datos).not.toEqual(
             expect.arrayContaining([
               expect.objectContaining({ identificador: pendingId }),
             ]),

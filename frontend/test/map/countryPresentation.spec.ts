@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { expect, it } from 'vitest';
-import AirportTooltipContent from '~/features/mapa-vuelos/components/tooltips/AirportTooltipContent.vue';
-import InputCard from '~/features/rutas/components/search/InputCard.vue';
+import AirportTooltipContent from '~/features/map/components/tooltips/AirportTooltipContent.vue';
+import InputCard from '~/features/map/components/search/InputCard.vue';
 import { mapAeropuerto } from '~/shared/utils/aeropuerto';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 

@@ -1,9 +1,11 @@
 import { computed, reactive, ref, watch } from 'vue';
+import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
 import { pipelineConnectionSchema, pipelineIdentitySchema, pipelineScheduleConfigSchema, pipelineSchema } from '../schemas/pipelineSchemas';
 import { TARGET_FIELDS_CATALOG, type ProbeEndpointResult, type ProcesoEtl } from '../types/etl';
 import { columnasDeArchivo } from '../utils/columnasCsv';
 import { conexionDe, errorDeCampo, formularioDesdeDetalle, formularioVacio, servicioDe } from '../utils/pipelineWizard';
 import { usePipelineCrud } from './usePipelineCrud';
+import { mensajeError } from '~/shared/utils/errores';
 
 export const TOTAL_PASOS = 4;
 type Paso = 1 | 2 | 3 | 4;
@@ -27,7 +29,9 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
   // Archivo de ejemplo: solo se lee su primera fila en el navegador para detectar columnas.
   const archivoMuestra = ref<File | null>(null);
   const errorMuestra = ref('');
-  let version = 0;
+  /** Señal de la apertura vigente: reabrir o cambiar de servicio descarta lo que siga en vuelo. */
+  const apertura = useSolicitudVigente();
+  let vigente = apertura.iniciar();
 
   const esArchivo = computed(() => form.tipoFuente === 'archivo');
   const conexion = computed(() => conexionDe(form));
@@ -65,8 +69,8 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
     cron: intentados[4] ? errorDeCampo(programacion.value, 'expresionCron') : '',
   }));
 
-  watch([abierto, () => servicio()?.id], async ([abre, id], _, onCleanup) => {
-    version++;
+  watch([abierto, () => servicio()?.id], async ([abre, id]) => {
+    const signal = vigente = apertura.iniciar();
     probando.value = false;
     errorDetalle.value = '';
     cargandoDetalle.value = Boolean(abre && id);
@@ -78,18 +82,16 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
       Object.assign(form, formularioVacio());
       columnasDetectadas.value = [];
     } else {
-      const controller = new AbortController();
-      onCleanup(() => controller.abort());
       try {
-        const detalle = await loadPipeline(id, controller.signal);
-        if (controller.signal.aborted) return;
+        const detalle = await loadPipeline(id, signal);
+        if (signal.aborted) return;
         Object.assign(form, formularioDesdeDetalle(detalle, servicio()?.icon));
         columnasDetectadas.value = form.mapeoEsquema.map(regla => regla.columnaOrigen);
       } catch (error) {
-        if (!controller.signal.aborted) errorDetalle.value = error instanceof Error ? error.message : 'No se pudo cargar el pipeline.';
+        if (!signal.aborted) errorDetalle.value = mensajeError(error, 'No se pudo cargar el pipeline.');
         return;
       } finally {
-        if (!controller.signal.aborted) cargandoDetalle.value = false;
+        if (!signal.aborted) cargandoDetalle.value = false;
       }
     }
     archivoMuestra.value = null;
@@ -106,15 +108,15 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
 
   async function detectarDesdeMuestra() {
     const archivo = archivoMuestra.value;
-    const propia = version;
+    const signal = vigente;
     if (!archivo) return;
     try {
       const columnas = await columnasDeArchivo(archivo, form.separadorCsv, form.csvConCabecera);
-      if (propia !== version || archivo !== archivoMuestra.value) return;
+      if (signal.aborted || archivo !== archivoMuestra.value) return;
       errorMuestra.value = columnas.length ? '' : 'El archivo no tiene filas para detectar columnas.';
       columnasDetectadas.value = columnas;
     } catch {
-      if (propia === version) errorMuestra.value = 'No se pudo leer el archivo de ejemplo.';
+      if (!signal.aborted) errorMuestra.value = 'No se pudo leer el archivo de ejemplo.';
     }
   }
   watch([() => form.separadorCsv, () => form.csvConCabecera], () => void detectarDesdeMuestra());
@@ -125,21 +127,21 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
   }
 
   async function probarConexion() {
-    const propia = version;
+    const signal = vigente;
     probando.value = true;
     try {
       const resultado = await testEndpoint(conexion.value);
-      if (propia !== version) return;
+      if (signal.aborted) return;
       resultadoPrueba.value = resultado;
       columnasDetectadas.value = resultado.detectedColumns;
     } catch (error) {
-      if (propia !== version) return;
+      if (signal.aborted) return;
       resultadoPrueba.value = {
         success: false, statusCode: 0, latencyMs: 0, contentType: '', sampleRows: [], detectedColumns: [],
-        mensajeError: error instanceof Error ? error.message : 'No se pudo comprobar el recurso',
+        mensajeError: mensajeError(error, 'No se pudo comprobar el recurso'),
       };
     } finally {
-      if (propia === version) probando.value = false;
+      if (!signal.aborted) probando.value = false;
     }
   }
 

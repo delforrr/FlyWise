@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import RouteTooltipContent from '../../app/features/mapa-vuelos/components/tooltips/RouteTooltipContent.vue';
+import RouteTooltipContent from '../../app/features/map/components/tooltips/RouteTooltipContent.vue';
 import { SEED_ROUTES } from '../fixtures/seedData';
 
 describe('Detalle de puntualidad de un arco', () => {

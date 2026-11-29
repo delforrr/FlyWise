@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { NivelOtp } from "~/types/route";
+import type { NivelOtp } from "~/shared/types/route";
 import { PRESENTACION_NIVEL, tieneResultado } from "~/shared/utils/nivelOtp";
 
 const props = defineProps<{

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { useCopiado } from "~/shared/composables/useCopiado";
 import { ref, computed, watch } from "vue";
-import type { DiscardedRowRecord, ProcesoEtl } from "../types/etl";
+import type { ProcesoEtl } from "../types/etl";
+import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { useEtlData } from '../composables/useEtlData';
 
 interface Props {
   isOpen: boolean;
   proceso: ProcesoEtl | null;
   /** Muestras del intento vigente, ya leídas por quien abre el modal. */
-  muestras: DiscardedRowRecord[];
+  muestras: MuestraDescartada[];
 }
 
 const props = defineProps<Props>();
@@ -24,8 +25,10 @@ const { loadSamples } = useEtlData();
 const toast = useToast();
 const attemptOptions = computed(() => Array.from({ length: (props.proceso?.intento ?? 0) + 1 }, (_, value) => ({ value, label: value === 0 ? 'Histórico sin intento' : `Intento ${value}` })));
 // Elegir otro intento lee sus muestras aquí; un proceso nuevo vuelve a las que llegan por prop.
-const muestrasIntento = ref<DiscardedRowRecord[] | null>(null);
-const muestras = computed(() => muestrasIntento.value ?? props.muestras);
+const muestrasIntento = ref<MuestraDescartada[] | null>(null);
+// Las filas que no fallaron en un campo puntual se agrupan como "registro".
+const muestras = computed(() =>
+  (muestrasIntento.value ?? props.muestras).map(muestra => ({ ...muestra, campo: muestra.campo ?? "registro" })));
 watch(() => [props.proceso?.latestJobId, props.proceso?.intento], () => {
   selectedAttempt.value = props.proceso?.intento ?? 0;
   muestrasIntento.value = null;
@@ -81,7 +84,7 @@ function exportDiscardedCsv() {
     `"${s.campo}"`,
     `"${s.motivo.replaceAll('"', '""')}"`,
     `"${s.muestraOriginal.replaceAll('"', '""')}"`,
-    `"${s.timestamp}"`,
+    `"${s.creadoEn}"`,
   ]);
 
   const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join(

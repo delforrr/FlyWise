@@ -1,4 +1,4 @@
-import type { Periodo } from '~/types/periodo';
+import type { Periodo } from '~/shared/types/periodo';
 const mesLargo = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const mesCorto = new Intl.DateTimeFormat('es-AR', { month: 'short', timeZone: 'UTC' });
 

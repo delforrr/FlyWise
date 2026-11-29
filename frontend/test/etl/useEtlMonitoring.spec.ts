@@ -142,7 +142,7 @@ describe('Real ETL monitoring', () => {
     const antes = structuredClone(toRaw(proceso));
     fetcher.mockResolvedValueOnce([{ id: 's1', numeroFila: 2, campo: null, motivo: 'unresolved', muestraOriginal: '{}', creadoEn: '2026-10-24T00:00:00Z' }]);
     const muestras = await monitor.loadSamples(proceso);
-    expect(muestras).toEqual([expect.objectContaining({ id: 's1', campo: 'registro', timestamp: '2026-10-24T00:00:00Z' })]);
+    expect(muestras).toEqual([expect.objectContaining({ id: 's1', campo: null, creadoEn: '2026-10-24T00:00:00Z' })]);
     expect(toRaw(proceso)).toEqual(antes);
     expect(proceso.filasDescartadas).toBe(2);
   });

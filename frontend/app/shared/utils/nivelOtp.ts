@@ -1,4 +1,4 @@
-import type { NivelOtp, ResultadoOtp } from '~/types/route';
+import type { NivelOtp, ResultadoOtp } from '~/shared/types/route';
 
 type ColorSemantico = 'success' | 'warning' | 'error' | 'neutral';
 

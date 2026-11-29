@@ -1,7 +1,8 @@
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { mensajeBackend } from '~/shared/services/http';
 import { createEtlService, type EventoEjecucion } from '../services/etlService';
-import type { DiscardedRowRecord, EtlJobRecord, EtlLogEntry, ProcesoEtl } from '../types/etl';
+import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl } from '../types/etl';
+import type { MuestraDescartada } from '~/shared/types/ejecucion';
 import { procesoDesdeApi, registrosDeEjecucion } from '../utils/mapeoProcesos';
 
 interface EventosCacheados { firma: string; eventos: EventoEjecucion[]; confirmados: boolean }
@@ -14,26 +15,24 @@ const MAXIMO_REGISTROS = 100;
  * Los eventos de una ejecución terminada se dejan de pedir cuando dos lecturas seguidas ven la misma firma:
  * el backend marca el fin antes de escribir el evento final, y la segunda lectura lo alcanza.
  */
-const firmaEjecucion = (job: EtlJobRecord) => `${job.estado}|${job.intento ?? 0}|${job.finalizadoEn ?? ''}`;
-const enCurso = (job: EtlJobRecord) => job.estado === 'running' || job.estado === 'pending';
+const firmaEjecucion = (job: EjecucionHistorial) => `${job.estado}|${job.intento ?? 0}|${job.finalizadoEn ?? ''}`;
+const enCurso = (job: EjecucionHistorial) => job.estado === 'running' || job.estado === 'pending';
 
-/** Mensaje legible del backend; nunca la URL ni el código HTTP crudo. */
-function mensajeError(error: unknown) {
-  return mensajeBackend(error) ?? 'No se pudo consultar el monitoreo. Se reintentará en unos segundos.';
-}
+/** Todos sus errores vienen de peticiones: solo se muestra el mensaje del backend, nunca la URL. */
+const ERROR_MONITOREO = 'No se pudo consultar el monitoreo. Se reintentará en unos segundos.';
 
 /** Estado compartido de los servicios ETL, su historial y el registro de eventos. */
 export function useEtlData() {
   const servicio = createEtlService(useBackendRequest());
   const pipelines = useState<ProcesoEtl[]>('procesos_etl', () => []);
-  const ejecuciones = useState<EtlJobRecord[]>('ejecuciones_etl', () => []);
+  const ejecuciones = useState<EjecucionHistorial[]>('ejecuciones_etl', () => []);
   const logs = useState<EtlLogEntry[]>('etl_logs', () => []);
   const error = useState<string | null>('etl_error', () => null);
   const isRefreshing = useState('etl_is_refreshing', () => false);
   const latencyMs = useState('etl_latency', () => 0);
   const eventosCache = useState<Record<string, EventosCacheados>>('etl_eventos_cache', () => ({}));
 
-  async function eventosDe(job: EtlJobRecord) {
+  async function eventosDe(job: EjecucionHistorial) {
     const firma = firmaEjecucion(job);
     const cacheado = eventosCache.value[job.id];
     if (cacheado?.confirmados && cacheado.firma === firma) return cacheado.eventos;
@@ -58,17 +57,16 @@ export function useEtlData() {
       error.value = null;
       latencyMs.value = Math.round(performance.now() - start);
     } catch (err) {
-      error.value = mensajeError(err);
+      error.value = mensajeBackend(err) ?? ERROR_MONITOREO;
     } finally {
       isRefreshing.value = false;
     }
   }
 
   /** Muestras descartadas de la última ejecución del proceso; no modifica el proceso recibido. */
-  async function loadSamples(proceso: ProcesoEtl, intento = proceso.intento ?? 0): Promise<DiscardedRowRecord[]> {
+  async function loadSamples(proceso: ProcesoEtl, intento = proceso.intento ?? 0): Promise<MuestraDescartada[]> {
     if (!proceso.latestJobId) return [];
-    const muestras = await servicio.muestras(proceso.latestJobId, intento);
-    return muestras.map(({ creadoEn, campo, ...muestra }) => ({ ...muestra, campo: campo ?? 'registro', timestamp: creadoEn }));
+    return servicio.muestras(proceso.latestJobId, intento);
   }
 
   return { pipelines, ejecuciones, logs, error, isRefreshing, latencyMs, refresh, loadSamples, servicio };

@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import type { EstadoEjecucion } from "~/shared/types/ejecucion";
 import { computed } from "vue";
 import { reintentable, useHistorialServicio } from "../composables/useHistorialServicio";
-import type { EtlJobRecord, ProcesoEtl } from "../types/etl";
+import type { ProcesoEtl } from "../types/etl";
 
 const props = defineProps<{ servicio: ProcesoEtl }>();
 const emit = defineEmits<{ close: [] }>();
 const { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar } = useHistorialServicio(props.servicio);
-const estados: Record<EtlJobRecord["estado"], string> = {
+const estados: Record<EstadoEjecucion, string> = {
   pending: "En cola",
   running: "En curso",
   completed: "Completada",

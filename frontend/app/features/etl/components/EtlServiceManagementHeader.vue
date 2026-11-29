@@ -12,8 +12,7 @@ interface Props {
 defineProps<Props>();
 
 const emit = defineEmits<{
-  "create-service": [];
-  "create-operation": [];
+  create: [];
   "sync-all": [];
   "pause-all": [];
 }>();
@@ -30,11 +29,15 @@ function confirmar() {
   <div class="space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Servicios de ingesta</h1>
-      <div class="flex flex-wrap gap-2">
-        <UButton color="neutral" variant="ghost" icon="i-lucide-pause" @click="confirmando = 'pause-all'">Pausar todo</UButton>
-        <UButton color="neutral" variant="ghost" icon="i-lucide-play" @click="confirmando = 'sync-all'">Sincronizar todo</UButton>
-        <UButton color="neutral" variant="outline" icon="i-lucide-plus" @click="emit('create-service')">Nuevo catálogo CSV</UButton>
-        <UButton color="neutral" icon="i-lucide-plus" @click="emit('create-operation')">Nuevo servicio de operaciones</UButton>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <!-- Alta: secundaria, a la izquierda -->
+        <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-plus" @click="emit('create')">Nuevo servicio</UButton>
+        <USeparator orientation="vertical" class="hidden h-6 sm:block" />
+        <!-- Acciones masivas: lo principal de la pantalla; sincronizar con el color primario -->
+        <div class="flex gap-2">
+          <UButton color="neutral" variant="soft" size="md" icon="i-lucide-pause" @click="confirmando = 'pause-all'">Pausar todo</UButton>
+          <UButton color="primary" size="md" icon="i-lucide-play" @click="confirmando = 'sync-all'">Sincronizar todo</UButton>
+        </div>
       </div>
     </header>
     <p class="text-sm text-text-muted tabular-nums">

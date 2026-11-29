@@ -1,4 +1,4 @@
-import type { Aeropuerto } from "~/types/airport";
+import type { Aeropuerto } from "~/shared/types/airport";
 
 export const SEED_AIRPORTS: Aeropuerto[] = [
   // Argentina

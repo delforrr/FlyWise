@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { HudContainerVariant, HudRounded } from "~/types/hud";
+import type { HudContainerVariant, HudRounded } from "~/shared/types/hud";
 
 
 interface Props {

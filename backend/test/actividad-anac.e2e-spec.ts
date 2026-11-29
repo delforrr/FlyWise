@@ -142,7 +142,11 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               .get('/administracion/actividad-anac/correspondencias')
               .query({ periodo: '2026-08', limite: 1, pagina })
               .expect(200);
-            expect(correspondencias.body).toMatchObject([{ codigo }]);
+            expect(correspondencias.body).toMatchObject({
+              datos: [{ codigo }],
+              total: 2,
+              pagina,
+            });
           }
           await api
             .get('/administracion/actividad-anac')

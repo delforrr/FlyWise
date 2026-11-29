@@ -607,16 +607,11 @@ describe('Data model (PostgreSQL integration)', () => {
         const second = await service.findAll({ q: prefix, page: 2, limit: 1 });
         const last = await service.findAll({ q: prefix, page: 3, limit: 1 });
         expect([
-          first.data[0].nombre,
-          second.data[0].nombre,
-          last.data[0].nombre,
+          first.datos[0].nombre,
+          second.datos[0].nombre,
+          last.datos[0].nombre,
         ]).toEqual([`${prefix} B`, `${prefix} C`, `${prefix} A`]);
-        expect(second.pagination).toEqual({
-          page: 2,
-          limit: 1,
-          totalItems: 3,
-          totalPages: 3,
-        });
+        expect(second).toMatchObject({ total: 3, pagina: 2, limite: 1 });
       } finally {
         await module.close();
       }

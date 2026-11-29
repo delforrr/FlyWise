@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AdministracionCatalogo from "~/features/catalogos/components/AdministracionCatalogo.vue";
+import AdministracionCatalogo from "~/features/catalog/components/AdministracionCatalogo.vue";
 definePageMeta({ layout: "admin" });
 useSeoMeta({ title: "Rutas · FlyWise" });
 </script>

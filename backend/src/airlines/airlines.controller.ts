@@ -22,7 +22,7 @@ export class AirlinesController {
     summary: 'Consulta una entidad por código',
   })
   @ApiParam({
-    name: 'code',
+    name: 'codigo',
     example: 'AR',
     description: 'Código iata o icao de la entidad',
   })

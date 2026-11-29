@@ -3,15 +3,15 @@ import { flushPromises, shallowMount } from '@vue/test-utils';
 import { ref, nextTick } from 'vue';
 import { ArcLayer } from '@deck.gl/layers';
 import Explorar from '../../app/pages/explorar.vue';
-import { useGlobalMap, type GlobalMapFilter } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
-import { useFiltroPuntualidad } from '../../app/features/mapa-vuelos/composables/useFiltroPuntualidad';
-import { buildFlightMapLayers } from '../../app/features/mapa-vuelos/utils/mapLayers';
-import type { LecturaMapa, NivelOtp } from '../../app/types/route';
+import { useGlobalMap, type GlobalMapFilter } from '../../app/features/map/composables/useGlobalMap';
+import { useFiltroPuntualidad } from '../../app/features/map/composables/useFiltroPuntualidad';
+import { buildFlightMapLayers } from '../../app/features/map/utils/mapLayers';
+import type { LecturaMapa, NivelOtp } from '../../app/shared/types/route';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
-import ResumenPuntualidadMapa from '../../app/features/mapa-vuelos/components/ResumenPuntualidadMapa.vue';
+import ResumenPuntualidadMapa from '../../app/features/map/components/ResumenPuntualidadMapa.vue';
 
-vi.mock('~/features/mapa-vuelos/composables/useShortcuts', () => ({ useShortcuts: vi.fn() }));
+vi.mock('~/features/map/composables/useShortcuts', () => ({ useShortcuts: vi.fn() }));
 
 function setup(origen?: string, useMap?: typeof useGlobalMap) {
   const selectedOrigin = ref(origen);

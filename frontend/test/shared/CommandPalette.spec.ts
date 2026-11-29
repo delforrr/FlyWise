@@ -9,9 +9,7 @@ interface Group { id: string; label: string; items: Item[] }
 const route = { path: '/' };
 const colorMode = { value: 'dark', preference: 'dark' };
 const flightMap = { toggle3D: vi.fn(), resetNorth: vi.fn() };
-const flightSelection = { setOrigin: vi.fn(), triggerFit: vi.fn(), clearSelection: vi.fn() };
-const findAirportByCode = vi.fn();
-const toast = { add: vi.fn() };
+const flightSelection = { triggerFit: vi.fn(), clearSelection: vi.fn() };
 const globalMapOpen = ref(false);
 const navigate = vi.fn().mockResolvedValue(true);
 const shortcuts = vi.fn();
@@ -27,8 +25,6 @@ function montar() {
   vi.stubGlobal('useColorMode', () => colorMode);
   vi.stubGlobal('useFlightMap', () => flightMap);
   vi.stubGlobal('useFlightSelection', () => flightSelection);
-  vi.stubGlobal('useCatalog', () => ({ findAirportByCode }));
-  vi.stubGlobal('useToast', () => toast);
   vi.stubGlobal('useGlobalMap', () => ({ isOpen: globalMapOpen }));
   vi.stubGlobal('navigateTo', navigate);
   vi.stubGlobal('defineShortcuts', shortcuts);
@@ -56,7 +52,6 @@ describe('paleta de comandos', () => {
     const { groups } = montar();
     expect(groups().map(group => [group.id, group.items.map(entry => entry.id)])).toEqual([
       ['global-map', ['filter-global-map']],
-      ['aeropuertos', ['eze', 'mad', 'mia', 'jfk', 'bog', 'gru', 'scl', 'cor', 'lim', 'gig'].map(code => `airport-${code}`)],
       ['map-actions', ['action-toggle-3d', 'action-reset-north', 'action-fit-route', 'action-clear-selection']],
       ['navigation', ['nav-explorar', 'nav-admin', 'nav-login', 'nav-home']],
       ['cabin', ['action-toggle-theme']],
@@ -72,26 +67,6 @@ describe('paleta de comandos', () => {
     expect(abierta().value).toBe(true);
     definicion.meta_k.handler();
     expect(abierta().value).toBe(false);
-  });
-
-  it('un aeropuerto se resuelve por código, se fija como origen y lleva al mapa', async () => {
-    findAirportByCode.mockResolvedValue({ id: 'aeropuerto-eze' });
-    const { item } = montar();
-    abierta().value = true;
-    await item('airport-eze').onSelect!();
-    expect(abierta().value).toBe(false);
-    expect(findAirportByCode).toHaveBeenCalledWith('EZE', expect.any(AbortSignal));
-    expect(flightSelection.setOrigin).toHaveBeenCalledWith('aeropuerto-eze');
-    expect(navigate).toHaveBeenCalledWith('/explorar');
-  });
-
-  it('avisa si el aeropuerto no existe y no navega', async () => {
-    findAirportByCode.mockRejectedValue(new Error('404'));
-    const { item } = montar();
-    await item('airport-mad').onSelect!();
-    expect(toast.add).toHaveBeenCalledWith({ title: 'No se pudo encontrar el aeropuerto', color: 'error' });
-    expect(flightSelection.setOrigin).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('las acciones de mapa navegan a /explorar solo si hace falta', async () => {

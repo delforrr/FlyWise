@@ -1,4 +1,5 @@
 import { computed, getCurrentInstance, onMounted, onUnmounted } from 'vue';
+import { useSondeo } from '~/shared/composables/useSondeo';
 import { useEtlData } from './useEtlData';
 import type { EtlGlobalMetrics, TriggerSyncOptions } from '../types/etl';
 
@@ -6,25 +7,16 @@ export function useEtlMonitoring() {
   const data = useEtlData();
   const { pipelines, ejecuciones, logs, servicio, refresh } = data;
   const refreshInterval = useState('etl_refresh_interval', () => 5000);
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let mounted = false;
   /** La primera lectura ocurre siempre; después, con la pestaña oculta no se consulta y al volver se actualiza. */
-  let consultando = false;
   let primeraLectura = true;
-  async function tick() {
-    if (consultando) return;
-    consultando = true;
-    clearTimeout(timer);
-    try {
-      if (primeraLectura || document.visibilityState !== 'hidden') await refresh();
-      primeraLectura = false;
-    } finally {
-      consultando = false;
-    }
-    if (mounted && refreshInterval.value > 0) timer = setTimeout(tick, refreshInterval.value);
-  }
+  const sondeo = useSondeo(async () => {
+    if (primeraLectura || document.visibilityState !== 'hidden') await refresh();
+    primeraLectura = false;
+    return mounted;
+  }, refreshInterval);
   function alCambiarVisibilidad() {
-    if (mounted && document.visibilityState === 'visible') void tick();
+    if (mounted && document.visibilityState === 'visible') void sondeo.ejecutar();
   }
   const globalMetrics = computed<EtlGlobalMetrics>(() => {
     const totalRecords = ejecuciones.value.reduce((sum,j) => sum + j.filasProcesadas, 0);
@@ -48,11 +40,11 @@ export function useEtlMonitoring() {
     onMounted(() => {
       mounted = true;
       document.addEventListener('visibilitychange', alCambiarVisibilidad);
-      void tick();
+      void sondeo.ejecutar();
     });
     onUnmounted(() => {
       mounted = false;
-      clearTimeout(timer);
+      sondeo.detener();
       document.removeEventListener('visibilitychange', alCambiarVisibilidad);
     });
   }

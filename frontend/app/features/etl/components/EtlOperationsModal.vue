@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import AirportSelectInput from '~/features/rutas/components/search/AirportSelectInput.vue';
+import SelectorAeropuerto from '~/shared/components/pickers/SelectorAeropuerto.vue';
 import { useServicioOperaciones } from '../composables/useServicioOperaciones';
 import type { ProcesoEtl, ServicioOperaciones } from '../types/etl';
 import EtlScheduleFields from './EtlScheduleFields.vue';
 
 const props = defineProps<{ servicio: ProcesoEtl | null }>();
 const emit = defineEmits<{ close: [] }>();
-const { guardar: guardarServicio, precargarAeropuertos, refresh } = useServicioOperaciones();
+const { guardar: guardarServicio, aeropuertosTramos, precargarAeropuertos, refresh } = useServicioOperaciones();
 const nombre = ref(props.servicio?.nombre ?? '');
 const pausado = ref(props.servicio?.pausado ?? true);
 const cron = ref(props.servicio?.configuracionProgramacion?.expresionCron ?? '');
@@ -81,10 +81,10 @@ async function guardar() {
           <fieldset v-for="(tramo, indice) in tramos" :key="tramo.id" class="grid gap-2 sm:grid-cols-2">
             <legend class="mb-1 text-sm font-medium">Tramo {{ indice + 1 }}</legend>
             <UFormField label="Origen" required>
-              <AirportSelectInput v-model="tramo.origenId" mode="drawer" placeholder="Seleccioná el origen" />
+              <SelectorAeropuerto v-model="tramo.origenId" :conocidos="aeropuertosTramos" placeholder="Seleccioná el origen" :label="`Origen del tramo ${indice + 1}`" />
             </UFormField>
             <UFormField label="Destino" required>
-              <AirportSelectInput v-model="tramo.destinoId" mode="drawer" placeholder="Seleccioná el destino" />
+              <SelectorAeropuerto v-model="tramo.destinoId" :conocidos="aeropuertosTramos" placeholder="Seleccioná el destino" :label="`Destino del tramo ${indice + 1}`" />
             </UFormField>
             <UButton
               v-if="tramos.length > 1" type="button" size="sm" color="error" variant="ghost"

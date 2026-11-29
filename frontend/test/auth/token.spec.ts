@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokenVigente } from '../../app/features/autenticacion/utils/token';
+import { tokenVigente } from '../../app/features/auth/utils/token';
 
 const jwt = (payload: object) => `cabecera.${btoa(JSON.stringify(payload)).replaceAll('+', '-').replaceAll('/', '_')}.firma`;
 const AHORA = Date.UTC(2026, 10, 28, 12);

@@ -1,25 +1,19 @@
 import type { BackendRequest } from './http';
+import type { AeropuertoCatalogoApi } from '../types/airport';
 
-export interface AeropuertoVinculable {
-  id: string;
-  nombre: string;
-  iata: string | null;
-  icao: string | null;
-}
-
-/** Cantidad de opciones que ofrece un selector de aeropuertos; se refina escribiendo. */
+/** Cantidad de opciones que ofrece la búsqueda; se refina escribiendo. */
 const LIMITE_OPCIONES = 20;
-/** Desde esta longitud se busca por código o nombre; antes se ofrece el catálogo. */
+/** Desde esta longitud se busca por código o nombre. */
 export const MINIMO_BUSQUEDA = 2;
 
-/** Aeropuertos del catálogo para vincular códigos de fuentes externas. */
-export function buscarAeropuertosVinculables(request: BackendRequest, termino: string, signal?: AbortSignal) {
-  const q = termino.trim();
-  return q.length >= MINIMO_BUSQUEDA
-    ? request<AeropuertoVinculable[]>('/aeropuertos/buscar', { query: { q, limit: LIMITE_OPCIONES }, signal })
-    : request<AeropuertoVinculable[]>('/aeropuertos/catalogo', { query: { limit: LIMITE_OPCIONES }, signal });
+/** Búsqueda de aeropuertos vigentes y lectura de uno por id. */
+export function createAeropuertosService(request: BackendRequest) {
+  return {
+    /** Por código, nombre o localidad; códigos exactos primero. */
+    buscar: (termino: string, signal?: AbortSignal) =>
+      request<AeropuertoCatalogoApi[]>('/aeropuertos/buscar', { query: { q: termino.trim(), limit: LIMITE_OPCIONES }, signal }),
+    /** Registro administrativo (incluye archivados), p. ej. para mostrar una selección guardada. */
+    detalle: (id: string, signal?: AbortSignal) =>
+      request<Omit<AeropuertoCatalogoApi, 'cantidadRutas'>>(`/administracion/aeropuertos/${encodeURIComponent(id)}`, { signal }),
+  };
 }
-
-/** Etiqueta de un aeropuerto en un selector: código (IATA, si no OACI) y nombre. */
-export const etiquetaAeropuerto = (aeropuerto: AeropuertoVinculable) =>
-  `${aeropuerto.iata ?? aeropuerto.icao ?? 'Sin código'} · ${aeropuerto.nombre}`;
