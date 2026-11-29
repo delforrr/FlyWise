@@ -1,8 +1,8 @@
 import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
-import Wizard from '~/features/etl-monitoring/components/EtlPipelineWizardModal.vue';
-import type { ProcesoEtl } from '~/features/etl-monitoring/types/etl';
+import Wizard from '~/features/etl/components/EtlPipelineWizardModal.vue';
+import type { ProcesoEtl } from '~/features/etl/types/etl';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => request }));
@@ -120,10 +120,10 @@ it('terminar de guardar un pipeline anterior no cierra el editor actual', async 
     if (path === '/etl/procesos') return Promise.resolve([first, second]);
     return Promise.resolve([]);
   });
-  const { useEtlData } = await import('~/features/etl-monitoring/composables/useEtlData');
+  const { useEtlData } = await import('~/features/etl/composables/useEtlData');
   await useEtlData().refresh();
   const { default: Services } = await import('~/pages/admin/servicios.vue');
-  const { default: ServiceTable } = await import('~/features/etl-monitoring/components/EtlServiceTable.vue');
+  const { default: ServiceTable } = await import('~/features/etl/components/EtlServiceTable.vue');
   const wrapper = mount(Services, { shallow: true, global: {
     stubs: { UButton: true, UIcon: true, UBadge: true, UCard: true, UAlert: true },
   } });

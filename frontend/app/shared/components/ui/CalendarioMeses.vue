@@ -47,10 +47,12 @@ function elegir(valor: string) {
 <template>
   <div class="space-y-3">
     <header class="flex items-center justify-between">
-      <UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="sm" aria-label="Año anterior"
+      <UButton
+        icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="sm" aria-label="Año anterior"
         :disabled="anioVista <= minAnio" @click="anioVista--" />
       <span class="font-semibold tabular-nums" aria-live="polite">{{ anioVista }}</span>
-      <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="sm" aria-label="Año siguiente"
+      <UButton
+        icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="sm" aria-label="Año siguiente"
         :disabled="anioVista >= maxAnio" @click="anioVista++" />
     </header>
     <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Meses">

@@ -116,9 +116,33 @@ export interface RegistroCatalogo {
   destino?: ReferenciaCatalogo;
   aerolinea?: ReferenciaCatalogo | null;
 }
-export interface PaginaCatalogo {
-  datos: RegistroCatalogo[];
-  total: number;
-  pagina: number;
-  limite: number;
+
+/** Valores del editor de catálogo; un mismo formulario sirve a aeropuertos, aerolíneas y rutas. */
+export interface FormularioCatalogo {
+  nombre: string;
+  ciudad: string;
+  paisId: string | null;
+  iata: string;
+  icao: string;
+  latitud: number;
+  longitud: number;
+  actividad: "activa" | "inactiva" | "desconocida";
+  origenId: string | null;
+  destinoId: string | null;
+}
+
+/** Carga un registro en el editor; sin registro devuelve el formulario de alta vacío. */
+export function formularioDesdeRegistro(registro: RegistroCatalogo | null): FormularioCatalogo {
+  return {
+    nombre: registro?.nombre ?? "",
+    ciudad: registro?.ciudad ?? "",
+    paisId: registro?.paisId ?? null,
+    iata: registro?.iata ?? "",
+    icao: registro?.icao ?? "",
+    latitud: registro?.latitud ?? 0,
+    longitud: registro?.longitud ?? 0,
+    actividad: registro?.activa == null ? "desconocida" : registro.activa ? "activa" : "inactiva",
+    origenId: registro?.origenId ?? null,
+    destinoId: registro?.destinoId ?? null,
+  };
 }

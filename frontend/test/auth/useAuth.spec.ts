@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  useAuth,
-  type Usuario,
-  type AuthResponse,
-} from '../../app/features/auth/composables/useAuth';
+import { useAuth } from '../../app/features/autenticacion/composables/useAuth';
+import type { AuthResponse } from '../../app/features/autenticacion/types/sesion';
 
 const validToken = `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }))}.signature`;
 
@@ -111,7 +108,7 @@ describe('useAuth — Suite de Pruebas Unitarias del Composable de Autenticació
     });
 
     it('controla la bandera isLoading durante la resolución de la promesa', async () => {
-      let resolvePromise: (value: any) => void = () => {};
+      let resolvePromise: (value: unknown) => void = () => {};
       const pendingPromise = new Promise((resolve) => {
         resolvePromise = resolve;
       });
@@ -173,7 +170,7 @@ describe('useAuth — Suite de Pruebas Unitarias del Composable de Autenticació
       await auth.login({ correo: 'a@b.com', password: '123' });
       expect(auth.error.value).toBe('Fallo 1');
 
-      let resolveLogin: any;
+      let resolveLogin!: (value: unknown) => void;
       mockFetch.mockReturnValueOnce(new Promise((r) => { resolveLogin = r; }));
       const promise = auth.login({ correo: 'a@b.com', password: '123' });
 

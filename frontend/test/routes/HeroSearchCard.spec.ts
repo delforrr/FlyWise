@@ -1,21 +1,23 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import HeroSearchCard from '../../app/features/route-audit/components/search/HeroSearchCard.vue';
-import InputCard from '../../app/features/route-audit/components/search/InputCard.vue';
-import { useFlightSelection } from '../../app/features/route-audit/composables/useFlightSelection';
-import { mapCatalogAirport, useCatalog, type CatalogAirport } from '../../app/shared/composables/useCatalog';
+import HeroSearchCard from '../../app/features/rutas/components/search/HeroSearchCard.vue';
+import InputCard from '../../app/features/rutas/components/search/InputCard.vue';
+import { useFlightSelection } from '../../app/features/rutas/composables/useFlightSelection';
+import { useCatalog } from '../../app/features/rutas/composables/useCatalog';
+import { mapAeropuerto } from '../../app/shared/utils/aeropuerto';
+import type { AeropuertoCatalogoApi } from '../../app/types/airport';
 
-const eze: CatalogAirport = {
+const eze: AeropuertoCatalogoApi = {
   id: 'd4991c93-f06d-4fa1-83eb-841fe8866941', iata: 'EZE', icao: 'SAEZ',
   nombre: 'Ministro Pistarini', ciudad: 'Buenos Aires', nombrePais: 'Argentina',
   latitud: -34.82, longitud: -58.54, cantidadRutas: 1,
 };
-const jfk: CatalogAirport = {
+const jfk: AeropuertoCatalogoApi = {
   id: 'c726fa64-839d-4d9e-9bf2-4198326bfc40', iata: 'JFK', icao: 'KJFK',
   nombre: 'John F. Kennedy', ciudad: 'Nueva York', nombrePais: 'Estados Unidos',
   latitud: 40.64, longitud: -73.78, cantidadRutas: 1,
 };
-const withoutIata: CatalogAirport = {
+const withoutIata: AeropuertoCatalogoApi = {
   ...eze, id: 'd4991c93-f06d-4fa1-83eb-841fe8866942',
   iata: null, icao: null, nombre: 'Aeropuerto sin código',
 };
@@ -38,7 +40,7 @@ describe('HeroSearchCard', () => {
       expect(wrapper.text()).not.toContain(jfk.id);
 
       // Los aeropuertos se conocen al buscarlos o al llegar con las rutas.
-      for (const airport of [eze, jfk, withoutIata]) useCatalog().rememberAirport(mapCatalogAirport(airport));
+      for (const airport of [eze, jfk, withoutIata]) useCatalog().rememberAirport(mapAeropuerto(airport));
       await wrapper.vm.$nextTick();
 
       const origin = () => wrapper.get('fieldset[data-type="origen"]').text();

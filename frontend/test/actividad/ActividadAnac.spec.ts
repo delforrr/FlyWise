@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import ActividadAnac from "../../app/features/actividad/ActividadAnac.vue";
+import ActividadAnac from "../../app/features/actividad/components/ActividadAnac.vue";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../../app/shared/composables/useBackendRequest", () => ({
@@ -97,6 +97,13 @@ describe("Actividad ANAC", () => {
               '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
           },
           USelectMenu: true,
+          UEmpty: { props: ["title"], template: "<p>{{ title }}</p>" },
+          UPagination: true,
+          // UTable reducido a celdas: valor del accessor o slot de la columna.
+          UTable: {
+            props: ["data", "columns"],
+            template: '<table><tr v-for="fila in data"><td v-for="columna in columns"><slot :name="`${columna.id ?? columna.accessorKey}-cell`" :row="{ original: fila }">{{ columna.cell ? columna.cell({ row: { original: fila } }) : fila[columna.accessorKey] }}</slot></td></tr></table>',
+          },
         },
       },
     });

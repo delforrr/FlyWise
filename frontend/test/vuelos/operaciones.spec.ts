@@ -8,7 +8,7 @@ vi.mock("~/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 const sesion = ref<{ id: string; correo: string; rol: "ADMIN" | "OPERATOR" } | null>(null);
-vi.mock("~/features/auth/composables/useAuth", () => ({
+vi.mock("~/features/autenticacion/composables/useAuth", () => ({
   useAuth: () => ({ user: sesion }),
 }));
 const vuelo = {
@@ -68,6 +68,12 @@ function montar() {
         SelectorCatalogo: { template: "<input />" },
         UPopover: { template: "<div><slot /><slot name=\"content\" /></div>" },
         UEmpty: { props: ["title", "description"], template: '<div data-test="vacio">{{ title }} {{ description }}</div>' },
+        // UTable reducido a celdas por columna para ejercitar los slots de la página.
+        UTable: {
+          props: ["data", "columns"],
+          template: '<table><tbody><tr v-for="fila in data"><td v-for="columna in columns"><slot :name="`${columna.id ?? columna.accessorKey}-cell`" :row="{ original: fila }">{{ fila[columna.accessorKey] }}</slot></td></tr></tbody></table>',
+        },
+        UPagination: true,
       },
     },
   });

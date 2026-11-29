@@ -1,192 +1,113 @@
-import { ref, watch, onScopeDispose } from "vue";
+import { refDebounced } from "@vueuse/core";
+import { computed, ref, watch } from "vue";
 import { useBackendRequest } from "~/shared/composables/useBackendRequest";
+import { usePaginaPorFiltro } from "~/shared/composables/usePaginaPorFiltro";
+import { useSolicitudVigente } from "~/shared/composables/useSolicitudVigente";
+import { mensajeBackend } from "~/shared/services/http";
 import { ErrorSolicitud, erroresDeCampo } from "~/shared/utils/erroresCampo";
-import type {
-  DatosCatalogo,
-  PaginaCatalogo,
-  RecursoCatalogo,
-  RegistroCatalogo,
-} from "../schemas/catalogos";
+import type { DatosCatalogo, DatosOferta, RecursoCatalogo, RegistroCatalogo } from "../schemas/catalogos";
+import { createCatalogosService } from "../services/catalogosService";
 
 // El formulario presenta `activa` como el selector `actividad`.
 const ALIAS_CAMPOS = { activa: "actividad" };
+const ESPERA_BUSQUEDA_MS = 250;
 
+function mensaje(causa: unknown) {
+  return mensajeBackend(causa) ?? "No pudimos completar la solicitud. Intentá nuevamente.";
+}
+
+/** Traduce el error de una mutación conservando los errores por campo para el formulario. */
 function fallo(causa: unknown) {
   return new ErrorSolicitud(mensaje(causa), erroresDeCampo(causa, ALIAS_CAMPOS));
 }
 
-function mensaje(causa: unknown) {
-  const valor = (causa as { data?: { message?: unknown } })?.data?.message;
-  if (Array.isArray(valor)) return valor.join(" ");
-  return typeof valor === "string"
-    ? valor
-    : "No pudimos completar la solicitud. Intentá nuevamente.";
-}
-
 export function useAdministracionCatalogo(recurso: RecursoCatalogo) {
-  const request = useBackendRequest();
+  const servicio = createCatalogosService(useBackendRequest());
   const toast = useToast();
   const registros = ref<RegistroCatalogo[]>([]);
   const total = ref(0);
-  const pagina = ref(1);
   const limite = 20;
   const busqueda = ref("");
-  const busquedaAplicada = ref("");
+  const busquedaAplicada = refDebounced(computed(() => busqueda.value.trim()), ESPERA_BUSQUEDA_MS);
   const estado = ref("vigentes");
   /** Solo rutas: "con" o "sin" ofertas; "todas" no filtra. */
   const filtroOfertas = ref<"todas" | "con" | "sin">("todas");
+  // Un filtro nuevo vuelve a la primera página.
+  const pagina = usePaginaPorFiltro(() => [busquedaAplicada.value, estado.value, filtroOfertas.value]);
   const cargando = ref(false);
   const guardando = ref(false);
   const error = ref("");
-  let lectura: AbortController | undefined;
-  onScopeDispose(() => lectura?.abort());
+  const lectura = useSolicitudVigente();
 
   async function cargar() {
-    lectura?.abort();
-    const actual = new AbortController();
-    lectura = actual;
+    const signal = lectura.iniciar();
     cargando.value = true;
     error.value = "";
     try {
-      const resultado = await request<PaginaCatalogo>(
-        `/administracion/${recurso}`,
-        {
-          query: {
-            busqueda: busquedaAplicada.value,
-            estado: estado.value,
-            ofertas: recurso === "rutas" && filtroOfertas.value !== "todas" ? filtroOfertas.value : undefined,
-            pagina: pagina.value,
-            limite,
-          },
-          signal: actual.signal,
-        },
-      );
-      if (!actual.signal.aborted) {
-        registros.value = resultado.datos;
-        total.value = resultado.total;
-      }
-    } catch (error_: unknown) {
-      if (!actual.signal.aborted) error.value = mensaje(error_);
+      const resultado = await servicio.listar(recurso, {
+        busqueda: busquedaAplicada.value,
+        estado: estado.value,
+        ofertas: recurso === "rutas" && filtroOfertas.value !== "todas" ? filtroOfertas.value : undefined,
+        pagina: pagina.value,
+        limite,
+      }, signal);
+      if (signal.aborted) return;
+      registros.value = resultado.datos;
+      total.value = resultado.total;
+    } catch (causa: unknown) {
+      if (!signal.aborted) error.value = mensaje(causa);
     } finally {
-      if (lectura === actual) cargando.value = false;
+      if (!signal.aborted) cargando.value = false;
     }
   }
-  watch(() => busqueda.value.trim(), (texto, _, onCleanup) => {
-    const timer = setTimeout(() => { busquedaAplicada.value = texto; }, 250);
-    onCleanup(() => clearTimeout(timer));
-  });
-  // Un filtro nuevo vuelve a la primera página; ese cambio de página dispara la lectura.
-  watch([busquedaAplicada, estado, filtroOfertas], () => {
-    if (pagina.value !== 1) pagina.value = 1;
-    else void cargar();
-  });
-  watch(pagina, () => void cargar());
+  watch([busquedaAplicada, estado, filtroOfertas, pagina], () => void cargar());
+
+  /** Ejecuta una mutación de a una por vez, avisa el resultado y traduce el error para el formulario. */
+  async function mutar(accion: () => Promise<unknown>, aviso: { title: string; description?: string }, despues = cargar) {
+    if (guardando.value) return false;
+    guardando.value = true;
+    try {
+      await accion();
+      toast.add({ ...aviso, color: "success" });
+      await despues();
+      return true;
+    } catch (causa: unknown) {
+      throw fallo(causa);
+    } finally {
+      guardando.value = false;
+    }
+  }
 
   async function detalle(id: string, signal?: AbortSignal) {
     try {
-      return await request<RegistroCatalogo>(
-        `/administracion/${recurso}/${id}`,
-        { signal },
-      );
-    } catch (error_: unknown) {
-      throw fallo(error_);
+      return await servicio.detalle(recurso, id, signal);
+    } catch (causa: unknown) {
+      throw fallo(causa);
     }
   }
-  async function guardar(
-    datos: DatosCatalogo | { protegidoManualmente: false },
-    id?: string,
-  ) {
-    if (guardando.value) return false;
-    guardando.value = true;
-    try {
-      await request(`/administracion/${recurso}${id ? "/" + id : ""}`, {
-        method: id ? "PATCH" : "POST",
-        body: datos,
-      });
-      toast.add({
-        title: id ? "Cambios guardados" : "Registro creado",
-        color: "success",
-      });
-      await cargar();
-      return true;
-    } catch (error_: unknown) {
-      throw fallo(error_);
-    } finally {
-      guardando.value = false;
-    }
-  }
-  async function archivar(id: string) {
-    if (guardando.value) return false;
-    guardando.value = true;
-    try {
-      await request(`/administracion/${recurso}/${id}`, { method: "DELETE" });
-      toast.add({
-        title: "Registro archivado",
-        description: "Se conservan sus relaciones y datos históricos.",
-        color: "success",
-      });
-      if (registros.value.length === 1 && pagina.value > 1) pagina.value--;
-      else await cargar();
-      return true;
-    } catch (error_: unknown) {
-      throw fallo(error_);
-    } finally {
-      guardando.value = false;
-    }
-  }
-  async function guardarOferta(
-    rutaId: string,
-    datos: Record<string, unknown>,
-    ofertaId?: string,
-  ) {
-    if (guardando.value) return false;
-    guardando.value = true;
-    try {
-      await request(
-        `/administracion/rutas/${rutaId}/ofertas${ofertaId ? "/" + ofertaId : ""}`,
-        { method: ofertaId ? "PATCH" : "POST", body: datos },
-      );
-      toast.add({ title: "Oferta guardada", color: "success" });
-      await cargar();
-      return true;
-    } catch (error_: unknown) {
-      throw fallo(error_);
-    } finally {
-      guardando.value = false;
-    }
-  }
-  async function archivarOferta(rutaId: string, ofertaId: string) {
-    if (guardando.value) return false;
-    guardando.value = true;
-    try {
-      await request(`/administracion/rutas/${rutaId}/ofertas/${ofertaId}`, {
-        method: "DELETE",
-      });
-      toast.add({ title: "Oferta archivada", color: "success" });
-      await cargar();
-      return true;
-    } catch (error_: unknown) {
-      throw fallo(error_);
-    } finally {
-      guardando.value = false;
-    }
-  }
+
+  const guardar = (datos: DatosCatalogo | { protegidoManualmente: false }, id?: string) =>
+    mutar(() => servicio.guardar(recurso, datos, id), { title: id ? "Cambios guardados" : "Registro creado" });
+
+  // Archivar el último registro de una página vuelve a la anterior; ese cambio de página relee.
+  const archivar = (id: string) =>
+    mutar(
+      () => servicio.archivar(recurso, id),
+      { title: "Registro archivado", description: "Se conservan sus relaciones y datos históricos." },
+      async () => {
+        if (registros.value.length === 1 && pagina.value > 1) pagina.value--;
+        else await cargar();
+      },
+    );
+
+  const guardarOferta = (rutaId: string, datos: DatosOferta, ofertaId?: string) =>
+    mutar(() => servicio.guardarOferta(rutaId, datos, ofertaId), { title: "Oferta guardada" });
+
+  const archivarOferta = (rutaId: string, ofertaId: string) =>
+    mutar(() => servicio.archivarOferta(rutaId, ofertaId), { title: "Oferta archivada" });
+
   return {
-    registros,
-    total,
-    pagina,
-    limite,
-    busqueda,
-    estado,
-    filtroOfertas,
-    cargando,
-    guardando,
-    error,
-    cargar,
-    detalle,
-    guardar,
-    archivar,
-    guardarOferta,
-    archivarOferta,
+    registros, total, pagina, limite, busqueda, estado, filtroOfertas, cargando, guardando, error,
+    cargar, detalle, guardar, archivar, guardarOferta, archivarOferta,
   };
 }

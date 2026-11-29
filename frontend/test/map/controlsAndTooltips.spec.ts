@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import AirportTooltipContent from "../../app/features/flight-map/components/tooltips/AirportTooltipContent.vue";
-import RouteTooltipContent from "../../app/features/flight-map/components/tooltips/RouteTooltipContent.vue";
-import ControlButton from "../../app/features/flight-map/components/controls/ControlButton.vue";
+import { ref, shallowRef } from "vue";
+import AirportTooltipContent from "../../app/features/mapa-vuelos/components/tooltips/AirportTooltipContent.vue";
+import RouteTooltipContent from "../../app/features/mapa-vuelos/components/tooltips/RouteTooltipContent.vue";
+import ControlButton from "../../app/features/mapa-vuelos/components/controls/ControlButton.vue";
 import type { Aeropuerto } from "../../app/types/airport";
 import type { FlightRoute } from "../../app/types/route";
-import { puntualidadFixture } from "../fixtures/routes";
+import { puntualidadFixture, aeropuertoFixture } from "../fixtures/routes";
 
 const UBadgeStub = {
   name: "UBadge",
@@ -32,17 +33,18 @@ const UButtonStub = {
   template: '<button :disabled="disabled" :aria-label="ariaLabel" @click="$emit(\'click\', $event)"><slot /></button>',
 };
 
-if (typeof (globalThis as any).useFlightMap === "undefined") {
-  (globalThis as any).useFlightMap = () => ({
+const pitchMapa = ref(0);
+const rumboMapa = ref(0);
+vi.stubGlobal("useFlightMap", () => ({
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     toggle3D: vi.fn(),
     fitRoute: vi.fn(),
     resetNorth: vi.fn(),
-    currentPitch: (globalThis as any).ref ? (globalThis as any).ref(0) : { value: 0 },
-    mapInstance: (globalThis as any).shallowRef ? (globalThis as any).shallowRef(null) : { value: null },
-  });
-}
+    currentPitch: pitchMapa,
+    currentBearing: rumboMapa,
+    mapInstance: shallowRef(null),
+}));
 
 describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
   describe("AirportTooltipContent.vue — Ficha Táctica de Aeropuerto", () => {
@@ -54,12 +56,10 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       ciudad: "Buenos Aires",
       pais: "Argentina",
       coordenadas: [-58.5358, -34.8222],
-      type: "large_airport",
-      elevation: 67,
       cantidadConexiones: 42,
     };
 
-    it("renderiza IATA, OACI y categoriza como 'HUB INTERNACIONAL' para large_airport", () => {
+    it("renderiza IATA, OACI, nombre y ubicación", () => {
       const wrapper = mount(AirportTooltipContent, {
         props: { airport: mockLargeAirport },
         global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } },
@@ -67,31 +67,8 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
 
       expect(wrapper.text()).toContain("EZE");
       expect(wrapper.text()).toContain("(SAEZ)");
-      expect(wrapper.text()).toContain("HUB INTERNACIONAL");
       expect(wrapper.text()).toContain("Ministro Pistarini International Aeropuerto");
       expect(wrapper.text()).toContain("Buenos Aires, Argentina");
-    });
-
-    it("clasifica como 'REGIONAL' para medium_airport y 'AEROPUERTO' para otros tipos", () => {
-      const mediumAirport: Aeropuerto = {
-        ...mockLargeAirport,
-        type: "medium_airport",
-      };
-      const wrapperMedium = mount(AirportTooltipContent, {
-        props: { airport: mediumAirport },
-        global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } },
-      });
-      expect(wrapperMedium.text()).toContain("REGIONAL");
-
-      const smallAirport: Aeropuerto = {
-        ...mockLargeAirport,
-        type: "small_airport",
-      };
-      const wrapperSmall = mount(AirportTooltipContent, {
-        props: { airport: smallAirport },
-        global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } },
-      });
-      expect(wrapperSmall.text()).toContain("AEROPUERTO");
     });
 
     it("formatea coordenadas geográficas bajo estándar SRID 4326 (WGS 84)", () => {
@@ -118,16 +95,8 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
   describe("RouteTooltipContent.vue — Ficha Táctica de Ruta y OTP-15", () => {
     const mockRoute: FlightRoute = {
       id: "R-EZE-MIA",
-      origenId: "EZE",
-      destinoId: "MIA",
-      originIata: "EZE",
-      originName: "Ministro Pistarini Int. Aeropuerto",
-      originCity: "Buenos Aires",
-      originCoordinates: [-58.5358, -34.8222],
-      destinationIata: "MIA",
-      destinationName: "Miami International Aeropuerto",
-      destinationCity: "Miami",
-      destinationCoordinates: [-80.2906, 25.7959],
+      origen: aeropuertoFixture({ id: "EZE", iata: "EZE", nombre: "Ministro Pistarini Int. Aeropuerto", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
+      destino: aeropuertoFixture({ id: "MIA", iata: "MIA", nombre: "Miami International Aeropuerto", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
       distanciaKm: 7100,
       puntualidad: puntualidadFixture(88.5, "ALTA"),
       primaryAirline: "Aerolíneas Argentinas",
@@ -210,6 +179,19 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       });
 
       expect(wrapper.text()).toContain("2D");
+    });
+
+    it("refleja la perspectiva 3D y el rumbo del mapa en ícono y etiqueta", () => {
+      pitchMapa.value = 30;
+      rumboMapa.value = -90.04;
+      const stubs = { UButton: UButtonStub, UIcon: UIconStub };
+      const perspectiva = mount(ControlButton, { props: { type: "toggle3D" }, global: { stubs } });
+      expect(perspectiva.findComponent(UIconStub).props("name")).toBe("i-lucide-box");
+      expect(perspectiva.text()).toContain("3D");
+      const brujula = mount(ControlButton, { props: { type: "resetNorth" }, global: { stubs } });
+      expect(brujula.find("button").attributes("aria-label")).toBe("Restablecer orientación al norte (270°)");
+      pitchMapa.value = 0;
+      rumboMapa.value = 0;
     });
 
     it("deshabilita el botón cuando el prop disabled es true", () => {

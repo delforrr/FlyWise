@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useFlightSelection } from "../../app/features/route-audit/composables/useFlightSelection";
+import { effectScope } from "vue";
+import { useFlightSelection } from "../../app/features/rutas/composables/useFlightSelection";
 import type { Aeropuerto } from "../../app/types/airport";
-import type { FlightRoute } from "../../app/types/route";
 
 describe("useFlightSelection — Composable de Selección Reactiva de Rutas y Aeropuertos", () => {
   beforeEach(() => {
-    (globalThis as any).__clearStateStore?.();
+    globalThis.__clearStateStore();
   });
 
   describe("Estado Inicial", () => {
@@ -14,6 +14,14 @@ describe("useFlightSelection — Composable de Selección Reactiva de Rutas y Ae
       selection.selectedOrigin.value = 'PKN';
       selection.selectedDestination.value = 'PKN';
       expect(selection.hasActiveRoute.value).toBe(false);
+      expect(selection.selectedDestination.value).toBeUndefined();
+    });
+    it("mantiene los extremos distintos aunque se desmonte el primer consumidor", () => {
+      const primero = effectScope();
+      const selection = primero.run(() => useFlightSelection())!;
+      primero.stop();
+      selection.selectedOrigin.value = "PKN";
+      selection.selectedDestination.value = "PKN";
       expect(selection.selectedDestination.value).toBeUndefined();
     });
     it("inicializa con origen, destino indefinidos y sin entidades hovered", () => {
@@ -49,7 +57,6 @@ describe("useFlightSelection — Composable de Selección Reactiva de Rutas y Ae
         ciudad: "Buenos Aires",
         pais: "Argentina",
         coordenadas: [-58.53, -34.82],
-        type: "large_airport",
       };
 
       selection.setOrigin(mockAirport);
@@ -165,8 +172,8 @@ describe("useFlightSelection — Composable de Selección Reactiva de Rutas y Ae
     it("setHoveredEntity() y clearHoveredEntity() gestionan el objeto activo bajo el cursor", async () => {
       const selection = useFlightSelection();
       const mockPickingInfo = {
-        type: "airport" as const,
-        data: { id: "eze", iata: "EZE" } as any,
+        tipo: "airport" as const,
+        data: { id: "eze", iata: "EZE" } as Aeropuerto,
         x: 150,
         y: 220,
       };

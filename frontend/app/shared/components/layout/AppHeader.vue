@@ -11,7 +11,7 @@ interface Props {
   hasLogin?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   hasControls: false,
   navs: () => [],
   hasLogin: false,
@@ -71,7 +71,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
           </span>
         </span>
         <span
-          class="text-[11px] font-mono text-text-muted hidden sm:block tracking-tight"
+          class="text-2xs font-mono text-text-muted hidden sm:block tracking-tight"
         >
           Volá con Confianza
         </span>

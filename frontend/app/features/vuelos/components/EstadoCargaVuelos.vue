@@ -18,6 +18,7 @@ const descripcion = computed(() => {
   if (estado.fase === "error" || estado.fase === "failed") return estado.mensajeError ?? undefined;
   if (estado.fase === "completed")
     return estado.filasProcesadas ? `${estado.filasProcesadas} operaciones procesadas.` : "Sin cobertura nueva.";
+  return undefined;
 });
 </script>
 

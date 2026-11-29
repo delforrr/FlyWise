@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ActividadAnac from "~/features/actividad/ActividadAnac.vue";
+import ActividadAnac from "~/features/actividad/components/ActividadAnac.vue";
 import EurocontrolPanel from "~/features/indicadores/components/EurocontrolPanel.vue";
 
 definePageMeta({ layout: "admin" });

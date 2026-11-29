@@ -1,8 +1,8 @@
 import { defineComponent } from 'vue';
 import { mount } from '@vue/test-utils';
 import { expect, it } from 'vitest';
-import EtlTriggerModal from '~/features/etl-monitoring/components/EtlTriggerModal.vue';
-import type { ProcesoEtl } from '~/features/etl-monitoring/types/etl';
+import EtlTriggerModal from '~/features/etl/components/EtlTriggerModal.vue';
+import type { ProcesoEtl } from '~/features/etl/types/etl';
 
 const servicio = (tipoFuente: 'archivo' | 'http_stream') => ({
   id: 'p1', nombre: 'Países', estado: 'idle', pausado: false,

@@ -1,8 +1,8 @@
-import { useAuth } from '~/features/auth/composables/useAuth';
+import { useAuth } from '~/features/autenticacion/composables/useAuth';
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import type { ZodObject, ZodRawShape } from "zod";
-import LoginForm from "~/features/auth/components/LoginForm.vue";
+import LoginForm from "~/features/autenticacion/components/LoginForm.vue";
 
 const UAuthFormStub = {
   name: "UAuthForm",

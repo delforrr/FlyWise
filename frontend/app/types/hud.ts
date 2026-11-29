@@ -11,13 +11,4 @@ export type HudRounded =
   | "3xl"
   | "full";
 
-export type HudOrientation = "horizontal" | "vertical";
-
-export type HudActionType =
-  | "zoomIn"
-  | "zoomOut"
-  | "toggle3D"
-  | "fitRoute"
-  | "resetNorth";
-
 export type InputCardType = "origen" | "destino";

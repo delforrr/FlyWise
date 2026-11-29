@@ -1,69 +1,36 @@
 import { vi, beforeEach } from 'vitest';
 import * as vue from 'vue';
 
-// Jest-compatible global bridge for test suites:
-// Expose `jest` as an alias to `vi` so tests using `jest.fn()`, `jest.spyOn()`, `jest.clearAllMocks()`
-// run seamlessly with 100% Jest API compatibility.
-if (typeof (globalThis as any).jest === 'undefined') {
-  (globalThis as any).jest = vi;
-}
-
-// Expose Vue auto-imports on globalThis for Nuxt composables executed outside Nuxt context
-for (const [key, value] of Object.entries(vue)) {
-  if (typeof (globalThis as any)[key] === 'undefined') {
-    (globalThis as any)[key] = value;
-  }
-}
-
-// Lifecycle hooks protection when running standalone composables in tests
-(globalThis as any).onMounted = (fn: () => any) => {
-  if (vue.getCurrentInstance()) {
-    vue.onMounted(fn);
-  }
+// Los composables se ejecutan fuera de Nuxt: se exponen en globalThis los autoimports que esperan.
+const globals = globalThis as unknown as Record<string, unknown>;
+const definirSiFalta = (nombre: string, valor: unknown) => {
+  if (typeof globals[nombre] === 'undefined') globals[nombre] = valor;
 };
 
-(globalThis as any).onUnmounted = (fn: () => any) => {
-  if (vue.getCurrentInstance()) {
-    vue.onUnmounted(fn);
-  }
+for (const [key, value] of Object.entries(vue)) definirSiFalta(key, value);
+
+// Fuera de un componente los hooks de ciclo de vida no aplican; se ignoran en lugar de advertir.
+globals.onMounted = (fn: () => void) => {
+  if (vue.getCurrentInstance()) vue.onMounted(fn);
+};
+globals.onUnmounted = (fn: () => void) => {
+  if (vue.getCurrentInstance()) vue.onUnmounted(fn);
 };
 
-// Nuxt mock composable stubs for unit test execution in happy-dom
-const stateStore = new Map<string, any>();
-(globalThis as any).__clearStateStore = () => stateStore.clear();
-
+const stateStore = new Map<string, vue.Ref<unknown>>();
+globalThis.__clearStateStore = () => stateStore.clear();
 beforeEach(() => {
   stateStore.clear();
 });
 
-if (typeof (globalThis as any).useState === 'undefined') {
-  (globalThis as any).useState = (key: string, init?: () => any) => {
-    if (!stateStore.has(key)) {
-      stateStore.set(key, vue.ref(init ? init() : undefined));
-    }
-    return stateStore.get(key);
-  };
-}
-
-if (typeof (globalThis as any).navigateTo === 'undefined') {
-  (globalThis as any).navigateTo = vi.fn().mockResolvedValue(true);
-}
-
-if (typeof (globalThis as any).useToast === 'undefined') {
-  (globalThis as any).useToast = () => ({
-    add: vi.fn(),
-    remove: vi.fn(),
-    clear: vi.fn(),
-  });
-}
-
-if (typeof (globalThis as any).useColorMode === 'undefined') {
-  (globalThis as any).useColorMode = () => vue.ref('dark');
-}
-
-if (typeof (globalThis as any).defineShortcuts === 'undefined') {
-  (globalThis as any).defineShortcuts = vi.fn();
-}
+definirSiFalta('useState', (key: string, init?: () => unknown) => {
+  if (!stateStore.has(key)) stateStore.set(key, vue.ref(init ? init() : undefined));
+  return stateStore.get(key);
+});
+definirSiFalta('navigateTo', vi.fn().mockResolvedValue(true));
+definirSiFalta('useToast', () => ({ add: vi.fn(), remove: vi.fn(), clear: vi.fn() }));
+definirSiFalta('useColorMode', () => vue.ref('dark'));
+definirSiFalta('defineShortcuts', vi.fn());
 
 let nuxtApp = {};
 beforeEach(() => { nuxtApp = {}; });

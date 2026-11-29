@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ATAJOS_MAPA, ATAJOS_SISTEMA, TECLA_MANUAL } from '~/shared/utils/atajos';
+
 /**
  * Estado reactivo compartido para el modal de atajos de cabina.
  * Compartido con useShortcuts() y activable mediante tecla '?' o botón HUD.
@@ -6,39 +8,12 @@
 const isOpen = useState<boolean>('cockpit_shortcuts_modal', () => false);
 
 defineShortcuts({
-  '?': () => {
+  [TECLA_MANUAL]: () => {
     isOpen.value = !isOpen.value;
   },
 });
 
-interface ShortcutItem {
-  title: string;
-  desc: string;
-  key?: string;
-}
-
-const instrumentControls: ShortcutItem[] = [
-  {
-    title: 'Alternar perspectiva 2D / 3D',
-    desc: '36° pitch o cenital plano',
-    key: 'M',
-  },
-  {
-    title: 'Orientar rumbo al Norte',
-    desc: 'Norte magnético (0°)',
-    key: 'N',
-  },
-  {
-    title: 'Reencuadrar cámara',
-    desc: 'Ajusta a la ruta o hub (Fit View)',
-    key: 'F',
-  },
-  {
-    title: 'Limpiar selección activa',
-    desc: 'Deseleccionar y resetear mapa',
-    key: 'Esc',
-  },
-];
+const instrumentControls = Object.values(ATAJOS_MAPA);
 </script>
 
 <template>
@@ -75,7 +50,7 @@ const instrumentControls: ShortcutItem[] = [
             Manual Operativo de Vuelo
           </span>
           <span
-            class="hidden sm:inline-flex px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider rounded bg-primary/15 text-primary border border-primary/30"
+            class="hidden sm:inline-flex px-1.5 py-0.5 text-4xs font-mono font-bold uppercase tracking-wider rounded bg-primary/15 text-primary border border-primary/30"
           >
             Atajos de Cabina
           </span>
@@ -110,7 +85,7 @@ const instrumentControls: ShortcutItem[] = [
               </h3>
             </div>
             <span
-              class="text-[10px] font-mono text-primary font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20"
+              class="text-3xs font-mono text-primary font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20"
             >
               MAPA
             </span>
@@ -119,24 +94,24 @@ const instrumentControls: ShortcutItem[] = [
           <div class="space-y-2.5">
             <div
               v-for="item in instrumentControls"
-              :key="item.key"
+              :key="item.tecla"
               class="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border-subtle/70 bg-surface-card/70 dark:bg-surface-base/50 hover:border-primary/40 hover:bg-surface-card transition-colors"
             >
               <div class="flex flex-col min-w-0 pr-2">
                 <span class="text-xs font-semibold text-text-main leading-snug">
-                  {{ item.title }}
+                  {{ item.titulo }}
                 </span>
                 <span
-                  class="text-[11px] font-mono text-text-muted mt-0.5 leading-tight"
+                  class="text-2xs font-mono text-text-muted mt-0.5 leading-tight"
                 >
-                  {{ item.desc }}
+                  {{ item.detalle }}
                 </span>
               </div>
               <UKbd
                 size="md"
                 class="font-mono font-bold text-xs shadow-xs px-2.5 py-0.5 shrink-0 tabular-nums border border-border-subtle/80"
               >
-                {{ item.key }}
+                {{ item.tecla }}
               </UKbd>
             </div>
           </div>
@@ -160,84 +135,49 @@ const instrumentControls: ShortcutItem[] = [
               </h3>
             </div>
             <span
-              class="text-[10px] font-mono text-amber-500 dark:text-amber-400 font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20"
+              class="text-3xs font-mono text-amber-500 dark:text-amber-400 font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20"
             >
               SISTEMA
             </span>
           </div>
 
           <div class="space-y-2.5">
-            <!-- Cmd+K / Ctrl+K: Command Palette -->
             <div
+              v-for="atajo in ATAJOS_SISTEMA"
+              :key="atajo.titulo"
               class="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border-subtle/70 bg-surface-card/70 dark:bg-surface-base/50 hover:border-primary/40 hover:bg-surface-card transition-colors"
             >
               <div class="flex flex-col min-w-0 pr-2">
                 <span class="text-xs font-semibold text-text-main leading-snug">
-                  Command Palette
+                  {{ atajo.titulo }}
                 </span>
                 <span
-                  class="text-[11px] font-mono text-text-muted mt-0.5 leading-tight"
+                  class="text-2xs font-mono text-text-muted mt-0.5 leading-tight"
                 >
-                  Abrir Command Palette
+                  {{ atajo.detalle }}
                 </span>
               </div>
               <div class="flex items-center gap-1 shrink-0 font-mono">
-                <div class="inline-flex items-center gap-0.5">
-                  <UKbd
-                    size="md"
-                    class="font-mono font-bold text-xs shadow-xs px-1.5 py-0.5 border border-border-subtle/80"
+                <template v-for="(teclas, indice) in atajo.combinaciones" :key="teclas.join('+')">
+                  <span
+                    v-if="indice > 0"
+                    class="text-3xs font-mono text-text-muted px-0.5 uppercase"
                   >
-                    ⌘
-                  </UKbd>
-                  <UKbd
-                    size="md"
-                    class="font-mono font-bold text-xs shadow-xs px-1.5 py-0.5 border border-border-subtle/80"
-                  >
-                    K
-                  </UKbd>
-                </div>
-                <span
-                  class="text-[10px] font-mono text-text-muted px-0.5 uppercase"
-                >
-                  o
-                </span>
-                <div class="inline-flex items-center gap-0.5">
-                  <UKbd
-                    size="md"
-                    class="font-mono font-bold text-xs shadow-xs px-1.5 py-0.5 border border-border-subtle/80"
-                  >
-                    Ctrl
-                  </UKbd>
-                  <UKbd
-                    size="md"
-                    class="font-mono font-bold text-xs shadow-xs px-1.5 py-0.5 border border-border-subtle/80"
-                  >
-                    K
-                  </UKbd>
-                </div>
+                    o
+                  </span>
+                  <div class="inline-flex items-center gap-0.5">
+                    <UKbd
+                      v-for="tecla in teclas"
+                      :key="tecla"
+                      size="md"
+                      class="font-mono font-bold text-xs shadow-xs py-0.5 border border-border-subtle/80"
+                      :class="teclas.length > 1 ? 'px-1.5' : 'px-2.5 tabular-nums'"
+                    >
+                      {{ tecla }}
+                    </UKbd>
+                  </div>
+                </template>
               </div>
-            </div>
-
-            <!-- ?: Manual de atajos -->
-            <div
-              class="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border-subtle/70 bg-surface-card/70 dark:bg-surface-base/50 hover:border-primary/40 hover:bg-surface-card transition-colors"
-            >
-              <div class="flex flex-col min-w-0 pr-2">
-                <span class="text-xs font-semibold text-text-main leading-snug">
-                  Manual de atajos
-                </span>
-                <span
-                  class="text-[11px] font-mono text-text-muted mt-0.5 leading-tight"
-                >
-                  Abrir / cerrar este manual
-                </span>
-              </div>
-              <UKbd
-                size="md"
-                class="font-mono font-bold text-xs shadow-xs px-2.5 py-0.5 shrink-0 tabular-nums border border-border-subtle/80"
-              >
-                ?
-              </UKbd>
             </div>
 
             <!-- Telemetría y estado táctico de cabina -->
@@ -249,13 +189,13 @@ const instrumentControls: ShortcutItem[] = [
                   class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
                 />
                 <span
-                  class="text-[10px] font-mono font-bold uppercase tracking-wider text-text-muted"
+                  class="text-3xs font-mono font-bold uppercase tracking-wider text-text-muted"
                 >
                   VINCULACIÓN WEBGL ACTIVA
                 </span>
               </div>
               <p
-                class="text-[11px] font-mono text-text-muted leading-relaxed"
+                class="text-2xs font-mono text-text-muted leading-relaxed"
               >
                 Las teclas de cámara interactúan directamente con los motores
                 MapLibre GL y Deck.gl sin latencia de interfaz.
@@ -297,7 +237,7 @@ const instrumentControls: ShortcutItem[] = [
             <span>Cerrar</span>
             <UKbd
               size="sm"
-              class="ml-1 font-mono text-[10px] px-1 py-0 border border-border-subtle"
+              class="ml-1 font-mono text-3xs px-1 py-0 border border-border-subtle"
             >
               Esc
             </UKbd>

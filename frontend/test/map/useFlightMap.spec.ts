@@ -1,8 +1,12 @@
+import { aeropuertoFixture } from "../fixtures/routes";
 import { nextTick } from 'vue';
 import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { SEED_AIRPORTS } from "../fixtures/seedData";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { FlightRoute } from "../../app/types/route";
+
+import { useFlightMap } from "../../app/features/mapa-vuelos/composables/useFlightMap";
 
 // Mock de maplibre-gl y @deck.gl/mapbox
 const mockEaseTo = vi.fn();
@@ -45,9 +49,9 @@ const mockOverlay = {
 
 vi.mock("maplibre-gl", () => {
   class LngLatBounds {
-    sw: any;
-    ne: any;
-    constructor(sw: any, ne: any) {
+    sw: unknown;
+    ne: unknown;
+    constructor(sw: unknown, ne: unknown) {
       this.sw = sw;
       this.ne = ne;
     }
@@ -86,14 +90,12 @@ const mockFlightSelection = {
   setRoute: vi.fn(),
   setOrigin: vi.fn(),
   setDestination: vi.fn(),
-  selectedRouteData: { value: null },
+  selectedRouteData: { value: null as Partial<FlightRoute> | null },
   selectedOrigin: { value: undefined },
   selectedDestination: { value: undefined },
-  matchingRoutes: { value: [] },
+  matchingRoutes: { value: [] as Partial<FlightRoute>[] },
 };
-(globalThis as any).useFlightSelection = () => mockFlightSelection;
-
-import { useFlightMap } from "../../app/features/flight-map/composables/useFlightMap";
+vi.stubGlobal("useFlightSelection", () => mockFlightSelection);
 
 describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáuticas", () => {
   beforeEach(() => {
@@ -125,8 +127,8 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
   describe("Navegación de Cámara con Mapa Inicializado", () => {
     beforeEach(() => {
       const flightMap = useFlightMap();
-      flightMap.mapInstance.value = mockMap as any;
-      flightMap.overlayInstance.value = mockOverlay as any;
+      flightMap.mapInstance.value = mockMap as unknown as typeof flightMap.mapInstance.value;
+      flightMap.overlayInstance.value = mockOverlay as unknown as typeof flightMap.overlayInstance.value;
     });
 
     it("toggle3D() alterna a vista 2D cenital (pitch 0, bearing 0) si el pitch actual es > 0", () => {
@@ -227,9 +229,9 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
     it("fitRoute() utiliza selectedRouteData cuando no se pasan coordenadas explícitas", () => {
       const flightMap = useFlightMap();
       mockFlightSelection.selectedRouteData.value = {
-        originCoordinates: [-58.53, -34.82],
-        destinationCoordinates: [-80.29, 25.79],
-      } as any;
+        origen: aeropuertoFixture({ iata: "EZE", coordenadas: [-58.53, -34.82] }),
+        destino: aeropuertoFixture({ iata: "MIA", coordenadas: [-80.29, 25.79] }),
+      };
 
       flightMap.fitRoute();
 
@@ -242,8 +244,8 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
 
       // Hub con rutas conectadas en matchingRoutes (mock)
       mockFlightSelection.matchingRoutes.value = [
-        { origenId: "EZE", destinoId: "MIA", originIata: "EZE", destinationIata: "MIA", originCoordinates: [-58, -34], destinationCoordinates: [-80, 25] },
-      ] as any;
+        { origen: aeropuertoFixture({ iata: "EZE", coordenadas: [-58, -34] }), destino: aeropuertoFixture({ iata: "MIA", coordenadas: [-80, 25] }) },
+      ];
       flightMap.fitHub("EZE");
       expect(mockFitBounds).toHaveBeenCalled();
 

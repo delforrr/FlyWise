@@ -19,6 +19,8 @@ function montar(recurso: "aeropuertos" | "rutas" = "aeropuertos") {
     props: { recurso, titulo: "Catálogo" },
     global: {
       stubs: {
+        // Las acciones de cada fila son parte del contrato que se prueba: se renderizan de verdad.
+        CatalogoAcciones: false,
         UCard: { template: "<div><slot /></div>" },
         UButton: { props: ["disabled"], template: '<button :disabled="disabled"><slot /></button>' },
         UTooltip: { props: ["text"], template: '<span :data-tooltip="text"><slot /></span>' },

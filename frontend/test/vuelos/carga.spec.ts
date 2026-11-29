@@ -1,7 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
-import type { ProcesoEtl } from "~/features/etl-monitoring/types/etl";
-import EtlCambiosFuente from "~/features/etl-monitoring/components/EtlCambiosFuente.vue";
 import CargaVuelosModal from "~/features/vuelos/components/CargaVuelosModal.vue";
 
 const request = vi.hoisted(() => vi.fn());
@@ -9,9 +7,8 @@ vi.mock("~/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 
-function montarModal(servicio?: ProcesoEtl) {
+function montarModal() {
   return mount(CargaVuelosModal, {
-    props: { servicio },
     global: {
       stubs: {
         UModal: { template: '<div><slot name="body" /></div>' },
@@ -41,52 +38,6 @@ function montarModal(servicio?: ProcesoEtl) {
     },
   });
 }
-
-it("usa el formulario de carga para OAG y conserva las autorizaciones de la fuente", async () => {
-  const tramo = { origenId: "origen", destinoId: "destino" };
-  const poblacion = { ...tramo, aerolineaId: "operadora" };
-  request.mockResolvedValue([{
-    ...poblacion,
-    origen: { nombre: "Origen" },
-    destino: { nombre: "Destino" },
-    aerolinea: { nombre: "Operadora" },
-    fuentes: ["BTS"],
-  }]);
-  const wrapper = montarModal({
-    id: "oag",
-    nombre: "OAG",
-    nombreConjunto: "Vuelos",
-    descripcion: "",
-    icon: "i-lucide-database",
-    estado: "idle",
-    operacion: { proveedor: "OAG", periodo: "2026-10", tramos: [tramo] },
-    progressPercent: 0,
-    filasProcesadas: 0,
-    filasDescartadas: 0,
-    totalEstimatedRows: 0,
-    lastSyncAt: null,
-    nextScheduledSync: "Manual",
-    scheduleDescription: "Manual",
-    averageSpeedRowsPerSec: 0,
-    muestrasDescartadas: [],
-  });
-  try {
-    expect(wrapper.text()).toContain("2026-10");
-    expect(wrapper.get('button[type="submit"]').text()).toBe("Iniciar carga");
-    await wrapper.getComponent(EtlCambiosFuente).get("button").trigger("click");
-    await flushPromises();
-    await wrapper.get('input[type="checkbox"]').setValue(true);
-    await wrapper.get("form").trigger("submit");
-    expect(wrapper.emitted("sincronizar")).toEqual([[{ procesoId: "oag", autorizarCambioFuente: [poblacion] }]]);
-    expect(request).toHaveBeenCalledExactlyOnceWith("/etl/procesos/oag/cambios-de-fuente", {
-      query: { pagina: 1, limite: 10 },
-      signal: expect.any(AbortSignal),
-    });
-  } finally {
-    wrapper.unmount();
-    request.mockReset();
-  }
-});
 
 it("solicita la cobertura mensual sin elegir fuente ni período", async () => {
   request.mockImplementation(async (path: string) => {

@@ -4,36 +4,24 @@ import {
   aeropuertoSchema,
   aerolineaSchema,
   rutaSchema,
+  formularioDesdeRegistro,
   type DatosCatalogo,
   type RecursoCatalogo,
   type RegistroCatalogo,
 } from "../schemas/catalogos";
 import SelectorCatalogo from "./SelectorCatalogo.vue";
+import { useServerFormErrors } from "~/shared/composables/useServerFormErrors";
 
+const open = defineModel<boolean>("open", { required: true });
 const props = defineProps<{
-  open: boolean;
   recurso: RecursoCatalogo;
   registro: RegistroCatalogo | null;
   guardando: boolean;
   error: string;
   erroresCampo?: FormError[];
 }>();
-const emit = defineEmits<{
-  "update:open": [valor: boolean];
-  guardar: [datos: DatosCatalogo];
-}>();
-const estado = reactive({
-  nombre: "",
-  ciudad: "",
-  paisId: null as string | null,
-  iata: "",
-  icao: "",
-  latitud: 0,
-  longitud: 0,
-  actividad: "desconocida",
-  origenId: null as string | null,
-  destinoId: null as string | null,
-});
+const emit = defineEmits<{ guardar: [datos: DatosCatalogo] }>();
+const estado = reactive(formularioDesdeRegistro(null));
 const schema = computed(() =>
   props.recurso === "aeropuertos"
     ? aeropuertoSchema
@@ -47,29 +35,11 @@ const singular = computed(
       props.recurso
     ],
 );
-watch([() => props.open, () => props.registro], ([abierta]) => {
-  if (!abierta) return;
-  const r = props.registro;
-  Object.assign(estado, {
-    nombre: r?.nombre ?? "",
-    ciudad: r?.ciudad ?? "",
-    paisId: r?.paisId ?? null,
-    iata: r?.iata ?? "",
-    icao: r?.icao ?? "",
-    latitud: r?.latitud ?? 0,
-    longitud: r?.longitud ?? 0,
-    actividad:
-      r?.activa == null ? "desconocida" : r.activa ? "activa" : "inactiva",
-    origenId: r?.origenId ?? null,
-    destinoId: r?.destinoId ?? null,
-  });
+watch([open, () => props.registro], ([abierta, registro]) => {
+  if (abierta) Object.assign(estado, formularioDesdeRegistro(registro));
 });
 // Los errores de los DTO del backend se muestran junto a su campo.
-const formulario = useTemplateRef<{ setErrors: (errores: FormError[]) => void }>("formulario");
-watch(
-  () => props.erroresCampo,
-  (errores) => formulario.value?.setErrors(errores ?? []),
-);
+useServerFormErrors(() => props.erroresCampo);
 function enviar(evento: FormSubmitEvent<DatosCatalogo>) {
   emit("guardar", evento.data);
 }
@@ -77,12 +47,11 @@ function enviar(evento: FormSubmitEvent<DatosCatalogo>) {
 
 <template>
   <UModal
-    :open="open"
+    v-model:open="open"
     :title="`${registro ? 'Editar' : 'Crear'} ${singular}`"
     description="Los cambios manuales se conservan durante las importaciones."
     :dismissible="!guardando"
     :close="!guardando"
-    @update:open="emit('update:open', $event)"
   >
     <template #body>
       <UForm
@@ -195,7 +164,7 @@ function enviar(evento: FormSubmitEvent<DatosCatalogo>) {
             color="neutral"
             variant="outline"
             :disabled="guardando"
-            @click="emit('update:open', false)"
+            @click="open = false"
             >Cancelar</UButton
           ><UButton type="submit" :loading="guardando">Guardar</UButton>
         </div>

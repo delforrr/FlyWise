@@ -3,14 +3,18 @@ import {
   getVisibleAirports as getVisibleFromCatalog,
   buildFlightMapLayers,
   type BuildLayersOptions,
-} from "../../app/features/flight-map/utils/mapLayers";
+} from "../../app/features/mapa-vuelos/utils/mapLayers";
 import { SEED_AIRPORTS as AIRPORT_FIXTURES, SEED_ROUTES } from "../fixtures/seedData";
-import type { FlightRoute } from "../../app/types/route";
-import { puntualidadFixture } from "../fixtures/routes";
+import type { FlightRoute, LecturaMapa, RutaMapaApi } from "../../app/types/route";
+import { puntualidadFixture, aeropuertoFixture } from "../fixtures/routes";
 import type { Aeropuerto } from "../../app/types/airport";
-import type { LecturaMapa, RutaMapaApi } from "../../app/types/route";
-import { useCatalog } from "../../app/shared/composables/useCatalog";
-import { useGlobalMap } from "../../app/features/flight-map/composables/useGlobalMap";
+
+import { useCatalog } from "../../app/features/rutas/composables/useCatalog";
+import { useGlobalMap } from "../../app/features/mapa-vuelos/composables/useGlobalMap";
+
+/** Los accesores de deck.gl se prueban como funciones puras sobre una ruta. */
+type Accesor = (ruta: FlightRoute) => unknown;
+const accesoresDe = (capa: { props: object } | undefined) => (capa?.props ?? {}) as Record<'getSourceColor' | 'getTargetColor' | 'getSourcePosition' | 'getTargetPosition' | 'getWidth', Accesor>;
 
 const SEED_AIRPORTS = AIRPORT_FIXTURES.map(a => ({ ...a, id: a.iata }));
 const getVisibleAirports = (hasSelection: boolean, origen?: string | null, destino?: string | null, rutas: FlightRoute[] = []) => getVisibleFromCatalog(hasSelection, origen, destino, rutas, SEED_AIRPORTS);
@@ -33,7 +37,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
     it('muestra solo los extremos de las conexiones globales, también en etiquetas', () => {
       const rutas = SEED_ROUTES.slice(0, 1);
       const expected = getVisibleAirports(false, null, null, rutas);
-      const ids = new Set(rutas.flatMap(r => [r.origenId, r.destinoId]));
+      const ids = new Set(rutas.flatMap(r => [r.origen.id, r.destino.id]));
       expect(expected).toEqual(SEED_AIRPORTS.filter(a => ids.has(a.id)));
       const layers = buildFlightMapLayers({ isLight: true, aeropuertos: SEED_AIRPORTS, matchingRoutes: rutas });
       expect(layers.find(l => l.id === 'aeropuertos-labels')?.props.data).toEqual(expected);
@@ -42,7 +46,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
 
     it("filtra solo los aeropuertos involucrados cuando hay un origen seleccionado", () => {
       const originIata = "EZE";
-      const connectedRoutes = SEED_ROUTES.filter((r) => r.originIata === originIata);
+      const connectedRoutes = SEED_ROUTES.filter((r) => r.origen.iata === originIata);
       const result = getVisibleAirports(true, originIata, null, connectedRoutes);
 
       // Debe incluir el origen
@@ -50,14 +54,14 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
 
       // Debe incluir los destinos de las rutas conectadas
       for (const route of connectedRoutes) {
-        expect(result.some((a) => a.iata === route.destinationIata)).toBe(true);
+        expect(result.some((a) => a.iata === route.destino.iata)).toBe(true);
       }
 
       // NO debe incluir aeropuertos no relacionados
       const unrelated = SEED_AIRPORTS.find(
         (a) =>
           a.iata !== originIata &&
-          !connectedRoutes.some((r) => r.destinationIata === a.iata),
+          !connectedRoutes.some((r) => r.destino.iata === a.iata),
       );
       if (unrelated) {
         expect(result.some((a) => a.iata === unrelated.iata)).toBe(false);
@@ -66,12 +70,12 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
 
     it("filtra solo los aeropuertos involucrados cuando hay un destino seleccionado", () => {
       const destIata = "MAD";
-      const connectedRoutes = SEED_ROUTES.filter((r) => r.destinationIata === destIata);
+      const connectedRoutes = SEED_ROUTES.filter((r) => r.destino.iata === destIata);
       const result = getVisibleAirports(true, null, destIata, connectedRoutes);
 
       expect(result.some((a) => a.iata === destIata)).toBe(true);
       for (const route of connectedRoutes) {
-        expect(result.some((a) => a.iata === route.originIata)).toBe(true);
+        expect(result.some((a) => a.iata === route.origen.iata)).toBe(true);
       }
     });
 
@@ -82,14 +86,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
           numeroVuelo: "AR1300",
           aerolinea: "Aerolineas Argentinas",
           iataAerolinea: "AR",
-          origenId: "EZE",
-          destinoId: "MIA",
-        originIata: "EZE",
-          originCity: "Buenos Aires",
-          originCoordinates: [-58.5358, -34.8222],
-          destinationIata: "MIA",
-          destinationCity: "Miami",
-          destinationCoordinates: [-80.2906, 25.7959],
+          origen: aeropuertoFixture({ id: "EZE", iata: "EZE", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
+          destino: aeropuertoFixture({ id: "MIA", iata: "MIA", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
           distanciaKm: 7100,
           puntualidad: puntualidadFixture(86.5, "ALTA"),
           vuelosTotales: 300,
@@ -100,14 +98,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
           numeroVuelo: "AA900",
           aerolinea: "American Airlines",
           iataAerolinea: "AA",
-          origenId: "EZE",
-          destinoId: "MIA",
-        originIata: "EZE",
-          originCity: "Buenos Aires",
-          originCoordinates: [-58.5358, -34.8222],
-          destinationIata: "MIA",
-          destinationCity: "Miami",
-          destinationCoordinates: [-80.2906, 25.7959],
+          origen: aeropuertoFixture({ id: "EZE", iata: "EZE", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
+          destino: aeropuertoFixture({ id: "MIA", iata: "MIA", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
           distanciaKm: 7100,
           puntualidad: puntualidadFixture(82.0, "MEDIA"),
           vuelosTotales: 250,
@@ -133,8 +125,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
 
   describe("buildFlightMapLayers() — Construcción de Capas Deck.gl WebGL", () => {
     it("muestra el arco del sentido seleccionado cuando existe la vuelta", () => {
-      const ida = { ...SEED_ROUTES[0]!, origenId: "EZE", destinoId: "COR", puntualidad: puntualidadFixture(85, "MEDIA") };
-      const vuelta = { ...ida, id: "vuelta", origenId: "COR", destinoId: "EZE", puntualidad: puntualidadFixture(null, "SIN_DATOS") };
+      const ida = { ...SEED_ROUTES[0]!, origen: aeropuertoFixture({ iata: "EZE", coordenadas: [-58, -34] }), destino: aeropuertoFixture({ iata: "COR", coordenadas: [-64, -31] }), puntualidad: puntualidadFixture(85, "MEDIA") };
+      const vuelta = { ...ida, id: "vuelta", origen: ida.destino, destino: ida.origen, puntualidad: puntualidadFixture(null, "SIN_DATOS") };
       const options = { isLight: true, selectedOrigin: "EZE", selectedDestination: "COR" };
       const [arco] = buildFlightMapLayers({ ...options, matchingRoutes: [ida, vuelta] });
       expect(arco?.props.data).toEqual([ida]);
@@ -215,7 +207,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         selectedOrigin: "EZE",
         selectedDestination: "MIA",
         aeropuertos: SEED_AIRPORTS,
-        matchingRoutes: SEED_ROUTES.filter((r) => r.originIata === "EZE" && r.destinationIata === "MIA"),
+        matchingRoutes: SEED_ROUTES.filter((r) => r.origen.iata === "EZE" && r.destino.iata === "MIA"),
       };
 
       const layers = buildFlightMapLayers(options);
@@ -230,7 +222,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       expect(ringLayer).toBeDefined();
 
       // Los halos de radar solo contienen los aeropuertos seleccionados
-      const haloData = haloLayer?.props.data as any[];
+      const haloData = haloLayer?.props.data as Aeropuerto[];
       expect(haloData.map((a) => a.iata)).toEqual(expect.arrayContaining(["EZE", "MIA"]));
     });
 
@@ -268,14 +260,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         numeroVuelo: "TEST1",
         aerolinea: "Test Air",
         iataAerolinea: "TA",
-        origenId: "EZE",
-        destinoId: "MIA",
-        originIata: "EZE",
-        originCity: "Buenos Aires",
-        originCoordinates: [-58.5358, -34.8222],
-        destinationIata: "MIA",
-        destinationCity: "Miami",
-        destinationCoordinates: [-80.2906, 25.7959],
+        origen: aeropuertoFixture({ id: "EZE", iata: "EZE", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
+        destino: aeropuertoFixture({ id: "MIA", iata: "MIA", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
         distanciaKm: 7100,
         puntualidad: puntualidadFixture(90.0, "ALTA"),
         vuelosTotales: 100,
@@ -294,8 +280,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       const arcLayer = layers.find((l) => l.id === "flight-rutas-arc");
       expect(arcLayer).toBeDefined();
 
-      const getSourceColor = (arcLayer?.props as any).getSourceColor;
-      const getTargetColor = (arcLayer?.props as any).getTargetColor;
+      const { getSourceColor, getTargetColor } = accesoresDe(arcLayer);
 
       expect(typeof getSourceColor).toBe("function");
       expect(typeof getTargetColor).toBe("function");
@@ -338,12 +323,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         numeroVuelo: "NZ1",
         aerolinea: "Air New Zealand",
         iataAerolinea: "NZ",
-        originIata: "AKL",
-        originCity: "Auckland",
-        originCoordinates: [174.79, -37.0],
-        destinationIata: "RAR",
-        destinationCity: "Rarotonga",
-        destinationCoordinates: [-159.8, -21.2],
+        origen: aeropuertoFixture({ iata: "AKL", ciudad: "Auckland", coordenadas: [174.79, -37.0] }),
+        destino: aeropuertoFixture({ iata: "RAR", ciudad: "Rarotonga", coordenadas: [-159.8, -21.2] }),
         distanciaKm: 3000,
         puntualidad: puntualidadFixture(88.0, "ALTA"),
         vuelosTotales: 90,
@@ -362,8 +343,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       const arcLayer = layers.find((l) => l.id === "flight-rutas-arc");
       expect(arcLayer).toBeDefined();
 
-      const getSourcePos = (arcLayer?.props as any).getSourcePosition;
-      const getTargetPos = (arcLayer?.props as any).getTargetPosition;
+      const { getSourcePosition: getSourcePos, getTargetPosition: getTargetPos } = accesoresDe(arcLayer);
 
       expect(getSourcePos(antimeridianRoute)).toEqual([174.79, -37.0]);
       expect(getTargetPos(antimeridianRoute)).toEqual([-159.8, -21.2]);
@@ -376,14 +356,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         numeroVuelo: "AR1300",
         aerolinea: "Aerolineas Argentinas",
         iataAerolinea: "AR",
-        origenId: "EZE",
-        destinoId: "MIA",
-        originIata: "EZE",
-        originCity: "Buenos Aires",
-        originCoordinates: [-58.53, -34.82],
-        destinationIata: "MIA",
-        destinationCity: "Miami",
-        destinationCoordinates: [-80.29, 25.79],
+        origen: aeropuertoFixture({ id: "EZE", iata: "EZE", ciudad: "Buenos Aires", coordenadas: [-58.53, -34.82] }),
+        destino: aeropuertoFixture({ id: "MIA", iata: "MIA", ciudad: "Miami", coordenadas: [-80.29, 25.79] }),
         distanciaKm: 7100,
         puntualidad: puntualidadFixture(85.0, "MEDIA"),
         vuelosTotales: 100,
@@ -395,14 +369,8 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
         numeroVuelo: "LA500",
         aerolinea: "LATAM",
         iataAerolinea: "LA",
-        origenId: "EZE",
-        destinoId: "SCL",
-        originIata: "EZE",
-        originCity: "Buenos Aires",
-        originCoordinates: [-58.53, -34.82],
-        destinationIata: "SCL",
-        destinationCity: "Santiago",
-        destinationCoordinates: [-70.79, -33.39],
+        origen: aeropuertoFixture({ id: "EZE", iata: "EZE", ciudad: "Buenos Aires", coordenadas: [-58.53, -34.82] }),
+        destino: aeropuertoFixture({ id: "SCL", iata: "SCL", ciudad: "Santiago", coordenadas: [-70.79, -33.39] }),
         distanciaKm: 1150,
         puntualidad: puntualidadFixture(78.0, "MEDIA"),
         vuelosTotales: 150,
@@ -419,8 +387,7 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
 
       const layers = buildFlightMapLayers(options);
       const arcLayer = layers.find((l) => l.id === "flight-rutas-arc");
-      const getWidth = (arcLayer?.props as any).getWidth;
-      const getSourceColor = (arcLayer?.props as any).getSourceColor;
+      const { getWidth, getSourceColor } = accesoresDe(arcLayer);
 
       // Ruta directa: grosor elevado 8.0
       expect(getWidth(directRoute)).toBe(8.0);

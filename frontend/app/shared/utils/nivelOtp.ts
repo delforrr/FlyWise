@@ -1,4 +1,4 @@
-import type { NivelOtp } from '~/types/route';
+import type { NivelOtp, ResultadoOtp } from '~/types/route';
 
 type ColorSemantico = 'success' | 'warning' | 'error' | 'neutral';
 
@@ -42,20 +42,24 @@ export const PRESENTACION_NIVEL: Record<NivelOtp, PresentacionNivel> = {
   SIN_DATOS: { ...SIN_RESULTADO, etiqueta: 'Sin datos' },
 };
 
-export const tieneResultado = (nivel: NivelOtp) => nivel === 'ALTA' || nivel === 'MEDIA' || nivel === 'BAJA';
+/** Niveles con OTP-15 publicado; el resto es ausencia de métrica. */
+export type NivelConResultado = Extract<NivelOtp, 'ALTA' | 'MEDIA' | 'BAJA'>;
+
+export const tieneResultado = (nivel: NivelOtp): nivel is NivelConResultado =>
+  nivel === 'ALTA' || nivel === 'MEDIA' || nivel === 'BAJA';
 
 /** Texto accesible del resultado publicado, sin recalcularlo. */
-export function textoOtp(otp15: number | null, nivel: NivelOtp) {
+export function textoOtp({ otp15, nivel }: ResultadoOtp) {
   return otp15 === null ? PRESENTACION_NIVEL[nivel].etiqueta.toLowerCase() : `${otp15.toFixed(1)}% OTP-15`;
 }
 
 /** Grupos visibles: sin OTP y sin datos comparten el gris de ausencia. */
-export type GrupoNivel = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_DATOS';
+export type GrupoNivel = Exclude<NivelOtp, 'SIN_OTP'>;
 export const GRUPOS_NIVEL: readonly GrupoNivel[] = ['ALTA', 'MEDIA', 'BAJA', 'SIN_DATOS'];
 
 /** Cuenta los niveles que ya clasificó el backend; no evalúa umbrales. */
 export function resumirNiveles(niveles: Iterable<NivelOtp>): Record<GrupoNivel, number> {
   const resumen: Record<GrupoNivel, number> = { ALTA: 0, MEDIA: 0, BAJA: 0, SIN_DATOS: 0 };
-  for (const nivel of niveles) resumen[tieneResultado(nivel) ? (nivel as GrupoNivel) : 'SIN_DATOS']++;
+  for (const nivel of niveles) resumen[tieneResultado(nivel) ? nivel : 'SIN_DATOS']++;
   return resumen;
 }

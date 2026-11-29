@@ -1,5 +1,5 @@
-import { useAuth } from '../features/auth/composables/useAuth';
-import { inicioAdministracion, puedeAcceder } from '../features/auth/permisos';
+import { useAuth } from '../features/autenticacion/composables/useAuth';
+import { inicioAdministracion, puedeAcceder } from '../features/autenticacion/utils/permisos';
 
 export default defineNuxtRouteMiddleware(async to => {
   if (to.path !== '/admin' && !to.path.startsWith('/admin/') && to.path !== '/login') return;

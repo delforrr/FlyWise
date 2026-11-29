@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { navegacionPara } from "~/features/auth/permisos";
+import type { ButtonProps } from "@nuxt/ui";
+import { navegacionPara } from "~/features/autenticacion/utils/permisos";
 const { user, logout } = useAuth();
 const username = computed(() => user.value?.correo.split("@")[0] ?? "");
 const signingOut = ref(false);
@@ -17,6 +18,8 @@ async function signOut() {
 }
 
 const menuOpen = ref(false);
+// ButtonProps no declara los atributos ARIA, pero UDrawer los pasa al botón de cierre.
+const cerrarMenu = { "aria-label": "Cerrar menú" } as ButtonProps;
 const route = useRoute();
 const isUsersPage = computed(() => route.path.startsWith("/admin/usuarios"));
 const navigation = computed(() => {
@@ -99,7 +102,7 @@ const navigation = computed(() => {
             direction="right"
             title="Administración"
             :handle="false"
-            :close="{ 'aria-label': 'Cerrar menú' }"
+            :close="cerrarMenu"
             :ui="{ content: 'w-[min(22rem,calc(100vw-2rem))]', body: 'overflow-y-auto' }"
           >
             <UButton

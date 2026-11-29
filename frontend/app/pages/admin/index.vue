@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ProcesoEtl } from "~/features/etl-monitoring/types/etl";
-import { useEtlMonitoring } from "~/features/etl-monitoring/composables/useEtlMonitoring";
-import EtlPipelineList from "~/features/etl-monitoring/components/EtlPipelineList.vue";
-import EtlPipelineDetailModal from "~/features/etl-monitoring/components/EtlPipelineDetailModal.vue";
+import type { DiscardedRowRecord, ProcesoEtl } from "~/features/etl/types/etl";
+import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
+import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
+import EtlPipelineDetailModal from "~/features/etl/components/EtlPipelineDetailModal.vue";
 
 /** Monitoreo es de solo lectura: estado, incidencias y actividad. Las acciones viven en Servicios. */
 definePageMeta({
@@ -34,12 +34,13 @@ onMounted(() => {
 const fallidas = computed(() => pipelines.value.filter((pipeline) => pipeline.estado === "error"));
 
 const procesoDescartes = ref<ProcesoEtl | null>(null);
+const muestrasDescartes = ref<DiscardedRowRecord[]>([]);
 const detalleId = ref<ProcesoEtl["id"]>();
 const procesoDetalle = computed(() => pipelines.value.find((proceso) => proceso.id === detalleId.value) ?? null);
 
 async function verDescartes(proceso: ProcesoEtl) {
   detalleId.value = undefined;
-  await loadSamples(proceso);
+  muestrasDescartes.value = await loadSamples(proceso);
   procesoDescartes.value = proceso;
 }
 </script>
@@ -84,6 +85,7 @@ async function verDescartes(proceso: ProcesoEtl) {
     <EtlDiscardedModal
       :is-open="!!procesoDescartes"
       :proceso="procesoDescartes"
+      :muestras="muestrasDescartes"
       @close="procesoDescartes = null"
     />
   </div>

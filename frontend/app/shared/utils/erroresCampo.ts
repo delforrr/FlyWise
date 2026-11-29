@@ -1,4 +1,5 @@
 import type { FormError } from "@nuxt/ui";
+import { datosError } from "../services/http";
 
 /** Error de una petición que conserva los mensajes por campo de los DTO del backend. */
 export class ErrorSolicitud extends Error {
@@ -16,7 +17,7 @@ export class ErrorSolicitud extends Error {
  * `alias` renombra propiedades del DTO que el formulario presenta con otro nombre.
  */
 export function erroresDeCampo(causa: unknown, alias: Record<string, string> = {}): FormError[] {
-  const errores = (causa as { data?: { errores?: unknown } } | null)?.data?.errores;
+  const errores = datosError(causa)?.errores;
   if (!errores || typeof errores !== "object") return [];
   return Object.entries(errores as Record<string, unknown>)
     .filter((par): par is [string, string[]] => Array.isArray(par[1]))

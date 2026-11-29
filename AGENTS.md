@@ -131,7 +131,8 @@ fs.createReadStream(filePath)
 
 ### 3.4 Frontend (Nuxt 4)
 
-- `<script setup lang="ts">` exclusivamente. Página compone, componente presenta (props y eventos tipados), composable coordina estado y llamadas API.
+- `<script setup lang="ts">` exclusivamente. Página compone, componente presenta (props y eventos tipados), composable coordina estado y llamadas API, service traduce el contrato HTTP.
+- Capas por feature (`app/features/<feature>/`): `services/` exporta `createXService(request: BackendRequest)` en TypeScript puro, sin imports de Vue ni Nuxt; el composable lo instancia con `createXService(useBackendRequest())`. Componentes y páginas **NUNCA** usan `$fetch` ni `useBackendRequest`. Ningún `.vue`/`.ts` de `app/` supera 400 líneas. `npm run check:arquitectura` controla estas tres reglas.
 - Las reglas de negocio, agregaciones de puntualidad y cálculos geoespaciales de dominio vienen del backend; el frontend las presenta.
 - Usar primitivas de **Nuxt UI v4** antes de construir HTML/CSS a mano: `UModal` (no `<Teleport>` manual), `UCard`, `UEmpty`, `UBadge` (colores `success`, `warning`, `error`, `info`, `neutral`), `UProgress`, `UCollapsible`, `UInput`, `USelect`, `URadioGroup`, `UCheckbox`, `UButton`, `UAuthForm` y `useToast()`. Íconos con `<UIcon name="i-lucide-<nombre>" />`.
 - Estado compartido en SSR con `useState<T>('key', () => valor)`; valores derivados con `computed` y efectos reactivos solo para sincronizar con sistemas externos; limpiar timers y suscripciones en `onUnmounted()`.
@@ -165,7 +166,7 @@ Antes de dar por terminada una tarea, ejecutar lo que corresponda a lo tocado:
 | --- | --- |
 | Backend | `npm --prefix backend run build` · `npm --prefix backend run lint` (0 errores, 0 warnings) · `npm --prefix backend test` |
 | Backend (datos, ETL, endpoints) | además `npm --prefix backend run test:e2e` de los archivos afectados |
-| Frontend | `npm --prefix frontend run build` · `npm --prefix frontend test` |
+| Frontend | `npm --prefix frontend run build` · `npm --prefix frontend run lint` (0 errores, 0 warnings) · `npm --prefix frontend run typecheck` · `npm --prefix frontend run check:arquitectura` · `npm --prefix frontend test` |
 | Solo documentación | revisar enlaces y formato |
 
 Además:

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowMount } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import AdminLayout from '~/layouts/admin.vue';
-import type { Usuario } from '~/services/authService';
+import type { Usuario } from '~/features/autenticacion/types/sesion';
 
 describe('Identidad en la cabecera administrativa', () => {
   const user = ref<Usuario | null>(null);

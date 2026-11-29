@@ -1,15 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { useGlobalMap } from '../../app/features/flight-map/composables/useGlobalMap';
-import RouteCounterBadge from '../../app/features/route-audit/components/indicators/RouteCounterBadge.vue';
-import RouteHeader from '../../app/features/route-audit/components/results/RouteHeader.vue';
-import RouteResults from '../../app/features/route-audit/components/results/RouteResults.vue';
-import FromToDate from '../../app/features/route-audit/components/search/FromToDate.vue';
-import MobileSearchDrawer from '../../app/features/route-audit/components/search/MobileSearchDrawer.vue';
-import { useFlightSelection } from '../../app/features/route-audit/composables/useFlightSelection';
+import { useGlobalMap } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
+import RouteCounterBadge from '../../app/features/rutas/components/indicators/RouteCounterBadge.vue';
+import RouteHeader from '../../app/features/rutas/components/results/RouteHeader.vue';
+import RouteResults from '../../app/features/rutas/components/results/RouteResults.vue';
+import FromToDate from '../../app/features/rutas/components/search/FromToDate.vue';
+import MobileSearchDrawer from '../../app/features/rutas/components/search/MobileSearchDrawer.vue';
+import { useFlightSelection } from '../../app/features/rutas/composables/useFlightSelection';
 import Explorar from '../../app/pages/explorar.vue';
-import { useCatalog } from '../../app/shared/composables/useCatalog';
-import type { ExtremoRutaApi, LecturaMapa } from '../../app/types/route';
+import { useCatalog } from '../../app/features/rutas/composables/useCatalog';
+import type { ExtremoRutaApi } from '../../app/types/airport';
+import type { LecturaMapa } from '../../app/types/route';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 
 const eze: ExtremoRutaApi = {

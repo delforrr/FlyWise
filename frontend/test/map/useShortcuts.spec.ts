@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { unref, type MaybeRef } from 'vue';
 
+import { useShortcuts } from "../../app/features/mapa-vuelos/composables/useShortcuts";
+
 // Mock de useFlightMap y useFlightSelection
 const mockToggle3D = vi.fn();
 const mockResetNorth = vi.fn();
@@ -9,7 +11,7 @@ const mockZoomOut = vi.fn();
 const mockTriggerFit = vi.fn();
 const mockClearSelection = vi.fn();
 
-vi.mock("~/features/flight-map/composables/useFlightMap", () => ({
+vi.mock("~/features/mapa-vuelos/composables/useFlightMap", () => ({
   useFlightMap: () => ({
     toggle3D: mockToggle3D,
     resetNorth: mockResetNorth,
@@ -18,34 +20,33 @@ vi.mock("~/features/flight-map/composables/useFlightMap", () => ({
   }),
 }));
 
-vi.mock("~/features/route-audit/composables/useFlightSelection", () => ({
+vi.mock("~/features/rutas/composables/useFlightSelection", () => ({
   useFlightSelection: () => ({
     triggerFit: mockTriggerFit,
     clearSelection: mockClearSelection,
   }),
 }));
 
-import { useShortcuts } from "../../app/features/flight-map/composables/useShortcuts";
-
 describe("useShortcuts — Composable de Atajos de Teclado Aeronáuticos del Cockpit", () => {
-  let registeredShortcuts: Record<string, any> = {};
+  type Atajo = (() => void) & { handler: (event?: KeyboardEvent) => void };
+  let registeredShortcuts: Record<string, Atajo> = {};
   let readShortcuts: () => Record<string, unknown> = () => ({});
+  const defineShortcuts = vi.fn((shortcutsObj: MaybeRef<Record<string, unknown>>) => {
+    readShortcuts = () => unref(shortcutsObj);
+    registeredShortcuts = readShortcuts() as Record<string, Atajo>;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (globalThis as any).__clearStateStore?.();
+    globalThis.__clearStateStore();
     registeredShortcuts = {};
-
-    (globalThis as any).defineShortcuts = vi.fn((shortcutsObj: MaybeRef<Record<string, unknown>>) => {
-      readShortcuts = () => unref(shortcutsObj);
-      registeredShortcuts = readShortcuts();
-    });
+    vi.stubGlobal("defineShortcuts", defineShortcuts);
   });
 
   it("registra todos los atajos de teclado requeridos en el cockpit HUD", () => {
     useShortcuts();
 
-    expect((globalThis as any).defineShortcuts).toHaveBeenCalledTimes(1);
+    expect(defineShortcuts).toHaveBeenCalledTimes(1);
     expect(registeredShortcuts).toHaveProperty("escape");
     expect(registeredShortcuts).toHaveProperty("f");
     expect(registeredShortcuts).toHaveProperty("m");

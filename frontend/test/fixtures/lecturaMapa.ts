@@ -1,4 +1,5 @@
-import type { ExtremoRutaApi, LecturaMapa, NivelOtp, RutaMapaApi } from "~/types/route";
+import type { ExtremoRutaApi } from "~/types/airport";
+import type { LecturaMapa, NivelOtp, RutaMapaApi } from "~/types/route";
 import { puntualidadFixture } from "./routes";
 
 export const extremoFixture = (id: string, iata: string | null = id.toUpperCase(), extra: Partial<ExtremoRutaApi> = {}): ExtremoRutaApi => ({

@@ -3,7 +3,7 @@ import {
   getOtpColor,
   MAP_STYLES,
   DEFAULT_MAP_CAMERA,
-} from "../../app/features/flight-map/utils/mapUtils";
+} from "../../app/features/mapa-vuelos/utils/mapUtils";
 
 describe("mapUtils — Utilidades de Mapa y Métrica OTP-15", () => {
   describe("getOtpColor() — color del nivel que clasificó el backend (RNF-02)", () => {

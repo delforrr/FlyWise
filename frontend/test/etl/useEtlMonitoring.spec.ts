@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import EtlServiceHistoryModal from '../../app/features/etl-monitoring/components/EtlServiceHistoryModal.vue';
-import { useEtlMonitoring } from '../../app/features/etl-monitoring/composables/useEtlMonitoring';
+import { toRaw } from 'vue';
+import EtlServiceHistoryModal from '../../app/features/etl/components/EtlServiceHistoryModal.vue';
+import { useEtlMonitoring } from '../../app/features/etl/composables/useEtlMonitoring';
 
 const fetcher = vi.fn();
 const proceso = { id: 'p1', nombre: 'Routes', nombreConjunto: 'OpenFlights', descripcion: '', entidadDestino: 'rutas', pausado: false, configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, maximoReintentos: 2, tiempoLimiteSegundos: 300 } };
@@ -135,12 +136,15 @@ describe('Real ETL monitoring', () => {
     expect(fetcher).toHaveBeenCalledWith('/api/etl/ejecuciones/j2/reintentar', expect.objectContaining({ method: 'POST' }));
     wrapper.unmount();
   });
-  it('loads persisted samples without changing immutable discard totals', async () => {
+  it('devuelve las muestras persistidas sin modificar el proceso recibido', async () => {
     const monitor = useEtlMonitoring(); await monitor.refresh();
+    const proceso = monitor.pipelines.value[0]!;
+    const antes = structuredClone(toRaw(proceso));
     fetcher.mockResolvedValueOnce([{ id: 's1', numeroFila: 2, campo: null, motivo: 'unresolved', muestraOriginal: '{}', creadoEn: '2026-10-24T00:00:00Z' }]);
-    await monitor.loadSamples(monitor.pipelines.value[0]!);
-    expect(monitor.pipelines.value[0]?.muestrasDescartadas[0]?.campo).toBe('registro');
-    expect(monitor.pipelines.value[0]?.filasDescartadas).toBe(2);
+    const muestras = await monitor.loadSamples(proceso);
+    expect(muestras).toEqual([expect.objectContaining({ id: 's1', campo: 'registro', timestamp: '2026-10-24T00:00:00Z' })]);
+    expect(toRaw(proceso)).toEqual(antes);
+    expect(proceso.filasDescartadas).toBe(2);
   });
   it('surfaces network errors and recovers without inventing successful state', async () => {
     const monitor = useEtlMonitoring(); fetcher.mockRejectedValueOnce(new Error('offline')); await monitor.refresh();

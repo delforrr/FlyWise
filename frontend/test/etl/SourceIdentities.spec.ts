@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import SourceIdentities from "../../app/features/etl-monitoring/components/SourceIdentities.vue";
+import SourceIdentities from "../../app/features/etl/components/SourceIdentities.vue";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../../app/shared/composables/useBackendRequest", () => ({

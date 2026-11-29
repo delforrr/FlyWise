@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import type { HudContainerVariant, HudRounded } from "~/types/hud";
 
-export type { HudContainerVariant, HudRounded };
 
 interface Props {
   /**

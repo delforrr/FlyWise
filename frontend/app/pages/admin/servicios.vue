@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { datosError } from "~/shared/services/http";
 import type {
   ProcesoEtl,
   TriggerSyncOptions,
-} from "~/features/etl-monitoring/types/etl";
+} from "~/features/etl/types/etl";
 import {
   usePipelineCrud,
   validatePipeline,
-} from "~/features/etl-monitoring/composables/usePipelineCrud";
-import { useEtlMonitoring } from "~/features/etl-monitoring/composables/useEtlMonitoring";
+} from "~/features/etl/composables/usePipelineCrud";
+import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
 
-import EtlServiceManagementHeader from "~/features/etl-monitoring/components/EtlServiceManagementHeader.vue";
-import EtlServiceTable from "~/features/etl-monitoring/components/EtlServiceTable.vue";
-import EtlPipelineWizardModal from "~/features/etl-monitoring/components/EtlPipelineWizardModal.vue";
-import EtlDeleteConfirmModal from "~/features/etl-monitoring/components/EtlDeleteConfirmModal.vue";
-import EtlPauseConfirmModal from "~/features/etl-monitoring/components/EtlPauseConfirmModal.vue";
-import EtlTriggerModal from "~/features/etl-monitoring/components/EtlTriggerModal.vue";
-import EtlOperationsModal from "~/features/etl-monitoring/components/EtlOperationsModal.vue";
-import EtlServiceHistoryModal from "~/features/etl-monitoring/components/EtlServiceHistoryModal.vue";
-import SourceIdentities from "~/features/etl-monitoring/components/SourceIdentities.vue";
+import EtlServiceManagementHeader from "~/features/etl/components/EtlServiceManagementHeader.vue";
+import EtlServiceTable from "~/features/etl/components/EtlServiceTable.vue";
+import EtlPipelineWizardModal from "~/features/etl/components/EtlPipelineWizardModal.vue";
+import EtlDeleteConfirmModal from "~/features/etl/components/EtlDeleteConfirmModal.vue";
+import EtlPauseConfirmModal from "~/features/etl/components/EtlPauseConfirmModal.vue";
+import EtlTriggerModal from "~/features/etl/components/EtlTriggerModal.vue";
+import EtlOperationsModal from "~/features/etl/components/EtlOperationsModal.vue";
+import EtlServiceHistoryModal from "~/features/etl/components/EtlServiceHistoryModal.vue";
+import SourceIdentities from "~/features/etl/components/SourceIdentities.vue";
 import CorrespondenciasBts from "~/features/bts/components/CorrespondenciasBts.vue";
 
 const pestanasCorrespondencias = [
@@ -158,10 +159,8 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
     await triggerSync(options);
     isTriggerModalOpen.value = false;
   } catch (error) {
-    if (error && typeof error === 'object' && 'data' in error) {
-      const data = error.data as { ejecucionId?: string } | undefined;
-      conflictoActivo.value = data?.ejecucionId;
-    }
+    const ejecucionId = datosError(error)?.ejecucionId;
+    conflictoActivo.value = typeof ejecucionId === 'string' ? ejecucionId : undefined;
   } finally {
     ejecutando.value = false;
   }
@@ -181,14 +180,16 @@ async function handleConfirmTrigger(options: TriggerSyncOptions) {
 
     <div class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-3 sm:p-5">
       <UFormField label="Entidad">
-        <USelect v-model="selectedEntityFilter" class="w-full" :items="[
+        <USelect
+          v-model="selectedEntityFilter" class="w-full" :items="[
           { label: 'Todas', value: 'all' }, { label: 'Aeropuertos', value: 'aeropuertos' },
           { label: 'Rutas', value: 'rutas' }, { label: 'Países', value: 'paises' },
           { label: 'Aerolíneas', value: 'aerolineas' }, { label: 'OTP', value: 'otp_metrics' },
         ]" />
       </UFormField>
       <UFormField label="Origen">
-        <USelect v-model="selectedSourceTypeFilter" class="w-full" :items="[
+        <USelect
+          v-model="selectedSourceTypeFilter" class="w-full" :items="[
           { label: 'Todos', value: 'all' }, { label: 'Del sistema', value: 'system' },
           { label: 'Personalizados', value: 'custom' },
         ]" />

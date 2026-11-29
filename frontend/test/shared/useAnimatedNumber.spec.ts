@@ -40,13 +40,13 @@ describe('useAnimatedNumber — Composable de Interpolación Numérica y HUD Cou
     });
 
     it('sanea valores no finitos (NaN, Infinity, undefined) resolviéndolos a 0', () => {
-      const displayNaN = useAnimatedNumber(NaN as any);
+      const displayNaN = useAnimatedNumber(NaN);
       expect(displayNaN.value).toBe(0);
 
-      const displayInf = useAnimatedNumber(Infinity as any);
+      const displayInf = useAnimatedNumber(Infinity);
       expect(displayInf.value).toBe(0);
 
-      const displayNull = useAnimatedNumber(null as any);
+      const displayNull = useAnimatedNumber(null as unknown as number);
       expect(displayNull.value).toBe(0);
     });
 

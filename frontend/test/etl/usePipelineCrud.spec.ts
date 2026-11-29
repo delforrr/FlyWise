@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { validatePipeline, usePipelineCrud } from '../../app/features/etl-monitoring/composables/usePipelineCrud';
-import { useEtlData } from '../../app/features/etl-monitoring/composables/useEtlData';
-import type { StoredPipeline } from '../../app/features/etl-monitoring/types/etl';
+import { validatePipeline, usePipelineCrud } from '../../app/features/etl/composables/usePipelineCrud';
+import { useEtlData } from '../../app/features/etl/composables/useEtlData';
+import type { StoredPipeline } from '../../app/features/etl/types/etl';
 
 const stored: StoredPipeline = { id: 'proceso-1', nombre: 'Airports', nombreConjunto: 'OpenFlights', descripcion: '', entidadDestino: 'aeropuertos', esSistema: false, pausado: false, conexion: { tipoFuente: 'http_stream', urlEndpoint: 'https://raw.githubusercontent.com/data', metodoHttp: 'GET', formatoDatos: 'csv' }, mapeoEsquema: ['idOpenflights', 'nombre', 'latitud', 'longitud'].map((campoDestino, i) => ({ columnaOrigen: String(i), campoDestino })), configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, tiempoLimiteSegundos: 300, maximoReintentos: 2 } };
 const fetcher = vi.fn();

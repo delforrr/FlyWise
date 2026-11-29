@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
     <template #left>
       <span class="font-mono font-bold text-text-main">FlyWise</span>
       <span class="text-text-dim">•</span>
-      <span class="text-text-muted text-[11px] sm:text-xs">
+      <span class="text-text-muted text-2xs sm:text-xs">
         Volá con Confianza
       </span>
     </template>

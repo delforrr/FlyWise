@@ -1,7 +1,7 @@
-import { useAuth } from '../../app/features/auth/composables/useAuth';
+import { useAuth } from '../../app/features/autenticacion/composables/useAuth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createUserSchema, updateUserSchema, userSchema } from '../../app/features/users/schemas/userSchemas';
-import { useUsers } from '../../app/features/users/composables/useUsers';
+import { createUserSchema, updateUserSchema, userSchema } from '../../app/features/usuarios/schemas/userSchemas';
+import { useUsers } from '../../app/features/usuarios/composables/useUsers';
 
 const account = { id: 'b6d404aa-a88a-412b-805c-acbca4ab9f3f', correo: 'admin@flywise.com', rol: 'ADMIN' as const, creadoEn: '2026-10-01T12:00:00.000Z' };
 const operator = { ...account, id: '63d328d7-28e5-44d1-9e6a-acf71d595148', correo: 'operaciones@flywise.com', rol: 'OPERATOR' as const };

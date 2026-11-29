@@ -10,7 +10,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Buenos Aires",
     pais: "Argentina",
     coordenadas: [-58.5358, -34.8222],
-    type: "large_airport",
     cantidadConexiones: 45,
   },
   {
@@ -21,7 +20,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Buenos Aires",
     pais: "Argentina",
     coordenadas: [-58.4156, -34.5592],
-    type: "large_airport",
     cantidadConexiones: 38,
   },
   {
@@ -32,7 +30,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Córdoba",
     pais: "Argentina",
     coordenadas: [-64.2081, -31.3236],
-    type: "large_airport",
     cantidadConexiones: 22,
   },
   {
@@ -43,7 +40,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Mendoza",
     pais: "Argentina",
     coordenadas: [-68.7929, -32.8317],
-    type: "medium_airport",
     cantidadConexiones: 18,
   },
   {
@@ -54,7 +50,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Bariloche",
     pais: "Argentina",
     coordenadas: [-71.1578, -41.1512],
-    type: "medium_airport",
     cantidadConexiones: 16,
   },
   {
@@ -65,7 +60,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Puerto Iguazú",
     pais: "Argentina",
     coordenadas: [-54.4734, -25.7374],
-    type: "medium_airport",
     cantidadConexiones: 14,
   },
   {
@@ -76,7 +70,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Salta",
     pais: "Argentina",
     coordenadas: [-65.4861, -24.856],
-    type: "medium_airport",
     cantidadConexiones: 14,
   },
   {
@@ -87,7 +80,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Ushuaia",
     pais: "Argentina",
     coordenadas: [-68.2958, -54.8433],
-    type: "medium_airport",
     cantidadConexiones: 10,
   },
 
@@ -100,7 +92,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Santiago",
     pais: "Chile",
     coordenadas: [-70.7944, -33.393],
-    type: "large_airport",
     cantidadConexiones: 55,
   },
   {
@@ -111,7 +102,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "São Paulo",
     pais: "Brasil",
     coordenadas: [-46.4731, -23.4356],
-    type: "large_airport",
     cantidadConexiones: 95,
   },
   {
@@ -122,7 +112,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Río de Janeiro",
     pais: "Brasil",
     coordenadas: [-43.2506, -22.8089],
-    type: "large_airport",
     cantidadConexiones: 48,
   },
   {
@@ -133,7 +122,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Lima",
     pais: "Perú",
     coordenadas: [-77.1143, -12.0219],
-    type: "large_airport",
     cantidadConexiones: 64,
   },
   {
@@ -144,7 +132,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Bogotá",
     pais: "Colombia",
     coordenadas: [-74.1469, 4.7016],
-    type: "large_airport",
     cantidadConexiones: 85,
   },
   {
@@ -155,7 +142,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Montevideo",
     pais: "Uruguay",
     coordenadas: [-56.0308, -34.8384],
-    type: "medium_airport",
     cantidadConexiones: 18,
   },
 
@@ -168,7 +154,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Miami",
     pais: "Estados Unidos",
     coordenadas: [-80.2906, 25.7959],
-    type: "large_airport",
     cantidadConexiones: 145,
   },
   {
@@ -179,7 +164,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "New York",
     pais: "Estados Unidos",
     coordenadas: [-73.7781, 40.6413],
-    type: "large_airport",
     cantidadConexiones: 170,
   },
   {
@@ -190,7 +174,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Los Angeles",
     pais: "Estados Unidos",
     coordenadas: [-118.4085, 33.9416],
-    type: "large_airport",
     cantidadConexiones: 160,
   },
   {
@@ -201,7 +184,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Chicago",
     pais: "Estados Unidos",
     coordenadas: [-87.9073, 41.9742],
-    type: "large_airport",
     cantidadConexiones: 180,
   },
   {
@@ -212,7 +194,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Atlanta",
     pais: "Estados Unidos",
     coordenadas: [-84.4277, 33.6407],
-    type: "large_airport",
     cantidadConexiones: 210,
   },
   {
@@ -223,7 +204,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Ciudad de México",
     pais: "México",
     coordenadas: [-99.0721, 19.4363],
-    type: "large_airport",
     cantidadConexiones: 98,
   },
 
@@ -236,7 +216,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Madrid",
     pais: "España",
     coordenadas: [-3.5673, 40.4839],
-    type: "large_airport",
     cantidadConexiones: 155,
   },
   {
@@ -247,7 +226,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Barcelona",
     pais: "España",
     coordenadas: [2.0785, 41.2974],
-    type: "large_airport",
     cantidadConexiones: 135,
   },
   {
@@ -258,7 +236,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "París",
     pais: "Francia",
     coordenadas: [2.5479, 49.0097],
-    type: "large_airport",
     cantidadConexiones: 190,
   },
   {
@@ -269,7 +246,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Londres",
     pais: "Reino Unido",
     coordenadas: [-0.4543, 51.47],
-    type: "large_airport",
     cantidadConexiones: 185,
   },
   {
@@ -280,7 +256,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Frankfurt",
     pais: "Alemania",
     coordenadas: [8.5706, 50.0379],
-    type: "large_airport",
     cantidadConexiones: 175,
   },
   {
@@ -291,7 +266,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Roma",
     pais: "Italia",
     coordenadas: [12.2389, 41.8003],
-    type: "large_airport",
     cantidadConexiones: 125,
   },
   {
@@ -302,7 +276,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Ámsterdam",
     pais: "Países Bajos",
     coordenadas: [4.7639, 52.3086],
-    type: "large_airport",
     cantidadConexiones: 160,
   },
 
@@ -315,7 +288,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Dubái",
     pais: "Emiratos Árabes Unidos",
     coordenadas: [55.3644, 25.2532],
-    type: "large_airport",
     cantidadConexiones: 220,
   },
   {
@@ -326,7 +298,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Tokio",
     pais: "Japón",
     coordenadas: [140.3929, 35.772],
-    type: "large_airport",
     cantidadConexiones: 110,
   },
   {
@@ -337,7 +308,6 @@ export const SEED_AIRPORTS: Aeropuerto[] = [
     ciudad: "Sydney",
     pais: "Australia",
     coordenadas: [151.1772, -33.9461],
-    type: "large_airport",
     cantidadConexiones: 80,
   },
 ];

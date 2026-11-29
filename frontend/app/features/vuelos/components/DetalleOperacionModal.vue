@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { colorDemora, etiquetasEstado, horarioUtc, type DetalleOperacion, type EstadoOperacion, type Vuelo } from "../operaciones";
+import type { DetalleOperacion, EstadoOperacion, Vuelo } from "../types/operaciones";
+import { colorDemora, etiquetasEstado, horarioUtc } from "../utils/presentacionOperaciones";
 
 defineProps<{
   vuelo: Vuelo;
@@ -63,7 +64,8 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
               <p class="text-sm"><span class="text-text-muted">Real · </span>{{ horarioUtc(detalle.horarios?.llegadaRealUtc) }}</p>
               <p class="flex items-center gap-2 pt-1 text-sm">
                 <span class="text-text-muted">Demora de llegada</span>
-                <UBadge v-if="detalle.demoraLlegadaMinutos !== null" :color="colorDemora(detalle.demoraLlegadaMinutos)" variant="subtle"
+                <UBadge
+                  v-if="detalle.demoraLlegadaMinutos !== null" :color="colorDemora(detalle.demoraLlegadaMinutos)" variant="subtle"
                   class="font-mono tabular-nums rounded-full">{{ detalle.demoraLlegadaMinutos }} min</UBadge>
                 <span v-else>Sin dato</span>
               </p>

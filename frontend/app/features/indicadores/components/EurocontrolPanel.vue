@@ -1,196 +1,30 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
-import { useBackendRequest } from "~/shared/composables/useBackendRequest";
+import { computed, onMounted } from "vue";
+import { useEurocontrol } from "../composables/useEurocontrol";
+import { LIMITE_EUROCONTROL } from "../services/eurocontrolService";
+import { OPCIONES_PRODUCTO, TODOS, opcionesAmbito, opcionesGranularidad } from "../utils/presentacionEurocontrol";
+import EurocontrolFuentes from "./EurocontrolFuentes.vue";
+import EurocontrolIndicadores from "./EurocontrolIndicadores.vue";
+
 defineProps<{ embedded?: boolean }>();
-interface Indicador {
-  instantaneaId: string;
-  producto: string;
-  atribucion: string;
-  aviso: string;
-  metodologia: string[][];
-  uri: string;
-  actualizadoEn: string;
-  ambito: string;
-  entidad: string;
-  nombre: string;
-  granularidad: string;
-  desde: string;
-  hasta: string;
-  valores: Record<string, number | null>;
-}
-interface Fuente {
-  producto: string;
-  pausado: boolean;
-  programacionUtc: string;
-  ultimaEjecucion: {
-    id: string;
-    estado: string;
-    mensaje_error: string | null;
-    filas_procesadas: number;
-    filas_descartadas: number;
-  } | null;
-}
-interface Instantanea {
-  id: string;
-  producto: string;
-  actualizadoEn: string;
-}
-const request = useBackendRequest();
-const producto = ref("network"),
-  ambito = ref(""),
-  granularidad = ref("DY"),
-  mes = ref(""),
-  entidad = ref(""),
-  instantaneaId = ref(""),
-  pagina = ref(1);
-const paginaInstantaneas = ref(1),
-  totalInstantaneas = ref(0),
-  cargandoInstantaneas = ref(false);
-const datos = ref<Indicador[]>([]),
-  total = ref(0),
-  fuentes = ref<Fuente[]>([]),
-  instantaneas = ref<Instantanea[]>([]),
-  loading = ref(false),
-  error = ref(""),
-  message = ref("");
-const ambitos = computed(() => [
-  { label: "Todos", value: "todos" },
-  ...(producto.value === "network"
-    ? [{ label: "Red", value: "NETWORK" }]
-    : [{ label: "País", value: "COUNTRY" }, { label: "Aeropuerto", value: "AIRPORT" }]),
-]);
-const granularidades = computed(() => [
-  { label: "Todos", value: "todos" },
-  { label: "Diario (DY)", value: "DY" },
-  { label: "Semana móvil (WK)", value: "WK" },
-  ...(producto.value === "stakeholder" ? [{ label: "Acumulado anual (Y2D)", value: "Y2D" }] : []),
-]);
-const opcionesInstantaneas = computed(() => [
-  { label: "Última completa", value: "ultima" },
-  ...(instantaneaId.value && !instantaneas.value.some(row => row.id === instantaneaId.value)
-    ? [{ label: "Instantánea seleccionada", value: instantaneaId.value }] : []),
-  ...instantaneas.value.map(row => ({ label: row.actualizadoEn, value: row.id })),
-]);
-let consulta = 0;
-let consultaInstantaneas = 0;
-let consultaFuentes = 0;
-async function load(reset = false) {
-  const id = ++consulta;
-  if (reset) pagina.value = 1;
-  loading.value = true;
-  error.value = "";
-  try {
-    const result = await request<{ datos: Indicador[]; total: number }>(
-      "/administracion/indicadores/eurocontrol",
-      {
-        query: {
-          producto: producto.value,
-          ambito: ambito.value || undefined,
-          granularidad: granularidad.value || undefined,
-          mes: mes.value || undefined,
-          entidad: entidad.value || undefined,
-          instantaneaId: instantaneaId.value || undefined,
-          pagina: pagina.value,
-          limite: 20,
-        },
-      },
-    );
-    if (id !== consulta) return;
-    datos.value = result.datos;
-    total.value = result.total;
-  } catch (cause) {
-    if (id !== consulta) return;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "No se pudieron consultar los indicadores";
-  } finally {
-    if (id === consulta) loading.value = false;
-  }
-}
-async function loadSources() {
-  const id = ++consultaFuentes;
-  try {
-    const result = await request<Fuente[]>("/administracion/indicadores/eurocontrol/fuentes");
-    if (id === consultaFuentes) fuentes.value = result;
-  } catch (cause) {
-    if (id !== consultaFuentes) return;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "No se pudo consultar la programación";
-  }
-}
-async function refresh() {
-  await Promise.all([loadSources(), loadSnapshots(paginaInstantaneas.value), load()]);
-}
-async function loadSnapshots(page: number) {
-  const id = ++consultaInstantaneas;
-  cargandoInstantaneas.value = true;
-  try {
-    const result = await request<{ datos: Instantanea[]; total: number }>(
-      "/administracion/indicadores/eurocontrol/instantaneas",
-      { query: { producto: producto.value, pagina: page, limite: 20 } },
-    );
-    if (id !== consultaInstantaneas) return;
-    instantaneas.value = result.datos;
-    totalInstantaneas.value = result.total;
-    paginaInstantaneas.value = page;
-  } catch (cause) {
-    if (id !== consultaInstantaneas) return;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "No se pudieron consultar las instantáneas";
-  } finally {
-    if (id === consultaInstantaneas) cargandoInstantaneas.value = false;
-  }
-}
-async function changeProduct() {
-  ambito.value = "";
-  entidad.value = "";
-  instantaneaId.value = "";
-  instantaneas.value = [];
-  totalInstantaneas.value = 0;
-  datos.value = [];
-  total.value = 0;
-  pagina.value = 1;
-  paginaInstantaneas.value = 1;
-  if (producto.value === "network" && granularidad.value === "Y2D")
-    granularidad.value = "DY";
-  await Promise.all([loadSnapshots(1), load()]);
-}
-async function action(source: Fuente, kind: "run" | "pause" | "retry") {
-  error.value = "";
-  message.value = "";
-  try {
-    const path =
-      kind === "retry"
-        ? `ejecuciones/${source.ultimaEjecucion?.id}/reintentar`
-        : `fuentes/${source.producto}${kind === "run" ? "/ejecutar" : ""}`;
-    await request(`/administracion/indicadores/eurocontrol/${path}`, {
-      method: kind === "pause" ? "PATCH" : "POST",
-      ...(kind === "pause" ? { body: { pausado: !source.pausado } } : {}),
-    });
-    message.value =
-      kind === "pause"
-        ? "Programación actualizada"
-        : "Ejecución encolada. Actualiza para consultar su resultado.";
-    await refresh();
-  } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "No se pudo completar la acción";
-  }
-}
-function percentage(value: number | null | undefined) {
-  return value == null
-    ? "—"
-    : `${(value * 100).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-}
-function count(row: Indicador, key: string) {
-  return row.valores[key] ?? row.valores[`${key}_FLIGHTS`] ?? "—";
-}
-onMounted(refresh);
+const {
+  filtros, pagina, indicadores, total, fuentes, paginaInstantaneas, totalInstantaneas, opcionesInstantaneas,
+  cargando, cargandoInstantaneas, error, aviso,
+  consultar, irAPagina, cargarInstantaneas, actualizar, cambiarProducto, accionFuente,
+} = useEurocontrol();
+
+// Los selectores no admiten el valor vacío: "todos"/"ultima" lo representan.
+const conTodos = (clave: "ambito" | "granularidad") => computed({
+  get: () => filtros[clave] || TODOS,
+  set: (valor: string) => { filtros[clave] = valor === TODOS ? "" : valor; },
+});
+const ambito = conTodos("ambito");
+const granularidad = conTodos("granularidad");
+const instantanea = computed({
+  get: () => filtros.instantaneaId || "ultima",
+  set: (valor: string) => { filtros.instantaneaId = valor === "ultima" ? "" : valor; },
+});
+onMounted(actualizar);
 </script>
 
 <template>
@@ -199,275 +33,76 @@ onMounted(refresh);
     :aria-labelledby="embedded ? undefined : 'eurocontrol-title'"
     :aria-label="embedded ? 'Indicadores EUROCONTROL' : undefined"
   >
-    <div class="flex flex-wrap justify-between gap-3 items-center">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div v-if="!embedded">
-        <h1 id="eurocontrol-title" class="text-xl font-semibold">
-          Indicadores EUROCONTROL
-        </h1>
-        <p class="text-sm text-text-muted">
-          Puntualidad publicada por red, país y aeropuerto.
-        </p>
+        <h1 id="eurocontrol-title" class="text-xl font-semibold">Indicadores EUROCONTROL</h1>
+        <p class="text-sm text-text-muted">Puntualidad publicada por red, país y aeropuerto.</p>
       </div>
-      <UButton color="neutral" variant="ghost"
-        type="button"
+      <UButton
+        color="neutral"
+        variant="ghost"
         :class="embedded ? 'ms-auto' : ''"
-        class="border border-border-subtle rounded px-3 py-2 text-sm"
-        :disabled="loading"
-        @click="refresh"
+        class="rounded border border-border-subtle px-3 py-2 text-sm"
+        :disabled="cargando"
+        @click="actualizar"
       >
         Actualizar
       </UButton>
     </div>
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
-    <p v-if="message" role="status" class="text-sm">{{ message }}</p>
-    <div class="overflow-x-auto border border-border-subtle rounded">
-      <table class="w-full text-sm max-sm:table-fixed max-sm:text-xs max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
-        <caption class="text-left p-3 font-medium">
-          Cargas mensuales — primer día del mes, 04:00 UTC
-        </caption>
-        <thead>
-          <tr class="border-y border-border-subtle">
-            <th class="p-2 text-left">Fuente</th>
-            <th class="p-2 text-left">Programación</th>
-            <th class="p-2 text-left">Última ejecución</th>
-            <th class="p-2 text-left">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="source in fuentes"
-            :key="source.producto"
-            class="border-b border-border-subtle"
-          >
-            <td class="p-2">
-              {{
-                source.producto === "network"
-                  ? "Red europea"
-                  : "Países y aeropuertos"
-              }}
-            </td>
-            <td class="p-2">
-              {{ source.pausado ? "Pausada" : "Mensual UTC" }}
-            </td>
-            <td class="p-2">
-              {{ source.ultimaEjecucion?.estado ?? "Sin ejecuciones"
-              }}<span
-                v-if="source.ultimaEjecucion"
-                class="block text-xs text-text-muted"
-                >{{ source.ultimaEjecucion.filas_procesadas }} indicadores ·
-                {{ source.ultimaEjecucion.filas_descartadas }} descartes</span
-              ><span
-                v-if="source.ultimaEjecucion?.mensaje_error"
-                class="block wrap-anywhere text-error"
-                >{{ source.ultimaEjecucion.mensaje_error }}</span
-              >
-            </td>
-            <td class="p-2">
-              <div class="flex flex-wrap gap-2">
-                <UButton color="neutral" variant="ghost"
-                  type="button"
-                  class="underline"
-                  @click="action(source, 'run')"
-                >
-                  Importar ahora</UButton
-                ><UButton color="neutral" variant="ghost"
-                  type="button"
-                  class="underline"
-                  @click="action(source, 'pause')"
-                >
-                  {{ source.pausado ? "Programar" : "Pausar" }}</UButton
-                ><UButton color="neutral" variant="ghost"
-                  v-if="source.ultimaEjecucion?.estado === 'failed'"
-                  type="button"
-                  class="underline"
-                  @click="action(source, 'retry')"
-                >
-                  Reintentar
-                </UButton>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <form class="rounded-lg bg-surface-card p-4 sm:p-5 space-y-4" @submit.prevent="load(true)">
+    <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
+    <EurocontrolFuentes :fuentes="fuentes" @accion="accionFuente" />
+    <form class="space-y-4 rounded-lg bg-surface-card p-4 sm:p-5" @submit.prevent="consultar">
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <UFormField label="Producto">
-          <USelect v-model="producto" aria-label="Producto" class="w-full"
-            :items="[{ label: 'Red europea', value: 'network' }, { label: 'Países y aeropuertos', value: 'stakeholder' }]"
-            @update:model-value="changeProduct" />
+          <USelect v-model="filtros.producto" aria-label="Producto" class="w-full" :items="OPCIONES_PRODUCTO" @update:model-value="cambiarProducto" />
         </UFormField>
         <UFormField label="Ámbito">
-          <USelect :model-value="ambito || 'todos'" :items="ambitos" class="w-full"
-            @update:model-value="ambito = $event === 'todos' ? '' : $event" />
+          <USelect v-model="ambito" :items="opcionesAmbito(filtros.producto)" class="w-full" />
         </UFormField>
         <UFormField label="Granularidad">
-          <USelect :model-value="granularidad || 'todos'" :items="granularidades" aria-label="Granularidad" class="w-full"
-            @update:model-value="granularidad = $event === 'todos' ? '' : $event" />
+          <USelect v-model="granularidad" :items="opcionesGranularidad(filtros.producto)" aria-label="Granularidad" class="w-full" />
         </UFormField>
         <UFormField label="Mes de cierre">
-          <UInput v-model="mes" type="month" class="w-full" />
+          <UInput v-model="filtros.mes" type="month" class="w-full" />
         </UFormField>
         <UFormField label="Entidad">
-          <UInput v-model="entidad" placeholder="Código ICAO o país exacto" class="w-full" />
+          <UInput v-model="filtros.entidad" placeholder="Código ICAO o país exacto" class="w-full" />
         </UFormField>
         <UFormField label="Instantánea">
-          <USelect :model-value="instantaneaId || 'ultima'" :items="opcionesInstantaneas" aria-label="Instantánea" class="w-full"
-            @update:model-value="instantaneaId = $event === 'ultima' ? '' : $event" />
+          <USelect v-model="instantanea" :items="opcionesInstantaneas" aria-label="Instantánea" class="w-full" />
         </UFormField>
       </div>
-      <div
-        v-if="totalInstantaneas > 20"
-        class="flex items-center gap-2 text-xs"
-      >
-        <UButton color="neutral" variant="ghost"
-          type="button"
+      <!-- Las instantáneas llegan de a veinte, de la más reciente a la más antigua. -->
+      <div v-if="totalInstantaneas > LIMITE_EUROCONTROL" class="flex items-center gap-2 text-xs">
+        <UButton
+          color="neutral"
+          variant="ghost"
           :disabled="cargandoInstantaneas || paginaInstantaneas <= 1"
-          @click="loadSnapshots(paginaInstantaneas - 1)"
+          @click="cargarInstantaneas(paginaInstantaneas - 1)"
         >
           Más recientes
         </UButton>
-        <UButton color="neutral" variant="ghost"
-          type="button"
-          :disabled="
-            cargandoInstantaneas || paginaInstantaneas * 20 >= totalInstantaneas
-          "
-          @click="loadSnapshots(paginaInstantaneas + 1)"
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :disabled="cargandoInstantaneas || paginaInstantaneas * LIMITE_EUROCONTROL >= totalInstantaneas"
+          @click="cargarInstantaneas(paginaInstantaneas + 1)"
         >
           Más antiguas
         </UButton>
       </div>
-      <UButton color="neutral" icon="i-lucide-search"
-        type="submit"
-        :disabled="loading"
-      >
-        Consultar
-      </UButton>
+      <UButton color="neutral" icon="i-lucide-search" type="submit" :disabled="cargando">Consultar</UButton>
     </form>
-    <p class="text-sm text-text-muted">
-      «Programaciones no operadas» es el contador nativo MISSING_SCHED_FLIGHTS.
-      No son cancelaciones.
-    </p>
-    <p v-if="loading" role="status">Consultando indicadores…</p>
+    <p class="text-sm text-text-muted">«Programaciones no operadas» es el contador nativo MISSING_SCHED_FLIGHTS. No son cancelaciones.</p>
+    <p v-if="cargando" role="status">Consultando indicadores…</p>
     <UEmpty
-      v-else-if="!datos.length"
+      v-else-if="!indicadores.length"
       variant="subtle"
       icon="i-lucide-chart-no-axes-column"
       title="Sin indicadores"
       description="No hay indicadores completos para estos filtros."
     />
-    <div v-else class="overflow-x-auto border border-border-subtle rounded">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="border-b border-border-subtle">
-            <th class="p-2 text-left">Entidad</th>
-            <th class="p-2 text-left">Período observado</th>
-            <th class="p-2 text-right">Llegada puntual</th>
-            <th class="p-2 text-right">Salida puntual</th>
-            <th class="p-2 text-right">Arribos puntuales</th>
-            <th class="p-2 text-right">Arribos programados</th>
-            <th class="p-2 text-right">Programaciones no operadas</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in datos"
-            :key="`${row.instantaneaId}-${row.ambito}-${row.entidad}-${row.granularidad}-${row.hasta}`"
-            class="border-b border-border-subtle"
-          >
-            <td class="p-2">
-              {{ row.nombre
-              }}<span class="block text-xs text-text-muted"
-                >{{ row.entidad }} · {{ row.ambito
-                }}<template v-if="row.valores.RANK != null">
-                  · Puesto {{ row.valores.RANK }}</template
-                ></span
-              >
-            </td>
-            <td class="p-2 whitespace-nowrap">
-              {{ row.granularidad }} · {{ row.desde }} — {{ row.hasta }}
-            </td>
-            <td class="p-2 text-right tabular-nums">
-              {{ percentage(row.valores.ARR_PUN) }}
-            </td>
-            <td class="p-2 text-right tabular-nums">
-              {{ percentage(row.valores.DEP_PUN) }}
-            </td>
-            <td class="p-2 text-right tabular-nums">
-              {{ count(row, "ARR_PUNCTUAL") }}
-            </td>
-            <td class="p-2 text-right tabular-nums">
-              {{ count(row, "ARR_SCHED") }}
-            </td>
-            <td class="p-2 text-right tabular-nums">
-              {{ count(row, "MISSING_SCHED") }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div v-if="datos.length || pagina > 1" class="flex justify-between text-sm items-center">
-      <p>{{ total }} indicadores · Página {{ pagina }}</p>
-      <div class="flex gap-3">
-        <UButton color="neutral" variant="ghost"
-          type="button"
-          :disabled="pagina <= 1 || loading"
-          @click="
-            pagina--;
-            load();
-          "
-        >
-          Anterior</UButton
-        ><UButton color="neutral" variant="ghost"
-          type="button"
-          :disabled="pagina * 20 >= total || loading"
-          @click="
-            pagina++;
-            load();
-          "
-        >
-          Siguiente
-        </UButton>
-      </div>
-    </div>
-    <details v-if="datos[0]" class="border-t border-border-subtle pt-3 text-sm">
-      <summary class="cursor-pointer">
-        EUROCONTROL — atribución, metodología y contadores nativos
-      </summary>
-      <p class="py-2">
-        {{ datos[0].atribucion }} · Actualizado {{ datos[0].actualizadoEn }}
-      </p>
-      <a
-        :href="datos[0].uri"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="underline"
-        >Archivo oficial</a
-      >
-      <p class="whitespace-pre-wrap py-3">{{ datos[0].aviso }}</p>
-      <ul class="space-y-1">
-        <li v-for="(row, index) in datos[0].metodologia" :key="index">
-          {{ row.join(" — ") }}
-        </li>
-      </ul>
-      <details
-        v-for="row in datos"
-        :key="`${row.entidad}-${row.granularidad}-${row.hasta}`"
-        class="mt-2"
-      >
-        <summary>
-          {{ row.entidad }} · {{ row.granularidad }} · {{ row.hasta }} — valores
-          publicados
-        </summary>
-        <dl class="grid grid-cols-2 gap-x-4">
-          <template v-for="(value, key) in row.valores" :key="key"
-            ><dt>{{ key }}</dt>
-            <dd class="text-right tabular-nums">
-              {{ value ?? "—" }}
-            </dd></template
-          >
-        </dl>
-      </details>
-    </details>
+    <EurocontrolIndicadores v-else :indicadores="indicadores" :total="total" :pagina="pagina" :cargando="cargando" @pagina="irAPagina" />
   </section>
 </template>

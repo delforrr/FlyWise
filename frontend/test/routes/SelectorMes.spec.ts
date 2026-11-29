@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
-import SelectorMes from '../../app/features/route-audit/components/search/SelectorMes.vue';
+import SelectorMes from '../../app/features/rutas/components/search/SelectorMes.vue';
 
-const estado = vi.hoisted(() => ({ filtro: null as any, opciones: null as any, periodoVigente: null as any }));
-vi.mock('~/features/flight-map/composables/useFiltroPuntualidad', () => ({
+const estado = vi.hoisted(() => ({ filtro: null as unknown, opciones: null as unknown, periodoVigente: null as unknown }));
+vi.mock('~/features/mapa-vuelos/composables/useFiltroPuntualidad', () => ({
   useFiltroPuntualidad: () => ({ ...estado, cargarOpciones: vi.fn() }),
 }));
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { columnasDeArchivo, detectarColumnas } from '~/features/etl-monitoring/utils/columnasCsv';
+import { columnasDeArchivo, detectarColumnas } from '~/features/etl/utils/columnasCsv';
 
 it('toma los nombres de la cabecera respetando comillas y BOM', () => {
   expect(detectarColumnas('﻿"id","name, full",iata\r\n1,"Ezeiza, BA",EZE\n')).toEqual(['id', 'name, full', 'iata']);

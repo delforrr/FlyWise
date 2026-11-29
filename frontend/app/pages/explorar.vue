@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useShortcuts } from "~/features/flight-map/composables/useShortcuts";
-import type { GlobalMapFilter } from '~/features/flight-map/composables/useGlobalMap';
-import { useFiltroPuntualidad } from '~/features/flight-map/composables/useFiltroPuntualidad';
+import { useShortcuts } from "~/features/mapa-vuelos/composables/useShortcuts";
+import type { GlobalMapFilter } from '~/features/mapa-vuelos/composables/useGlobalMap';
+import { useFiltroPuntualidad } from '~/features/mapa-vuelos/composables/useFiltroPuntualidad';
 
 useSeoMeta({
   title: "FlyWise — Explorador Global de Rutas y Puntualidad",

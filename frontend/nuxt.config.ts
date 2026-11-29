@@ -12,23 +12,13 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
 
-  modules: ["@nuxt/ui"],
+  modules: ["@nuxt/ui", "@nuxt/eslint"],
 
+  // Todos los componentes de cada feature se registran por nombre; los nombres son únicos en el proyecto.
   components: [
     {
-      path: "~/features/auth/components",
-      pathPrefix: false,
-    },
-    {
-      path: "~/features/flight-map/components",
-      pathPrefix: false,
-    },
-    {
-      path: "~/features/route-audit/components",
-      pathPrefix: false,
-    },
-    {
-      path: "~/features/etl-monitoring/components",
+      path: "~/features",
+      pattern: "*/components/**",
       pathPrefix: false,
     },
     {

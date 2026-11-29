@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { useBackendRequest } from "~/shared/composables/useBackendRequest";
 import type { ReferenciaCatalogo } from "../schemas/catalogos";
+import type { RecursoReferencia } from "../services/catalogosService";
+import { useReferenciasCatalogo } from "../composables/useReferenciasCatalogo";
 
 const props = defineProps<{
-  recurso: "paises" | "aeropuertos" | "aerolineas";
+  recurso: Exclude<RecursoReferencia, "rutas">;
   referencia?: ReferenciaCatalogo | null;
   disabled?: boolean;
   label: string;
 }>();
 const modelo = defineModel<string | null>();
 const buscar = ref("");
-const opciones = ref<ReferenciaCatalogo[]>([]);
-const cargando = ref(false);
-const error = ref("");
-const request = useBackendRequest();
+const { opciones, cargando, error, vigilar } = useReferenciasCatalogo();
 const items = computed(() => {
   const registros =
     props.referencia &&
@@ -41,39 +39,7 @@ const busquedaRemota = computed(() =>
     ? ""
     : buscar.value.trim(),
 );
-watch(
-  [() => props.recurso, busquedaRemota],
-  ([recurso, busqueda], anterior, limpiar) => {
-    if (recurso !== anterior?.[0] || busqueda) opciones.value = [];
-    const controller = new AbortController();
-    cargando.value = true;
-    error.value = "";
-    const { signal } = controller;
-    async function cargar() {
-      try {
-        const registros = recurso === "paises"
-          ? await request<ReferenciaCatalogo[]>("/paises", { signal })
-          : (await request<{ datos: ReferenciaCatalogo[] }>(`/administracion/${recurso}`, {
-            query: { busqueda, limite: 20, estado: "vigentes" },
-            signal,
-          })).datos;
-        if (!signal.aborted) opciones.value = registros;
-      } catch {
-        if (!signal.aborted) error.value = "No pudimos cargar las opciones.";
-      } finally {
-        if (!signal.aborted) cargando.value = false;
-      }
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    limpiar(() => {
-      clearTimeout(timer);
-      controller.abort();
-    });
-    if (recurso === anterior?.[0]) timer = setTimeout(cargar, 250);
-    else void cargar();
-  },
-  { immediate: true },
-);
+vigilar(() => props.recurso, () => busquedaRemota.value);
 </script>
 
 <template>

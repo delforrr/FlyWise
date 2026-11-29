@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { useGlobalMap } from '../../app/features/flight-map/composables/useGlobalMap';
-import { useCatalog } from '../../app/shared/composables/useCatalog';
-import { useFiltroPuntualidad } from '../../app/features/flight-map/composables/useFiltroPuntualidad';
+import { useGlobalMap } from '../../app/features/mapa-vuelos/composables/useGlobalMap';
+import { useCatalog } from '../../app/features/rutas/composables/useCatalog';
+import { useFiltroPuntualidad } from '../../app/features/mapa-vuelos/composables/useFiltroPuntualidad';
 import { mapRutaMapa } from '../../app/shared/utils/rutaMapa';
 import { lecturaFixture, rutaMapaFixture } from '../fixtures/lecturaMapa';
 import type { LecturaMapa } from '../../app/types/route';

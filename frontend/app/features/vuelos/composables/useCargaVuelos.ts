@@ -1,28 +1,26 @@
 import { computed, onScopeDispose, ref } from "vue";
 import { useBackendRequest } from "~/shared/composables/useBackendRequest";
-import type { EtlJobRecord, TriggerSyncOptions } from "~/features/etl-monitoring/types/etl";
+import { mensajeBackend } from "~/shared/services/http";
+import type { Periodo } from "~/types/periodo";
+import {
+  createVuelosService,
+  type EjecucionCarga as Ejecucion,
+  type OpcionesCargaVuelos,
+  type ResultadoEjecucion as Resultado,
+  type SolicitudCargaVuelos,
+} from "../services/vuelosService";
 
-export const API_CARGA_VUELOS = "/administracion/cargas-vuelos";
+export type { SolicitudCargaVuelos };
 
-export type SolicitudCargaVuelos = { periodo?: string } & (
-  | { alcance: "mensual" }
-  | { alcance: "tramo"; origenId: string; destinoId: string }
-);
-
-type Ejecucion = { ejecucionId: string; periodo: string };
-type Resultado = Pick<EtlJobRecord, "estado" | "filasProcesadas" | "mensajeError">;
+/** Intervalo de consulta del estado de una carga en curso. */
+const CONSULTA_ESTADO_MS = 2000;
 export type EstadoCargaVuelos =
   | { fase: "iniciando" }
-  | ({ fase: Resultado["estado"]; periodo: string } & Omit<Resultado, "estado">)
-  | { fase: "error"; mensajeError: string; periodo?: string };
+  | ({ fase: Resultado["estado"]; periodo: Periodo } & Omit<Resultado, "estado">)
+  | { fase: "error"; mensajeError: string; periodo?: Periodo };
 
-function mensaje(causa: unknown, fallback: string) {
-  const data = (causa as { data?: { message?: unknown } } | null)?.data;
-  return typeof data?.message === "string" ? data.message : fallback;
-}
-
-export function useCargaVuelos(alCompletar: (periodo: string) => void) {
-  const request = useBackendRequest({ notificarError: false });
+export function useCargaVuelos(alCompletar: (periodo: Periodo) => void) {
+  const servicio = createVuelosService(useBackendRequest({ notificarError: false }));
   const estadoCarga = ref<EstadoCargaVuelos>();
   const consultando = ref(false);
   const vigente = new AbortController();
@@ -33,7 +31,7 @@ export function useCargaVuelos(alCompletar: (periodo: string) => void) {
     const actual = estadoCarga.value;
     const fase = actual?.fase;
     return fase === "iniciando" || fase === "pending" || fase === "running" ||
-      (fase === "error" && !!actual.periodo);
+      (fase === "error" && !!actual?.periodo);
   });
 
   onScopeDispose(() => {
@@ -46,18 +44,18 @@ export function useCargaVuelos(alCompletar: (periodo: string) => void) {
     const { ejecucionId, periodo } = ejecucion;
     consultando.value = true;
     try {
-      const { estado, filasProcesadas, mensajeError } = await request<Resultado>(`/etl/ejecuciones/${ejecucionId}`, { signal });
+      const { estado, filasProcesadas, mensajeError } = await servicio.estadoEjecucion(ejecucionId, signal);
       if (signal.aborted) return;
       estadoCarga.value = { fase: estado, periodo, filasProcesadas, mensajeError };
       if (estado === "pending" || estado === "running") {
-        timer = setTimeout(consultarCarga, 2000);
+        timer = setTimeout(consultarCarga, CONSULTA_ESTADO_MS);
         return;
       }
       ejecucion = undefined;
       if (estado === "completed") alCompletar(periodo);
     } catch (causa) {
       if (!signal.aborted)
-        estadoCarga.value = { fase: "error", periodo, mensajeError: mensaje(causa, "No pudimos consultar el estado de la carga.") };
+        estadoCarga.value = { fase: "error", periodo, mensajeError: mensajeBackend(causa) ?? "No pudimos consultar el estado de la carga." };
     } finally {
       consultando.value = false;
     }
@@ -73,24 +71,31 @@ export function useCargaVuelos(alCompletar: (periodo: string) => void) {
       await consultarCarga();
     } catch (causa) {
       if (!signal.aborted)
-        estadoCarga.value = { fase: "error", mensajeError: mensaje(causa, "No pudimos iniciar la carga.") };
+        estadoCarga.value = { fase: "error", mensajeError: mensajeBackend(causa) ?? "No pudimos iniciar la carga." };
     }
   }
 
   function iniciarCarga(body: SolicitudCargaVuelos) {
-    return iniciar(() => request<Ejecucion>(API_CARGA_VUELOS, { method: "POST", body, signal }));
+    return iniciar(() => servicio.iniciarCarga(body, signal));
   }
 
-  function iniciarServicio({ procesoId, autorizarCambioFuente }: TriggerSyncOptions, periodo: string) {
-    return iniciar(async () => ({
-      ...(await request<{ ejecucionId: string }>(`/etl/procesos/${procesoId}/ejecutar`, {
-        method: "POST",
-        body: autorizarCambioFuente?.length ? { autorizarCambioFuente } : undefined,
-        signal,
-      })),
-      periodo,
-    }));
-  }
+  return { estadoCarga, cargaActiva, iniciarCarga, consultarCarga, consultando };
+}
 
-  return { estadoCarga, cargaActiva, iniciarCarga, iniciarServicio, consultarCarga, consultando };
+/** Opciones de la carga manual (último mes cerrado y cobertura); se piden al abrir el formulario. */
+export function useOpcionesCargaVuelos() {
+  const servicio = createVuelosService(useBackendRequest({ notificarError: false }));
+  const opciones = ref<OpcionesCargaVuelos>();
+  const error = ref("");
+  const lectura = new AbortController();
+  onScopeDispose(() => lectura.abort());
+
+  async function cargarOpciones() {
+    try {
+      opciones.value = await servicio.opcionesCarga(lectura.signal);
+    } catch {
+      if (!lectura.signal.aborted) error.value = "No pudimos consultar las opciones de carga.";
+    }
+  }
+  return { opciones, error, cargarOpciones };
 }

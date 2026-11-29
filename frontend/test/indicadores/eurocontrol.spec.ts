@@ -12,6 +12,13 @@ function mountPanel() {
         UFormField: { template: "<div><slot /></div>" },
         UButton: { template: "<button><slot /></button>" },
         UInput: true,
+        UPagination: true,
+        UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
+        // UTable reducido a celdas: valor del accessor o slot de la columna.
+        UTable: {
+          props: ["data", "columns", "caption"],
+          template: '<table><caption>{{ caption }}</caption><tr v-for="fila in data"><td v-for="columna in columns"><slot :name="`${columna.id}-cell`" :row="{ original: fila }">{{ columna.cell?.({ row: { original: fila } }) }}</slot></td></tr></table>',
+        },
         USelect: {
           props: ["modelValue", "items"],
           emits: ["update:modelValue"],

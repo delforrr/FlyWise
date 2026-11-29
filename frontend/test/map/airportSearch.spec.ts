@@ -1,8 +1,7 @@
 import { defineComponent, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useCatalog } from '~/shared/composables/useCatalog';
-import AirportSelectInput from '~/features/route-audit/components/search/AirportSelectInput.vue';
+import AirportSelectInput from '~/features/rutas/components/search/AirportSelectInput.vue';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => request }));

@@ -1,7 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
-import RouteDirectCard from '../../app/features/route-audit/components/results/RouteDirectCard.vue';
+import RouteDirectCard from '../../app/features/rutas/components/results/RouteDirectCard.vue';
 import { SEED_ROUTES } from '../fixtures/seedData';
 import type { FlightRoute } from '../../app/types/route';
 
@@ -46,7 +46,7 @@ it('muestra el OTP-15 de la ruta y presenta la actividad ANAC en su propia pesta
   await flushPromises();
 
   expect(fetch).toHaveBeenCalledWith('/api/metricas/mapa/contexto', expect.objectContaining({
-    query: { origenId: route.origenId, destinoId: route.destinoId, periodo: '2026-08' },
+    query: { origenId: route.origen.id, destinoId: route.destino.id, periodo: '2026-08' },
   }));
   expect(wrapper.text()).toContain('Todas las aerolíneas');
   const actividad = wrapper.findAll('button').find(button => button.text() === 'Actividad ANAC')!;

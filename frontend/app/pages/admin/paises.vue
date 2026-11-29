@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
-import {
-  usePaisesAdministracion,
-  type PaisAdministracion,
-} from "~/features/paises/usePaisesAdministracion";
+import { usePaisesAdministracion } from "~/features/paises/composables/usePaisesAdministracion";
+import type { PaisAdministracion } from "~/features/paises/services/paisesService";
 
 definePageMeta({ layout: "admin" });
 useSeoMeta({ title: "Países · FlyWise" });

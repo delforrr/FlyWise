@@ -48,7 +48,7 @@ it('permite cambiar el idioma de países y mapa y conservarlo al volver a montar
   expect(english.attributes('aria-selected')).toBe('true');
   expect(cookie.value).toBe('en');
   wrapper.unmount();
-  (globalThis as unknown as { __clearStateStore: () => void }).__clearStateStore();
+  globalThis.__clearStateStore();
   const again = render();
   expect(again.get('[role="tab"]:first-child').attributes('aria-selected')).toBe('true');
   again.unmount();

@@ -167,11 +167,13 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 ├── frontend/                  # Aplicación web en Nuxt 4
 │   ├── app/
 │   │   ├── assets/            # Hojas de estilo y tokens de diseño Tailwind v4
-│   │   ├── features/
-│   │   │   ├── auth/          # Autenticación y formulario de acceso administrativo
-│   │   │   ├── flight-map/    # Canvas WebGL (MapLibre + Deck.gl), HUD y atajos
-│   │   │   ├── route-audit/   # Paneles de auditoría, sparklines y comparativas
-│   │   │   └── etl-monitoring/# Panel de administración y supervisión de colas
+│   │   ├── features/          # Un directorio por feature: components/, composables/, services/, utils/
+│   │   │   ├── autenticacion/ # Sesión y formulario de acceso administrativo
+│   │   │   ├── mapa-vuelos/   # Canvas WebGL (MapLibre + Deck.gl), HUD y atajos
+│   │   │   ├── rutas/         # Búsqueda, selección y paneles de rutas y puntualidad
+│   │   │   ├── etl/           # Servicios ETL, asistente y supervisión de colas
+│   │   │   ├── usuarios/      # Administración de usuarios
+│   │   │   └── …              # actividad, bts, catalogos, indicadores, paises, vuelos
 │   │   ├── layouts/           # Plantillas de diseño (hero-split, admin)
 │   │   ├── pages/             # Rutas de la aplicación (/, /explorar, /admin, /login)
 │   │   ├── shared/            # Componentes reutilizables, modales y utilidades
@@ -295,6 +297,8 @@ npm run dev
 ```
 
 La aplicación web estará disponible en `http://localhost:3000`.
+
+Verificación del cliente: `npm run lint` (ESLint de `@nuxt/eslint`, sin warnings), `npm run typecheck` (`vue-tsc`; TypeScript queda fijado en 6.0 porque la 7 no es compatible con `vue-tsc` ni `typescript-eslint`), `npm run check:arquitectura` (reglas de capas y tamaño de archivos) y `npm test`.
 
 Para cargar OpenFlights desde el panel de servicios, ejecutá los procesos configurados en orden: países, aeropuertos, aerolíneas y rutas. Para OurAirports, ejecutá primero países y luego aeropuertos. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
 

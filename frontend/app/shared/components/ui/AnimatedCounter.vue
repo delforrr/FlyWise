@@ -13,6 +13,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   duration: 750,
+  decimals: undefined,
   prefix: "",
   suffix: "",
   formatLocale: false,

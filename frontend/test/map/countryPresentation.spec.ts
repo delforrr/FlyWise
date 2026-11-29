@@ -1,13 +1,13 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { expect, it } from 'vitest';
-import AirportTooltipContent from '~/features/flight-map/components/tooltips/AirportTooltipContent.vue';
-import InputCard from '~/features/route-audit/components/search/InputCard.vue';
-import { mapCatalogAirport } from '~/shared/composables/useCatalog';
+import AirportTooltipContent from '~/features/mapa-vuelos/components/tooltips/AirportTooltipContent.vue';
+import InputCard from '~/features/rutas/components/search/InputCard.vue';
+import { mapAeropuerto } from '~/shared/utils/aeropuerto';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 
 it('localiza países de los aeropuertos ya cargados en tarjetas y tooltips sin cambiar el catálogo', async () => {
-  const airport = mapCatalogAirport({ id: 'gb', nombre: 'Heathrow', ciudad: 'London', nombrePais: 'United Kingdom', codigoIsoPais: 'GB', iata: 'LHR', icao: 'EGLL', latitud: 51, longitud: 0, cantidadRutas: 1 });
+  const airport = mapAeropuerto({ id: 'gb', nombre: 'Heathrow', ciudad: 'London', nombrePais: 'United Kingdom', codigoIsoPais: 'GB', iata: 'LHR', icao: 'EGLL', latitud: 51, longitud: 0, cantidadRutas: 1 });
   const global = { stubs: { UIcon: true, UBadge: true } };
   const tooltip = mount(AirportTooltipContent, { props: { airport }, global });
   const card = mount(InputCard, { props: { airport }, global });

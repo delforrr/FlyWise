@@ -3,7 +3,7 @@ import {
   inicioAdministracion,
   navegacionPara,
   puedeAcceder,
-} from "../../app/features/auth/permisos";
+} from "../../app/features/autenticacion/utils/permisos";
 
 describe("permisos de administración", () => {
   it("reserva ETL, servicios, indicadores y usuarios a ADMIN", () => {
