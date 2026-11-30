@@ -118,6 +118,73 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
     expect(aislado.estadisticas().errores).toBe(1);
   });
 
+  it('promoción confirmada en PostgreSQL con un relleno concurrente: tras el aviso se lee lo vigente', async () => {
+    const nombre = `Aerolínea promoción ${Date.now()}`;
+    const existe = async () =>
+      (await db.orm.public.Aerolinea.where({ nombre }).all()).length > 0;
+    await limpiar();
+
+    let lectorEmpezo!: () => void;
+    const empezo = new Promise<void>((r) => (lectorEmpezo = r));
+    let seguir!: () => void;
+    const pausa = new Promise<void>((r) => (seguir = r));
+    const atrasado = cache.leer(opciones('promocion-real-e2e'), async () => {
+      const vista = await existe(); // lee antes del commit
+      lectorEmpezo();
+      await pausa;
+      return vista;
+    });
+    await empezo;
+
+    let id = '';
+    try {
+      // Commit real, no rollback: la promoción queda visible para otras conexiones.
+      await db.transaction(async (tx) => {
+        id = (await tx.orm.public.Aerolinea.create({ nombre })).id;
+      });
+      await avisarCambio('metricas');
+      seguir();
+      expect(await atrasado).toBe(false); // su lectura nació antes del commit
+
+      const siguiente = await cache.leer(
+        opciones('promocion-real-e2e'),
+        existe,
+      );
+      expect(siguiente).toBe(true);
+      const cargar = jest.fn(() => Promise.resolve(false));
+      expect(await cache.leer(opciones('promocion-real-e2e'), cargar)).toBe(
+        true,
+      );
+      expect(cargar).not.toHaveBeenCalled();
+    } finally {
+      seguir();
+      if (id) await db.orm.public.Aerolinea.where({ id }).delete();
+    }
+  });
+
+  it('con Redis apagado de verdad (puerto sin servicio) lee de la base y no falla', async () => {
+    const apagado = new RedisService({
+      get: (clave: string, porDefecto?: unknown) =>
+        clave === 'REDIS_HOST'
+          ? '127.0.0.1'
+          : clave === 'REDIS_PORT'
+            ? 6399
+            : porDefecto,
+    } as unknown as ConfigService);
+    const aislado = new LecturasCacheService(apagado);
+    try {
+      const inicio = Date.now();
+      expect(
+        await aislado.leer(opciones('apagado-e2e'), () =>
+          Promise.resolve('base'),
+        ),
+      ).toBe('base');
+      expect(Date.now() - inicio).toBeLessThan(4000);
+    } finally {
+      apagado.getClient().disconnect();
+    }
+  });
+
   it('opciones del mapa: sirve la caché hasta que una publicación confirmada avisa', async () => {
     const rollback = new Error('rollback caché');
     await expect(
