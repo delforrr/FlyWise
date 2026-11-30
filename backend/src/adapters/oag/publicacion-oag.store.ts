@@ -4,6 +4,7 @@ import {
 } from '../../metrics/publicacion.store.js';
 import { publicarPoblacionesCandidatas } from '../../metrics/poblaciones-candidatas.store.js';
 import { Injectable } from '@nestjs/common';
+import { avisarCambio } from '../../cache/cambios-publicados.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Transaction } from '../../prisma/db.js';
 import { guardarObservaciones } from '../../vuelos/observaciones.store.js';
@@ -113,7 +114,12 @@ export class PublicacionOagStore implements RepositorioCargaOag {
     return ids.length && ids.every((id) => id === ids[0]) ? ids[0] : null;
   }
 
-  publicar(id: string, intento: number) {
+  async publicar(id: string, intento: number) {
+    await this.publicarEnTransaccion(id, intento);
+    await avisarCambio('metricas');
+  }
+
+  private publicarEnTransaccion(id: string, intento: number) {
     return this.prisma.db.transaction(async (tx) => {
       await bloquearCambiosMetricas(tx);
       const registro = await tx.orm.public.EjecucionEtl.where({

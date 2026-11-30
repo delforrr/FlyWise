@@ -33,6 +33,25 @@ function withCountryCode<
   return { ...airport, codigoIsoPais: pais?.codigoIso ?? null };
 }
 
+/** Más rutas primero; a igual cantidad, por nombre e identificador. */
+function ordenarPorRutas<
+  T extends {
+    id: string;
+    nombre: string;
+    rutasOrigen: number;
+    rutasDestino: number;
+  },
+>(filas: T[]) {
+  return filas
+    .map(sumarCantidadesRutas)
+    .sort(
+      (a, b) =>
+        b.cantidadRutas - a.cantidadRutas ||
+        a.nombre.localeCompare(b.nombre) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
 export interface NearbyAirportResult {
   id: string;
   nombre: string;
@@ -99,37 +118,52 @@ export class AirportsService {
     return conCantidadesRutas(this.prisma.db, matches);
   }
 
+  /**
+   * Primero los códigos exactos y luego los nombres; en cada grupo, el aeropuerto con
+   * más rutas. Ordenar con ese conteo en SQL lo recalcula por fila candidata, así que
+   * se cuenta en la misma consulta que filtra y se ordena aquí; solo los elegidos
+   * cargan su detalle.
+   */
   private async findMatches(term: string, limit: number, code: string | null) {
-    const active = this.prisma.models.Aeropuerto.where({
-      archivadoEn: null,
-    })
-      .include('pais', (pais) => pais.select('codigoIso'))
-      .orderBy([
-        (airport, { fns }) =>
-          fns.raw`COALESCE((SELECT cantidad FROM (${consultaCantidadesRutas(this.prisma.db)}) conteo WHERE aeropuerto_id=${airport.id}),0)`
-            .returns('pg/int4@1')
-            .desc(),
-        (airport) => airport.nombre.asc(),
-        (airport) => airport.id.asc(),
-      ]);
+    const { db } = this.prisma;
+    const active = this.prisma.models.Aeropuerto.where({ archivadoEn: null });
     const exact = code
-      ? await active
-          .where((airport) => or(airport.iata.eq(code), airport.icao.eq(code)))
-          .limit(limit)
-          .all()
+      ? ordenarPorRutas(
+          await active
+            .where((airport) =>
+              or(airport.iata.eq(code), airport.icao.eq(code)),
+            )
+            .with(cantidadesRutas(db))
+            .select('id', 'nombre')
+            .all(),
+        ).slice(0, limit)
       : [];
-    if (exact.length === limit) return exact.map(withCountryCode);
-
-    const pattern = `%${escaparLike(term)}%`;
-    const byName = await active
-      .where((airport) =>
-        or(airport.nombre.ilike(pattern), airport.ciudad.ilike(pattern)),
-      )
-      .limit(limit)
+    let elegidos = exact;
+    if (exact.length < limit) {
+      const pattern = `%${escaparLike(term)}%`;
+      const byName = ordenarPorRutas(
+        await active
+          .where((airport) =>
+            or(airport.nombre.ilike(pattern), airport.ciudad.ilike(pattern)),
+          )
+          .with(cantidadesRutas(db))
+          .select('id', 'nombre')
+          .all(),
+      );
+      const exactIds = new Set(exact.map(({ id }) => id));
+      elegidos = [
+        ...exact,
+        ...byName.filter(({ id }) => !exactIds.has(id)),
+      ].slice(0, limit);
+    }
+    if (!elegidos.length) return [];
+    const posicion = new Map(elegidos.map(({ id }, indice) => [id, indice]));
+    const filas = await active
+      .where((airport) => airport.id.in(elegidos.map(({ id }) => id)))
+      .include('pais', (pais) => pais.select('codigoIso'))
       .all();
-    const exactIds = new Set(exact.map((airport) => airport.id));
-    return [...exact, ...byName.filter((airport) => !exactIds.has(airport.id))]
-      .slice(0, limit)
+    return filas
+      .sort((a, b) => (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0))
       .map(withCountryCode);
   }
 
@@ -139,13 +173,13 @@ export class AirportsService {
     const { db } = this.prisma;
     const { aeropuertos, paises } = db.sql.public;
     const { lat, lng, radiusKm } = nearbyDto;
-    return db.query(
+    const cercanos = await db.query(
       aeropuertos
         .as('airport')
         .outerLeftJoin(paises.as('country'), (f, sql) =>
           sql.eq(f.airport.pais_id, f.country.id),
         )
-        .select(({ airport, country }, sql) => ({
+        .select(({ airport, country }) => ({
           id: airport.id,
           nombre: airport.nombre,
           ciudad: airport.ciudad,
@@ -155,10 +189,6 @@ export class AirportsService {
           icao: airport.icao,
           latitud: airport.latitud,
           longitud: airport.longitud,
-          cantidadRutas:
-            sql.raw`COALESCE((SELECT cantidad FROM (${consultaCantidadesRutas(db)}) conteo WHERE aeropuerto_id=${airport.id}),0)`.returns(
-              'pg/int4@1',
-            ),
         }))
         .where(({ airport }, sql) => sql.eq(airport.archivado_en, null))
         .select('distanciaKm', ({ airport }, sql) =>
@@ -178,6 +208,8 @@ export class AirportsService {
         .limit(50)
         .build(),
     );
+    // Solo se muestra: se cuenta para las ≤50 filas elegidas, no por cada candidata.
+    return conCantidadesRutas(db, cercanos);
   }
 
   async findByCode(code: string) {

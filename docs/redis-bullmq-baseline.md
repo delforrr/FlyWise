@@ -48,11 +48,58 @@ La prueba encola 130 jobs completos y 130 fallidos por política y verifica, tra
 
 ## Sesiones y caída de Redis
 
-`AuthService.isTokenRevoked` y la revocación fallan cerrado (`ServiceUnavailableException`) si Redis no responde; ya lo cubre `auth.service.spec.ts`. No existe caché de lectura con expulsión, por lo que no se separó una segunda instancia; si se adopta una, debe ir en otra instancia, no en otra base lógica.
+`AuthService.isTokenRevoked` y la revocación fallan cerrado (`ServiceUnavailableException`) si Redis no responde; ya lo cubre `auth.service.spec.ts`. La caché de lecturas (T18, abajo) no usa expulsión por memoria y no toca sesiones ni autenticación, por lo que no se separó una segunda instancia; si se adopta expulsión, debe ir en otra instancia, no en otra base lógica.
 
 ## Pendiente de medir
 
 Verificación por lotes del ETL (streams de 1 000–5 000 filas): este ticket no añade pruebas; la cobertura vigente es la de los tickets ETL anteriores.
 
+# Caché de lecturas públicas (T18)
 
-Conexiones por proceso y latencia p50/p95 de la caché: no hay caché de lecturas implementada, así que no hay consulta candidata que medir. El informe de conexiones queda para cuando se adopte.
+Medido el 2026-11-29 con datos sintéticos: 3 500 aeropuertos, 1 000 aerolíneas, 60 000 rutas, 90 000 ofertas y 484 000 métricas (12 meses cerrados), en PostgreSQL y Redis de Docker Desktop sobre Windows; cliente, servidor Nest y contenedores comparten máquina, así que los p95 con 20 concurrentes son indicativos. El dataset es aleatorio con sesgo hacia hubs: una carga real puede cambiar los costos relativos. No se midió la tasa de aciertos real (la frecuencia de uso se dedujo del frontend, no de tráfico).
+
+## Qué se cachea y qué no
+
+| Lectura | Antes (p50, 1 / 20 concurrentes) | Después (p50, 1 / 20 concurrentes) | Decisión |
+| --- | --- | --- | --- |
+| `GET /metricas/mapa/opciones` | 115 / 394 ms | 3,1 / 18,9 ms | Cacheada, 1 clave (86 KB) |
+| `GET /rutas/globales` modo global, límite 50 y 100 | 569–599 / 1 827–1 931 ms | 2,8–3,5 / 18–19 ms | Cacheada, solo sin filtros: límite × mes ≈ 56 claves |
+| `GET /rutas/explorar` con origen = hub | 18 200 / 25 100 ms | 2 150–3 600 ms / sin medir (1) | No cacheada: se corrigió la consulta |
+| `GET /aeropuertos/buscar` | 34 ms (`AA`) a 1 578 ms (3 500 coincidencias) | sin cambio en `AA`; ≈1 500 ms con 3 500 coincidencias | No cacheada: cardinalidad ilimitada contra Redis sin expulsión |
+| `/paises`, `/aerolineas`, `/metricas/rutas`, `/aeropuertos/catalogo` | < 5 ms o sin consumidor | — | No cacheadas |
+
+(1) Dos muestras secuenciales (2,2 y 3,6 s; la primera incluye el arranque en frío), sin medir con 20 concurrentes. `explorar` sin filtros pasó de 67 s (dos muestras) a 3,3 s (una). `buscar` con 3 500 coincidencias: 1 250–1 540 ms, una sola muestra tras el cambio. Los bytes de las respuestas no cambiaron (83 253 B de `explorar`; 86 528, 43 206 y 86 580 B de las cacheadas).
+
+## Causa de la lentitud de `explorar` y `buscar`
+
+El orden por cantidad de rutas incrustaba el agregado global (SQL escrito a mano) como subconsulta correlacionada y lo recalculaba por cada fila candidata. Ahora todo usa Prisma tipado: el conteo viaja en la misma consulta que filtra (`.with(cantidadesRutas(db))`) o se pide con `conCantidadesRutas`, y el orden se resuelve en la aplicación.
+
+- `explorar`: se leen las ofertas candidatas con su aeropuerto de origen, se cuentan los orígenes distintos una vez y solo se carga el detalle de las elegidas.
+- `buscar` y países: el conteo viene con el filtro y se ordena en la aplicación; solo las elegidas cargan su detalle.
+- Cercanos: el conteo solo se muestra, así que se pide para las ≤50 filas ya elegidas.
+- Costo de ordenar en la aplicación: se leen todas las candidatas del filtro (una búsqueda de un término muy amplio lee miles de filas). A igual cantidad de rutas, el desempate por nombre usa `localeCompare` en lugar de la colación de PostgreSQL, por lo que el orden entre empates puede diferir levemente.
+- Queda SQL a mano solo en `seleccionarConexiones` (vista global; ya existía) y en las funciones de PostGIS de cercanos.
+
+## Coherencia con la publicación
+
+- Cache-aside en `LecturasCacheService` (`backend/src/cache`). La clave es `cache:v1:<recurso>:<huella de los parámetros normalizados>` y el valor guarda la generación con la que se leyó; solo se sirve si coincide con la vigente. La versión de contrato (`v1`) se sube si cambia la forma de un valor. Como la generación no forma parte de la clave, una ráfaga de invalidaciones (una importación avisa en cada lote) no acumula claves huérfanas.
+- Hay una generación por dominio (`metricas`, `catalogo`) en `cache:gen:<dominio>`. El escritor la incrementa **después del commit** (`avisarCambio`): al terminar `recalcularPendientes` por lote, `PublicacionOagStore.publicar`, `BtsService.publicar`, toda escritura de catálogo (`escribirCatalogo`, que cubre la administración y las importaciones del ETL) y el vínculo país-catálogo de una importación sin intento, que escribe fuera de `escribirCatalogo`.
+- Un lector que empezó antes de la promoción relee las generaciones antes de guardar y no guarda si cambiaron: no puede dejar una revisión anterior como vigente. Cubierto por la prueba de carrera de `test/cache-lecturas.e2e-spec.ts` con Redis real.
+- El TTL (120 s) es solo el techo si falla un aviso, por ejemplo una caída del proceso entre el commit y el `INCR`; no sustituye al aviso. El tope de antigüedad ante ese caso es de 120 s. Si el `INCR` falla en un proceso vivo (con `noeviction` y la memoria llena, Redis rechaza justo esa escritura), la caché se omite durante el TTL máximo para que nada anterior al cambio se sirva; las lecturas van a PostgreSQL.
+- El cambio de mes (la ventana de meses cerrados) forma parte de la clave, así que no depende de una escritura.
+
+## Fallo de Redis
+
+Toda operación de caché tiene un límite de 250 ms; tras un fallo la caché se omite 5 s para no pagar ese límite en cada lectura, y se consulta PostgreSQL. Los errores de la base se propagan y no se guardan. Un solo lector por clave rellena la caché dentro de cada proceso. Las sesiones y la revocación de tokens no usan este servicio y siguen fallando cerrado.
+
+## Memoria
+
+Redis sigue con `maxmemory 256mb` y `noeviction`, compartido con BullMQ y sesiones. Cada entrada tiene TTL y un tope de 256 KB (las mayores no se guardan). Hay una clave por variante, sin importar cuántas invalidaciones haya: ≈56 de `globales` (límite 10/20/50/100 × 13 períodos + sin período) y 1 de opciones, ≈2,5 MB, un 1 % del tope. Las generaciones son dos contadores. Con `noeviction`, `INCR` y `SET` fallan si Redis llega al tope, y la caché cae a la base. `buscar` y los modos `domestic`, `paises` y `continents` no se cachean justamente porque su cardinalidad (hasta ~62 000 pares por 13 meses) llenaría el tope.
+
+## Reproducir
+
+`npm --prefix backend run test:e2e -- cache-lecturas` (Redis y PostgreSQL reales; la prueba de carrera usa Redis; la de opciones del mapa corre en una transacción con rollback). Los avisos de los escritores están en `src/cache/avisos-escritores.spec.ts`; el orden por conectividad, en `routes.service.spec.ts`, `airports.service.spec.ts` y `countries.service.spec.ts`, y de punta a punta en los E2E de mapa y rutas. El benchmark usó el dataset sintético descrito arriba sobre una base descartable, con la API mínima de lecturas y sin BullMQ; no está versionado en el repositorio.
+
+## Aplicar y revertir
+
+Sin migraciones ni cambios de configuración de Redis. Desplegar el código activa la caché; para revertir basta con volver al commit anterior (las claves `cache:*` expiran solas en 2 minutos y no se lee nada de ellas). Desactivar sin revertir: no hay interruptor; el servicio es opcional por inyección, no por variable de entorno.

@@ -69,6 +69,26 @@ describe('CountriesService', () => {
       expect(res).toEqual({ ...mockCountry, aeropuertos: [] });
     });
 
+    it('lists the most connected aeropuertos first and caps them at 50', async () => {
+      prismaService.models.Pais.first.mockResolvedValue(mockCountry);
+      const filas = Array.from({ length: 60 }, (_, i) => ({
+        id: `a${i}`,
+        rutasOrigen: i,
+        rutasDestino: 1,
+      }));
+      prismaService.models.Aeropuerto.all.mockResolvedValue(filas);
+      const res = await service.findByName('Argentina');
+      expect(res.aeropuertos).toHaveLength(50);
+      expect(res.aeropuertos[0]).toMatchObject({
+        id: 'a59',
+        cantidadRutas: 60,
+      });
+      expect(res.aeropuertos[49]).toMatchObject({
+        id: 'a10',
+        cantidadRutas: 11,
+      });
+    });
+
     it('should throw NotFoundException if pais not found', async () => {
       prismaService.models.Pais.first.mockResolvedValue(null);
       await expect(service.findByName('Atlantis')).rejects.toThrow(

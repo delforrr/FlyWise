@@ -48,6 +48,7 @@ import { ingerirOperaciones } from '../ingestion/application/ingesta-operaciones
 import { createHash } from 'node:crypto';
 import { abrirCsvBts, descargarBts } from '../adapters/bts/bts-source.js';
 import { bloquearCambiosMetricas } from '../metrics/publicacion.store.js';
+import { avisarCambio } from '../cache/cambios-publicados.js';
 import { publicarPoblacionesCandidatas } from '../metrics/poblaciones-candidatas.store.js';
 import { VuelosService } from '../vuelos/vuelos.service.js';
 import type { ObservacionVuelo } from '../entities/vuelos/domain/operacion.js';
@@ -852,7 +853,12 @@ export class BtsService implements OnModuleInit {
     } satisfies ObservacionVuelo;
   }
 
-  private publicar(id: string, intento: number, periodo: string) {
+  private async publicar(id: string, intento: number, periodo: string) {
+    await this.publicarEnTransaccion(id, intento, periodo);
+    await avisarCambio('metricas');
+  }
+
+  private publicarEnTransaccion(id: string, intento: number, periodo: string) {
     return this.prisma.db.transaction(async (tx) => {
       await bloquearCambiosMetricas(tx);
       const job = await tx.orm.public.EjecucionEtl.where({

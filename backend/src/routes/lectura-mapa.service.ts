@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { LecturasCacheService } from '../cache/lecturas-cache.service.js';
+import { periodosCerradosMapa } from '../metrics/periodos-mapa.js';
 import { SIN_PUNTUALIDAD_AEROLINEA } from '../metrics/puntualidad-ruta.js';
 import { MetricsService } from '../metrics/metrics.service.js';
 import type { FiltroPuntualidadDto } from '../metrics/dto/consulta-mapa.dto.js';
@@ -27,6 +29,8 @@ export class LecturaMapaService {
   constructor(
     private readonly routes: RoutesService,
     private readonly metrics: MetricsService,
+    // Opcional: sin caché (pruebas, otros procesos) la lectura va directa a la base.
+    @Optional() private readonly cache?: LecturasCacheService,
   ) {}
 
   async explorar(dto: ExploreRoutesDto): Promise<LecturaMapa> {
@@ -37,7 +41,34 @@ export class LecturaMapaService {
   }
 
   /** Una ruta por conexión: la ida si existe y, si no, la vuelta. */
-  async globales(dto: GlobalRoutesDto): Promise<LecturaMapa> {
+  globales(dto: GlobalRoutesDto): Promise<LecturaMapa> {
+    // Solo la vista global sin filtros: ~52 variantes (límite × mes). El resto de los
+    // modos y filtros multiplicaría las claves sobre un Redis compartido sin expulsión.
+    const cacheable =
+      dto.mode === 'global' &&
+      !dto.aerolineaId &&
+      !dto.paisOrigenId &&
+      !dto.paisDestinoId &&
+      !dto.continenteOrigen &&
+      !dto.continenteDestino;
+    if (!this.cache || !cacheable) return this.leerGlobales(dto);
+    return this.cache.leer(
+      {
+        dominios: ['metricas', 'catalogo'],
+        recurso: 'rutas-globales',
+        // Sin período explícito se resuelve el último publicado de la ventana vigente.
+        parametros: {
+          limit: dto.limit,
+          periodo: dto.periodo ?? null,
+          ventana: periodosCerradosMapa()[0],
+        },
+        ttlSegundos: 120,
+      },
+      () => this.leerGlobales(dto),
+    );
+  }
+
+  private async leerGlobales(dto: GlobalRoutesDto): Promise<LecturaMapa> {
     const conexiones = await this.routes.global(dto);
     return this.conPuntualidad(
       dto,

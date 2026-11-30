@@ -86,6 +86,8 @@ describe('RoutesService', () => {
       .mockResolvedValueOnce([{ id: 'airport-a' }])
       .mockResolvedValueOnce([{ id: 'airport-b' }]);
     prismaService.models.OfertaRuta.all.mockResolvedValue([mockRoute]);
+    // Cantidad de rutas por aeropuerto de origen; sin datos, todas empatan en 0.
+    prismaService.db.orm.public.Aeropuerto.all.mockResolvedValue([]);
     prismaService.db.query.mockResolvedValue([
       { id: mockRoute.id, distanciaKm: 7098.5 },
     ]);
@@ -120,9 +122,33 @@ describe('RoutesService', () => {
     });
   });
 
-  it('limits rutas ordered by connectivity by default', async () => {
-    await service.explore({});
-    expect(prismaService.models.OfertaRuta.limit).toHaveBeenCalledWith(100);
+  it('ranks offers by the connectivity of their origin and keeps only the limit', async () => {
+    const deOrigen = (id: string, origenId: string) => ({
+      ...oferta({
+        ...flatRoute,
+        origen: { ...flatRoute.origen, id: origenId },
+      }),
+      id,
+    });
+    const [a, b, c] = [
+      deOrigen('a', 'airport-a'),
+      deOrigen('b', 'airport-b'),
+      deOrigen('c', 'airport-c'),
+    ];
+    // Candidatas, y luego el detalle de las dos elegidas (en cualquier orden).
+    prismaService.models.OfertaRuta.all
+      .mockResolvedValueOnce([a, b, c])
+      .mockResolvedValueOnce([c, b]);
+    prismaService.db.orm.public.Aeropuerto.all.mockResolvedValue([
+      { id: 'airport-a', rutasOrigen: 1, rutasDestino: 0 },
+      { id: 'airport-b', rutasOrigen: 5, rutasDestino: 2 },
+      { id: 'airport-c', rutasOrigen: 3, rutasDestino: 0 },
+    ]);
+    prismaService.db.query.mockResolvedValue(
+      ['b', 'c'].map((id) => ({ id, distanciaKm: 1 })),
+    );
+    const rutas = await service.explore({ limit: 2 });
+    expect(rutas.map((r) => r.id)).toEqual(['b', 'c']);
   });
 
   it('returns all operadores in both directions when incluirRegreso is requested', async () => {
@@ -143,6 +169,11 @@ describe('RoutesService', () => {
     prismaService.db.query.mockResolvedValue([
       { id: mockRoute.id, distanciaKm: 100 },
       { id: 'back', distanciaKm: 100 },
+    ]);
+    // La ida sale de un origen con más rutas, así que va primero.
+    prismaService.db.orm.public.Aeropuerto.all.mockResolvedValue([
+      { id: 'airport-a', rutasOrigen: 4, rutasDestino: 1 },
+      { id: 'airport-b', rutasOrigen: 1, rutasDestino: 1 },
     ]);
     const result = await service.explore({
       origenId: 'airport-a',

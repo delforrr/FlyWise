@@ -20,6 +20,7 @@ describe('Global connections (PostgreSQL)', () => {
           db: {
             raw: tx.raw,
             sql: tx.sql,
+            orm: tx.orm,
             toSql: tx.toSql.bind(tx),
             query: tx.query.bind(tx),
           },

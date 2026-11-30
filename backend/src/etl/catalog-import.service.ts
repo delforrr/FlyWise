@@ -3,6 +3,7 @@ import { readOpenFlightsRow } from './adapters/openflights.js';
 import { readOurAirportsRow } from './adapters/ourairports.js';
 import { storeOurAirportsBatch } from './adapters/ourairports-store.js';
 import { escribirCatalogo } from '../catalogos/catalog-state.js';
+import { avisarCambio } from '../cache/cambios-publicados.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Readable } from 'node:stream';
@@ -298,8 +299,11 @@ export class CatalogImportService {
       },
     );
     if (total > discarded && dataset !== 'rutas') {
-      if (intento === undefined) await linkCatalogCountries(this.prisma.db);
-      else
+      if (intento === undefined) {
+        await linkCatalogCountries(this.prisma.db);
+        // Este vínculo escribe fuera de escribirCatalogo: avisar tras su commit.
+        await avisarCambio('catalogo');
+      } else
         await escribirCatalogo(this.prisma.db, async (tx) => {
           await verificarIntento(tx);
           await linkCatalogCountries(tx);

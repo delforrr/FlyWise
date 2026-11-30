@@ -34,6 +34,8 @@ export function mockDatabase() {
     orm: {
       public: {
         Pais: mockCollection(),
+        Aeropuerto: mockCollection(),
+        Ruta: mockCollection(),
         BloqueoTransaccional: {
           where: jest.fn().mockReturnThis(),
           forUpdate: jest.fn().mockReturnThis(),

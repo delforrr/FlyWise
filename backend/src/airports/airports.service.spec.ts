@@ -93,10 +93,18 @@ describe('AirportsService', () => {
     });
   });
 
+  // Fila liviana con la que se ordena: identidad y cantidad de rutas de salida y llegada.
+  const candidata = (
+    { id, nombre }: { id: string; nombre: string },
+    rutasOrigen = 60,
+    rutasDestino = 60,
+  ) => ({ id, nombre, rutasOrigen, rutasDestino });
+
   it('prioritizes exact codes, removes duplicates and caps results', async () => {
     const other = { ...mockAirport, id: 'airport-uuid-2', iata: 'ABC' };
     prismaService.models.Aeropuerto.all
-      .mockResolvedValueOnce([mockAirport])
+      .mockResolvedValueOnce([candidata(mockAirport)])
+      .mockResolvedValueOnce([candidata(other, 90, 90), candidata(mockAirport)])
       .mockResolvedValueOnce([other, mockAirport]);
     await expect(service.search({ q: ' eZe ', limit: 2 })).resolves.toEqual([
       mockAirport,
@@ -105,11 +113,14 @@ describe('AirportsService', () => {
   });
 
   it('falls back to name or city when short text has no exact code match', async () => {
-    prismaService.models.Aeropuerto.all.mockResolvedValueOnce([]);
+    prismaService.models.Aeropuerto.all
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([candidata(mockAirport)]);
     await expect(service.search({ q: 'BUE', limit: 20 })).resolves.toEqual([
       mockAirport,
     ]);
-    expect(prismaService.models.Aeropuerto.all).toHaveBeenCalledTimes(2);
+    // Exactos, por nombre y detalle de los elegidos.
+    expect(prismaService.models.Aeropuerto.all).toHaveBeenCalledTimes(3);
   });
 
   describe('findNearby', () => {

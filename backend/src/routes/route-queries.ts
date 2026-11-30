@@ -4,7 +4,8 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { GlobalRoutesDto } from './dto/global-routes.dto.js';
 import { COUNTRY_CONTINENTS } from '../countries/continents.js';
 
-export function includeRouteDetails(prisma: PrismaService) {
+/** Ofertas visibles al público: la base común de todas las lecturas de enlaces. */
+export function ofertasVisibles(prisma: PrismaService) {
   return prisma.models.OfertaRuta.where((r) =>
     and(
       r.archivadoEn.isNull(),
@@ -17,7 +18,11 @@ export function includeRouteDetails(prisma: PrismaService) {
       ),
       or(r.aerolineaId.isNull(), r.aerolinea.some({ archivadoEn: null })),
     ),
-  )
+  );
+}
+
+export function includeRouteDetails(prisma: PrismaService) {
+  return ofertasVisibles(prisma)
     .include('ruta', (ruta) =>
       ruta
         .include('origen', (airport) =>

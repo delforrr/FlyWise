@@ -1,7 +1,8 @@
-import { consultaCantidadesRutas } from '../catalogos/cantidades-rutas.js';
+import { conCantidadesRutas } from '../catalogos/cantidades-rutas.js';
 import { extremosDistintos } from '../entities/rutas/domain/ruta.js';
 import {
   includeRouteDetails,
+  ofertasVisibles,
   seleccionarConexiones,
   type RouteWithRelations,
 } from './route-queries.js';
@@ -151,53 +152,77 @@ export class RoutesService {
             .all()
         : undefined;
     if (routes?.length === 0) return [];
-    const query = includeRouteDetails(this.prisma)
-      .where((route) => {
-        const conditions: Condition[] = [];
-        if (origen) {
-          const iata = origen.trim().toUpperCase();
-          conditions.push(
-            route.ruta.some((r) =>
-              or(r.origen.some({ iata }), r.destino.some({ iata })),
-            ),
-          );
-        }
-        if (routes && origenId && destinoId) {
-          const ida = route.ruta.some({ origenId, destinoId });
-          conditions.push(
-            route.rutaId.in(routes.map(({ id }) => id)),
-            route.escalas.eq(0),
-            dto.incluirRegreso
-              ? or(
-                  ida,
-                  route.ruta.some({ origenId: destinoId, destinoId: origenId }),
-                )
-              : ida,
-          );
-        } else if (origenId) {
-          conditions.push(
-            or(
-              route.ruta.some({ origenId }),
-              route.ruta.some({ destinoId: origenId }),
-            ),
-          );
-        } else if (destinoId) {
-          conditions.push(route.ruta.some({ destinoId }));
-        }
-        if (aerolinea)
-          conditions.push(
-            route.codigoAerolinea.eq(aerolinea.trim().toUpperCase()),
-          );
-        return and(...conditions);
-      })
-      .orderBy([
-        (route, { fns }) =>
-          fns.raw`COALESCE((SELECT cantidad FROM (${consultaCantidadesRutas(this.prisma.db)}) conteo WHERE aeropuerto_id = (SELECT origen_id FROM rutas WHERE id = ${route.rutaId})),0)`
-            .returns('pg/int4@1')
-            .desc(),
-        (route) => route.id.asc(),
-      ]);
-    const rows = await (dto.incluirRegreso ? query : query.limit(limit)).all();
+    const filtradas = ofertasVisibles(this.prisma).where((route) => {
+      const conditions: Condition[] = [];
+      if (origen) {
+        const iata = origen.trim().toUpperCase();
+        conditions.push(
+          route.ruta.some((r) =>
+            or(r.origen.some({ iata }), r.destino.some({ iata })),
+          ),
+        );
+      }
+      if (routes && origenId && destinoId) {
+        const ida = route.ruta.some({ origenId, destinoId });
+        conditions.push(
+          route.rutaId.in(routes.map(({ id }) => id)),
+          route.escalas.eq(0),
+          dto.incluirRegreso
+            ? or(
+                ida,
+                route.ruta.some({ origenId: destinoId, destinoId: origenId }),
+              )
+            : ida,
+        );
+      } else if (origenId) {
+        conditions.push(
+          or(
+            route.ruta.some({ origenId }),
+            route.ruta.some({ destinoId: origenId }),
+          ),
+        );
+      } else if (destinoId) {
+        conditions.push(route.ruta.some({ destinoId }));
+      }
+      if (aerolinea)
+        conditions.push(
+          route.codigoAerolinea.eq(aerolinea.trim().toUpperCase()),
+        );
+      return and(...conditions);
+    });
+    // Se ordena por la cantidad de rutas del aeropuerto de origen. Un ORDER BY con ese
+    // conteo lo recalcula por fila (18 s con un hub), así que se leen las ofertas
+    // candidatas con su origen, se cuentan los orígenes distintos una vez y solo
+    // entonces se carga el detalle de las elegidas. Ver docs/redis-bullmq-baseline.md.
+    const candidatas = await filtradas
+      .include('ruta', (ruta) => ruta.select('origenId'))
+      .select('id')
+      .all();
+    const cantidades = new Map(
+      (
+        await conCantidadesRutas(
+          this.prisma.db,
+          [...new Set(candidatas.map(({ ruta }) => ruta?.origenId ?? ''))].map(
+            (id) => ({ id }),
+          ),
+        )
+      ).map(({ id, cantidadRutas }) => [id, cantidadRutas]),
+    );
+    const ordenadas = candidatas
+      .map(({ id, ruta }) => ({
+        id,
+        cantidad: cantidades.get(ruta?.origenId ?? '') ?? 0,
+      }))
+      .sort((a, b) => b.cantidad - a.cantidad || (a.id < b.id ? -1 : 1))
+      .slice(0, dto.incluirRegreso ? undefined : limit)
+      .map(({ id }) => id);
+    if (!ordenadas.length) return [];
+    const posicion = new Map(ordenadas.map((id, indice) => [id, indice]));
+    const rows = (
+      await includeRouteDetails(this.prisma)
+        .where((oferta) => oferta.id.in(ordenadas))
+        .all()
+    ).sort((a, b) => (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0));
     const rutas = await this.withDistances(rows);
 
     return rutas.map((r) => this.mapToDeckGlArc(r));

@@ -1,7 +1,7 @@
 import { or } from '@prisma/orm-postgres/orm-client';
 import {
-  conCantidadesRutas,
-  consultaCantidadesRutas,
+  cantidadesRutas,
+  sumarCantidadesRutas,
 } from '../catalogos/cantidades-rutas.js';
 import { escaparLike } from '../prisma/escape-like.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -60,20 +60,18 @@ export class CountriesService {
       pais.nombre.ilike(escaparLike(nombre)),
     ).first();
     if (!pais) throw new NotFoundException(`País "${nombre}" no encontrado`);
-    const aeropuertos = await this.prisma.models.Aeropuerto.where((airport) =>
-      airport.paisId.eq(pais.id),
-    )
-      .where({ archivadoEn: null })
-      .orderBy((airport, { fns }) =>
-        fns.raw`COALESCE((SELECT cantidad FROM (${consultaCantidadesRutas(this.prisma.db)}) conteo WHERE aeropuerto_id=${airport.id}),0)`
-          .returns('pg/int4@1')
-          .desc(),
+    // El conteo se calcula junto con el filtro y se ordena aquí: en SQL se recalcularía por fila.
+    const aeropuertos = (
+      await this.prisma.models.Aeropuerto.where((airport) =>
+        airport.paisId.eq(pais.id),
       )
-      .limit(50)
-      .all();
-    return {
-      ...pais,
-      aeropuertos: await conCantidadesRutas(this.prisma.db, aeropuertos),
-    };
+        .where({ archivadoEn: null })
+        .with(cantidadesRutas(this.prisma.db))
+        .all()
+    )
+      .map(sumarCantidadesRutas)
+      .sort((a, b) => b.cantidadRutas - a.cantidadRutas)
+      .slice(0, 50);
+    return { ...pais, aeropuertos };
   }
 }

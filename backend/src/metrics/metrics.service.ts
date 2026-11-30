@@ -9,7 +9,9 @@ import {
   registrarErrorMetricas,
 } from './metricas-pendientes.store.js';
 import type { ContextoRutaDto } from './dto/contexto-ruta.dto.js';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { avisarCambio } from '../cache/cambios-publicados.js';
+import { LecturasCacheService } from '../cache/lecturas-cache.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { periodosCerradosMapa } from './periodos-mapa.js';
 import type { ConsultaMetricasDto } from './dto/consulta-metricas.dto.js';
@@ -27,7 +29,11 @@ import {
 
 @Injectable()
 export class MetricsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Opcional: sin caché (pruebas, otros procesos) la lectura va directa a la base.
+    @Optional() private readonly cache?: LecturasCacheService,
+  ) {}
 
   async recalcularPendientes() {
     let total = 0;
@@ -36,6 +42,8 @@ export class MetricsService {
         recalcularMetricasPendientes,
       );
       total += lote;
+      // Cada lote ya está confirmado: publicó métricas visibles al mapa.
+      if (lote > 0) await avisarCambio('metricas');
       if (lote < LOTE_METRICAS_PENDIENTES) return total;
     }
   }
@@ -216,8 +224,24 @@ export class MetricsService {
     return (await this.periodosPublicadosMapa(periodos))[0] ?? null;
   }
 
-  async opcionesMapa() {
+  opcionesMapa() {
     const periodos = periodosCerradosMapa();
+    const leer = () => this.leerOpcionesMapa(periodos);
+    return this.cache
+      ? this.cache.leer(
+          {
+            dominios: ['metricas', 'catalogo'],
+            recurso: 'mapa-opciones',
+            // La ventana de meses cerrados cambia con el calendario, no con una escritura.
+            parametros: { ventana: periodos[0] },
+            ttlSegundos: 120,
+          },
+          leer,
+        )
+      : leer();
+  }
+
+  private async leerOpcionesMapa(periodos: string[]) {
     const [publicados, aerolineas] = await Promise.all([
       this.periodosPublicadosMapa(periodos),
       this.listarAerolineasDelMapa(periodos),

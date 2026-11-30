@@ -106,6 +106,7 @@ describe('Lectura pública del mapa por HTTP', () => {
                 db: {
                   sql: tx.sql,
                   raw: tx.raw,
+                  orm: tx.orm,
                   toSql: tx.toSql.bind(tx),
                   query: tx.query.bind(tx),
                 },
