@@ -1,3 +1,4 @@
+import { RETENCION_PERIODICA } from '../../redis/redis.config.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
@@ -143,7 +144,7 @@ export class ConfiguracionOag {
               {
                 name: 'programada',
                 data: { cron, ejecucionId: '' },
-                opts: { removeOnComplete: 10, removeOnFail: 10 },
+                opts: RETENCION_PERIODICA,
               },
             ),
         });

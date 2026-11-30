@@ -1,3 +1,4 @@
+import { RETENCION_TRABAJO } from '../redis/redis.config.js';
 import { timestampToJson, ultimoDiaDelMes } from '../prisma/timestamp.js';
 import { FunctionCallExpr } from '@prisma/orm-postgres/relational-core/ast';
 import { ExpressionImpl } from '@prisma/orm-postgres/relational-core/expression';
@@ -45,8 +46,7 @@ export class EurocontrolService implements OnModuleInit {
           data: { producto },
           opts: {
             attempts: 1,
-            removeOnComplete: { count: 100 },
-            removeOnFail: { count: 100 },
+            ...RETENCION_TRABAJO,
           },
         },
       );
@@ -94,8 +94,7 @@ export class EurocontrolService implements OnModuleInit {
         jobId: ejecucionId,
         attempts: 3,
         backoff: { type: 'exponential', delay: 2000 },
-        removeOnComplete: { count: 100 },
-        removeOnFail: { count: 100 },
+        ...RETENCION_TRABAJO,
       },
     );
   }

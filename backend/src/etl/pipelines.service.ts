@@ -1,4 +1,8 @@
 import {
+  RETENCION_TRABAJO,
+  RETENCION_PERIODICA,
+} from '../redis/redis.config.js';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -133,7 +137,7 @@ export class PipelinesService implements OnModuleInit {
       { every: 15000 },
       {
         name: 'recuperar-catalogos',
-        opts: { removeOnComplete: 10, removeOnFail: 10 },
+        opts: RETENCION_PERIODICA,
       },
     );
     await this.recuperar();
@@ -438,7 +442,7 @@ export class PipelinesService implements OnModuleInit {
             plan: planDisparo,
             operaciones: row.entidadDestino === 'otp_metrics',
           },
-          opts: { removeOnComplete: 100, removeOnFail: 100 },
+          opts: RETENCION_TRABAJO,
         },
       );
     });
@@ -659,8 +663,7 @@ export class PipelinesService implements OnModuleInit {
         attempts:
           config.configuracionProgramacion.maximoReintentos + 1 - intentoBase,
         backoff: { type: 'exponential', delay: 2000 },
-        removeOnComplete: { count: 100 },
-        removeOnFail: { count: 100 },
+        ...RETENCION_TRABAJO,
       },
     );
   }

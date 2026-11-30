@@ -41,8 +41,12 @@ export class RefreshSessionsService implements OnModuleDestroy {
       .duplicate({ maxRetriesPerRequest: 1, commandTimeout: 3000 });
   }
 
-  onModuleDestroy() {
-    this.client.disconnect();
+  async onModuleDestroy() {
+    try {
+      await this.client.quit();
+    } catch {
+      this.client.disconnect();
+    }
   }
 
   async create(userId: string, remember: boolean) {

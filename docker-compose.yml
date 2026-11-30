@@ -16,6 +16,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: flywise_redis
+    # BullMQ y las sesiones comparten esta instancia: nunca expulsar claves.
+    # Al llegar al tope Redis rechaza escrituras (error visible) en vez de perder jobs o sesiones.
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     ports:
       - "6379:6379"
     volumes:

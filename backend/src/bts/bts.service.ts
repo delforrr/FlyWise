@@ -1,3 +1,7 @@
+import {
+  RETENCION_TRABAJO,
+  RETENCION_PERIODICA,
+} from '../redis/redis.config.js';
 import { or } from '@prisma/orm-postgres/orm-client';
 import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
 import {
@@ -66,7 +70,7 @@ export class BtsService implements OnModuleInit {
     await this.queue.upsertJobScheduler(
       'recuperar-bts',
       { every: 5000 },
-      { name: 'recuperar', opts: { removeOnComplete: 10, removeOnFail: 10 } },
+      { name: 'recuperar', opts: RETENCION_PERIODICA },
     );
     // La programación de BTS vive en Servicios; se retira el cron mensual legado si quedó en Redis.
     await this.queue.removeJobScheduler('bts-mensual');
@@ -218,8 +222,7 @@ export class BtsService implements OnModuleInit {
         jobId: ejecucionId,
         attempts,
         backoff: { type: 'exponential', delay: 2000 },
-        removeOnComplete: { count: 100 },
-        removeOnFail: { count: 100 },
+        ...RETENCION_TRABAJO,
       },
     );
   }

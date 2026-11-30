@@ -1,3 +1,4 @@
+import { RETENCION_PERIODICA } from '../redis/redis.config.js';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, type OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
@@ -22,8 +23,7 @@ export class MetricsProcessor extends WorkerHost implements OnModuleInit {
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 1000 },
-          removeOnComplete: 10,
-          removeOnFail: 10,
+          ...RETENCION_PERIODICA,
         },
       },
     );

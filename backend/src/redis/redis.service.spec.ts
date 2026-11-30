@@ -36,19 +36,15 @@ describe('RedisService', () => {
     expect(service.getClient()).toBeDefined();
   });
 
-  it('should set, get, and delete keys using redis client', async () => {
+  it('should set and get keys using redis client', async () => {
     const client = service.getClient();
     jest.spyOn(client, 'set').mockResolvedValue('OK');
     jest.spyOn(client, 'get').mockResolvedValue('test-val');
-    jest.spyOn(client, 'del').mockResolvedValue(1);
 
     await service.set('key1', 'test-val', 3600);
     expect(client.set).toHaveBeenCalledWith('key1', 'test-val', 'EX', 3600);
 
     const val = await service.get('key1');
     expect(val).toBe('test-val');
-
-    const deleted = await service.del('key1');
-    expect(deleted).toBe(1);
   });
 });

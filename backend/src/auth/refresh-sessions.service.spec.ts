@@ -25,7 +25,7 @@ describe('RefreshSessionsService (Redis)', () => {
       await client.del(...ids.splice(0).map((id) => `refresh:${id}`));
   });
   afterAll(async () => {
-    service.onModuleDestroy();
+    await service.onModuleDestroy();
     await client.quit();
   });
 

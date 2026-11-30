@@ -1,4 +1,8 @@
 import {
+  RETENCION_OAG,
+  RETENCION_PERIODICA,
+} from '../../redis/redis.config.js';
+import {
   expresionCronOag,
   PROCESO_OAG_ID as PROCESO_ID,
 } from '../../ingestion/infrastructure/cron-operaciones.js';
@@ -63,7 +67,7 @@ export class OagService implements OnModuleInit {
     await this.queue.upsertJobScheduler(
       'recuperar-oag',
       { every: 5000 },
-      { name: 'recuperar', opts: { removeOnComplete: 10, removeOnFail: 10 } },
+      { name: 'recuperar', opts: RETENCION_PERIODICA },
     );
     await this.recuperar();
   }
@@ -297,8 +301,7 @@ export class OagService implements OnModuleInit {
         jobId: ejecucionId,
         attempts,
         backoff: { type: 'oag' },
-        removeOnComplete: { count: 100 },
-        removeOnFail: { count: 100 },
+        ...RETENCION_OAG,
       },
     );
   }
