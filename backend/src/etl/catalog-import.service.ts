@@ -1,11 +1,11 @@
 import { extremosDistintos } from '../entities/rutas/domain/ruta.js';
-import { readOpenFlightsRow } from './adapters/openflights.js';
-import { readOurAirportsRow } from './adapters/ourairports.js';
-import { storeOurAirportsBatch } from './adapters/ourairports-store.js';
+import { readOpenFlightsRow } from '../adapters/openflights/openflights.js';
+import { readOurAirportsRow } from '../adapters/ourairports/ourairports.js';
+import { storeOurAirportsBatch } from '../infrastructure/postgres/ourairports-store.js';
 import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import { avisarCambio } from '../cache/cambios-publicados.js';
+import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { Readable } from 'node:stream';
 import csv from 'csv-parser';
 import { pipeline as proceso } from 'node:stream/promises';
@@ -16,16 +16,16 @@ import {
   normalizeCatalogRow,
   type CatalogDataset,
   type CatalogRecord,
-} from './catalog.js';
+} from '../adapters/catalog.js';
 import { upsertCatalogBatch, resolveRouteBatch } from './catalog-store.js';
-import { redactSourceRow } from './http-source.js';
+import { redactSourceRow } from '../adapters/http-source.js';
 import {
   proveedorDe,
   MAX_DISCARDED_SAMPLES_PER_JOB,
   type PipelineConfiguration,
-} from './interfaces/pipeline-configuration.js';
-import { linkCatalogCountries } from '../prisma/link-catalog-countries.js';
-import type { Transaction } from '../prisma/db.js';
+} from '../adapters/pipeline-configuration.js';
+import { linkCatalogCountries } from '../catalogos/link-catalog-countries.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
 
 @Injectable()
 export class CatalogImportService {

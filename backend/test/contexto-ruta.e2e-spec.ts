@@ -4,9 +4,10 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 
 describe('Contexto público de una ruta', () => {
   const db = createDatabase();
@@ -110,6 +111,7 @@ describe('Contexto público de una ruta', () => {
           controllers: [MetricsController],
           providers: [
             MetricsService,
+            ...proveedoresContextoRuta,
             {
               provide: PrismaService,
               useValue: {

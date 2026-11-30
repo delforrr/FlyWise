@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomUUID } from 'node:crypto';
-import { RedisService } from '../redis/redis.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 
 interface RefreshPayload {
   sub: string;

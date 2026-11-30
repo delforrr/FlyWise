@@ -1,26 +1,26 @@
-import { RETENCION_PERIODICA } from '../../redis/redis.config.js';
+import { RETENCION_PERIODICA } from '../../infrastructure/redis/redis.config.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import {
   reconciliarCronMensual,
   validarCronMensual,
-} from '../../ingestion/infrastructure/cron-mensual.js';
+} from '../infrastructure/cron-mensual.js';
 import {
   bloquearConfiguracionCron,
   expresionCronOag,
   PROCESO_OAG_ID as PROCESO_ID,
-} from '../../ingestion/infrastructure/cron-operaciones.js';
+} from '../infrastructure/cron-operaciones.js';
 import {
   mesesCerrados,
   type ProgramacionServicio,
-} from '../../ingestion/infrastructure/programacion-servicio.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
+} from '../infrastructure/programacion-servicio.js';
+import { PrismaService } from '../../infrastructure/postgres/prisma.service.js';
 import type {
   ParametrosTramoOag,
   TramoOag,
-} from '../../ingestion/application/oag/alcance-oag.js';
-import { OAG_CLAVE_ENTORNO } from './flight-info.js';
+} from '../application/oag/alcance-oag.js';
+import { OAG_CLAVE_ENTORNO } from '../../adapters/oag/flight-info.js';
 import { OAG_QUEUE, type TrabajoOag } from './cola-oag.js';
 import type { ConfiguracionOagDto } from './oag.dto.js';
 

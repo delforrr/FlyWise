@@ -7,7 +7,7 @@ import {
   cabecerasDe,
   type ConexionHttp,
   type PipelineConnectionConfig,
-} from './interfaces/pipeline-configuration.js';
+} from './pipeline-configuration.js';
 
 function envList(nombre: string, fallback = ''): string[] {
   return (process.env[nombre] ?? fallback)

@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { mockCollection } from '../../test/helpers/prisma-mock.js';
 
 describe('UsersService', () => {

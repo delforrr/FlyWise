@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Transaction } from '../../prisma/db.js';
-import type { CatalogDataset, CatalogRecord } from '../catalog.js';
+import type { Transaction } from './db.js';
+import type { CatalogDataset, CatalogRecord } from '../../adapters/catalog.js';
 
 // Each transaction processes one bounded batch, independently of catalogue size.
 export async function storeOurAirportsBatch(

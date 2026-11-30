@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { withWorkbookArchive } from './workbook-archive.js';
-import type { EurocontrolProduct } from '../../indicadores/indicadores.dto.js';
+import type { ProductoEurocontrol } from './eurocontrol-source.js';
 
 const DAY_MS = 86_400_000;
 const RATIOS = ['ARR_PUN', 'DEP_PUN', 'OPE_SCH'];
@@ -109,7 +109,7 @@ function record(
 }
 export function readEurocontrolWorkbook(
   path: string,
-  producto: EurocontrolProduct,
+  producto: ProductoEurocontrol,
   onBatch: (rows: IndicadorNativo[]) => Promise<void>,
 ) {
   return withWorkbookArchive(path, (verifiedPath, notices) =>
@@ -119,7 +119,7 @@ export function readEurocontrolWorkbook(
 
 async function readVerifiedWorkbook(
   path: string,
-  producto: EurocontrolProduct,
+  producto: ProductoEurocontrol,
   notices: string[],
   onBatch: (rows: IndicadorNativo[]) => Promise<void>,
 ) {

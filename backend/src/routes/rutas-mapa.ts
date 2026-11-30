@@ -1,11 +1,11 @@
 import type {
   PuntualidadAerolinea,
   PuntualidadRuta,
-} from '../metrics/puntualidad-ruta.js';
+} from '../metrics/domain/puntualidad-ruta.js';
 import type { DeckGlArcRoute } from './routes.service.js';
 
 /** Ruta dirigida del mapa: sus ofertas agrupadas y la puntualidad publicada. */
-export interface RutaMapa {
+interface RutaMapa {
   id: string;
   origen: DeckGlArcRoute['origen'];
   destino: DeckGlArcRoute['destino'];

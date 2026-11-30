@@ -3,9 +3,9 @@ import {
   cantidadesRutas,
   sumarCantidadesRutas,
 } from '../catalogos/cantidades-rutas.js';
-import { escaparLike } from '../prisma/escape-like.js';
+import { escaparLike } from '../infrastructure/postgres/escape-like.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { countryContinent } from './continents.js';
 import type { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 

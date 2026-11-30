@@ -1,10 +1,15 @@
-import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
-import { ultimoDiaDelMes } from '../prisma/timestamp.js';
-import type { Operacion } from '../entities/vuelos/domain/operacion.js';
-import type { Database, Transaction } from '../prisma/db.js';
-import { publicarOtp } from './application/publicar-otp.js';
+import { bloquearRecurso } from '../../infrastructure/postgres/bloqueo-transaccional.js';
+import {
+  ultimoDiaDelMes,
+  ahoraUtc,
+} from '../../infrastructure/postgres/timestamp.js';
+import type {
+  Database,
+  Transaction,
+} from '../../infrastructure/postgres/db.js';
+import { publicarOtp } from '../application/publicar-otp.js';
 
-import type { Poblacion } from './application/recalcular-pendientes.js';
+import type { Poblacion } from '../application/recalcular-pendientes.js';
 
 export async function leerPublicacionesDelTramo(
   tx: Database | Transaction,
@@ -94,10 +99,7 @@ export async function escribirPublicacion(
           demoraLlegadaTotalMinutos: resumen.demoraTotal,
           fuentes,
           ejecucionEtlId: autoridad.ejecucionId || null,
-          actualizadoEn: new Date()
-            .toISOString()
-            .slice(0, -1)
-            .replace('T', ' '),
+          actualizadoEn: ahoraUtc(),
           pendiente: false,
           errorActualizacion: null,
         };
@@ -109,27 +111,6 @@ export async function escribirPublicacion(
     },
     autoridad.fuente,
   );
-}
-
-export async function marcarPendiente(
-  tx: Transaction,
-  operacion: Pick<
-    Operacion,
-    'origenId' | 'destinoId' | 'aerolineaId' | 'fechaVuelo'
-  >,
-) {
-  const { origenId, destinoId, aerolineaId, fechaVuelo } = operacion;
-  await tx.orm.public.MetricaRuta.select('periodo').upsert({
-    create: {
-      origenId,
-      destinoId,
-      aerolineaId,
-      periodo: fechaVuelo.slice(0, 7) + '-01',
-      vuelosTotales: 0,
-      pendiente: true,
-    },
-    update: { pendiente: true, errorActualizacion: null },
-  });
 }
 
 export async function bloquearCambiosMetricas(tx: Transaction) {

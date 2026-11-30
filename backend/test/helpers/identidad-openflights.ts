@@ -1,4 +1,7 @@
-import type { Database, Transaction } from '../../src/prisma/db.js';
+import type {
+  Database,
+  Transaction,
+} from '../../src/infrastructure/postgres/db.js';
 
 export function aeropuertoOpenFlights(
   { orm }: Transaction | Database,

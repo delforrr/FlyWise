@@ -1,8 +1,4 @@
-import { RETENCION_TRABAJO } from '../redis/redis.config.js';
-import { timestampToJson } from '../prisma/timestamp.js';
-import { FunctionCallExpr } from '@prisma/orm-postgres/relational-core/ast';
-import { ExpressionImpl } from '@prisma/orm-postgres/relational-core/expression';
-import { bloquearMesAnac } from '../prisma/bloqueo-transaccional.js';
+import { RETENCION_TRABAJO } from '../infrastructure/redis/redis.config.js';
 import {
   BadRequestException,
   ConflictException,
@@ -12,41 +8,29 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { createHash } from 'node:crypto';
-import { Transform, type Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import csv from 'csv-parser';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { openCsvSource, validateSourceUrl } from '../etl/http-source.js';
+import type { Readable } from 'node:stream';
+import { timestampToJson } from '../infrastructure/postgres/timestamp.js';
+import { validateSourceUrl } from '../adapters/http-source.js';
 import {
-  ANAC_HEADERS,
-  cabeceraAnac,
-  fechaUtcAnac,
-  normalizarMovimiento,
-  type MovimientoAnac,
-} from '../adapters/anac/anac.js';
+  ANAC_HOST,
+  descargarCsvAnac,
+  leerMovimientosAnac,
+} from '../adapters/anac/lectura-anac.js';
+import {
+  ActividadStore,
+  type ConfiguracionAnac,
+  type SnapshotAnac,
+} from './infrastructure/actividad.store.js';
 import type {
   ConfiguracionAnacDto,
   ConsultaActividadDto,
   CorrespondenciaAnacDto,
 } from './actividad.dto.js';
 
-const SOURCE_HOST = 'datos.transporte.gob.ar';
-export interface ConfiguracionAnac {
-  fichaUrl: string;
-  expresionCron: string;
-  pausado: boolean;
-}
-export interface SnapshotAnac {
-  conexion: { fichaUrl: string; periodo: string };
-  mapeoEsquema: [];
-  configuracionProgramacion: { maximoReintentos: number };
-}
-
 @Injectable()
 export class ActividadService implements OnModuleInit {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly store: ActividadStore,
     @InjectQueue('actividad-queue') private readonly queue: Queue,
   ) {}
 
@@ -54,23 +38,13 @@ export class ActividadService implements OnModuleInit {
     await this.programar(await this.configuracion());
   }
 
-  async configuracion(): Promise<ConfiguracionAnac> {
-    return this.prisma.models.ActividadAnacConfiguracion.select(
-      'fichaUrl',
-      'expresionCron',
-      'pausado',
-    ).firstOrThrow({ id: 'ANAC' });
+  configuracion(): Promise<ConfiguracionAnac> {
+    return this.store.configuracion();
   }
 
   async guardarConfiguracion(dto: ConfiguracionAnacDto) {
     this.validarFicha(dto.fichaUrl);
-    await this.prisma.models.ActividadAnacConfiguracion.where({
-      id: 'ANAC',
-    }).update({
-      fichaUrl: dto.fichaUrl,
-      expresionCron: dto.expresionCron,
-      pausado: dto.pausado,
-    });
+    await this.store.guardarConfiguracion(dto);
     await this.programar(dto);
     return dto;
   }
@@ -86,9 +60,9 @@ export class ActividadService implements OnModuleInit {
   }
 
   private validarFicha(input: string) {
-    const url = validateSourceUrl(input, [SOURCE_HOST]);
+    const url = validateSourceUrl(input, [ANAC_HOST]);
     if (
-      url.hostname !== SOURCE_HOST ||
+      url.hostname !== ANAC_HOST ||
       !/^\/dataset\/[a-zA-Z0-9-]+\/(archivo|resource)\/[a-zA-Z0-9-]+\/?$/.test(
         url.pathname,
       )
@@ -114,13 +88,7 @@ export class ActividadService implements OnModuleInit {
   }
 
   private async encolar(snapshot: SnapshotAnac, solicitanteId?: string) {
-    const job = await this.prisma.models.EjecucionEtl.create({
-      fuente: 'ANAC',
-      estado: 'pending',
-      solicitanteId,
-      uriFuente: snapshot.conexion.fichaUrl,
-      instantaneaConfiguracion: { ...snapshot },
-    });
+    const job = await this.store.crearEjecucion(snapshot, solicitanteId);
     try {
       await this.queue.add(
         'anac-importar',
@@ -133,20 +101,17 @@ export class ActividadService implements OnModuleInit {
         },
       );
     } catch {
-      await this.prisma.models.EjecucionEtl.where({ id: job.id }).update({
-        estado: 'failed',
-        mensajeError: 'No fue posible encolar ANAC',
-      });
+      await this.store.marcarEncoladoFallido(
+        job.id,
+        'No fue posible encolar ANAC',
+      );
       throw new BadRequestException('No fue posible encolar ANAC');
     }
     return { ejecucionId: job.id };
   }
 
   async reintentar(id: string, solicitanteId: string) {
-    const job = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente: 'ANAC',
-    });
+    const job = await this.store.ejecucionAnac(id);
     if (!job) throw new NotFoundException('Ejecución ANAC inexistente');
     if (!['completed', 'failed'].includes(job.estado))
       throw new ConflictException('La ejecución todavía está activa');
@@ -155,93 +120,9 @@ export class ActividadService implements OnModuleInit {
     return this.encolar(snapshot, solicitanteId);
   }
 
-  async descargar(fichaUrl: string) {
+  descargar(fichaUrl: string) {
     this.validarFicha(fichaUrl);
-    const connection = (urlEndpoint: string) => ({
-      tipoFuente: 'http_stream' as const,
-      urlEndpoint,
-      metodoHttp: 'GET' as const,
-      formatoDatos: 'csv' as const,
-    });
-    const response = await openCsvSource(connection(fichaUrl), 30, [
-      SOURCE_HOST,
-    ]);
-    let body = '';
-    for await (const chunk of response) {
-      body += String(chunk);
-      if (Buffer.byteLength(body) > 1024 * 1024) {
-        response.destroy();
-        throw new Error('Ficha ANAC demasiado grande');
-      }
-    }
-    const resourceId = new URL(fichaUrl).pathname
-      .split('/')
-      .filter(Boolean)
-      .at(-1)!;
-    const links = [
-      ...body.matchAll(/href=["']([^"']+\.csv(?:[^"']*)?)["']/gi),
-    ].map((match) => new URL(match[1].replaceAll('&amp;', '&'), fichaUrl));
-    const candidates = [
-      ...new Set(
-        links
-          .filter(
-            (url) =>
-              url.hostname === SOURCE_HOST &&
-              url.pathname.includes(`/resource/${resourceId}/download/`) &&
-              !url.search &&
-              !url.hash,
-          )
-          .map((url) => url.href),
-      ),
-    ];
-    if (candidates.length !== 1)
-      throw new Error('No se encontró un único CSV en la ficha ANAC');
-    const uri = candidates[0];
-    return {
-      fuente: await openCsvSource(connection(uri), 600, [SOURCE_HOST]),
-      uri,
-    };
-  }
-
-  private guardarMovimientos(revisionId: string, filas: MovimientoAnac[]) {
-    return this.prisma.models.MovimientoAeropuerto.createAndCount(
-      filas.map(({ fechaUtc, ...fila }) => ({
-        ...fila,
-        revisionId,
-        fechaUtc: fechaUtc.slice(0, -1).replace('T', ' '),
-      })),
-    );
-  }
-
-  private prepararRevision(periodo: string, ejecucionId: string, uri: string) {
-    return this.prisma.db.transaction(async (tx) => {
-      const job = await tx.orm.public.EjecucionEtl.where({ id: ejecucionId })
-        .select('intento')
-        .forUpdate()
-        .firstOrThrow();
-      const revision = await tx.orm.public.RevisionActividad.where({
-        id: ejecucionId,
-      })
-        .select('estado')
-        .forUpdate()
-        .first();
-      if (revision?.estado === 'publicada') return null;
-
-      await tx.orm.public.RevisionActividad.upsert({
-        create: { id: ejecucionId, periodo: periodo + '-01', uri },
-        update: {
-          estado: 'procesando',
-          filasProcesadas: 0,
-          filasDescartadas: 0,
-          checksum: null,
-          uri,
-        },
-      });
-      await tx.orm.public.MovimientoAeropuerto.where({
-        revisionId: ejecucionId,
-      }).deleteAndCount();
-      return job;
-    });
+    return descargarCsvAnac(fichaUrl);
   }
 
   async importar(
@@ -252,81 +133,33 @@ export class ActividadService implements OnModuleInit {
   ) {
     if (!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(periodo))
       throw new BadRequestException('Mes ANAC inválido');
-    const db = this.prisma.db;
-    const job = await this.prepararRevision(periodo, ejecucionId, uri);
+    const job = await this.store.prepararRevision(periodo, ejecucionId, uri);
     if (!job) {
       fuente.destroy();
       return;
     }
-    const hash = createHash('sha256');
-    let bytes = 0,
-      numeroFila = 0,
-      processed = 0,
-      discarded = 0,
-      headersValid = false;
-    const diasObservados = new Set<string>();
-    let batch: MovimientoAnac[] = [];
-    const flush = async () => {
-      if (!batch.length) return;
-      await this.guardarMovimientos(ejecucionId, batch);
-      processed += batch.length;
-      batch = [];
-    };
+    let processed = 0,
+      discarded = 0;
     try {
-      const limit = new Transform({
-        transform(chunk: Buffer, _encoding, callback) {
-          bytes += chunk.length;
-          if (bytes > 1024 * 1024 * 1024) {
-            callback(new Error('ANAC excede el límite de descarga de 1 GiB'));
-            return;
-          }
-          hash.update(chunk);
-          callback(null, chunk);
-        },
-      });
-      const parser = csv({
-        separator: ';',
-        strict: true,
-        maxRowBytes: 65536,
-        mapHeaders: ({ header }) => {
-          const nombre = cabeceraAnac(header);
-          return ANAC_HEADERS.includes(nombre) ? nombre : null;
-        },
-      });
-      parser.on('headers', (headers: (string | null)[]) => {
-        headersValid = ANAC_HEADERS.every((header) => headers.includes(header));
-        if (!headersValid)
-          parser.destroy(new Error('Cabecera ANAC incompatible'));
-      });
-      await pipeline(fuente, limit, parser, async (rows) => {
-        for await (const input of rows) {
-          numeroFila++;
-          const row = input as Record<string, string>;
-          const date = fechaUtcAnac(row['Fecha UTC'] ?? '');
-          if (date && date.slice(0, 7) !== periodo) continue;
-          try {
-            if (!date) throw new Error('Fecha UTC inválida');
-            batch.push(normalizarMovimiento(row, numeroFila, date));
-            diasObservados.add(date);
-          } catch (error) {
+      const { encabezadosValidos, diasObservados, checksum } =
+        await leerMovimientosAnac(fuente, periodo, {
+          alLote: async (lote) => {
+            await this.store.guardarMovimientos(ejecucionId, lote);
+            processed += lote.length;
+          },
+          alDescartar: async ({ numeroFila, motivo, fila }) => {
             discarded++;
             if (discarded <= 100)
-              await this.prisma.models.MuestraDescartadaEtl.create({
+              await this.store.registrarMuestraDescartada({
                 ejecucionId,
                 intento: job.intento,
                 numeroFila,
-                motivo:
-                  error instanceof Error
-                    ? error.message
-                    : 'Movimiento inválido',
-                muestraOriginal: JSON.stringify(row).slice(0, 4096),
+                motivo,
+                muestraOriginal: JSON.stringify(fila).slice(0, 4096),
               });
-          }
-          if (batch.length === 2000) await flush();
-        }
-      });
-      await flush();
-      if (!headersValid || !processed || discarded)
+          },
+        });
+      if (!encabezadosValidos || !processed || discarded)
         throw new Error(
           discarded
             ? 'ANAC contiene filas rechazadas: se conserva la publicación anterior'
@@ -335,67 +168,19 @@ export class ActividadService implements OnModuleInit {
       const [year, month] = periodo.split('-').map(Number);
       const diasMes = new Date(Date.UTC(year, month, 0)).getUTCDate();
       // shortcut: coverage requires a record each day; verify counts against a manifest if ANAC publishes one.
-      if (diasObservados.size !== diasMes)
+      if (diasObservados !== diasMes)
         throw new Error('El CSV ANAC no abarca todo el mes seleccionado');
-      const checksum = hash.digest('hex');
-      await db.transaction(async (tx) => {
-        await tx.orm.public.EjecucionEtl.where({ id: ejecucionId })
-          .select('id')
-          .forUpdate()
-          .firstOrThrow();
-        await bloquearMesAnac(tx, periodo);
-        await tx.orm.public.RevisionActividad.where({ id: ejecucionId }).update(
-          {
-            estado: 'publicada',
-            checksum,
-            filasProcesadas: processed,
-            filasDescartadas: 0,
-            actualizadoEn: new Date()
-              .toISOString()
-              .slice(0, -1)
-              .replace('T', ' '),
-          },
-        );
-        await tx.orm.public.PublicacionActividad.upsert({
-          create: { periodo: periodo + '-01', revisionId: ejecucionId },
-          update: { revisionId: ejecucionId },
-        });
-        await tx.orm.public.EjecucionEtl.where({ id: ejecucionId }).update({
-          estado: 'completed',
-          finalizadoEn: new Date()
-            .toISOString()
-            .replace('T', ' ')
-            .replace('Z', ''),
-          filasTotales: processed,
-          filasProcesadas: processed,
-          filasInsertadas: processed,
-          filasDescartadas: 0,
-          checksumFuente: checksum,
-          uriFuente: uri,
-        });
-        await tx.orm.public.EventoEjecucionEtl.create({
-          ejecucionId,
-          intento: job.intento,
-          nivel: 'success',
-          mensaje: 'Mes ANAC publicado; las revisiones anteriores se conservan',
-        });
+      await this.store.publicarRevision({
+        periodo,
+        ejecucionId,
+        intento: job.intento,
+        uri,
+        checksum,
+        filasProcesadas: processed,
       });
       return { processed, discarded, checksum };
     } catch (error) {
-      await this.prisma.models.RevisionActividad.where({
-        id: ejecucionId,
-      }).update({
-        estado: 'rechazada',
-        filasProcesadas: processed,
-        filasDescartadas: discarded,
-        actualizadoEn: new Date().toISOString().slice(0, -1).replace('T', ' '),
-      });
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
-        filasTotales: processed + discarded,
-        filasProcesadas: processed,
-        filasInsertadas: processed,
-        filasDescartadas: discarded,
-      });
+      await this.store.rechazarRevision(ejecucionId, processed, discarded);
       throw error;
     } finally {
       fuente.destroy();
@@ -403,11 +188,6 @@ export class ActividadService implements OnModuleInit {
   }
 
   async consultar(dto: ConsultaActividadDto, conectividad = false) {
-    const { db, models } = this.prisma;
-    const periodo = dto.periodo + '-01';
-    const publicacion = await models.PublicacionActividad.where({ periodo })
-      .include('revision')
-      .first();
     const respuesta = {
       datos: [],
       total: 0,
@@ -419,85 +199,10 @@ export class ActividadService implements OnModuleInit {
       metodologia:
         'Movimientos observados en UTC. La conectividad cuenta únicamente despegues.',
     };
-    if (!publicacion) return respuesta;
+    const lectura = await this.store.leerPublicacion(dto, conectividad);
+    if (!lectura) return respuesta;
 
-    const revision = publicacion.revision;
-    const offset = (dto.pagina - 1) * dto.limite;
-    const tablas = db.sql.public;
-    const filtrados = tablas.movimientos_aeropuerto
-      .select()
-      .where((m, sql) =>
-        sql.and(
-          sql.eq(m.revision_id, revision.id),
-          ...(dto.aeropuerto ? [sql.eq(m.aeropuerto, dto.aeropuerto)] : []),
-          ...(dto.operador ? [sql.eq(m.operador, dto.operador)] : []),
-          ...(dto.clasificacion
-            ? [sql.eq(m.clasificacion, dto.clasificacion)]
-            : []),
-          ...(dto.calidad ? [sql.eq(m.calidad, dto.calidad)] : []),
-          ...(dto.movimiento ? [sql.eq(m.movimiento, dto.movimiento)] : []),
-          ...(conectividad ? [sql.eq(m.movimiento, 'DESPEGUE')] : []),
-        ),
-      );
-    const porClasificacion = filtrados
-      .select('clasificacion', 'movimiento')
-      .select('movimientos', (_m, sql) => sql.count())
-      .groupBy('clasificacion', 'movimiento')
-      .orderBy('clasificacion');
-    const conexiones = filtrados
-      .select('origen', 'destino', 'operador', 'clasificacion')
-      .select('movimientosSalida', (_m, sql) => sql.count())
-      .groupBy('origen', 'destino', 'operador', 'clasificacion');
-
-    const [datos, grupos, totalConexiones] = await Promise.all([
-      conectividad
-        ? db.query(
-            conexiones
-              .orderBy('origen')
-              .orderBy('destino')
-              .orderBy('operador')
-              .orderBy('clasificacion')
-              .limit(dto.limite)
-              .offset(offset)
-              .build(),
-          )
-        : db.query(
-            filtrados
-              .select(
-                'movimiento',
-                'aeropuerto',
-                'origen',
-                'destino',
-                'operador',
-                'clase',
-                'clasificacion',
-                'calidad',
-              )
-              .select((m) => ({
-                numeroFila: m.numero_fila,
-                fechaUtc: m.fecha_utc,
-              }))
-              .orderBy('fecha_utc')
-              .orderBy('numero_fila')
-              .limit(dto.limite)
-              .offset(offset)
-              .build(),
-          ),
-      db.query(porClasificacion.build()),
-      conectividad
-        ? db.query(
-            tablas.actividad_publicaciones
-              .lateralJoin('totalConexiones', (lateral) =>
-                lateral
-                  .from(conexiones.as('conexiones'))
-                  .select('total', (_m, sql) => sql.count()),
-              )
-              .select('total')
-              .where((p, sql) => sql.eq(p.periodo, periodo))
-              .build(),
-          )
-        : [],
-    ]);
+    const { revision, datos, grupos, totalConexiones } = lectura;
     const resumen = new Map<
       string,
       {
@@ -540,129 +245,29 @@ export class ActividadService implements OnModuleInit {
   }
 
   ejecuciones() {
-    return this.prisma.models.EjecucionEtl.where({ fuente: 'ANAC' })
-      .orderBy((job) => job.iniciadoEn.desc())
-      .limit(20)
-      .all();
+    return this.store.ejecuciones();
   }
 
   async muestras(id: string, intento?: number) {
-    const job = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente: 'ANAC',
-    });
+    const job = await this.store.ejecucionAnac(id);
     if (!job) throw new NotFoundException('Ejecución ANAC inexistente');
-    return this.prisma.models.MuestraDescartadaEtl.where({
-      ejecucionId: id,
-      intento: intento ?? job.intento,
-    })
-      .select('numeroFila', 'motivo')
-      .orderBy((row) => row.numeroFila.asc())
-      .limit(100)
-      .all();
+    return this.store.muestras(id, intento ?? job.intento);
   }
 
-  async revisiones(periodo: string) {
-    const mes = periodo + '-01';
-    const [revisiones, publicacion] = await Promise.all([
-      this.prisma.models.RevisionActividad.where({ periodo: mes })
-        .orderBy((revision) => revision.actualizadoEn.desc())
-        .limit(20)
-        .all(),
-      this.prisma.models.PublicacionActividad.select('revisionId').first({
-        periodo: mes,
-      }),
-    ]);
-    return revisiones.map(({ actualizadoEn, ...revision }) => ({
-      ...revision,
-      actualizadoEn: timestampToJson(actualizadoEn),
-      vigente: publicacion ? publicacion.revisionId === revision.id : null,
-    }));
+  revisiones(periodo: string) {
+    return this.store.revisiones(periodo);
   }
 
   async correspondencias(dto: ConsultaActividadDto) {
-    const { db } = this.prisma;
-    const tablas = db.sql.public;
-    const periodo = dto.periodo + '-01';
-    // Códigos únicos (origen y destino) de la revisión publicada del mes; la
-    // página se aplica dentro del lateral y el total se cuenta sin ella.
-    const codigosPublicados = (paginar: boolean) =>
-      tablas.actividad_publicaciones
-        .as('publicacion')
-        .lateralJoin('codigos', (lateral) => {
-          const codigos = lateral
-            .from(tablas.movimientos_aeropuerto.as('filaAnac'))
-            .select(
-              'codigo',
-              ({ filaAnac }) =>
-                new ExpressionImpl(
-                  FunctionCallExpr.of('jsonb_array_elements_text', [
-                    FunctionCallExpr.of('jsonb_build_array', [
-                      filaAnac.origen.buildAst(),
-                      filaAnac.destino.buildAst(),
-                    ]),
-                  ]),
-                  filaAnac.origen.returnType,
-                ),
-            )
-            .where((f, sql) =>
-              sql.eq(f.filaAnac.revision_id, f.publicacion.revision_id),
-            )
-            .distinct()
-            .orderBy('codigo');
-          return paginar
-            ? codigos.limit(dto.limite).offset((dto.pagina - 1) * dto.limite)
-            : codigos;
-        });
-    const [datos, [{ total }]] = await Promise.all([
-      db.query(
-        codigosPublicados(true)
-          .outerLeftJoin(
-            tablas.identidades_aeropuerto_fuente.as('identidad'),
-            (f, sql) =>
-              sql.and(
-                sql.eq(f.identidad.fuente, 'ANAC'),
-                sql.eq(f.identidad.identificador, f.codigos.codigo),
-              ),
-          )
-          .outerLeftJoin(tablas.aeropuertos.as('aeropuerto'), (f, sql) =>
-            sql.eq(f.aeropuerto.id, f.identidad.aeropuerto_id),
-          )
-          .select((f) => ({
-            codigo: f.codigos.codigo,
-            aeropuertoId: f.identidad.aeropuerto_id,
-            nombre: f.aeropuerto.nombre,
-          }))
-          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
-          .orderBy('codigo')
-          .build(),
-      ),
-      db.query(
-        codigosPublicados(false)
-          .select('total', (_f, sql) => sql.count())
-          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
-          .build(),
-      ),
-    ]);
+    const { datos, total } = await this.store.correspondencias(dto);
     return { datos, total, pagina: dto.pagina, limite: dto.limite };
   }
 
   async resolver(dto: CorrespondenciaAnacDto) {
-    const airport = await this.prisma.models.Aeropuerto.first({
-      id: dto.aeropuertoId,
-      archivadoEn: null,
-    });
+    const airport = await this.store.aeropuertoActivo(dto.aeropuertoId);
     if (!airport)
       throw new BadRequestException('Aeropuerto inexistente o archivado');
-    await this.prisma.models.IdentidadAeropuertoFuente.upsert({
-      create: {
-        fuente: 'ANAC',
-        identificador: dto.codigo,
-        aeropuertoId: dto.aeropuertoId,
-        observacion: {},
-      },
-      update: { aeropuertoId: dto.aeropuertoId },
-    });
+    await this.store.vincularIdentidad(dto.codigo, dto.aeropuertoId);
     return dto;
   }
 }

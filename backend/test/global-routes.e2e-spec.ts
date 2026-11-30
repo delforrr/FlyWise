@@ -1,8 +1,8 @@
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 
 describe('Global connections (PostgreSQL)', () => {

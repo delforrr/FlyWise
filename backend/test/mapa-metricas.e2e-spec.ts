@@ -3,10 +3,11 @@ import { Test } from '@nestjs/testing';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { RoutesController } from '../src/routes/routes.controller.js';
 import { RoutesService } from '../src/routes/routes.service.js';
@@ -97,6 +98,7 @@ describe('Lectura pública del mapa por HTTP', () => {
           controllers: [MetricsController, RoutesController],
           providers: [
             MetricsService,
+            ...proveedoresContextoRuta,
             RoutesService,
             LecturaMapaService,
             {

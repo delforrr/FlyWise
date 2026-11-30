@@ -16,7 +16,7 @@ export enum Environment {
   Test = 'test',
 }
 
-export class EnvironmentVariables {
+class EnvironmentVariables {
   @IsEnum(Environment)
   @IsOptional()
   NODE_ENV: Environment = Environment.Development;

@@ -13,7 +13,7 @@ import type { App } from 'supertest/types.js';
 import { crearValidationPipe } from '../src/common/validation/validation-pipe.js';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
 import { UsersService } from '../src/users/users.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { ROLES_KEY, type Rol } from '../src/auth/auth.guard.js';
 

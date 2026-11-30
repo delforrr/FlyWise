@@ -17,8 +17,8 @@ import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsString, IsUUID, Length } from 'class-validator';
 import { JwtAuthGuard, RolesGuard, Roles } from '../auth/auth.guard.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { escaparLike } from '../prisma/escape-like.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import { escaparLike } from '../infrastructure/postgres/escape-like.js';
 
 class IdentityParams {
   @IsIn(['OurAirports', 'OpenFlights']) fuente!: string;

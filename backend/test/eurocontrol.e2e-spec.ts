@@ -8,13 +8,14 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { Queue, Worker } from 'bullmq';
 import { getQueueToken } from '@nestjs/bullmq';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { EurocontrolProcessor } from '../src/indicadores/eurocontrol.processor.js';
 import { EurocontrolService } from '../src/indicadores/eurocontrol.service.js';
+import { IndicadoresStore } from '../src/indicadores/infrastructure/indicadores.store.js';
 import { IndicadoresController } from '../src/indicadores/indicadores.controller.js';
-import type { EurocontrolProduct } from '../src/indicadores/indicadores.dto.js';
+import type { ProductoEurocontrol } from '../src/adapters/eurocontrol/eurocontrol-source.js';
 
 type ConsultaResultado = {
   total: number;
@@ -75,7 +76,7 @@ const connection = {
 describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
   const db = createDatabase();
   const queue = new Queue<{
-    producto: EurocontrolProduct;
+    producto: ProductoEurocontrol;
     ejecucionId?: string;
   }>(`eurocontrol-test-${process.pid}`, {
     connection,
@@ -127,6 +128,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
           controllers: [IndicadoresController],
           providers: [
             EurocontrolService,
+            IndicadoresStore,
             { provide: getQueueToken('eurocontrol-queue'), useValue: queue },
             {
               provide: PrismaService,
@@ -339,7 +341,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             Promise.resolve({ path, cleanup: () => Promise.resolve() });
           const processor = new EurocontrolProcessor(
             service,
-            module.get(PrismaService),
+            module.get(IndicadoresStore),
           );
           await expect(processor.process(queuedJob!)).rejects.toThrow(
             'Fecha EUROCONTROL inválida',

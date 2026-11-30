@@ -1,5 +1,5 @@
-import { bloquearRecurso } from '../../prisma/bloqueo-transaccional.js';
-import type { Transaction } from '../../prisma/db.js';
+import { bloquearRecurso } from '../../infrastructure/postgres/bloqueo-transaccional.js';
+import type { Transaction } from '../../infrastructure/postgres/db.js';
 
 export const PROCESO_OAG_ID = '00000000-0000-4000-8000-000000000020';
 

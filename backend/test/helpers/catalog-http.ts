@@ -2,9 +2,9 @@ import { jest } from '@jest/globals';
 import {
   OPENFLIGHTS_COLUMNS,
   type CatalogDataset,
-} from '../../src/etl/catalog.js';
+} from '../../src/adapters/catalog.js';
 import { catalogFile } from './catalog-file.js';
-import type { PipelineConfiguration } from '../../src/etl/interfaces/pipeline-configuration.js';
+import type { PipelineConfiguration } from '../../src/adapters/pipeline-configuration.js';
 
 export function catalogSnapshot(
   dataset: CatalogDataset,
@@ -32,9 +32,9 @@ export function catalogSnapshot(
 }
 
 export async function mockCatalogHttp(path: string) {
-  const source = await import('../../src/etl/http-source.js');
+  const source = await import('../../src/adapters/http-source.js');
   const openCsvSource = jest.fn(() => Promise.resolve(catalogFile(path)));
-  jest.unstable_mockModule('../../src/etl/http-source.js', () => ({
+  jest.unstable_mockModule('../../src/adapters/http-source.js', () => ({
     ...source,
     openCsvSource,
   }));

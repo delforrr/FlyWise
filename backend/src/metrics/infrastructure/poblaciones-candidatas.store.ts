@@ -1,9 +1,9 @@
 import { and, not } from '@prisma/orm-postgres/orm-client';
-import type { Transaction } from '../prisma/db.js';
-import { ultimoDiaDelMes } from '../prisma/timestamp.js';
-import { admiteFuente } from './domain/autoridad-publicacion.js';
+import type { Transaction } from '../../infrastructure/postgres/db.js';
+import { ultimoDiaDelMes } from '../../infrastructure/postgres/timestamp.js';
+import { admiteFuente } from '../domain/autoridad-publicacion.js';
 import { escribirPublicacion } from './publicacion.store.js';
-import type { Poblacion } from './application/recalcular-pendientes.js';
+import type { Poblacion } from '../application/recalcular-pendientes.js';
 
 type Clave = Omit<Poblacion, 'periodo'>;
 type Tramo = Pick<Clave, 'origenId' | 'destinoId'>;

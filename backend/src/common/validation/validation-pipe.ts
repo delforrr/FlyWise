@@ -1,7 +1,7 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 
-export type ErroresPorCampo = Record<string, string[]>;
+type ErroresPorCampo = Record<string, string[]>;
 
 // Los mensajes por defecto de class-validator están en inglés y empiezan con la propiedad; se conservan los del DTO.
 const MENSAJES: Record<string, string> = {
@@ -32,7 +32,7 @@ function mensaje(error: ValidationError, regla: string, texto: string) {
 }
 
 /** Aplana los errores de class-validator en rutas con puntos, p. ej. `ofertas.0.escalas`. */
-export function erroresPorCampo(
+function erroresPorCampo(
   errores: ValidationError[],
   prefijo = '',
 ): ErroresPorCampo {

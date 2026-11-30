@@ -13,15 +13,15 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { AdministracionAeropuertosController } from '../src/airports/administracion-aeropuertos.controller.js';
 import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisModule } from '../src/redis/redis.module.js';
+import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { ValidationPipe } from '@nestjs/common';
 import { CatalogIdentitiesController } from '../src/etl/catalog-identities.controller.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createDatabase } from '../src/prisma/db.js';
-import type { PipelineConfiguration } from '../src/etl/interfaces/pipeline-configuration.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import type { PipelineConfiguration } from '../src/adapters/pipeline-configuration.js';
 
 describe('OurAirports: ingesta de catálogo', () => {
   const db = createDatabase();

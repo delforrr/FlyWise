@@ -1,4 +1,4 @@
-import type { Transaction, Database } from '../../prisma/db.js';
+import type { Transaction, Database } from './db.js';
 
 // Matching codes are candidates, not proof: conflicting country/ICAO stays pending.
 export async function reconcileOpenFlightsAirports(

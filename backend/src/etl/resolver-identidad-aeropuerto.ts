@@ -1,8 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import type { Database } from '../prisma/db.js';
-import { storeOurAirportsBatch } from './adapters/ourairports-store.js';
-import type { CatalogRecord } from './catalog.js';
+import type { Database } from '../infrastructure/postgres/db.js';
+import { storeOurAirportsBatch } from '../infrastructure/postgres/ourairports-store.js';
+import type { CatalogRecord } from '../adapters/catalog.js';
 import { upsertCatalogBatch } from './catalog-store.js';
 
 export function resolverIdentidadAeropuerto(

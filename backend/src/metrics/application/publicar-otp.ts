@@ -5,7 +5,7 @@ type FilaOtp = Pick<Operacion, 'estado' | 'demoraLlegadaMinutos'> & {
   fuente: string;
 };
 
-export interface RepositorioPublicacionOtp {
+interface RepositorioPublicacionOtp {
   leer(): AsyncIterable<ReadonlyArray<FilaOtp>>;
   publicar(
     resumen: ReturnType<typeof resumirPuntualidad>,

@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { demoraReintentoOag } from './cola-oag.js';
-import { paginasOag } from './flight-info.js';
-import { AdaptadorOag } from './adaptador-oag.js';
+import { paginasOag } from '../../adapters/oag/flight-info.js';
+import { AdaptadorOag } from '../../adapters/oag/adaptador-oag.js';
 import { cuotaOag } from './cuota-oag.js';
 
 const consulta = {

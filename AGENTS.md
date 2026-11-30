@@ -96,7 +96,7 @@ Pedir confirmación explícita en el chat antes de:
 
 - Organización por módulo dueño; `common` solo para utilidades transversales con consumidores reales. Al mover archivos, comprobar imports, exports de los módulos Nest, fixtures y arranque.
 - Capas: controllers traducen HTTP, workers traducen jobs, casos de uso coordinan, adaptadores ejecutan I/O. El dominio depende de contratos propios; adaptadores e infraestructura los implementan y los módulos Nest los enlazan.
-- En módulos migrados, `entities` conserva invariantes, `metrics` define la política de métricas e `ingestion` coordina casos de uso. Las interfaces viven junto a sus consumidores.
+- En módulos migrados, `entities` conserva invariantes, `metrics` define la política de métricas e `ingestion` coordina casos de uso. Las interfaces viven junto a sus consumidores. `adapters` no importa persistencia, transporte ni otros módulos; `infrastructure` (postgres, redis, cache) implementa los puertos y puede usar los tipos puros de `adapters`; `common` no depende de módulos de negocio. `eslint.config.mjs` y `src/limites-imports.spec.ts` verifican estos límites y la ausencia de ciclos.
 - El dominio (elegibilidad, cálculo OTP-15, autoridad de publicación) vive en TypeScript. PostgreSQL aporta integridad estructural, transacciones y operaciones PostGIS. Usar Prisma tipado cuando pueda expresar la operación.
 - Las escrituras que deben confirmarse juntas van en una transacción (`prisma.$transaction`), y queda explícito qué adaptador la abre.
 - Errores HTTP con excepciones nativas de Nest (`NotFoundException`, `BadRequestException`, `ConflictException`, `UnauthorizedException`).

@@ -1,6 +1,6 @@
 import { PROCESO_OAG_ID } from '../src/ingestion/infrastructure/cron-operaciones.js';
-import { ConfiguracionOag } from '../src/adapters/oag/configuracion-oag.js';
-import { PublicacionOagStore } from '../src/adapters/oag/publicacion-oag.store.js';
+import { ConfiguracionOag } from '../src/ingestion/oag/configuracion-oag.js';
+import { PublicacionOagStore } from '../src/ingestion/infrastructure/publicacion-oag.store.js';
 import { CargarOag } from '../src/ingestion/application/oag/cargar-oag.js';
 import { jest } from '@jest/globals';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
@@ -17,8 +17,8 @@ import request from 'supertest';
 import { BtsController } from '../src/bts/bts.controller.js';
 import { BtsService } from '../src/bts/bts.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createDatabase } from '../src/prisma/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
 import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -28,10 +28,11 @@ import { VuelosService } from '../src/vuelos/vuelos.service.js';
 import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { CatalogIdentitiesController } from '../src/etl/catalog-identities.controller.js';
-import { OagService } from '../src/adapters/oag/oag.service.js';
+import { OagService } from '../src/ingestion/oag/oag.service.js';
 import { AdaptadorOag } from '../src/adapters/oag/adaptador-oag.js';
-import { periodosCerradosMapa } from '../src/metrics/periodos-mapa.js';
+import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
 
 describe('BTS mensual por HTTP y jobs', () => {
   const db = createDatabase();
@@ -205,6 +206,7 @@ describe('BTS mensual por HTTP y jobs', () => {
             VuelosService,
             ConsultaOperacionesService,
             MetricsService,
+            ...proveedoresContextoRuta,
             {
               provide: getQueueToken('bts-queue'),
               useValue: queue,

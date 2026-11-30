@@ -10,7 +10,7 @@ import { AuthService } from './auth.service.js';
 import { RefreshSessionsService } from './refresh-sessions.service.js';
 import { LocalStrategy } from './local.strategy.js';
 import { JwtStrategy } from './jwt.strategy.js';
-import { RedisService } from '../redis/redis.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 import { UsersService } from '../users/users.service.js';
 
 const profile = {

@@ -1,3 +1,4 @@
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
 import {
   cantidadesRutas,
   conCantidadesRutas,
@@ -5,7 +6,7 @@ import {
   sumarCantidadesRutas,
 } from '../catalogos/cantidades-rutas.js';
 import { ubicacionAeropuerto } from './ubicacion.js';
-import { escaparLike } from '../prisma/escape-like.js';
+import { escaparLike } from '../infrastructure/postgres/escape-like.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   escribirCatalogo,
@@ -21,7 +22,7 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { CatalogAirportsDto } from './dto/catalog-airports.dto.js';
 import { SearchAirportsDto } from './dto/search-airports.dto.js';
 import { NearbyAirportsDto } from './dto/nearby-airports.dto.js';
@@ -373,10 +374,7 @@ export class AirportsService {
       if (!actual) throw new NotFoundException('El aeropuerto no existe');
       if (actual.archivadoEn) return;
       await tx.orm.public.Aeropuerto.where({ id }).update({
-        archivadoEn: new Date()
-          .toISOString()
-          .replace('T', ' ')
-          .replace('Z', ''),
+        archivadoEn: ahoraUtc(),
       });
     });
   }

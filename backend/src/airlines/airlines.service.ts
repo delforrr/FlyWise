@@ -1,4 +1,5 @@
-import { escaparLike } from '../prisma/escape-like.js';
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
+import { escaparLike } from '../infrastructure/postgres/escape-like.js';
 import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import {
   escribirCatalogo,
@@ -14,7 +15,7 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { QueryAirlinesDto } from './dto/query-airlines.dto.js';
 
 @Injectable()
@@ -191,10 +192,7 @@ export class AirlinesService {
       if (!actual) throw new NotFoundException('La aerolínea no existe');
       if (actual.archivadoEn) return;
       await tx.orm.public.Aerolinea.where({ id }).update({
-        archivadoEn: new Date()
-          .toISOString()
-          .replace('T', ' ')
-          .replace('Z', ''),
+        archivadoEn: ahoraUtc(),
       });
     });
   }

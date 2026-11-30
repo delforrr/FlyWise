@@ -63,16 +63,3 @@ export function validarOperacion(
     demoraLlegadaMinutos: datos.demoraLlegadaMinutos ?? null,
   };
 }
-
-export function mismaOperacionProgramada(
-  anterior: Omit<Operacion, 'horarios'>,
-  siguiente: Operacion,
-) {
-  return (
-    anterior.fechaVuelo === siguiente.fechaVuelo &&
-    anterior.origenId === siguiente.origenId &&
-    anterior.destinoId === siguiente.destinoId &&
-    anterior.aerolineaId === siguiente.aerolineaId &&
-    anterior.numeroVuelo === siguiente.numeroVuelo
-  );
-}

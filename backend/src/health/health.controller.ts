@@ -1,8 +1,8 @@
 import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { RedisService } from '../redis/redis.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 
 @ApiTags('Disponibilidad')
 @Controller('salud')

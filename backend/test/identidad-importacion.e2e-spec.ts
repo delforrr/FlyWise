@@ -11,14 +11,17 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import {
   OPENFLIGHTS_COLUMNS,
   normalizeCatalogRow,
   claveRutaFuente,
-} from '../src/etl/catalog.js';
+} from '../src/adapters/catalog.js';
 import { resolveRouteBatch } from '../src/etl/catalog-store.js';
 
 describe('Claves de importación con una fila real de routes.dat', () => {

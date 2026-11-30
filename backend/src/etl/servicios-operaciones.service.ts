@@ -1,4 +1,5 @@
-import { ConfiguracionOag } from '../adapters/oag/configuracion-oag.js';
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
+import { ConfiguracionOag } from '../ingestion/oag/configuracion-oag.js';
 import { PROCESO_OAG_ID } from '../ingestion/infrastructure/cron-operaciones.js';
 import { and, not, or } from '@prisma/orm-postgres/orm-client';
 import {
@@ -7,10 +8,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { OagService } from '../adapters/oag/oag.service.js';
+import { OagService } from '../ingestion/oag/oag.service.js';
 import { BtsService } from '../bts/bts.service.js';
 import type { PoblacionBtsDto } from '../bts/bts.dto.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { ServicioOperacionesDto } from './dto/servicio-operaciones.dto.js';
 import {
   DisparoOmitido,
@@ -166,7 +167,7 @@ export class ServiciosOperacionesService {
       ...operacion,
     }).update({
       pausado: true,
-      archivadoEn: new Date().toISOString().slice(0, -1).replace('T', ' '),
+      archivadoEn: ahoraUtc(),
     });
     if (!row)
       throw new NotFoundException('Servicio de operaciones no encontrado');

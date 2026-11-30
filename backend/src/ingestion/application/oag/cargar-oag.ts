@@ -12,11 +12,9 @@ import {
   type ProgresoOag,
   type TramoLeido,
   type TramoOag,
-} from './alcance-oag.js';
-import {
-  prepararPublicacionOag,
   type VueloResuelto,
-} from './preparar-publicacion-oag.js';
+} from './alcance-oag.js';
+import { prepararPublicacionOag } from './preparar-publicacion-oag.js';
 
 const MAX_FILAS = 10_000;
 const MAX_PAGINAS = 1000;
@@ -76,7 +74,7 @@ export interface RepositorioCargaOag {
   ): Promise<void>;
 }
 
-export interface ContinuacionCargaOag {
+interface ContinuacionCargaOag {
   anterior?: AvanceOag;
   guardar(avance: AvanceOag): Promise<void>;
 }

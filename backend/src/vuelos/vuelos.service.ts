@@ -4,8 +4,8 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { guardarObservaciones } from './observaciones.store.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { Transaction } from '../prisma/db.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
 import {
   validarOperacion,
   type ObservacionVuelo,

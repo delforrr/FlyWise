@@ -1,8 +1,7 @@
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import type { Database } from '../prisma/db.js';
-
-const ahora = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
+import type { Database } from '../infrastructure/postgres/db.js';
 
 export function cambiarRechazoIdentidadAeropuerto(
   db: Database,
@@ -17,7 +16,7 @@ export function cambiarRechazoIdentidadAeropuerto(
       throw new BadRequestException('La identidad ya está vinculada');
     if (Boolean(identidad.rechazadoEn) === rechazado) return identidad;
     return tx.orm.public.IdentidadAeropuertoFuente.where(params).update({
-      rechazadoEn: rechazado ? ahora() : null,
+      rechazadoEn: rechazado ? ahoraUtc() : null,
     });
   });
 }
@@ -28,6 +27,6 @@ export function rechazarTodasIdentidadesAeropuerto(db: Database) {
       aeropuertoId: null,
       rechazadoEn: null,
     }).where((i) => i.fuente.in(['OurAirports', 'OpenFlights']));
-    return await pendientes.updateAndCount({ rechazadoEn: ahora() });
+    return await pendientes.updateAndCount({ rechazadoEn: ahoraUtc() });
   });
 }

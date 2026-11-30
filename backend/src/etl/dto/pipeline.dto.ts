@@ -44,7 +44,7 @@ export type CatalogTarget = (typeof CATALOG_TARGETS)[number];
   name: 'CabeceraDeCarga',
   description: 'Nombre y referencia de credencial autorizada.',
 })
-export class PipelineHeaderDto {
+class PipelineHeaderDto {
   @IsString()
   @Length(1, 100)
   @ApiProperty({
@@ -147,7 +147,7 @@ export class PipelineConnectionDto {
   name: 'CorrespondenciaDeCampo',
   description: 'Columna de entrada y campo de destino.',
 })
-export class FieldMappingDto {
+class FieldMappingDto {
   @ApiProperty({
     description: 'Columna de entrada; sin cabecera, posición desde 0',
     minLength: 1,
@@ -181,7 +181,7 @@ export class FieldMappingDto {
   name: 'ProgramacionDeCarga',
   description: 'Programación y límites de ejecución.',
 })
-export class PipelineScheduleDto {
+class PipelineScheduleDto {
   @ApiProperty({
     description: 'Programación en UTC; vacío para ejecución manual',
     maxLength: 100,

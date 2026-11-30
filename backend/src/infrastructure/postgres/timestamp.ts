@@ -12,3 +12,8 @@ export function ultimoDiaDelMes(inicioMes: string) {
 export function timestampToJson(value: string) {
   return value.replace(' ', 'T').replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1');
 }
+
+/** Instante actual en el formato de timestamp UTC sin zona que usa PostgreSQL. */
+export function ahoraUtc() {
+  return new Date().toISOString().replace('T', ' ').replace('Z', '');
+}

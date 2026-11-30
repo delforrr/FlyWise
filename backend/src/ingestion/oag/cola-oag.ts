@@ -2,8 +2,8 @@ import type { BackoffStrategy } from 'bullmq';
 import type {
   AvanceOag,
   CheckpointOag,
-} from '../../ingestion/application/oag/alcance-oag.js';
-import { FalloTransitorioOag } from './flight-info.js';
+} from '../application/oag/alcance-oag.js';
+import { FalloTransitorioOag } from '../../adapters/oag/flight-info.js';
 
 export const OAG_QUEUE = 'oag-queue';
 export const INTENTOS_OAG = 5;

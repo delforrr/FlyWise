@@ -1,4 +1,4 @@
-import { RETENCION_PERIODICA } from '../redis/redis.config.js';
+import { RETENCION_PERIODICA } from '../infrastructure/redis/redis.config.js';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, type OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';

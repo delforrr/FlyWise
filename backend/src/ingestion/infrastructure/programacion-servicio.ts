@@ -1,6 +1,6 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { defaultRepeatStrategy } from 'bullmq';
-import type { Transaction } from '../../prisma/db.js';
+import type { Transaction } from '../../infrastructure/postgres/db.js';
 
 export type ProgramacionServicio = {
   expresionCron?: string;

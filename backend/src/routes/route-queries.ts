@@ -1,6 +1,6 @@
 import { consultaCantidadesRutas } from '../catalogos/cantidades-rutas.js';
 import { and, or, type CollectionRowOf } from '@prisma/orm-postgres/orm-client';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import type { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { GlobalRoutesDto } from './dto/global-routes.dto.js';
 import { COUNTRY_CONTINENTS } from '../countries/continents.js';
 

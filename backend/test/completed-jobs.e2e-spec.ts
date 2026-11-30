@@ -1,4 +1,4 @@
-import { createDatabase } from '../src/prisma/db.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
 
 describe('Completed job integrity (PostgreSQL)', () => {
   const db = createDatabase();

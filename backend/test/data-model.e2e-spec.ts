@@ -3,12 +3,15 @@ import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { AirlinesService } from '../src/airlines/airlines.service.js';
 import { UsersService } from '../src/users/users.service.js';
 import 'dotenv/config';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
 import { randomUUID } from 'node:crypto';
-import { linkCatalogCountries } from '../src/prisma/link-catalog-countries.js';
-import type { PipelineConfiguration } from '../src/etl/interfaces/pipeline-configuration.js';
+import { linkCatalogCountries } from '../src/catalogos/link-catalog-countries.js';
+import type { PipelineConfiguration } from '../src/adapters/pipeline-configuration.js';
 import { Test } from '@nestjs/testing';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 const configuration: PipelineConfiguration = {
   conexion: {

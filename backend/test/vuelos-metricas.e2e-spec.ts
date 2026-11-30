@@ -4,14 +4,15 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { VuelosController } from '../src/vuelos/vuelos.controller.js';
 import { VuelosService } from '../src/vuelos/vuelos.service.js';
 import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
 import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { marcarPendiente } from '../src/metrics/publicacion.store.js';
+import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
+import { marcarPendiente } from './helpers/marcar-pendiente.js';
 import { crearValidationPipe } from '../src/common/validation/validation-pipe.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { MetricsProcessor } from '../src/metrics/metrics.processor.js';
@@ -61,6 +62,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
             VuelosService,
             ConsultaOperacionesService,
             MetricsService,
+            ...proveedoresContextoRuta,
             {
               provide: PrismaService,
               useValue: {

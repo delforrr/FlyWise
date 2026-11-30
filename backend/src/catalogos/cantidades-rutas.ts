@@ -10,7 +10,7 @@ import {
   ExpressionImpl,
   type RawRowQuery,
 } from '@prisma/orm-postgres/relational-core/expression';
-import type { Database, Transaction } from '../prisma/db.js';
+import type { Database, Transaction } from '../infrastructure/postgres/db.js';
 
 export function cantidadesRutas({ orm }: Database | Transaction) {
   const rutasVisibles = orm.public.Ruta.fragment((rutas) =>

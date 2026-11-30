@@ -2,18 +2,16 @@ import { LOTE_METRICAS_PENDIENTES } from './application/recalcular-pendientes.js
 import { FunctionCallExpr } from '@prisma/orm-postgres/relational-core/ast';
 import { ExpressionImpl } from '@prisma/orm-postgres/relational-core/expression';
 import { and } from '@prisma/orm-postgres/orm-client';
-import { consultarContextoRuta } from './contexto-ruta.js';
 import { clasificarOtp, elegiblesOtp, porcentajeOtp } from './domain/otp.js';
 import {
   recalcularMetricasPendientes,
   registrarErrorMetricas,
-} from './metricas-pendientes.store.js';
-import type { ContextoRutaDto } from './dto/contexto-ruta.dto.js';
+} from './infrastructure/metricas-pendientes.store.js';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { avisarCambio } from '../cache/cambios-publicados.js';
-import { LecturasCacheService } from '../cache/lecturas-cache.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { periodosCerradosMapa } from './periodos-mapa.js';
+import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
+import { LecturasCacheService } from '../infrastructure/cache/lecturas-cache.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import { periodosCerradosMapa } from './domain/periodos-mapa.js';
 import type { ConsultaMetricasDto } from './dto/consulta-metricas.dto.js';
 import {
   MAX_PARES_MAPA,
@@ -25,7 +23,7 @@ import {
   puntualidadRuta,
   type MetricaPublicada,
   type PuntualidadAerolinea,
-} from './puntualidad-ruta.js';
+} from './domain/puntualidad-ruta.js';
 
 @Injectable()
 export class MetricsService {
@@ -268,15 +266,6 @@ export class MetricsService {
       .select('id', 'nombre', 'iata')
       .orderBy([(a) => a.nombre.asc(), (a) => a.id.asc()])
       .all();
-  }
-
-  contextoRuta(consulta: ContextoRutaDto) {
-    if (!periodosCerradosMapa().includes(consulta.periodo)) {
-      throw new BadRequestException(
-        'El período debe estar entre los últimos doce meses cerrados',
-      );
-    }
-    return consultarContextoRuta(this.prisma.db, consulta);
   }
 
   /** Lectura administrativa de la métrica mensual a la que contribuye una operación. */

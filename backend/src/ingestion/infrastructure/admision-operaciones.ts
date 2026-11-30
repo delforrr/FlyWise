@@ -1,6 +1,6 @@
-import { bloquearRecurso } from '../../prisma/bloqueo-transaccional.js';
+import { bloquearRecurso } from '../../infrastructure/postgres/bloqueo-transaccional.js';
 import { ConflictException } from '@nestjs/common';
-import type { Transaction } from '../../prisma/db.js';
+import type { Transaction } from '../../infrastructure/postgres/db.js';
 import {
   coincideProgramacion,
   registrarDisparo,

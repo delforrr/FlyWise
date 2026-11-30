@@ -155,11 +155,15 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 │   ├── prisma/
 │   │   └── contract.prisma    # Contrato Prisma 8 de PostgreSQL y PostGIS
 │   ├── src/
-│   │   ├── airports/          # Módulo de catálogo aeroportuario y consultas espaciales
-│   │   ├── routes/            # Módulo de tramos, cálculo de arcos y OTP-15
-│   │   ├── etl/               # Procesadores BullMQ y transformación de datasets
-│   │   ├── metrics/           # Agregación analítica de puntualidad
-│   │   ├── auth/              # Control de acceso y autenticación JWT
+│   │   ├── entities/          # Invariantes de dominio (catálogo, rutas, vuelos); sin ORM ni Nest
+│   │   ├── metrics/           # Política OTP, publicación y contexto de ruta (puerto LecturaContextoRuta)
+│   │   ├── ingestion/         # Casos de uso de ingesta (application), programación y OAG (infrastructure, oag)
+│   │   ├── adapters/          # Lectura y traducción de fuentes: OAG, BTS, ANAC, EUROCONTROL, OpenFlights, OurAirports
+│   │   ├── infrastructure/    # PostgreSQL (postgres/), Redis (redis/) y caché de lecturas (cache/)
+│   │   ├── common/            # Pipe de validación, filtro e interceptor globales
+│   │   ├── actividad/ bts/ indicadores/ etl/   # Módulos de servicio por fuente (coordinación + infrastructure/)
+│   │   ├── airports/ airlines/ countries/ routes/ vuelos/  # Consultas y administración de catálogos y operaciones
+│   │   ├── auth/ users/       # Autenticación JWT y usuarios
 │   │   ├── app.module.ts
 │   │   └── main.ts
 │   ├── package.json

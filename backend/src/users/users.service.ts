@@ -1,4 +1,4 @@
-import { timestampToDate } from '../prisma/timestamp.js';
+import { timestampToDate } from '../infrastructure/postgres/timestamp.js';
 import {
   ConflictException,
   Injectable,
@@ -6,9 +6,9 @@ import {
   Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { Transaction } from '../prisma/db.js';
-import { bloquearAdministradores } from '../prisma/bloqueo-transaccional.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
+import { bloquearAdministradores } from '../infrastructure/postgres/bloqueo-transaccional.js';
 import type { UserRole, Usuario } from './interfaces/users.interface.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';

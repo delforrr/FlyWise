@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { MetricsService } from '../metrics/metrics.service.js';
 import type { ConsultaVuelosDto } from './dto/vuelo.dto.js';
 import type { Rol } from '../auth/auth.guard.js';

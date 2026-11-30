@@ -1,6 +1,6 @@
-import { clasificarOtp, type NivelOtp } from './domain/otp.js';
+import { clasificarOtp, type NivelOtp } from './otp.js';
 
-export interface AerolineaFiltrada {
+interface AerolineaFiltrada {
   id: string;
   nombre: string;
 }

@@ -3,8 +3,11 @@ import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
 import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';

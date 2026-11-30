@@ -1,6 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import { Redis } from 'ioredis';
-import { RedisService } from '../redis/redis.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 import { RefreshSessionsService } from './refresh-sessions.service.js';
 
 describe('RefreshSessionsService (Redis)', () => {

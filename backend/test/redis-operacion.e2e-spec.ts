@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import type { CheckpointOag } from '../src/ingestion/application/oag/alcance-oag.js';
-import type { VueloResuelto } from '../src/ingestion/application/oag/preparar-publicacion-oag.js';
+import type {
+  CheckpointOag,
+  VueloResuelto,
+} from '../src/ingestion/application/oag/alcance-oag.js';
 import {
   RETENCION_OAG,
   RETENCION_PERIODICA,
   RETENCION_TRABAJO,
-} from '../src/redis/redis.config.js';
+} from '../src/infrastructure/redis/redis.config.js';
 
 const connection = {
   host: process.env.REDIS_HOST ?? 'localhost',
@@ -104,6 +106,7 @@ describe('Redis y BullMQ: política, retención y tamaño del checkpoint', () =>
         cola.name,
         (job) => {
           if (job.name === 'falla') throw new Error('falla sintética');
+          return Promise.resolve();
         },
         { connection, concurrency: 5 },
       );

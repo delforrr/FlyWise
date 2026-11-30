@@ -3,16 +3,16 @@ import {
   CARGAS_VUELOS,
   CargasVuelosController,
 } from '../src/etl/cargas-vuelos.controller.js';
-import { periodosCerradosMapa } from '../src/metrics/periodos-mapa.js';
+import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
 import { PROCESO_OAG_ID } from '../src/ingestion/infrastructure/cron-operaciones.js';
 import {
   OagProcessor,
   proveedoresOag,
-} from '../src/adapters/oag/oag.module.js';
+} from '../src/ingestion/oag/oag.module.js';
 import {
   demoraReintentoOag,
   type TrabajoOag,
-} from '../src/adapters/oag/cola-oag.js';
+} from '../src/ingestion/oag/cola-oag.js';
 import { jest } from '@jest/globals';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
@@ -26,16 +26,17 @@ import request from 'supertest';
 import { VuelosController } from '../src/vuelos/vuelos.controller.js';
 import { VuelosService } from '../src/vuelos/vuelos.service.js';
 import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
-import { OagController } from '../src/adapters/oag/oag.controller.js';
-import { OagService } from '../src/adapters/oag/oag.service.js';
+import { OagController } from '../src/ingestion/oag/oag.controller.js';
+import { OagService } from '../src/ingestion/oag/oag.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { MetricsController } from '../src/metrics/metrics.controller.js';
+import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { RedisService } from '../src/redis/redis.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { RedisService } from '../src/infrastructure/redis/redis.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { cuotaOag } from '../src/adapters/oag/cuota-oag.js';
+import { cuotaOag } from '../src/ingestion/oag/cuota-oag.js';
 import { paginasOag } from '../src/adapters/oag/flight-info.js';
 
 describe('Ingesta OAG por administración y lectura pública del mapa', () => {
@@ -160,6 +161,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
               }),
             },
             MetricsService,
+            ...proveedoresContextoRuta,
             VuelosService,
             ConsultaOperacionesService,
             { provide: getQueueToken('oag-queue'), useValue: queue },

@@ -1,5 +1,5 @@
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { PipelinesService } from '../src/etl/pipelines.service.js';
 import { CreatePipelineDto } from '../src/etl/dto/pipeline.dto.js';
 import type { Queue } from 'bullmq';

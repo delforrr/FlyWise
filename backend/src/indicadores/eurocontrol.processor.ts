@@ -1,24 +1,22 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { EUROCONTROL_PRODUCTS } from '../adapters/eurocontrol/eurocontrol-source.js';
 import { EurocontrolService } from './eurocontrol.service.js';
-import {
-  EUROCONTROL_PRODUCTS,
-  type EurocontrolProduct,
-} from './indicadores.dto.js';
+import type { ProductoEurocontrol } from '../adapters/eurocontrol/eurocontrol-source.js';
+import { IndicadoresStore } from './infrastructure/indicadores.store.js';
 @Processor('eurocontrol-queue', { concurrency: 1 })
 export class EurocontrolProcessor extends WorkerHost {
   private readonly logger = new Logger(EurocontrolProcessor.name);
 
   constructor(
     private readonly service: EurocontrolService,
-    private readonly prisma: PrismaService,
+    private readonly store: IndicadoresStore,
   ) {
     super();
   }
   async process(
-    job: Job<{ producto: EurocontrolProduct; ejecucionId?: string }>,
+    job: Job<{ producto: ProductoEurocontrol; ejecucionId?: string }>,
   ) {
     const { producto, ejecucionId } = job.data;
     if (!EUROCONTROL_PRODUCTS.includes(producto))
@@ -26,9 +24,7 @@ export class EurocontrolProcessor extends WorkerHost {
     if (job.name === 'scheduled-eurocontrol')
       return this.service.enqueue(producto, undefined, true);
     if (!ejecucionId) throw new Error('Ejecución obligatoria');
-    const existing = await this.prisma.models.EjecucionEtl.first({
-      id: ejecucionId,
-    });
+    const existing = await this.store.buscarEjecucion(ejecucionId);
     if (!existing || existing.fuente !== `EUROCONTROL:${producto}`)
       throw new Error('Ejecución incompatible');
     if (existing.estado === 'completed') return { completed: true };
@@ -36,25 +32,7 @@ export class EurocontrolProcessor extends WorkerHost {
       existing.intento + 1,
       job.attemptsStarted || job.attemptsMade + 1,
     );
-    const now = () =>
-      new Date().toISOString().replace('T', ' ').replace('Z', '');
-    await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
-      estado: 'running',
-      iniciadoEn: now(),
-      finalizadoEn: null,
-      intento,
-      mensajeError: null,
-      filasTotales: 0,
-      filasProcesadas: 0,
-      filasInsertadas: 0,
-      filasDescartadas: 0,
-    });
-    await this.prisma.models.EventoEjecucionEtl.create({
-      ejecucionId,
-      intento,
-      nivel: 'info',
-      mensaje: `Inicio EUROCONTROL ${producto}; intento ${intento}`,
-    });
+    await this.store.iniciarEjecucion(ejecucionId, intento, producto);
     let source: Awaited<ReturnType<EurocontrolService['download']>> | undefined;
     try {
       source = await this.service.download(producto);
@@ -68,17 +46,7 @@ export class EurocontrolProcessor extends WorkerHost {
         error instanceof Error
           ? error.message.slice(0, 500)
           : 'Falló EUROCONTROL';
-      await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
-        estado: 'failed',
-        finalizadoEn: now(),
-        mensajeError: message,
-      });
-      await this.prisma.models.EventoEjecucionEtl.create({
-        ejecucionId,
-        intento,
-        nivel: 'error',
-        mensaje: `No se publicó la cobertura parcial: ${message}`,
-      });
+      await this.store.fallarEjecucion(ejecucionId, intento, message);
       throw new Error(message);
     } finally {
       await source?.cleanup().catch(() => {

@@ -5,7 +5,7 @@ import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { RedisService } from '../redis/redis.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 import { Usuario } from '../users/interfaces/users.interface.js';
 import { UserDto } from '../users/dto/user.dto.js';
 

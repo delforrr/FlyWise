@@ -1,12 +1,13 @@
+import { ahoraUtc } from '../../infrastructure/postgres/timestamp.js';
 import {
   bloquearCambiosMetricas,
   leerPublicacionesDelTramo,
-} from '../../metrics/publicacion.store.js';
-import { publicarPoblacionesCandidatas } from '../../metrics/poblaciones-candidatas.store.js';
+} from '../../metrics/infrastructure/publicacion.store.js';
+import { publicarPoblacionesCandidatas } from '../../metrics/infrastructure/poblaciones-candidatas.store.js';
 import { Injectable } from '@nestjs/common';
-import { avisarCambio } from '../../cache/cambios-publicados.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
-import type { Transaction } from '../../prisma/db.js';
+import { avisarCambio } from '../../infrastructure/cache/cambios-publicados.js';
+import { PrismaService } from '../../infrastructure/postgres/prisma.service.js';
+import type { Transaction } from '../../infrastructure/postgres/db.js';
 import { guardarObservaciones } from '../../vuelos/observaciones.store.js';
 import {
   alcanceDe,
@@ -14,12 +15,11 @@ import {
   type ProgresoOag,
   type TramoLeido,
   type TramoOag,
-} from '../../ingestion/application/oag/alcance-oag.js';
-import type { RepositorioCargaOag } from '../../ingestion/application/oag/cargar-oag.js';
+} from '../application/oag/alcance-oag.js';
+import type { RepositorioCargaOag } from '../application/oag/cargar-oag.js';
 
 const fuente = 'OAG';
 const LOTE = 1000;
-const ahora = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
 
 @Injectable()
 export class PublicacionOagStore implements RepositorioCargaOag {
@@ -151,7 +151,7 @@ export class PublicacionOagStore implements RepositorioCargaOag {
         estado: 'completed',
         mensajeError: null,
         listaParaPublicar: false,
-        finalizadoEn: ahora(),
+        finalizadoEn: ahoraUtc(),
       });
       await tx.orm.public.EventoEjecucionEtl.create({
         ejecucionId: id,

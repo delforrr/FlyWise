@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { MetricsService } from './metrics.service.js';
-import { periodosCerradosMapa } from './periodos-mapa.js';
-import type { PrismaService } from '../prisma/prisma.service.js';
-import type { PuntualidadAerolinea } from './puntualidad-ruta.js';
+import { periodosCerradosMapa } from './domain/periodos-mapa.js';
+import type { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import type { PuntualidadAerolinea } from './domain/puntualidad-ruta.js';
 
 const metrica = (origenId: string, destinoId: string, otp15: number) => ({
   origenId,
@@ -49,7 +49,7 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
         total: lote.length,
         pagina: 1,
         limite: 100,
-      }),
+      } as unknown as Awaited<ReturnType<MetricsService['consultar']>>),
     );
   return { service, consultar, porAerolinea };
 }

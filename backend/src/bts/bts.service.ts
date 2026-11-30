@@ -1,9 +1,10 @@
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
 import {
   RETENCION_TRABAJO,
   RETENCION_PERIODICA,
-} from '../redis/redis.config.js';
+} from '../infrastructure/redis/redis.config.js';
 import { or } from '@prisma/orm-postgres/orm-client';
-import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
+import { bloquearRecurso } from '../infrastructure/postgres/bloqueo-transaccional.js';
 import {
   admitirDisparo,
   exigirIngestaDisponible,
@@ -32,8 +33,8 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { UnrecoverableError, type Queue } from 'bullmq';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { Transaction } from '../prisma/db.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
 import type {
   ConsultaBtsDto,
   PoblacionBtsDto,
@@ -47,13 +48,12 @@ import {
 import { ingerirOperaciones } from '../ingestion/application/ingesta-operaciones.js';
 import { createHash } from 'node:crypto';
 import { abrirCsvBts, descargarBts } from '../adapters/bts/bts-source.js';
-import { bloquearCambiosMetricas } from '../metrics/publicacion.store.js';
-import { avisarCambio } from '../cache/cambios-publicados.js';
-import { publicarPoblacionesCandidatas } from '../metrics/poblaciones-candidatas.store.js';
+import { bloquearCambiosMetricas } from '../metrics/infrastructure/publicacion.store.js';
+import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
+import { publicarPoblacionesCandidatas } from '../metrics/infrastructure/poblaciones-candidatas.store.js';
 import { VuelosService } from '../vuelos/vuelos.service.js';
 import type { ObservacionVuelo } from '../entities/vuelos/domain/operacion.js';
 
-const now = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
 const INTENTOS_BTS = 3;
 @Injectable()
 export class BtsService implements OnModuleInit {
@@ -99,7 +99,7 @@ export class BtsService implements OnModuleInit {
           }).update({
             estado: 'failed',
             listaParaPublicar: false,
-            finalizadoEn: job.iniciadoEn ? now() : null,
+            finalizadoEn: job.iniciadoEn ? ahoraUtc() : null,
             mensajeError: 'La ejecución BTS no conserva su mes',
           });
           continue;
@@ -134,7 +134,7 @@ export class BtsService implements OnModuleInit {
             .where((row) => row.estado.in(['pending', 'running']))
             .update({
               estado: 'failed',
-              finalizadoEn: job.iniciadoEn ? now() : null,
+              finalizadoEn: job.iniciadoEn ? ahoraUtc() : null,
               mensajeError: 'BullMQ agotó los intentos de esta ejecución BTS',
             });
         }
@@ -475,7 +475,7 @@ export class BtsService implements OnModuleInit {
       }).update({
         estado: 'running',
         intento,
-        iniciadoEn: now(),
+        iniciadoEn: ahoraUtc(),
         finalizadoEn: null,
         mensajeError: null,
         filasTotales: 0,
@@ -709,7 +709,7 @@ export class BtsService implements OnModuleInit {
         }).update({
           estado: listaParaPublicar ? 'running' : 'completed',
           listaParaPublicar,
-          finalizadoEn: listaParaPublicar ? null : now(),
+          finalizadoEn: listaParaPublicar ? null : ahoraUtc(),
           filasTotales: total,
           filasProcesadas: procesadas,
           filasInsertadas: insertadas,
@@ -741,7 +741,7 @@ export class BtsService implements OnModuleInit {
           estado: 'running',
         }).update({
           estado: reintenta ? 'running' : 'failed',
-          finalizadoEn: reintenta ? null : now(),
+          finalizadoEn: reintenta ? null : ahoraUtc(),
           filasTotales: total,
           filasProcesadas: procesadas,
           filasDescartadas: descartadas,
@@ -889,14 +889,14 @@ export class BtsService implements OnModuleInit {
         update: {
           ejecucionId: id,
           filas: job.filasProcesadas,
-          publicadoEn: now(),
+          publicadoEn: ahoraUtc(),
         },
       });
       await tx.orm.public.EjecucionEtl.where({ id }).update({
         estado: 'completed',
         mensajeError: null,
         listaParaPublicar: false,
-        finalizadoEn: now(),
+        finalizadoEn: ahoraUtc(),
       });
       await tx.orm.public.EventoEjecucionEtl.create({
         ejecucionId: id,
@@ -908,7 +908,7 @@ export class BtsService implements OnModuleInit {
   }
 }
 
-export function urlBts(periodo: string) {
+function urlBts(periodo: string) {
   const [year, month] = periodo.split('-');
   return `https://www.transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_${year}_${Number(month)}.zip`;
 }

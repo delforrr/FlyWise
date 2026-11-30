@@ -46,7 +46,7 @@ No hay tracker configurado. Los tickets locales usan ready-for-agent como vocabu
 | Transporte y composición | controladores/workers y módulos Nest | Validan entrada y llaman casos de uso |
 | Elementos transversales concretos | common | No depósito de reglas ni dependencia circular |
 
-Árbol orientativo: backend/src/adapters/, entities/, metrics/, ingestion/, infrastructure/, common/. Las capas internas se crean donde aportan; no se exige una interfaz por clase. La API pública entrega métricas y semántica preparadas; un BFF solo se introduce si la auditoría demuestra que elimina composición innecesaria. No se crea otro despliegue por defecto.
+Árbol resultante tras T19: backend/src/adapters/, entities/, metrics/, ingestion/, infrastructure/{postgres,redis,cache}/, common/; los módulos de servicio por fuente (actividad, bts, indicadores, etl) conservan coordinación y transporte, con su persistencia en `infrastructure/` propia. `src/limites-imports.spec.ts` y las reglas de `eslint.config.mjs` verifican los límites y la ausencia de ciclos. Las capas internas se crean donde aportan; no se exige una interfaz por clase. La API pública entrega métricas y semántica preparadas; un BFF solo se introduce si la auditoría demuestra que elimina composición innecesaria. No se crea otro despliegue por defecto.
 
 ## Plan de sesiones y dependencias
 

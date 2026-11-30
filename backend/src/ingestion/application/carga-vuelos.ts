@@ -1,4 +1,4 @@
-export type ConsultaCargaVuelos =
+type ConsultaCargaVuelos =
   | { alcance: 'mensual'; periodo: string }
   | { alcance: 'tramo'; periodo: string; origenId: string; destinoId: string };
 

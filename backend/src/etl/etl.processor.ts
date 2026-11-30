@@ -1,12 +1,13 @@
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, UnrecoverableError } from 'bullmq';
 import { Logger, type BeforeApplicationShutdown } from '@nestjs/common';
 import { Readable } from 'node:stream';
 import { CatalogImportService } from './catalog-import.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { CARGA_LOCAL_RETIRADA, PipelinesService } from './pipelines.service.js';
 import { CATALOG_TARGETS } from './dto/pipeline.dto.js';
-import { openCsvSource } from './http-source.js';
+import { openCsvSource } from '../adapters/http-source.js';
 import {
   borrarCarga,
   CARGA_NO_DISPONIBLE,
@@ -69,8 +70,6 @@ export class EtlProcessor
     const maximo = job.opts?.attempts ?? 1;
     if (numeroIntento > maximo || intento > intentoBase + maximo)
       throw new UnrecoverableError('La cola agotó los intentos de ingesta');
-    const now = () =>
-      new Date().toISOString().replace('T', ' ').replace('Z', '');
     const reservada = await this.prisma.models.EjecucionEtl.where({
       id: ejecucionId,
       intento: record.intento,
@@ -78,7 +77,7 @@ export class EtlProcessor
     }).update({
       estado: 'running',
       intento,
-      iniciadoEn: now(),
+      iniciadoEn: ahoraUtc(),
       finalizadoEn: null,
       mensajeError: null,
       checksumFuente: null,
@@ -137,7 +136,7 @@ export class EtlProcessor
         estado: 'running',
       }).update({
         estado: 'completed',
-        finalizadoEn: now(),
+        finalizadoEn: ahoraUtc(),
       });
       if (!completada) return;
       await this.prisma.models.EventoEjecucionEtl.create({
@@ -178,7 +177,7 @@ export class EtlProcessor
         intento,
         estado: 'running',
       }).update({
-        ...(agotado && { estado: 'failed', finalizadoEn: now() }),
+        ...(agotado && { estado: 'failed', finalizadoEn: ahoraUtc() }),
         mensajeError: mensaje,
       });
       if (actualizada)

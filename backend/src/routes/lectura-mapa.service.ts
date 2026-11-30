@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { LecturasCacheService } from '../cache/lecturas-cache.service.js';
-import { periodosCerradosMapa } from '../metrics/periodos-mapa.js';
-import { SIN_PUNTUALIDAD_AEROLINEA } from '../metrics/puntualidad-ruta.js';
+import { LecturasCacheService } from '../infrastructure/cache/lecturas-cache.service.js';
+import { periodosCerradosMapa } from '../metrics/domain/periodos-mapa.js';
+import { SIN_PUNTUALIDAD_AEROLINEA } from '../metrics/domain/puntualidad-ruta.js';
 import { MetricsService } from '../metrics/metrics.service.js';
 import type { FiltroPuntualidadDto } from '../metrics/dto/consulta-mapa.dto.js';
 import { RoutesService } from './routes.service.js';

@@ -1,12 +1,12 @@
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { RedisService } from '../src/redis/redis.service.js';
-import { LecturasCacheService } from '../src/cache/lecturas-cache.service.js';
-import { avisarCambio } from '../src/cache/cambios-publicados.js';
+import { RedisService } from '../src/infrastructure/redis/redis.service.js';
+import { LecturasCacheService } from '../src/infrastructure/cache/lecturas-cache.service.js';
+import { avisarCambio } from '../src/infrastructure/cache/cambios-publicados.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';

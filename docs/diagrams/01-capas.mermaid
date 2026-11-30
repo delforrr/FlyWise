@@ -7,6 +7,7 @@ flowchart TB
   OAG["Adaptador OAG"] -. implementa .-> PORT
   BTS["Adaptador BTS"] -. implementa .-> PORT
   FILE["Adaptadores de archivos compatibles"] -. implementa .-> PORT
+  ACT["Adaptadores ANAC y EUROCONTROL + lectura de contexto de ruta"] -. implementa .-> PORT
   DB["Repositorios PostgreSQL y PostGIS"] -. implementa .-> PORT
   CACHE["Caché Redis"] -. implementa .-> PORT
   QUEUE["Planificación y encolado"] -. implementa .-> PORT

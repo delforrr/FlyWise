@@ -1,3 +1,4 @@
+import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
 import { conCantidadesRutas } from '../catalogos/cantidades-rutas.js';
 import { extremosDistintos } from '../entities/rutas/domain/ruta.js';
 import {
@@ -10,8 +11,8 @@ import {
   escribirCatalogo,
   proteccionManual,
 } from '../catalogos/catalog-state.js';
-import { escaparLike } from '../prisma/escape-like.js';
-import type { Transaction } from '../prisma/db.js';
+import { escaparLike } from '../infrastructure/postgres/escape-like.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
 import {
   CrearRutaDto,
   EditarRutaDto,
@@ -26,7 +27,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { ExploreRoutesDto } from './dto/explore-routes.dto.js';
 import { QueryDirectRouteDto } from './dto/query-direct-route.dto.js';
 import { GlobalRoutesDto } from './dto/global-routes.dto.js';
@@ -537,10 +538,7 @@ export class RoutesService {
       if (!actual) throw new NotFoundException('La ruta no existe');
       if (actual.archivadoEn) return;
       await tx.orm.public.Ruta.where({ id }).update({
-        archivadoEn: new Date()
-          .toISOString()
-          .replace('T', ' ')
-          .replace('Z', ''),
+        archivadoEn: ahoraUtc(),
       });
     });
   }
@@ -617,10 +615,7 @@ export class RoutesService {
         throw new NotFoundException('La oferta no existe en esta ruta');
       if (!actual.archivadoEn)
         await tx.orm.public.OfertaRuta.where({ id, rutaId }).update({
-          archivadoEn: new Date()
-            .toISOString()
-            .replace('T', ' ')
-            .replace('Z', ''),
+          archivadoEn: ahoraUtc(),
         });
     });
   }

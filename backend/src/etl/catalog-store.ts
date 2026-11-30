@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { Database, Transaction } from '../prisma/db.js';
-import type { CatalogDataset, CatalogRecord } from './catalog.js';
-import { reconcileOpenFlightsAirports } from './adapters/openflights-identities.js';
+import type { Database, Transaction } from '../infrastructure/postgres/db.js';
+import type { CatalogDataset, CatalogRecord } from '../adapters/catalog.js';
+import { reconcileOpenFlightsAirports } from '../infrastructure/postgres/openflights-identities.js';
 
 type StoreDatabase = Database | Transaction;
 

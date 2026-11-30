@@ -12,12 +12,15 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-export const EUROCONTROL_PRODUCTS = ['network', 'stakeholder'] as const;
-export type EurocontrolProduct = (typeof EUROCONTROL_PRODUCTS)[number];
+import {
+  EUROCONTROL_PRODUCTS,
+  type ProductoEurocontrol,
+} from '../adapters/eurocontrol/eurocontrol-source.js';
+
 export class ProductoEurocontrolDto {
   @ApiProperty({ enum: EUROCONTROL_PRODUCTS })
   @IsIn(EUROCONTROL_PRODUCTS)
-  producto!: EurocontrolProduct;
+  producto!: ProductoEurocontrol;
 }
 export class ProgramacionEurocontrolDto {
   @ApiProperty({
@@ -30,7 +33,7 @@ export class ConsultaIndicadoresDto {
   @ApiPropertyOptional({ enum: EUROCONTROL_PRODUCTS })
   @IsOptional()
   @IsIn(EUROCONTROL_PRODUCTS)
-  producto?: EurocontrolProduct;
+  producto?: ProductoEurocontrol;
   @ApiPropertyOptional({ enum: ['NETWORK', 'COUNTRY', 'AIRPORT'] })
   @IsOptional()
   @IsIn(['NETWORK', 'COUNTRY', 'AIRPORT'])

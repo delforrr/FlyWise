@@ -6,7 +6,7 @@ import type {
   GlobalConnection,
   RoutesService,
 } from './routes.service.js';
-import { puntualidadRuta } from '../metrics/puntualidad-ruta.js';
+import { puntualidadRuta } from '../metrics/domain/puntualidad-ruta.js';
 
 const extremo = (id: string) => ({
   id,

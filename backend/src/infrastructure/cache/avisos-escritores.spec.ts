@@ -1,7 +1,8 @@
-import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import { MetricsService } from '../metrics/metrics.service.js';
-import type { Database, Transaction } from '../prisma/db.js';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import { jest } from '@jest/globals';
+import { escribirCatalogo } from '../../catalogos/catalog-state.js';
+import { MetricsService } from '../../metrics/metrics.service.js';
+import type { Database, Transaction } from '../postgres/db.js';
+import type { PrismaService } from '../postgres/prisma.service.js';
 import { alCambiar, type DominioCache } from './cambios-publicados.js';
 
 describe('Avisos de cambio tras el commit', () => {

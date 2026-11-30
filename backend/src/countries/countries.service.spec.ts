@@ -4,7 +4,7 @@ import {
 } from '../../test/helpers/prisma-mock.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CountriesService } from './countries.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 
 describe('CountriesService', () => {

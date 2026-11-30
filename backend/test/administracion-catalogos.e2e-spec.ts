@@ -1,5 +1,5 @@
 import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
-import { RedisModule } from '../src/redis/redis.module.js';
+import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
 import type { Server } from 'node:http';
 import type { AirportsService } from '../src/airports/airports.service.js';
 import type { AirlinesService } from '../src/airlines/airlines.service.js';
@@ -13,9 +13,12 @@ import {
 } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { PrismaModule } from '../src/prisma/prisma.module.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { PrismaModule } from '../src/infrastructure/postgres/prisma.module.js';
 import { AirportsModule } from '../src/airports/airports.module.js';
 import { AirlinesModule } from '../src/airlines/airlines.module.js';
 import { RoutesModule } from '../src/routes/routes.module.js';

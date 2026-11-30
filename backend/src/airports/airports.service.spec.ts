@@ -1,11 +1,11 @@
-import { createDatabase } from '../prisma/db.js';
+import { createDatabase } from '../infrastructure/postgres/db.js';
 import {
   mockCollection,
   mockDatabase,
 } from '../../test/helpers/prisma-mock.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AirportsService } from './airports.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 
 describe('AirportsService', () => {
@@ -57,7 +57,11 @@ describe('AirportsService', () => {
         sql,
         toSql,
         orm: {
-          public: { Aeropuerto: mockCollection(), Ruta: mockCollection() },
+          public: {
+            ...mockDatabase().orm.public,
+            Aeropuerto: mockCollection(),
+            Ruta: mockCollection(),
+          },
         },
       },
     };

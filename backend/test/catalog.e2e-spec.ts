@@ -1,9 +1,12 @@
 import { catalogFile, openFlightsFixture } from './helpers/catalog-file.js';
 import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { OPENFLIGHTS_FILES } from '../src/etl/catalog.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { OPENFLIGHTS_FILES } from '../src/adapters/catalog.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 
 // Stream the pinned OpenFlights fixtures; rollback preserves the developer's database.

@@ -8,7 +8,7 @@ import {
   mockDatabase,
 } from '../../test/helpers/prisma-mock.js';
 import { JwtAuthGuard, RolesGuard } from '../auth/auth.guard.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { CatalogIdentitiesController } from './catalog-identities.controller.js';
 
 describe('API de correspondencias pendientes', () => {

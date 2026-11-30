@@ -5,11 +5,11 @@ import {
   mockDatabase,
 } from '../../test/helpers/prisma-mock.js';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { PipelineConfiguration } from './interfaces/pipeline-configuration.js';
+import type { PipelineConfiguration } from '../adapters/pipeline-configuration.js';
 
 describe('CatalogImportService', () => {
   let catalog: CatalogImportService;

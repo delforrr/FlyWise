@@ -1,4 +1,4 @@
-import { createDatabase } from '../../src/prisma/db.js';
+import { createDatabase } from '../../src/infrastructure/postgres/db.js';
 
 // These tests commit across connections; rollback cannot isolate their catalog imports.
 export function disposableDatabase() {

@@ -16,7 +16,7 @@ const MB = 1024 * 1024;
 export const TAMANO_MAXIMO_CARGA =
   Number(process.env.ETL_UPLOAD_MAX_MB ?? 512) * MB;
 
-export const EXTENSIONES_CARGA = ['.csv', '.dat', '.txt', '.tsv'];
+const EXTENSIONES_CARGA = ['.csv', '.dat', '.txt', '.tsv'];
 
 /** Archivo recibido por multer con `dest`; solo se usan estos campos. */
 export interface ArchivoSubido {

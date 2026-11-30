@@ -5,7 +5,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker, Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { disposableDatabase } from './helpers/disposable-database.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
 import type { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
 

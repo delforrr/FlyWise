@@ -1,6 +1,6 @@
 import type { CreateInput } from '@prisma/orm-postgres/orm-client';
-import type { Contract } from '../../src/prisma/generated/contract.d.js';
-import type { Transaction } from '../../src/prisma/db.js';
+import type { Contract } from '../../src/infrastructure/postgres/generated/contract.d.js';
+import type { Transaction } from '../../src/infrastructure/postgres/db.js';
 
 type OfertaFixture = Omit<
   CreateInput<Contract, 'OfertaRuta', 'public'>,

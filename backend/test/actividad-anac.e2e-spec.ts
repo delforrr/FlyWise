@@ -6,10 +6,11 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { Queue } from 'bullmq';
-import { createDatabase } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { ActividadController } from '../src/actividad/actividad.controller.js';
+import { ActividadStore } from '../src/actividad/infrastructure/actividad.store.js';
 import { ActividadService } from '../src/actividad/actividad.service.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
@@ -35,6 +36,7 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
           controllers: [ActividadController],
           providers: [
             ActividadService,
+            ActividadStore,
             { provide: getQueueToken('actividad-queue'), useValue: queue },
             {
               provide: PrismaService,

@@ -16,7 +16,7 @@ Reproducible con `npm --prefix backend run test:e2e -- test/redis-operacion` (re
 ## Cambios
 
 - `docker-compose.yml`: `--maxmemory 256mb --maxmemory-policy noeviction` y healthcheck. Al llegar al tope Redis rechaza escrituras (error visible) en lugar de expulsar colas o sesiones.
-- `backend/src/redis/redis.config.ts`: destino Redis único (`destinoRedis`) para BullMQ y el cliente directo, y políticas de retención con nombre (`RETENCION_TRABAJO` = 100, `RETENCION_PERIODICA` = 10, `RETENCION_OAG` = 5).
+- `backend/src/infrastructure/redis/redis.config.ts`: destino Redis único (`destinoRedis`) para BullMQ y el cliente directo, y políticas de retención con nombre (`RETENCION_TRABAJO` = 100, `RETENCION_PERIODICA` = 10, `RETENCION_OAG` = 5).
 - El cliente de sesiones cierra con `quit()` (vacía comandos pendientes) y recurre a `disconnect()` solo si falla.
 - Se eliminó `RedisService.del`, sin consumidores.
 - No se cambió la concurrencia (1 por cola) ni se introdujo cluster.
@@ -82,7 +82,7 @@ El orden por cantidad de rutas incrustaba el agregado global (SQL escrito a mano
 
 ## Coherencia con la publicación
 
-- Cache-aside en `LecturasCacheService` (`backend/src/cache`). La clave es `cache:v1:<recurso>:<huella de los parámetros normalizados>` y el valor guarda la generación con la que se leyó; solo se sirve si coincide con la vigente. La versión de contrato (`v1`) se sube si cambia la forma de un valor. Como la generación no forma parte de la clave, una ráfaga de invalidaciones (una importación avisa en cada lote) no acumula claves huérfanas.
+- Cache-aside en `LecturasCacheService` (`backend/src/infrastructure/cache`). La clave es `cache:v1:<recurso>:<huella de los parámetros normalizados>` y el valor guarda la generación con la que se leyó; solo se sirve si coincide con la vigente. La versión de contrato (`v1`) se sube si cambia la forma de un valor. Como la generación no forma parte de la clave, una ráfaga de invalidaciones (una importación avisa en cada lote) no acumula claves huérfanas.
 - Hay una generación por dominio (`metricas`, `catalogo`) en `cache:gen:<dominio>`. El escritor la incrementa **después del commit** (`avisarCambio`): al terminar `recalcularPendientes` por lote, `PublicacionOagStore.publicar`, `BtsService.publicar`, toda escritura de catálogo (`escribirCatalogo`, que cubre la administración y las importaciones del ETL) y el vínculo país-catálogo de una importación sin intento, que escribe fuera de `escribirCatalogo`.
 - Un lector que empezó antes de la promoción relee las generaciones antes de guardar y no guarda si cambiaron: no puede dejar una revisión anterior como vigente. Cubierto por la prueba de carrera de `test/cache-lecturas.e2e-spec.ts` con Redis real.
 - El TTL (120 s) es solo el techo si falla un aviso, por ejemplo una caída del proceso entre el commit y el `INCR`; no sustituye al aviso. El tope de antigüedad ante ese caso es de 120 s. Si el `INCR` falla en un proceso vivo (con `noeviction` y la memoria llena, Redis rechaza justo esa escritura), la caché se omite durante el TTL máximo para que nada anterior al cambio se sirva; las lecturas van a PostgreSQL.
@@ -98,7 +98,7 @@ Redis sigue con `maxmemory 256mb` y `noeviction`, compartido con BullMQ y sesion
 
 ## Reproducir
 
-`npm --prefix backend run test:e2e -- cache-lecturas` (Redis y PostgreSQL reales). Cubre: la carrera de relleno contra promoción, una promoción con commit real en PostgreSQL con un lector que rellena durante ella (la prueba crea una aerolínea y la borra al terminar), el tope de TTL y tamaño, Redis que no responde, Redis apagado de verdad (puerto sin servicio) y la vista de opciones y de rutas globales. Los avisos de los escritores están en `src/cache/avisos-escritores.spec.ts`; el orden por conectividad, en `routes.service.spec.ts`, `airports.service.spec.ts` y `countries.service.spec.ts`.
+`npm --prefix backend run test:e2e -- cache-lecturas` (Redis y PostgreSQL reales). Cubre: la carrera de relleno contra promoción, una promoción con commit real en PostgreSQL con un lector que rellena durante ella (la prueba crea una aerolínea y la borra al terminar), el tope de TTL y tamaño, Redis que no responde, Redis apagado de verdad (puerto sin servicio) y la vista de opciones y de rutas globales. Los avisos de los escritores están en `src/infrastructure/cache/avisos-escritores.spec.ts`; el orden por conectividad, en `routes.service.spec.ts`, `airports.service.spec.ts` y `countries.service.spec.ts`.
 
 Benchmark versionado: `node backend/scripts/bench-lecturas.mjs [urlBase] [repeticiones]` contra una API en marcha (solo lee). Medido el 2026-11-30 sobre la base de desarrollo real (≈49 000 aeropuertos, ≈37 000 rutas, 1 usuario), 40 peticiones, caché vacía al empezar:
 
@@ -171,7 +171,7 @@ El orden por cantidad de rutas incrustaba el agregado global (SQL escrito a mano
 
 ## Coherencia con la publicación
 
-- Cache-aside en `LecturasCacheService` (`backend/src/cache`). La clave es `cache:v1:<recurso>:<huella de los parámetros normalizados>` y el valor guarda la generación con la que se leyó; solo se sirve si coincide con la vigente. La versión de contrato (`v1`) se sube si cambia la forma de un valor. Como la generación no forma parte de la clave, una ráfaga de invalidaciones (una importación avisa en cada lote) no acumula claves huérfanas.
+- Cache-aside en `LecturasCacheService` (`backend/src/infrastructure/cache`). La clave es `cache:v1:<recurso>:<huella de los parámetros normalizados>` y el valor guarda la generación con la que se leyó; solo se sirve si coincide con la vigente. La versión de contrato (`v1`) se sube si cambia la forma de un valor. Como la generación no forma parte de la clave, una ráfaga de invalidaciones (una importación avisa en cada lote) no acumula claves huérfanas.
 - Hay una generación por dominio (`metricas`, `catalogo`) en `cache:gen:<dominio>`. El escritor la incrementa **después del commit** (`avisarCambio`): al terminar `recalcularPendientes` por lote, `PublicacionOagStore.publicar`, `BtsService.publicar`, toda escritura de catálogo (`escribirCatalogo`, que cubre la administración y las importaciones del ETL) y el vínculo país-catálogo de una importación sin intento, que escribe fuera de `escribirCatalogo`.
 - Un lector que empezó antes de la promoción relee las generaciones antes de guardar y no guarda si cambiaron: no puede dejar una revisión anterior como vigente. Cubierto por la prueba de carrera de `test/cache-lecturas.e2e-spec.ts` con Redis real.
 - El TTL (120 s) es solo el techo si falla un aviso, por ejemplo una caída del proceso entre el commit y el `INCR`; no sustituye al aviso. El tope de antigüedad ante ese caso es de 120 s. Si el `INCR` falla en un proceso vivo (con `noeviction` y la memoria llena, Redis rechaza justo esa escritura), la caché se omite durante el TTL máximo para que nada anterior al cambio se sirva; las lecturas van a PostgreSQL.
@@ -187,7 +187,7 @@ Redis sigue con `maxmemory 256mb` y `noeviction`, compartido con BullMQ y sesion
 
 ## Reproducir
 
-`npm --prefix backend run test:e2e -- cache-lecturas` (Redis y PostgreSQL reales; la prueba de carrera usa Redis; la de opciones del mapa corre en una transacción con rollback). Los avisos de los escritores están en `src/cache/avisos-escritores.spec.ts`; el orden por conectividad, en `routes.service.spec.ts`, `airports.service.spec.ts` y `countries.service.spec.ts`, y de punta a punta en los E2E de mapa y rutas. El benchmark usó el dataset sintético descrito arriba sobre una base descartable, con la API mínima de lecturas y sin BullMQ; no está versionado en el repositorio.
+`npm --prefix backend run test:e2e -- cache-lecturas` (Redis y PostgreSQL reales; la prueba de carrera usa Redis; la de opciones del mapa corre en una transacción con rollback). Los avisos de los escritores están en `src/infrastructure/cache/avisos-escritores.spec.ts`; el orden por conectividad, en `routes.service.spec.ts`, `airports.service.spec.ts` y `countries.service.spec.ts`, y de punta a punta en los E2E de mapa y rutas. El benchmark usó el dataset sintético descrito arriba sobre una base descartable, con la API mínima de lecturas y sin BullMQ; no está versionado en el repositorio.
 
 ## Aplicar y revertir
 

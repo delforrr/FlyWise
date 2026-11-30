@@ -10,8 +10,8 @@ import {
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
-import { RedisService } from '../redis/redis.service.js';
-import { timestampToDate } from '../prisma/timestamp.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
+import { timestampToDate } from '../infrastructure/postgres/timestamp.js';
 import { UserDto } from '../users/dto/user.dto.js';
 
 @Injectable()

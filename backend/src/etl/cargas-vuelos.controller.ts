@@ -10,7 +10,7 @@ import {
 import { IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { RolesGuard, Roles, JwtAuthGuard } from '../auth/auth.guard.js';
 import type { CargasVuelos } from '../ingestion/application/carga-vuelos.js';
-import { periodosCerradosMapa } from '../metrics/periodos-mapa.js';
+import { periodosCerradosMapa } from '../metrics/domain/periodos-mapa.js';
 import { CurrentUser } from '../users/decorators/current-user.decorator.js';
 import type { UserDto } from '../users/dto/user.dto.js';
 

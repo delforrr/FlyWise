@@ -1,10 +1,13 @@
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { Test } from '@nestjs/testing';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisService } from '../src/redis/redis.service.js';
+import { RedisService } from '../src/infrastructure/redis/redis.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 import { CountriesService } from '../src/countries/countries.service.js';
 

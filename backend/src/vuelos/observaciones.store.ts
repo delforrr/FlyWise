@@ -1,4 +1,4 @@
-import type { Transaction } from '../prisma/db.js';
+import type { Transaction } from '../infrastructure/postgres/db.js';
 import type { ObservacionVuelo } from '../entities/vuelos/domain/operacion.js';
 
 export async function guardarObservaciones(

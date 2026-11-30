@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import type { Redis } from 'ioredis';
-import type { CuotaOag } from './flight-info.js';
+import type { CuotaOag } from '../../adapters/oag/flight-info.js';
 
 export function cuotaOag(
   redis: Pick<Redis, 'eval'>,

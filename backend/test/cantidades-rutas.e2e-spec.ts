@@ -2,7 +2,7 @@ import {
   consultaCantidadesRutas,
   conCantidadesRutas,
 } from '../src/catalogos/cantidades-rutas.js';
-import { createDatabase } from '../src/prisma/db.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 
@@ -14,7 +14,7 @@ describe('Conteo tipado de rutas visibles', () => {
     const rollback = new Error('rollback conteos');
     await expect(
       db.transaction(async (tx) => {
-        const aeropuertos = [];
+        const aeropuertos: { id: string }[] = [];
         for (const nombre of ['Origen', 'Destino', 'Sin rutas']) {
           aeropuertos.push(
             await tx.orm.public.Aeropuerto.create({

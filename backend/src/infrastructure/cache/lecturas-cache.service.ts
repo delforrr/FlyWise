@@ -19,7 +19,7 @@ const DEFAULT_PAUSA_TRAS_INVALIDACION_MS = 120_000;
 /** Redis es compartido con BullMQ y sesiones (noeviction): una entrada no puede ser grande. */
 const MAX_BYTES_ENTRADA = 256 * 1024;
 
-export interface OpcionesLecturaCacheada {
+interface OpcionesLecturaCacheada {
   /** Dominios cuyo cambio invalida la lectura; sus generaciones viajan junto al valor. */
   dominios: DominioCache[];
   recurso: string;
@@ -29,7 +29,7 @@ export interface OpcionesLecturaCacheada {
   ttlSegundos: number;
 }
 
-export interface EstadisticasCache {
+interface EstadisticasCache {
   aciertos: number;
   fallos: number;
   omitidas: number;

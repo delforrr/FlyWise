@@ -4,12 +4,12 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createDatabase } from '../src/prisma/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
 let attempts = 0;
-jest.unstable_mockModule('../src/etl/http-source.js', () => ({
+jest.unstable_mockModule('../src/adapters/http-source.js', () => ({
   validateSourceUrl: (input: string) => new URL(input),
   openCsvSource: (config: { urlEndpoint: string }) => {
     if (!config.urlEndpoint.endsWith('.csv'))
@@ -33,6 +33,8 @@ describe('ANAC: jobs y recuperación real', () => {
   it('reintenta una carga incompleta sin publicar duplicados y conserva el intento rechazado', async () => {
     const { ActividadService } =
       await import('../src/actividad/actividad.service.js');
+    const { ActividadStore } =
+      await import('../src/actividad/infrastructure/actividad.store.js');
     const { ActividadProcessor } =
       await import('../src/actividad/actividad.processor.js');
     const name = `anac-jobs-${randomUUID()}`;
@@ -49,6 +51,7 @@ describe('ANAC: jobs y recuperación real', () => {
         const module = await Test.createTestingModule({
           providers: [
             ActividadService,
+            ActividadStore,
             ActividadProcessor,
             { provide: getQueueToken('actividad-queue'), useValue: queue },
             {

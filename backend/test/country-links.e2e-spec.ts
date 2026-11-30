@@ -1,6 +1,6 @@
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { createDatabase } from '../src/prisma/db.js';
-import { linkCatalogCountries } from '../src/prisma/link-catalog-countries.js';
+import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { linkCatalogCountries } from '../src/catalogos/link-catalog-countries.js';
 
 describe('Pais link provenance (PostgreSQL)', () => {
   const db = createDatabase();

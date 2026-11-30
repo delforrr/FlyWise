@@ -6,7 +6,7 @@ export default definePrismaConfig({
   parent: false,
   orm: defineConfig({
     contract: 'prisma/contract.prisma',
-    output: 'src/prisma/generated',
+    output: 'src/infrastructure/postgres/generated',
     migrations: { dir: 'prisma/migrations' },
     db: { connection: process.env.DATABASE_URL },
   }),

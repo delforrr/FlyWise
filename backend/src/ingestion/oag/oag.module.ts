@@ -1,24 +1,30 @@
 import { ConfiguracionOag } from './configuracion-oag.js';
-import { ADAPTADOR_OAG, AdaptadorOag } from './adaptador-oag.js';
+import {
+  ADAPTADOR_OAG,
+  AdaptadorOag,
+} from '../../adapters/oag/adaptador-oag.js';
 import { ConflictException, Logger, Module } from '@nestjs/common';
 import { BullModule, Processor, WorkerHost } from '@nestjs/bullmq';
 import { DelayedError, type Job } from 'bullmq';
-import type { AdaptadorOperaciones } from '../../ingestion/application/adaptador-operaciones.js';
+import type { AdaptadorOperaciones } from '../application/adaptador-operaciones.js';
 import type {
   CursorOag,
   LecturaOag,
   OperacionOag,
-} from '../../ingestion/application/oag/alcance-oag.js';
-import { CargarOag } from '../../ingestion/application/oag/cargar-oag.js';
+} from '../application/oag/alcance-oag.js';
+import { CargarOag } from '../application/oag/cargar-oag.js';
 import { OagController } from './oag.controller.js';
 import { OagService } from './oag.service.js';
 import { demoraReintentoOag, OAG_QUEUE, type TrabajoOag } from './cola-oag.js';
-import { PublicacionOagStore } from './publicacion-oag.store.js';
+import { PublicacionOagStore } from '../infrastructure/publicacion-oag.store.js';
 import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../redis/redis.service.js';
+import { RedisService } from '../../infrastructure/redis/redis.service.js';
 import { cuotaOag } from './cuota-oag.js';
-import { OAG_CLAVE_ENTORNO, OAG_LIMITE_PREVIO } from './flight-info.js';
-import { DisparoOmitido } from '../../ingestion/infrastructure/programacion-servicio.js';
+import {
+  OAG_CLAVE_ENTORNO,
+  OAG_LIMITE_PREVIO,
+} from '../../adapters/oag/flight-info.js';
+import { DisparoOmitido } from '../infrastructure/programacion-servicio.js';
 
 @Processor(OAG_QUEUE, {
   concurrency: 1,

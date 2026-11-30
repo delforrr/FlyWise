@@ -11,7 +11,7 @@ import { readdir } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { disposableDatabase } from './helpers/disposable-database.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { PipelinesService } from '../src/etl/pipelines.service.js';

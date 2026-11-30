@@ -1,4 +1,4 @@
-import type { Database, Transaction } from './db.js';
+import type { Database, Transaction } from '../infrastructure/postgres/db.js';
 
 // Preserve explicit links; refresh inferred links only from unambiguous names.
 export async function linkCatalogCountries(db: Database | Transaction) {

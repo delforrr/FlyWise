@@ -1,7 +1,7 @@
 import {
   RETENCION_TRABAJO,
   RETENCION_PERIODICA,
-} from '../redis/redis.config.js';
+} from '../infrastructure/redis/redis.config.js';
 import {
   BadRequestException,
   ConflictException,
@@ -27,7 +27,7 @@ import { exigirServicioDisponible } from '../ingestion/infrastructure/admision-o
 import { Transform } from 'node:stream';
 import { pipeline as proceso } from 'node:stream/promises';
 import csv from 'csv-parser';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import {
   CATALOG_FIELDS,
   CATALOG_TARGETS,
@@ -42,22 +42,24 @@ import {
   redactSourceRow,
   sourceHeaders,
   validateSourceUrl,
-} from './http-source.js';
-import { timestampToDate } from '../prisma/timestamp.js';
-import { OPENFLIGHTS_COLUMNS, OPENFLIGHTS_FILES } from './catalog.js';
+} from '../adapters/http-source.js';
+import {
+  timestampToDate,
+  ahoraUtc,
+} from '../infrastructure/postgres/timestamp.js';
+import { OPENFLIGHTS_COLUMNS, OPENFLIGHTS_FILES } from '../adapters/catalog.js';
 import { borrarCarga, type ArchivoSubido } from './cargas-archivo.js';
 import {
   uriFuenteDe,
   type ConexionHttp,
   type PipelineConfiguration,
   type PipelineConnectionConfig,
-} from './interfaces/pipeline-configuration.js';
+} from '../adapters/pipeline-configuration.js';
 
 export const CARGA_LOCAL_RETIRADA =
   'La carga local fue retirada. Ejecutá un proceso de catálogo configurado.';
 
 const FUENTES_LOCALES = ['all', 'countries', 'airports', 'airlines', 'routes'];
-const now = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
 
 @Injectable()
 export class PipelinesService implements OnModuleInit {
@@ -217,7 +219,7 @@ export class PipelinesService implements OnModuleInit {
             estado: row.estado,
           }).update({
             estado: 'failed',
-            finalizadoEn: row.iniciadoEn ? now() : null,
+            finalizadoEn: row.iniciadoEn ? ahoraUtc() : null,
             mensajeError: mensaje,
           });
           if (execution)
@@ -262,7 +264,7 @@ export class PipelinesService implements OnModuleInit {
         instantaneaConfiguracion: null,
       }).update({
         estado: 'failed',
-        finalizadoEn: iniciadoEn ? now() : null,
+        finalizadoEn: iniciadoEn ? ahoraUtc() : null,
         mensajeError: CARGA_LOCAL_RETIRADA,
       });
       if (execution) {
@@ -539,7 +541,7 @@ export class PipelinesService implements OnModuleInit {
         'Los pipelines de sistema no pueden archivarse',
       );
     const saved = await this.prisma.models.ProcesoEtl.where({ id }).update({
-      archivadoEn: now(),
+      archivadoEn: ahoraUtc(),
       pausado: true,
     });
     if (!saved) throw new NotFoundException('Pipeline no encontrado');

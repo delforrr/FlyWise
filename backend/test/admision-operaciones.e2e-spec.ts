@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { exigirIngestaDisponible } from '../src/ingestion/infrastructure/admision-operaciones.js';
-import { bloquearMesAnac } from '../src/prisma/bloqueo-transaccional.js';
+import { bloquearMesAnac } from '../src/actividad/infrastructure/bloqueo-mes-anac.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
 
 describe('Admisión exclusiva de operaciones', () => {

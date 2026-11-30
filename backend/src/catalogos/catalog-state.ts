@@ -1,10 +1,10 @@
-import { bloquearRecurso } from '../prisma/bloqueo-transaccional.js';
-import { errorCatalogo } from '../prisma/catalog-error.js';
-import type { Database, Transaction } from '../prisma/db.js';
-import { avisarCambio } from '../cache/cambios-publicados.js';
+import { bloquearRecurso } from '../infrastructure/postgres/bloqueo-transaccional.js';
+import { errorCatalogo } from './catalog-error.js';
+import type { Database, Transaction } from '../infrastructure/postgres/db.js';
+import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
 
 // The same PostgreSQL transaction lock orders ETL and administrative catalog writes.
-export async function bloquearCatalogo(tx: Transaction) {
+async function bloquearCatalogo(tx: Transaction) {
   await bloquearRecurso(tx, 'catalogo');
 }
 

@@ -3,7 +3,6 @@ import type {
   ObservacionVuelo,
 } from '../../../entities/vuelos/domain/operacion.js';
 import type { EvidenciaOperacion } from '../adaptador-operaciones.js';
-import type { VueloResuelto } from './preparar-publicacion-oag.js';
 
 export type Codigos = { iata?: string; icao?: string };
 export type ConsultaOag = {
@@ -33,6 +32,10 @@ export type OperacionOag = EvidenciaOperacion & {
   numeroVuelo: string;
   horarios: HorariosOperacion;
   revision: number;
+};
+
+export type VueloResuelto = Omit<OperacionOag, 'carrier'> & {
+  aerolineaId: string;
 };
 
 export class FalloOag extends Error {}

@@ -6,13 +6,16 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createDatabase, type Transaction } from '../src/prisma/db.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { AirlinesService } from '../src/airlines/airlines.service.js';
 import { AirlinesController } from '../src/airlines/airlines.controller.js';
 import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisService } from '../src/redis/redis.service.js';
+import { RedisService } from '../src/infrastructure/redis/redis.service.js';
 import { AirportsController } from '../src/airports/airports.controller.js';
 import request from 'supertest';
 import type { Server } from 'node:http';

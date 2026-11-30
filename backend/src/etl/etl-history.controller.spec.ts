@@ -6,7 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { mockCollection } from '../../test/helpers/prisma-mock.js';
 import { JwtAuthGuard } from '../auth/auth.guard.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { EtlHistoryController } from './etl-history.controller.js';
 import { PipelineController } from './pipeline.controller.js';
 import { PipelinesService } from './pipelines.service.js';

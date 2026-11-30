@@ -1,8 +1,8 @@
 import { mockCollection } from '../../test/helpers/prisma-mock.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { HealthController } from './health.controller.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { RedisService } from '../redis/redis.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
+import { RedisService } from '../infrastructure/redis/redis.service.js';
 import { HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 

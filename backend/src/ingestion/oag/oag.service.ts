@@ -1,23 +1,24 @@
+import { ahoraUtc } from '../../infrastructure/postgres/timestamp.js';
 import {
   RETENCION_OAG,
   RETENCION_PERIODICA,
-} from '../../redis/redis.config.js';
+} from '../../infrastructure/redis/redis.config.js';
 import {
   expresionCronOag,
   PROCESO_OAG_ID as PROCESO_ID,
-} from '../../ingestion/infrastructure/cron-operaciones.js';
+} from '../infrastructure/cron-operaciones.js';
 import { ConfiguracionOag } from './configuracion-oag.js';
 import {
   admitirDisparo,
   exigirIngestaDisponible,
   exigirServicioDisponible,
   type ServicioAdmitido,
-} from '../../ingestion/infrastructure/admision-operaciones.js';
+} from '../infrastructure/admision-operaciones.js';
 import {
   DisparoOmitido,
   mesCalendarioAnterior,
   type ProgramacionServicio,
-} from '../../ingestion/infrastructure/programacion-servicio.js';
+} from '../infrastructure/programacion-servicio.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
@@ -28,27 +29,26 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { UnrecoverableError, type Job, type Queue } from 'bullmq';
-import { PrismaService } from '../../prisma/prisma.service.js';
+import { PrismaService } from '../../infrastructure/postgres/prisma.service.js';
 import {
   CredencialOagRechazada,
   FalloTransitorioOag,
   OAG_CLAVE_ENTORNO,
   OAG_ENDPOINT,
-} from './flight-info.js';
+} from '../../adapters/oag/flight-info.js';
 
-import { CargarOag } from '../../ingestion/application/oag/cargar-oag.js';
-import { PublicacionOagStore } from './publicacion-oag.store.js';
+import { CargarOag } from '../application/oag/cargar-oag.js';
+import { PublicacionOagStore } from '../infrastructure/publicacion-oag.store.js';
 import {
   alcanceDe,
   FalloOag,
   type AlcanceOag,
   type CheckpointOag,
   type ProgresoOag,
-} from '../../ingestion/application/oag/alcance-oag.js';
+} from '../application/oag/alcance-oag.js';
 import { INTENTOS_OAG, OAG_QUEUE, type TrabajoOag } from './cola-oag.js';
 
 const fuente = 'OAG';
-const ahora = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
 @Injectable()
 export class OagService implements OnModuleInit {
   private readonly logger = new Logger(OagService.name);
@@ -388,7 +388,7 @@ export class OagService implements OnModuleInit {
     }).update({
       estado: 'running',
       intento,
-      iniciadoEn: anterior.iniciadoEn ?? ahora(),
+      iniciadoEn: anterior.iniciadoEn ?? ahoraUtc(),
       mensajeError: null,
     });
     if (!ejecucion) return;
@@ -468,7 +468,7 @@ export class OagService implements OnModuleInit {
         .update({
           estado: 'failed',
           listaParaPublicar: false,
-          finalizadoEn: intento ? ahora() : null,
+          finalizadoEn: intento ? ahoraUtc() : null,
           mensajeError: mensaje,
           filasTotales,
           filasDescartadas,

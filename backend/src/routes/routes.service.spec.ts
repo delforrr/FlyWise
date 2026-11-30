@@ -1,11 +1,11 @@
-import { createDatabase } from '../prisma/db.js';
+import { createDatabase } from '../infrastructure/postgres/db.js';
 import {
   mockCollection,
   mockDatabase,
 } from '../../test/helpers/prisma-mock.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RoutesService } from './routes.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 
 describe('RoutesService', () => {

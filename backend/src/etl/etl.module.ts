@@ -1,11 +1,11 @@
 import { BtsService } from '../bts/bts.service.js';
-import { OagService } from '../adapters/oag/oag.service.js';
+import { OagService } from '../ingestion/oag/oag.service.js';
 import type { CargasVuelos } from '../ingestion/application/carga-vuelos.js';
 import {
   CARGAS_VUELOS,
   CargasVuelosController,
 } from './cargas-vuelos.controller.js';
-import { OagModule } from '../adapters/oag/oag.module.js';
+import { OagModule } from '../ingestion/oag/oag.module.js';
 import { BtsModule } from '../bts/bts.module.js';
 import { ServiciosOperacionesService } from './servicios-operaciones.service.js';
 import { CatalogImportService } from './catalog-import.service.js';

@@ -10,7 +10,7 @@ export const fechaInformadaBts: HorariosOperacion = {
 };
 
 export type CausaDescarteBts = 'identidad' | 'formato' | 'elegibilidad';
-export type DescarteBts = { causa: CausaDescarteBts; motivo: string };
+type DescarteBts = { causa: CausaDescarteBts; motivo: string };
 
 export type FilaBts = Record<string, string>;
 export type OperacionBts = {

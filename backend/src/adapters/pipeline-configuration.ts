@@ -14,7 +14,7 @@ export type ConexionHttp = LecturaCsv & {
 };
 
 /** Archivo subido a mano. El servicio no lo tiene; la ejecución guarda cuál se cargó. */
-export type ConexionArchivo = LecturaCsv & {
+type ConexionArchivo = LecturaCsv & {
   tipoFuente: 'archivo';
   archivoId?: string;
   nombreArchivo?: string;
@@ -36,14 +36,14 @@ export const uriFuenteDe = (conexion: PipelineConnectionConfig) =>
     ? conexion.urlEndpoint
     : `archivo:${conexion.nombreArchivo ?? 'sin nombre'}`;
 
-export type FieldMappingRule = {
+type FieldMappingRule = {
   columnaOrigen: string;
   campoDestino: string;
   transform?: 'none' | 'uppercase' | 'trim' | 'to_number' | 'to_boolean';
   required?: boolean;
 };
 
-export type PipelineScheduleConfig = {
+type PipelineScheduleConfig = {
   expresionCron: string;
   zonaHoraria?: string;
   tamanoLote: number;

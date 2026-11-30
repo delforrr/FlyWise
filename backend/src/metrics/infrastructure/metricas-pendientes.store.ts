@@ -1,8 +1,11 @@
-import type { Database, Transaction } from '../prisma/db.js';
+import type {
+  Database,
+  Transaction,
+} from '../../infrastructure/postgres/db.js';
 import {
   LOTE_METRICAS_PENDIENTES,
   recalcularPendientes,
-} from './application/recalcular-pendientes.js';
+} from '../application/recalcular-pendientes.js';
 import {
   bloquearCambiosMetricas,
   escribirPublicacion,

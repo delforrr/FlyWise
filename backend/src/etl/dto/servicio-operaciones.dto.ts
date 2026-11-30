@@ -15,7 +15,7 @@ import {
 } from 'class-validator';
 import { PoblacionBtsDto } from '../../bts/bts.dto.js';
 
-export class TramoServicioDto {
+class TramoServicioDto {
   @IsUUID() origenId!: string;
   @IsUUID() destinoId!: string;
 }

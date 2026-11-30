@@ -3,7 +3,7 @@ import { mockCollection } from '../../test/helpers/prisma-mock.js';
 import { EtlProcessor } from './etl.processor.js';
 import { CatalogImportService } from './catalog-import.service.js';
 import { PipelinesService } from './pipelines.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { ServiciosOperacionesService } from './servicios-operaciones.service.js';
 
 describe('EtlProcessor', () => {
