@@ -52,7 +52,7 @@ class EnvironmentVariables {
   @Min(0)
   @Max(60_000)
   @IsOptional()
-  OAG_MIN_REQUEST_INTERVAL_MS: number = 0;
+  OAG_MIN_REQUEST_INTERVAL_MS: number = 6100;
 
   @IsString()
   @Matches(/^\S{32,}$/)

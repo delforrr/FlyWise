@@ -62,31 +62,21 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
       tipoCodigo: 'ICAO' as const,
       periodo: periodosCerradosMapa()[0],
     };
-    let inicioPausa = 0;
-    let segundaPeticion = 0;
-    const fetchOag = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementationOnce(() => {
-        inicioPausa = Date.now();
-        return Promise.resolve(
-          new Response(null, { status: 429, headers: { 'Retry-After': '1' } }),
-        );
-      })
-      .mockImplementationOnce(() => {
-        segundaPeticion = Date.now();
-        return Promise.resolve(Response.json({ data: [] }));
-      });
+    let peticion = 0;
+    const fetchOag = jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      peticion = Date.now();
+      return Promise.resolve(Response.json({ data: [] }));
+    });
     try {
-      const leer = (redis: Redis) =>
+      const inicioPausa = Date.now();
+      await cuotaOag(primero, clave, 0).pausar(inicioPausa + 1000);
+      await expect(
         paginasOag(consulta, clave, [], 0, undefined, {
-          cuota: cuotaOag(redis, clave, 0),
-        }).next();
-      await expect(leer(primero)).rejects.toThrow('Cuota de OAG agotada');
-      await expect(leer(segundo)).resolves.toMatchObject({
-        value: { filas: [], cursor: null },
-      });
-      expect(fetchOag).toHaveBeenCalledTimes(2);
-      expect(segundaPeticion - inicioPausa).toBeGreaterThanOrEqual(1000);
+          cuota: cuotaOag(segundo, clave, 0),
+        }).next(),
+      ).resolves.toMatchObject({ value: { filas: [], cursor: null } });
+      expect(fetchOag).toHaveBeenCalledTimes(1);
+      expect(peticion - inicioPausa).toBeGreaterThanOrEqual(1000);
     } finally {
       fetchOag.mockRestore();
       await Promise.all([primero.quit(), segundo.quit()]);
@@ -112,6 +102,9 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
     const limiteAnterior = process.env.OAG_PAGE_SIZE;
     process.env.OAG_SUBSCRIPTION_KEY = 'clave-sintetica-oag';
     process.env.OAG_PAGE_SIZE = '100';
+    // Las páginas son sintéticas: la separación real excedería las esperas.
+    const intervaloAnterior = process.env.OAG_MIN_REQUEST_INTERVAL_MS;
+    process.env.OAG_MIN_REQUEST_INTERVAL_MS = '0';
     const rol = 'ADMIN';
     const connection = {
       host: process.env.REDIS_HOST ?? 'localhost',
@@ -589,7 +582,8 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           fetchOag.mockClear();
           sinCuota = true;
           const agotada = await ejecutar('failed', 'Cuota de OAG agotada');
-          expect(fetchOag).toHaveBeenCalledTimes(6);
+          // La primera página y, en cada uno de los 5 intentos, 4 peticiones.
+          expect(fetchOag).toHaveBeenCalledTimes(21);
           expect(
             (await queue.getJob(agotada))?.data.avance?.pagina?.limitePagina,
           ).toBe(100);
@@ -819,6 +813,9 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
       else process.env.OAG_SUBSCRIPTION_KEY = claveAnterior;
       if (limiteAnterior === undefined) delete process.env.OAG_PAGE_SIZE;
       else process.env.OAG_PAGE_SIZE = limiteAnterior;
+      if (intervaloAnterior === undefined)
+        delete process.env.OAG_MIN_REQUEST_INTERVAL_MS;
+      else process.env.OAG_MIN_REQUEST_INTERVAL_MS = intervaloAnterior;
       jest.restoreAllMocks();
     }
   }, 15000);

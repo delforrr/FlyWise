@@ -89,12 +89,12 @@ describe('Reintentos del adaptador OAG', () => {
     const fetch = jest.spyOn(globalThis, 'fetch').mockImplementationOnce(() => {
       expect(evalRedis).toHaveBeenCalledTimes(2);
       return Promise.resolve(
-        new Response(null, { status: 429, headers: { 'Retry-After': '55' } }),
+        new Response(null, { status: 429, headers: { 'Retry-After': '300' } }),
       );
     });
     await expect(
       paginasOag(consulta, 'fixture', [], 0, undefined, { cuota }).next(),
-    ).rejects.toMatchObject({ reintentarDesde: ahora + 55_000 });
+    ).rejects.toMatchObject({ reintentarDesde: ahora + 300_000 });
     expect(fetch).toHaveBeenCalledTimes(1);
     await cuotaOag(redis, 'fixture', 125).reservar();
     const llave = expect.stringMatching(/^flywise:oag:cuota:[a-f0-9]{64}$/);
@@ -103,9 +103,37 @@ describe('Reintentos del adaptador OAG', () => {
       expect.any(String),
       1,
       llave,
-      55_000,
+      300_000,
     );
     expect(evalRedis.mock.calls[3]?.[2]).toBe(evalRedis.mock.calls[0]?.[2]);
+  });
+
+  it('repite la misma página tras un 429 breve', async () => {
+    const fetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { 'Retry-After': '0' } }),
+      )
+      .mockResolvedValueOnce(Response.json({ data: [{}] }));
+    await expect(paginasOag(consulta, 'fixture').next()).resolves.toMatchObject(
+      { value: { filas: [{}], cursor: null } },
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1]?.[0]).toBe(fetch.mock.calls[0]?.[0]);
+  });
+
+  it('deja de repetir ante 429 consecutivos', async () => {
+    const fetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(null, { status: 429, headers: { 'Retry-After': '0' } }),
+        ),
+      );
+    await expect(paginasOag(consulta, 'fixture').next()).rejects.toThrow(
+      'Cuota de OAG agotada',
+    );
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it('pagina con un enlace absoluto sin barra final', async () => {

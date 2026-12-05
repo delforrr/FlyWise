@@ -4,8 +4,10 @@ import { AppModule } from './app.module.js';
 import { crearValidationPipe } from './common/validation/validation-pipe.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor.js';
+import { configurarRed } from './common/red/configurar-red.js';
 
 async function bootstrap() {
+  configurarRed();
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
   app.useGlobalPipes(crearValidationPipe());

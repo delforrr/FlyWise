@@ -56,7 +56,7 @@ export const proveedoresOag = [
           cuotaOag(
             redis.getClient(),
             clave,
-            Number(config.get('OAG_MIN_REQUEST_INTERVAL_MS', 0)),
+            Number(config.get('OAG_MIN_REQUEST_INTERVAL_MS', 6100)),
           ),
       ),
   },

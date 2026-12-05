@@ -242,8 +242,12 @@ La ingesta OAG usa `OAG_SUBSCRIPTION_KEY` en ese mismo archivo. `OAG_PAGE_SIZE`
 controla el parámetro `Limit` y vale 10 por defecto. Para probar 100 filas por
 página, configurar `OAG_PAGE_SIZE=100` según el plan de OAG y reiniciar el
 backend. `OAG_MIN_REQUEST_INTERVAL_MS` configura en Redis la separación mínima
-entre peticiones de la misma suscripción. Por defecto vale 0. La pausa compartida
-por `Retry-After` ante un HTTP 429 se aplica también con intervalo 0.
+entre peticiones de la misma suscripción. Por defecto vale 6100: el plan gratuito
+admite 10 peticiones por minuto, y cada HTTP 429 consume uno de los 5 intentos
+de la ejecución. Reducirlo solo con un plan que permita más; 0 lo desactiva. La
+pausa compartida por `Retry-After` ante un 429 se aplica siempre. Si la espera es
+de hasta 2 minutos, se repite la misma página (hasta 3 veces) sin consumir un
+intento de la ejecución.
 
 1. Crear el esquema en una base vacía con un solo comando (usa `DATABASE_URL` de `.env`, o la URL que se pase como argumento):
 

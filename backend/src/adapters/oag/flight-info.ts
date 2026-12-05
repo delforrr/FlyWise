@@ -1,3 +1,4 @@
+import { setTimeout as esperar } from 'node:timers/promises';
 import type { HorariosOperacion } from '../../entities/vuelos/domain/operacion.js';
 
 import {
@@ -35,6 +36,9 @@ export class CredencialOagRechazada extends FalloOag {}
 export const OAG_ENDPOINT = 'https://api.oag.com/flight-instances';
 export const OAG_CLAVE_ENTORNO = 'OAG_SUBSCRIPTION_KEY';
 export const OAG_LIMITE_PREVIO = 10;
+// Un 429 breve es el ritmo normal de la suscripción: se repite la misma página.
+const MAX_REPETICIONES_429 = 3;
+const MAX_ESPERA_429_MS = 120_000;
 
 export type CuotaOag = {
   reservar(): Promise<void>;
@@ -199,7 +203,12 @@ export async function* paginasOag(
   }
 }
 
-async function descargarPagina(url: URL, clave: string, cuota?: CuotaOag) {
+async function descargarPagina(
+  url: URL,
+  clave: string,
+  cuota?: CuotaOag,
+  repeticiones = 0,
+): Promise<Response> {
   await aplicarCuota(() => cuota?.reservar());
   let respuesta: Response;
   try {
@@ -232,11 +241,17 @@ async function descargarPagina(url: URL, clave: string, cuota?: CuotaOag) {
     const reintentarDesde = Number.isFinite(fecha)
       ? Math.max(ahora, fecha)
       : undefined;
-    if (status === 429)
-      await aplicarCuota(
-        () => cuota?.pausar(reintentarDesde ?? ahora + 2000),
-        reintentarDesde,
-      );
+    if (status === 429) {
+      const hasta = reintentarDesde ?? ahora + 2000;
+      await aplicarCuota(() => cuota?.pausar(hasta), reintentarDesde);
+      if (
+        repeticiones < MAX_REPETICIONES_429 &&
+        hasta - ahora <= MAX_ESPERA_429_MS
+      ) {
+        await esperar(Math.max(0, hasta - Date.now()));
+        return descargarPagina(url, clave, cuota, repeticiones + 1);
+      }
+    }
     throw new FalloTransitorioOag(
       status === 429 ? 'Cuota de OAG agotada' : `OAG respondió HTTP ${status}`,
       reintentarDesde,
