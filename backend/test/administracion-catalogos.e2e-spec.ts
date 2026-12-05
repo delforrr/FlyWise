@@ -1,4 +1,4 @@
-import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
+import { paisFixture } from './helpers/esquema-fixture.js';
 import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
 import type { Server } from 'node:http';
 import type { AirportsService } from '../src/airports/airports.service.js';
@@ -123,17 +123,16 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
     rol = 'ADMIN';
     await aislado(async (app, tx) => {
       const api = request(app.getHttpServer());
-      const muestra = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
       const pais = await tx.orm.public.Pais.firstOrThrow({
-        nombre: muestra.nombrePais,
+        id: await paisFixture(tx),
       });
       const prefijo = `Administración %_ ${randomUUID()}`;
       const datos = {
         nombre: prefijo + ' origen',
         paisId: pais.id,
-        ciudad: muestra.ciudad,
-        latitud: muestra.latitud,
-        longitud: muestra.longitud,
+        ciudad: 'Buenos Aires',
+        latitud: -34.8,
+        longitud: -58.5,
       };
       await api
         .post('/administracion/aeropuertos')
@@ -162,7 +161,6 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
       ).body;
       expect(origen).toMatchObject({
         nombrePais: pais.nombre,
-        fuente: 'Administrativa',
         protegidoManualmente: true,
       });
       await api

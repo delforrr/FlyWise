@@ -37,5 +37,7 @@ export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
 export function estadoDeEjecucion(estado: EstadoEjecucion | PipelineStatus): EstadoVisible {
   if (estado === 'completed') return 'success';
   if (estado === 'failed') return 'error';
+  // Lista para publicar: sigue en curso hasta que la publicación termine.
+  if (estado === 'ready') return 'running';
   return estado;
 }

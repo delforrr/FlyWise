@@ -9,11 +9,6 @@ export const pipelineIdentitySchema = z.object({
     .trim()
     .min(1, 'El nombre del servicio es obligatorio.')
     .max(120, 'El nombre no puede superar 120 caracteres.'),
-  nombreConjunto: z
-    .string('El nombre del dataset es obligatorio.')
-    .trim()
-    .min(1, 'El nombre del dataset es obligatorio.')
-    .max(120, 'El nombre del dataset no puede superar 120 caracteres.'),
   descripcion: z.string().optional().default(''),
   icon: z.string().optional().default('i-lucide-database'),
   entidadDestino: z.enum(['aeropuertos', 'aerolineas', 'paises', 'rutas', 'otp_metrics'], {
@@ -135,20 +130,7 @@ export const pipelineSchema = z.unknown().superRefine((val, ctx) => {
     }
   }
 
-  // 2. Nombre del dataset
-  const datasetRes = z
-    .string('El nombre del dataset es obligatorio.')
-    .trim()
-    .min(1, 'El nombre del dataset es obligatorio.')
-    .max(120, 'El nombre del dataset no puede superar 120 caracteres.')
-    .safeParse(data.nombreConjunto);
-  if (!datasetRes.success) {
-    for (const issue of datasetRes.error.issues) {
-      ctx.addIssue({ ...issue, path: ['nombreConjunto'] });
-    }
-  }
-
-  // 3. Endpoint URL (en conexion.urlEndpoint); un archivo se sube a mano y no programa ejecuciones
+  // 2. Endpoint URL (en conexion.urlEndpoint); un archivo se sube a mano y no programa ejecuciones
   if (data.conexion?.tipoFuente === 'archivo') {
     if (data.configuracionProgramacion?.expresionCron) {
       ctx.addIssue({

@@ -8,7 +8,7 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => request }));
 
 const pipeline = (id: string, nombre: string) => ({
-  id, nombre, nombreConjunto: 'Aeropuertos', descripcion: '', icon: 'i-lucide-database',
+  id, nombre, descripcion: '', icon: 'i-lucide-database',
   entidadDestino: 'aeropuertos',
   conexion: {
     tipoFuente: 'http_stream', metodoHttp: 'GET', formatoDatos: 'csv',
@@ -84,7 +84,6 @@ it('permite guardar OurAirports sin exigir campos OpenFlights', async () => {
 it.each([false, true])('guarda la configuración y referencias sin cambios (previa: %s)', async legacy => {
   const detail = pipeline('a', legacy ? 'A' : 'Detalle A');
   if (legacy) {
-    detail.nombreConjunto = 'B';
     delete detail.conexion!.csvConCabecera;
     delete detail.conexion!.separadorCsv;
     detail.configuracionProgramacion!.expresionCron = '0 0 4 * * *';

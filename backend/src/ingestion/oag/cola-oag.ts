@@ -10,7 +10,6 @@ export const INTENTOS_OAG = 5;
 
 export type TrabajoOag = {
   ejecucionId: string;
-  cron?: string;
   avance?: AvanceOag;
   checkpoint?: CheckpointOag;
   reintentarDesde?: number;

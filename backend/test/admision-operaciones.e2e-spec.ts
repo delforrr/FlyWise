@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { exigirIngestaDisponible } from '../src/ingestion/infrastructure/admision-operaciones.js';
-import { bloquearMesAnac } from '../src/actividad/infrastructure/bloqueo-mes-anac.js';
+import { bloquear } from '../src/infrastructure/postgres/bloqueo-transaccional.js';
+import type { Transaction } from '../src/infrastructure/postgres/db.js';
+import { servicioFixture } from './helpers/esquema-fixture.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
 
 describe('Admisión exclusiva de operaciones', () => {
@@ -13,9 +15,9 @@ describe('Admisión exclusiva de operaciones', () => {
     const admitir = (fuente: 'OAG' | 'BTS', id: string) =>
       db.transaction(async (tx) => {
         await exigirIngestaDisponible(tx);
-        await tx.orm.public.EjecucionEtl.create({
+        await tx.orm.public.Ejecucion.create({
           id,
-          fuente,
+          servicioId: await servicioFixture(tx, fuente),
           estado: 'pending',
         });
         return id;
@@ -35,7 +37,7 @@ describe('Admisión exclusiva de operaciones', () => {
         status: 409,
         response: { ejecucionId: activa },
       });
-      await db.orm.public.EjecucionEtl.where({ id: activa }).update({
+      await db.orm.public.Ejecucion.where({ id: activa }).update({
         estado: 'failed',
       });
       if (activa === oagId)
@@ -43,35 +45,40 @@ describe('Admisión exclusiva de operaciones', () => {
       else await expect(admitir('OAG', oagId)).resolves.toBe(oagId);
     } finally {
       await db.execute(
-        db.raw.sql`DELETE FROM ejecuciones_etl WHERE id IN (${oagId}, ${btsId})`
+        db.raw.sql`DELETE FROM ejecuciones WHERE id IN (${oagId}, ${btsId})`
           .affectedCount()
           .build(),
       );
     }
   });
-  it('bloquea un mes ANAC sin bloquear otro período', async () => {
+  it('el bloqueo consultivo serializa un recurso sin bloquear otro', async () => {
     const otraConexion = disposableDatabase();
-    const periodo = '2099-07';
-    const recurso = `anac:${periodo}`;
+    // Intenta tomar el recurso sin esperar: false si otra transacción lo retiene.
+    const intentar = (tx: Transaction, recurso: string) =>
+      tx.query(
+        tx.raw
+          .sql`SELECT pg_try_advisory_xact_lock(hashtext(${recurso})) AS tomado`
+          .returnsRow({ tomado: 'pg/bool@1' })
+          .build(),
+      );
     try {
-      await db.transaction((tx) => bloquearMesAnac(tx, periodo));
       await db.transaction(async (tx) => {
-        await bloquearMesAnac(tx, periodo);
-        await otraConexion.transaction((otro) =>
-          bloquearMesAnac(otro, '2099-08'),
+        await bloquear(tx, 'anac:2099-07');
+        const [mismo] = await otraConexion.transaction((otro) =>
+          intentar(otro, 'anac:2099-07'),
         );
-        await expect(
-          otraConexion.transaction(async (otro) => {
-            await otro.orm.public.BloqueoTransaccional.where({ recurso })
-              .forUpdate({ nowait: true })
-              .firstOrThrow();
-          }),
-        ).rejects.toThrow(/could not obtain lock/i);
+        const [otro] = await otraConexion.transaction((o) =>
+          intentar(o, 'anac:2099-08'),
+        );
+        expect(mismo.tomado).toBe(false);
+        expect(otro.tomado).toBe(true);
       });
+      // Al confirmar, el bloqueo de la transacción se libera.
+      const [liberado] = await otraConexion.transaction((otro) =>
+        intentar(otro, 'anac:2099-07'),
+      );
+      expect(liberado.tomado).toBe(true);
     } finally {
-      await db.orm.public.BloqueoTransaccional.where((b) =>
-        b.recurso.in([recurso, 'anac:2099-08']),
-      ).deleteAndCount();
       await otraConexion.close();
     }
   });

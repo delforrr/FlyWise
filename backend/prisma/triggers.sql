@@ -1,1 +1,0 @@
--- No application triggers. Airport writers supply ubicacion atomically.

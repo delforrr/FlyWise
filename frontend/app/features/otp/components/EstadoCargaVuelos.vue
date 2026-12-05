@@ -7,6 +7,7 @@ const titulos = {
   iniciando: "Iniciando carga de vuelos",
   pending: "Carga de vuelos en cola",
   running: "Carga de vuelos en curso",
+  ready: "Publicando la carga de vuelos",
   completed: "Carga de vuelos completada",
   failed: "La carga de vuelos falló",
   error: "No se pudo actualizar la carga de vuelos",

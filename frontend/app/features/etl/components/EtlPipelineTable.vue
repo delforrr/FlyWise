@@ -72,7 +72,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
               {{ row.original.nombre }}
             </span>
             <span class="text-2xs text-text-muted block truncate font-mono">
-              {{ row.original.nombreConjunto }}
+              {{ row.original.proveedor }}
             </span>
           </div>
         </div>

@@ -6,7 +6,6 @@ export type RecursoCatalogo = "aeropuertos" | "aerolineas" | "rutas";
 /** Estado administrativo común a todos los registros del catálogo. */
 interface EstadoRegistro {
   id: string;
-  fuente: string | null;
   archivadoEn: string | null;
   protegidoManualmente: boolean;
 }

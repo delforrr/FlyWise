@@ -18,7 +18,7 @@ export class VuelosService {
   // The caller may pass its publication transaction so a complete coverage becomes visible together.
   async importarLote(
     observaciones: ObservacionVuelo[],
-    ejecucionEtlId: string,
+    ejecucionId: string,
     transaccion?: Transaction,
   ) {
     if (observaciones.length > 5000)
@@ -28,12 +28,9 @@ export class VuelosService {
     const identidades = new Set<string>();
     for (const observacion of observaciones) {
       this.validar(observacion);
-      if (!observacion.fuente.trim() || !observacion.idRegistroFuente.trim())
+      const clave = observacion.idRegistroFuente.trim();
+      if (!clave)
         throw new BadRequestException('Identidad de fuente requerida');
-      const clave = JSON.stringify([
-        observacion.fuente,
-        observacion.idRegistroFuente,
-      ]);
       if (identidades.has(clave))
         throw new ConflictException(
           'Identidad de operación duplicada dentro del lote',
@@ -41,7 +38,7 @@ export class VuelosService {
       identidades.add(clave);
     }
     const importar = (tx: Transaction) =>
-      guardarObservaciones(tx, observaciones, ejecucionEtlId);
+      guardarObservaciones(tx, observaciones, ejecucionId);
     return transaccion
       ? importar(transaccion)
       : this.prisma.db.transaction(importar);

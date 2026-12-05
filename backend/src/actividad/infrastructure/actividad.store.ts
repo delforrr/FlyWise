@@ -7,7 +7,25 @@ import {
   timestampToJson,
 } from '../../infrastructure/postgres/timestamp.js';
 import type { MovimientoAnac } from '../../adapters/anac/anac.js';
-import { bloquearMesAnac } from './bloqueo-mes-anac.js';
+import { bloquear } from '../../infrastructure/postgres/bloqueo-transaccional.js';
+import {
+  publicarEjecucion,
+  SERVICIO_ANAC_ID,
+} from '../../infrastructure/postgres/servicios.js';
+import {
+  configuracionDe,
+  filaDe,
+} from '../../adapters/pipeline-configuration.js';
+
+/** Recurso anual oficial de ANAC; el administrador puede reemplazarlo. */
+const FICHA_ANAC =
+  'https://datos.transporte.gob.ar/dataset/aterrizajes-y-despegues-procesados-por-la-administracion-nacional-de-aviacion-civil-anac/archivo/7b6d0103-0a69-4c67-aed9-33cb58ae12f5';
+const CONFIGURACION_INICIAL: ConfiguracionAnac = {
+  fichaUrl: FICHA_ANAC,
+  expresionCron: '0 5 20 * *',
+  pausado: true,
+};
+const anac = { servicioId: SERVICIO_ANAC_ID };
 
 export interface ConfiguracionAnac {
   fichaUrl: string;
@@ -36,29 +54,70 @@ interface FiltroActividad {
 export class ActividadStore {
   constructor(private readonly prisma: PrismaService) {}
 
-  configuracion(): Promise<ConfiguracionAnac> {
-    return this.prisma.models.ActividadAnacConfiguracion.select(
-      'fichaUrl',
-      'expresionCron',
-      'pausado',
-    ).firstOrThrow({ id: 'ANAC' });
+  /** Configuración del servicio ANAC; sin servicio creado, la inicial en pausa. */
+  async configuracion(): Promise<ConfiguracionAnac> {
+    const fila = await this.prisma.models.Servicio.first({
+      id: SERVICIO_ANAC_ID,
+    });
+    if (!fila) return CONFIGURACION_INICIAL;
+    const conexion = configuracionDe(fila).conexion as unknown as {
+      fichaUrl: string;
+    };
+    return {
+      fichaUrl: conexion.fichaUrl,
+      expresionCron: fila.expresionCron,
+      pausado: fila.pausado,
+    };
   }
 
   async guardarConfiguracion(config: ConfiguracionAnac) {
-    await this.prisma.models.ActividadAnacConfiguracion.where({
-      id: 'ANAC',
-    }).update({
-      fichaUrl: config.fichaUrl,
-      expresionCron: config.expresionCron,
+    const datos = {
       pausado: config.pausado,
-    });
+      ...filaDe({
+        conexion: { fichaUrl: config.fichaUrl },
+        configuracionProgramacion: { expresionCron: config.expresionCron },
+      }),
+    };
+    const actualizado = await this.prisma.models.Servicio.where({
+      id: SERVICIO_ANAC_ID,
+    }).update(datos);
+    if (!actualizado) await this.crearServicio(datos);
+  }
+
+  /** ANAC no se siembra: su servicio nace al configurarlo o ejecutarlo por primera vez. */
+  private async crearServicio(
+    datos: ReturnType<typeof filaDe> & { pausado: boolean },
+  ) {
+    await this.prisma.models.Servicio.createAndCount(
+      [
+        {
+          id: SERVICIO_ANAC_ID,
+          nombre: 'ANAC: actividad aeroportuaria',
+          proveedor: 'ANAC',
+          entidadDestino: 'actividad',
+          descripcion: 'Movimientos mensuales publicados por ANAC.',
+          esSistema: true,
+          ...datos,
+        },
+      ],
+      { onConflict: 'skip' },
+    );
   }
 
   // --- Ejecuciones ETL ---
 
-  crearEjecucion(snapshot: SnapshotAnac, solicitanteId?: string) {
-    return this.prisma.models.EjecucionEtl.create({
-      fuente: 'ANAC',
+  async crearEjecucion(snapshot: SnapshotAnac, solicitanteId?: string) {
+    const config = await this.configuracion();
+    await this.crearServicio({
+      pausado: config.pausado,
+      ...filaDe({
+        conexion: { fichaUrl: config.fichaUrl },
+        configuracionProgramacion: { expresionCron: config.expresionCron },
+      }),
+    });
+    return this.prisma.models.Ejecucion.create({
+      ...anac,
+      periodo: snapshot.conexion.periodo,
       estado: 'pending',
       solicitanteId,
       uriFuente: snapshot.conexion.fichaUrl,
@@ -67,25 +126,22 @@ export class ActividadStore {
   }
 
   async marcarEncoladoFallido(id: string, mensajeError: string) {
-    await this.prisma.models.EjecucionEtl.where({ id }).update({
+    await this.prisma.models.Ejecucion.where({ id }).update({
       estado: 'failed',
       mensajeError,
     });
   }
 
   ejecucionAnac(id: string) {
-    return this.prisma.models.EjecucionEtl.first({ id, fuente: 'ANAC' });
+    return this.prisma.models.Ejecucion.first({ id, ...anac });
   }
 
   ejecucionAnacOrThrow(id: string) {
-    return this.prisma.models.EjecucionEtl.firstOrThrow({
-      id,
-      fuente: 'ANAC',
-    });
+    return this.prisma.models.Ejecucion.firstOrThrow({ id, ...anac });
   }
 
   async iniciarIntento(id: string, intento: number) {
-    await this.prisma.models.EjecucionEtl.where({ id }).update({
+    await this.prisma.models.Ejecucion.where({ id }).update({
       estado: 'running',
       intento,
       iniciadoEn: ahoraUtc(),
@@ -99,7 +155,7 @@ export class ActividadStore {
   }
 
   async marcarFallida(id: string, mensaje: string) {
-    await this.prisma.models.EjecucionEtl.where({ id }).update({
+    await this.prisma.models.Ejecucion.where({ id }).update({
       estado: 'failed',
       finalizadoEn: ahoraUtc(),
       mensajeError: mensaje,
@@ -112,7 +168,7 @@ export class ActividadStore {
     nivel: 'info' | 'success' | 'error',
     mensaje: string,
   ) {
-    await this.prisma.models.EventoEjecucionEtl.create({
+    await this.prisma.models.EventoEjecucion.create({
       ejecucionId,
       intento,
       nivel,
@@ -121,14 +177,14 @@ export class ActividadStore {
   }
 
   ejecuciones() {
-    return this.prisma.models.EjecucionEtl.where({ fuente: 'ANAC' })
-      .orderBy((job) => job.iniciadoEn.desc())
+    return this.prisma.models.Ejecucion.where(anac)
+      .orderBy((job) => job.creadoEn.desc())
       .limit(20)
       .all();
   }
 
   muestras(ejecucionId: string, intento: number) {
-    return this.prisma.models.MuestraDescartadaEtl.where({
+    return this.prisma.models.MuestraDescartada.where({
       ejecucionId,
       intento,
     })
@@ -145,48 +201,37 @@ export class ActividadStore {
     motivo: string;
     muestraOriginal: string;
   }) {
-    await this.prisma.models.MuestraDescartadaEtl.create(muestra);
+    await this.prisma.models.MuestraDescartada.create(muestra);
   }
 
   // --- Revisiones y publicación ---
 
-  guardarMovimientos(revisionId: string, filas: MovimientoAnac[]) {
+  guardarMovimientos(ejecucionId: string, filas: MovimientoAnac[]) {
     return this.prisma.models.MovimientoAeropuerto.createAndCount(
       filas.map(({ fechaUtc, ...fila }) => ({
         ...fila,
-        revisionId,
+        ejecucionId,
         fechaUtc: fechaUtc.slice(0, -1).replace('T', ' '),
       })),
     );
   }
 
-  /** Reinicia la revisión de la ejecución; devuelve null si ya fue publicada. */
+  /** Reinicia la revisión (la ejecución) del mes; devuelve null si ya fue publicada. */
   prepararRevision(periodo: string, ejecucionId: string, uri: string) {
     return this.prisma.db.transaction(async (tx) => {
-      const job = await tx.orm.public.EjecucionEtl.where({ id: ejecucionId })
-        .select('intento')
+      const job = await tx.orm.public.Ejecucion.where({ id: ejecucionId })
+        .select('intento', 'estado')
         .forUpdate()
         .firstOrThrow();
-      const revision = await tx.orm.public.RevisionActividad.where({
-        id: ejecucionId,
-      })
-        .select('estado')
-        .forUpdate()
-        .first();
-      if (revision?.estado === 'publicada') return null;
-
-      await tx.orm.public.RevisionActividad.upsert({
-        create: { id: ejecucionId, periodo: periodo + '-01', uri },
-        update: {
-          estado: 'procesando',
-          filasProcesadas: 0,
-          filasDescartadas: 0,
-          checksum: null,
-          uri,
-        },
+      // Una revisión publicada alguna vez es inmutable, aunque otra la haya reemplazado como vigente.
+      if (job.estado === 'completed') return null;
+      await tx.orm.public.Ejecucion.where({ id: ejecucionId }).update({
+        periodo,
+        uriFuente: uri,
+        checksumFuente: null,
       });
       await tx.orm.public.MovimientoAeropuerto.where({
-        revisionId: ejecucionId,
+        ejecucionId,
       }).deleteAndCount();
       return job;
     });
@@ -203,23 +248,13 @@ export class ActividadStore {
     const { periodo, ejecucionId, intento, uri, checksum, filasProcesadas } =
       datos;
     return this.prisma.db.transaction(async (tx) => {
-      await tx.orm.public.EjecucionEtl.where({ id: ejecucionId })
+      await tx.orm.public.Ejecucion.where({ id: ejecucionId })
         .select('id')
         .forUpdate()
         .firstOrThrow();
-      await bloquearMesAnac(tx, periodo);
-      await tx.orm.public.RevisionActividad.where({ id: ejecucionId }).update({
-        estado: 'publicada',
-        checksum,
-        filasProcesadas,
-        filasDescartadas: 0,
-        actualizadoEn: ahoraUtc(),
-      });
-      await tx.orm.public.PublicacionActividad.upsert({
-        create: { periodo: periodo + '-01', revisionId: ejecucionId },
-        update: { revisionId: ejecucionId },
-      });
-      await tx.orm.public.EjecucionEtl.where({ id: ejecucionId }).update({
+      await bloquear(tx, `anac:${periodo}`);
+      await publicarEjecucion(tx, SERVICIO_ANAC_ID, periodo, ejecucionId);
+      await tx.orm.public.Ejecucion.where({ id: ejecucionId }).update({
         estado: 'completed',
         finalizadoEn: ahoraUtc(),
         filasTotales: filasProcesadas,
@@ -229,7 +264,7 @@ export class ActividadStore {
         checksumFuente: checksum,
         uriFuente: uri,
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId,
         intento,
         nivel: 'success',
@@ -243,15 +278,10 @@ export class ActividadStore {
     filasProcesadas: number,
     filasDescartadas: number,
   ) {
-    await this.prisma.models.RevisionActividad.where({
-      id: ejecucionId,
-    }).update({
-      estado: 'rechazada',
-      filasProcesadas,
-      filasDescartadas,
-      actualizadoEn: ahoraUtc(),
-    });
-    await this.prisma.models.EjecucionEtl.where({ id: ejecucionId }).update({
+    // La revisión es la ejecución: rechazarla la deja fallida aunque nadie la procese por la cola.
+    await this.prisma.models.Ejecucion.where({ id: ejecucionId }).update({
+      estado: 'failed',
+      finalizadoEn: ahoraUtc(),
       filasTotales: filasProcesadas + filasDescartadas,
       filasProcesadas,
       filasInsertadas: filasProcesadas,
@@ -259,21 +289,22 @@ export class ActividadStore {
     });
   }
 
+  /** Revisiones del mes: cada ejecución ANAC de ese período, marcando la vigente. */
   async revisiones(periodo: string) {
-    const mes = periodo + '-01';
-    const [revisiones, publicacion] = await Promise.all([
-      this.prisma.models.RevisionActividad.where({ periodo: mes })
-        .orderBy((revision) => revision.actualizadoEn.desc())
+    const [ejecuciones, publicacion] = await Promise.all([
+      this.prisma.models.Ejecucion.where({ ...anac, periodo })
+        .orderBy((job) => job.creadoEn.desc())
         .limit(20)
         .all(),
-      this.prisma.models.PublicacionActividad.select('revisionId').first({
-        periodo: mes,
+      this.prisma.models.Publicacion.select('ejecucionId').first({
+        ...anac,
+        periodo,
       }),
     ]);
-    return revisiones.map(({ actualizadoEn, ...revision }) => ({
-      ...revision,
-      actualizadoEn: timestampToJson(actualizadoEn),
-      vigente: publicacion ? publicacion.revisionId === revision.id : null,
+    return ejecuciones.map((job) => ({
+      ...revisionDe(job),
+      actualizadoEn: timestampToJson(job.finalizadoEn ?? job.creadoEn),
+      vigente: publicacion ? publicacion.ejecucionId === job.id : null,
     }));
   }
 
@@ -282,20 +313,20 @@ export class ActividadStore {
   /** Lee la revisión publicada del mes; null si todavía no hay publicación. */
   async leerPublicacion(dto: FiltroActividad, conectividad: boolean) {
     const { db, models } = this.prisma;
-    const periodo = dto.periodo + '-01';
-    const publicacion = await models.PublicacionActividad.where({ periodo })
-      .include('revision')
+    const periodo = dto.periodo;
+    const publicacion = await models.Publicacion.where({ ...anac, periodo })
+      .include('ejecucion')
       .first();
     if (!publicacion) return null;
 
-    const revision = publicacion.revision;
+    const revision = revisionDe(publicacion.ejecucion);
     const offset = (dto.pagina - 1) * dto.limite;
     const tablas = db.sql.public;
     const filtrados = tablas.movimientos_aeropuerto
       .select()
       .where((m, sql) =>
         sql.and(
-          sql.eq(m.revision_id, revision.id),
+          sql.eq(m.ejecucion_id, revision.id),
           ...(dto.aeropuerto ? [sql.eq(m.aeropuerto, dto.aeropuerto)] : []),
           ...(dto.operador ? [sql.eq(m.operador, dto.operador)] : []),
           ...(dto.clasificacion
@@ -353,14 +384,19 @@ export class ActividadStore {
       db.query(porClasificacion.build()),
       conectividad
         ? db.query(
-            tablas.actividad_publicaciones
+            tablas.publicaciones
               .lateralJoin('totalConexiones', (lateral) =>
                 lateral
                   .from(conexiones.as('conexiones'))
                   .select('total', (_m, sql) => sql.count()),
               )
               .select('total')
-              .where((p, sql) => sql.eq(p.periodo, periodo))
+              .where((p, sql) =>
+                sql.and(
+                  sql.eq(p.servicio_id, SERVICIO_ANAC_ID),
+                  sql.eq(p.periodo, periodo),
+                ),
+              )
               .build(),
           )
         : [],
@@ -375,11 +411,11 @@ export class ActividadStore {
   ) {
     const { db } = this.prisma;
     const tablas = db.sql.public;
-    const periodo = dto.periodo + '-01';
+    const periodo = dto.periodo;
     // Códigos únicos (origen y destino) de la revisión publicada del mes; la
     // página se aplica dentro del lateral y el total se cuenta sin ella.
     const codigosPublicados = (paginar: boolean) =>
-      tablas.actividad_publicaciones
+      tablas.publicaciones
         .as('publicacion')
         .lateralJoin('codigos', (lateral) => {
           const codigos = lateral
@@ -398,7 +434,7 @@ export class ActividadStore {
                 ),
             )
             .where((f, sql) =>
-              sql.eq(f.filaAnac.revision_id, f.publicacion.revision_id),
+              sql.eq(f.filaAnac.ejecucion_id, f.publicacion.ejecucion_id),
             )
             .distinct()
             .orderBy('codigo');
@@ -410,10 +446,10 @@ export class ActividadStore {
       db.query(
         codigosPublicados(true)
           .outerLeftJoin(
-            tablas.identidades_aeropuerto_fuente.as('identidad'),
+            tablas.identidades_aeropuerto.as('identidad'),
             (f, sql) =>
               sql.and(
-                sql.eq(f.identidad.fuente, 'ANAC'),
+                sql.eq(f.identidad.proveedor, 'ANAC'),
                 sql.eq(f.identidad.identificador, f.codigos.codigo),
               ),
           )
@@ -425,14 +461,24 @@ export class ActividadStore {
             aeropuertoId: f.identidad.aeropuerto_id,
             nombre: f.aeropuerto.nombre,
           }))
-          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
+          .where((f, sql) =>
+            sql.and(
+              sql.eq(f.publicacion.servicio_id, SERVICIO_ANAC_ID),
+              sql.eq(f.publicacion.periodo, periodo),
+            ),
+          )
           .orderBy('codigo')
           .build(),
       ),
       db.query(
         codigosPublicados(false)
           .select('total', (_f, sql) => sql.count())
-          .where((f, sql) => sql.eq(f.publicacion.periodo, periodo))
+          .where((f, sql) =>
+            sql.and(
+              sql.eq(f.publicacion.servicio_id, SERVICIO_ANAC_ID),
+              sql.eq(f.publicacion.periodo, periodo),
+            ),
+          )
           .build(),
       ),
     ]);
@@ -444,9 +490,9 @@ export class ActividadStore {
   }
 
   async vincularIdentidad(codigo: string, aeropuertoId: string) {
-    await this.prisma.models.IdentidadAeropuertoFuente.upsert({
+    await this.prisma.models.IdentidadAeropuerto.upsert({
       create: {
-        fuente: 'ANAC',
+        proveedor: 'ANAC',
         identificador: codigo,
         aeropuertoId,
         observacion: {},
@@ -454,4 +500,33 @@ export class ActividadStore {
       update: { aeropuertoId },
     });
   }
+}
+
+/** Vista de revisión ANAC (forma histórica de la API) a partir de su ejecución. */
+function revisionDe(job: {
+  id: string;
+  periodo: string | null;
+  uriFuente: string | null;
+  checksumFuente: string | null;
+  estado: string;
+  filasProcesadas: number;
+  filasDescartadas: number;
+  creadoEn: string;
+  finalizadoEn: string | null;
+}) {
+  return {
+    id: job.id,
+    periodo: `${job.periodo}-01`,
+    uri: job.uriFuente ?? '',
+    checksum: job.checksumFuente,
+    estado:
+      job.estado === 'completed'
+        ? 'publicada'
+        : job.estado === 'failed'
+          ? 'rechazada'
+          : 'procesando',
+    filasProcesadas: job.filasProcesadas,
+    filasDescartadas: job.filasDescartadas,
+    actualizadoEn: job.finalizadoEn ?? job.creadoEn,
+  };
 }

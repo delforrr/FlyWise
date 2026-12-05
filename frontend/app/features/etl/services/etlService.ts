@@ -16,7 +16,7 @@ export type CambioFuente = PoblacionOperacion & {
   origen: Pick<AeropuertoRef, 'nombre' | 'iata'>;
   destino: Pick<AeropuertoRef, 'nombre' | 'iata'>;
   aerolinea: Pick<AerolineaRef, 'nombre'>;
-  ejecucionEtl: { fuente: string } | null;
+  ejecucion: { servicio: { proveedor: string } | null } | null;
   fuentes: string[];
 };
 export interface DatosServicioOperaciones {

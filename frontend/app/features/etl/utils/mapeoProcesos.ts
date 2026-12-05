@@ -19,7 +19,7 @@ function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefin
 
 /** Combina la configuración de un servicio con su última ejecución (el historial llega del más reciente al más antiguo). */
 export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHistorial[]): ProcesoEtl {
-  const ejecucion = historial.find(j => j.procesoId === guardado.id);
+  const ejecucion = historial.find(j => j.servicioId === guardado.id);
   const plan = guardado.configuracionProgramacion;
   const programacion = describirProgramacion(plan?.expresionCron, plan?.zonaHoraria);
   return {
@@ -43,12 +43,12 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
 
 /** Eventos de una ejecución como entradas del registro en vivo. */
 export function registrosDeEjecucion(ejecucion: EjecucionHistorial, eventos: EventoEjecucion[], guardados: StoredPipeline[]): EtlLogEntry[] {
-  const pipelineName = guardados.find(p => p.id === ejecucion.procesoId)?.nombre ?? ejecucion.fuente;
+  const pipelineName = guardados.find(p => p.id === ejecucion.servicioId)?.nombre ?? ejecucion.proveedor;
   return eventos.map(e => ({
     ...e,
     timestamp: e.creadoEn,
-    procesoId: ejecucion.procesoId ?? ejecucion.fuente,
-    fuente: ejecucion.fuente,
+    procesoId: ejecucion.servicioId,
+    fuente: ejecucion.proveedor,
     pipelineName,
   }));
 }

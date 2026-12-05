@@ -7,7 +7,7 @@ export async function guardarObservaciones(
   ejecucionId: string,
 ) {
   const insertadas = await tx.orm.public.Vuelo.createAndCount(
-    observaciones.map((vuelo) => ({ ...vuelo, ejecucionEtlId: ejecucionId })),
+    observaciones.map((vuelo) => ({ ...vuelo, ejecucionId: ejecucionId })),
     { onConflict: 'skip' },
   );
   return { procesadas: observaciones.length, insertadas };

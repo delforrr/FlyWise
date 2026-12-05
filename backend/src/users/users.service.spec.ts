@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
-import { mockCollection } from '../../test/helpers/prisma-mock.js';
+import { mockBloqueo, mockCollection } from '../../test/helpers/prisma-mock.js';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -29,7 +29,8 @@ describe('UsersService', () => {
   beforeEach(async () => {
     const Usuario = mockCollection();
     const tx = {
-      orm: { public: { Usuario, BloqueoTransaccional: { upsert: jest.fn() } } },
+      ...mockBloqueo(),
+      orm: { public: { Usuario } },
     };
     prisma = {
       models: { Usuario },

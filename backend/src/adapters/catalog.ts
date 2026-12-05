@@ -1,6 +1,4 @@
 import {
-  IATA_AEROPUERTO,
-  ICAO_AEROPUERTO,
   IATA_AEROLINEA,
   ICAO_AEROLINEA,
 } from '../entities/catalogo/domain/codigos.js';
@@ -13,24 +11,14 @@ import { createHash } from 'node:crypto';
 export type CatalogDataset = 'paises' | 'aeropuertos' | 'aerolineas' | 'rutas';
 export type CatalogRecord = Record<string, string | number | boolean | null>;
 
-export const OPENFLIGHTS_COLUMNS: Record<CatalogDataset, string[]> = {
-  paises: ['nombre', 'codigoIso', '_dafif'],
-  aeropuertos: [
-    'idOpenflights',
-    'nombre',
-    'ciudad',
-    'nombrePais',
-    'iata',
-    'icao',
-    'latitud',
-    'longitud',
-    '_altitude',
-    '_timezone',
-    '_dst',
-    '_tz',
-    '_type',
-    'fuente',
-  ],
+/** OpenFlights solo aporta aerolíneas y rutas; países y aeropuertos vienen de OurAirports. */
+export type OpenFlightsDataset = 'aerolineas' | 'rutas';
+export const esDatasetOpenFlights = (
+  dataset: CatalogDataset,
+): dataset is OpenFlightsDataset =>
+  dataset === 'aerolineas' || dataset === 'rutas';
+
+export const OPENFLIGHTS_COLUMNS: Record<OpenFlightsDataset, string[]> = {
   aerolineas: [
     'idOpenflights',
     'nombre',
@@ -114,55 +102,23 @@ function normalizeRouteRow(row: Record<string, unknown>): CatalogRecord {
 }
 
 export function normalizeCatalogRow(
-  dataset: CatalogDataset,
+  dataset: OpenFlightsDataset,
   row: Record<string, unknown>,
 ): CatalogRecord {
-  if (dataset === 'paises')
-    return {
-      nombre: requiredText(row.nombre, 'nombre'),
-      codigoIso: code(row.codigoIso, /^[A-Z]{2}$/),
-    };
   if (dataset === 'rutas') return normalizeRouteRow(row);
-  const common = {
+  const indicador = catalogValue(row.activa)?.toUpperCase() ?? '';
+  const activa = ['N', 'FALSE'].includes(indicador) ? false : null;
+  return {
     idOpenflights: identifier(row.idOpenflights, true),
     nombre: requiredText(row.nombre, 'nombre'),
-  };
-  if (dataset === 'aerolineas') {
-    const indicador = catalogValue(row.activa)?.toUpperCase() ?? '';
-    const activa = ['N', 'FALSE'].includes(indicador) ? false : null;
-    return {
-      ...common,
-      iata: code(row.iata, IATA_AEROLINEA),
-      icao: code(row.icao, ICAO_AEROLINEA),
-      pais: catalogValue(row.pais),
-      activa: ['Y', 'TRUE'].includes(indicador) ? true : activa,
-    };
-  }
-  const coordenadas: Record<string, number> = {};
-  for (const [campo, bound] of [
-    ['latitud', 90],
-    ['longitud', 180],
-  ] as const) {
-    const text = catalogValue(row[campo]);
-    const number = text === null ? Number.NaN : Number(text);
-    if (!Number.isFinite(number) || Math.abs(number) > bound)
-      throw new Error(`${campo}: coordenada invalida`);
-    coordenadas[campo] = number;
-  }
-  return {
-    ...common,
-    ...coordenadas,
-    ciudad: catalogValue(row.ciudad),
-    nombrePais: catalogValue(row.nombrePais) ?? 'Unknown',
-    iata: code(row.iata, IATA_AEROPUERTO),
-    icao: code(row.icao, ICAO_AEROPUERTO),
-    fuente: catalogValue(row.fuente) ?? 'OpenFlights',
+    iata: code(row.iata, IATA_AEROLINEA),
+    icao: code(row.icao, ICAO_AEROLINEA),
+    pais: catalogValue(row.pais),
+    activa: ['Y', 'TRUE'].includes(indicador) ? true : activa,
   };
 }
 
-export const OPENFLIGHTS_FILES: Record<CatalogDataset, string> = {
-  paises: 'countries.dat',
-  aeropuertos: 'airports.dat',
+export const OPENFLIGHTS_FILES: Record<OpenFlightsDataset, string> = {
   aerolineas: 'airlines.dat',
   rutas: 'routes.dat',
 };

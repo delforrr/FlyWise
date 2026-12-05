@@ -1,12 +1,7 @@
-import { bloquearRecurso } from '../infrastructure/postgres/bloqueo-transaccional.js';
+import { bloquear } from '../infrastructure/postgres/bloqueo-transaccional.js';
 import { errorCatalogo } from './catalog-error.js';
 import type { Database, Transaction } from '../infrastructure/postgres/db.js';
 import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
-
-// The same PostgreSQL transaction lock orders ETL and administrative catalog writes.
-async function bloquearCatalogo(tx: Transaction) {
-  await bloquearRecurso(tx, 'catalogo');
-}
 
 export async function escribirCatalogo<T>(
   db: Database,
@@ -14,7 +9,8 @@ export async function escribirCatalogo<T>(
 ): Promise<T> {
   const resultado = await db
     .transaction(async (tx) => {
-      await bloquearCatalogo(tx);
+      // El mismo lock ordena las escrituras del ETL y de la administración del catálogo.
+      await bloquear(tx, 'catalogo');
       return trabajo(tx);
     })
     .catch(errorCatalogo);

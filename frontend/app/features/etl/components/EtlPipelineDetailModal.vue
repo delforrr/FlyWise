@@ -86,7 +86,7 @@ const errorRateFormatted = computed<string>(() => {
               <span
                 class="text-2xs font-mono text-text-muted block truncate"
               >
-                {{ proceso.nombreConjunto }}
+                {{ proceso.proveedor }}
               </span>
               <p
                 class="text-2xs text-text-dim mt-1 line-clamp-2 leading-relaxed"

@@ -8,7 +8,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { Transaction } from '../infrastructure/postgres/db.js';
-import { bloquearAdministradores } from '../infrastructure/postgres/bloqueo-transaccional.js';
+import { bloquear } from '../infrastructure/postgres/bloqueo-transaccional.js';
 import type { UserRole, Usuario } from './interfaces/users.interface.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -126,7 +126,7 @@ export class UsersService {
     id: string,
     rolNuevo?: UserRole,
   ) {
-    await bloquearAdministradores(tx);
+    await bloquear(tx, 'usuarios:admin');
     const objetivo = await tx.orm.public.Usuario.select('rol').first({ id });
     if (objetivo?.rol !== 'ADMIN' || rolNuevo === 'ADMIN') return;
     const { total } = await tx.orm.public.Usuario.where({

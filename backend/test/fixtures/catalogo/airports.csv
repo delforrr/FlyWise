@@ -1,0 +1,8 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+5797,"SAEZ","large_airport","Ministro Pistarini International Airport",-34.8222,-58.5358,67,"SA","AR","AR-B","Ezeiza","yes","SAEZ","EZE","SAEZ",,,,
+5772,"SABE","medium_airport","Jorge Newbery Airpark",-34.5592,-58.4156,18,"SA","AR","AR-C","Buenos Aires","yes","SABE","AEP","SABE",,,,
+3754,"KMIA","large_airport","Miami International Airport",25.7932,-80.2906,8,"NA","US","US-FL","Miami","yes","KMIA","MIA","KMIA",,,,
+3622,"KJFK","large_airport","John F Kennedy International Airport",40.6398,-73.7789,13,"NA","US","US-NY","New York","yes","KJFK","JFK","KJFK",,,,
+4,"AYGA","medium_airport","Goroka Airport",-6.0817,145.3919,5282,"OC","PG","PG-EHG","Goroka","yes","AYGA","GKA","AYGA",,,,
+9001,"US-0001","heliport","Fixture Heliport",40.0,-74.0,10,"NA","US","US-NY","New York","no",,,,,,,
+9002,"ZZ-0002","small_airport","Coordenadas inválidas",95.0,-58.0,10,"SA","AR","AR-B","Nowhere","no",,,,,,,

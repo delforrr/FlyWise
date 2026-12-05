@@ -3,7 +3,7 @@ import { ENTIDADES_DESTINO, ICONOS_SERVICIO, type FormularioPipeline } from "../
 import WizardCampoError from "./WizardCampoError.vue";
 
 const form = defineModel<FormularioPipeline>("form", { required: true });
-defineProps<{ errores: { nombre: string; nombreConjunto: string } }>();
+defineProps<{ errores: { nombre: string } }>();
 </script>
 
 <template>
@@ -20,18 +20,6 @@ defineProps<{ errores: { nombre: string; nombreConjunto: string } }>();
           class="w-full text-xs"
         />
         <WizardCampoError :mensaje="errores.nombre" />
-      </div>
-      <div>
-        <label for="etl-nombreConjunto" class="mb-1 block font-semibold text-text-main">Nombre del Dataset *</label>
-        <UInput
-          id="etl-nombreConjunto"
-          v-model="form.nombreConjunto"
-          placeholder="Ej. OpenSky Network API"
-          size="sm"
-          :color="errores.nombreConjunto ? 'error' : undefined"
-          class="w-full text-xs"
-        />
-        <WizardCampoError :mensaje="errores.nombreConjunto" />
       </div>
     </div>
 

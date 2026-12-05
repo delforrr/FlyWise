@@ -1,5 +1,4 @@
-import { PROCESO_OAG_ID } from '../src/ingestion/infrastructure/cron-operaciones.js';
-import { ConfiguracionOag } from '../src/ingestion/oag/configuracion-oag.js';
+import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
 import { PublicacionOagStore } from '../src/ingestion/infrastructure/publicacion-oag.store.js';
 import { CargarOag } from '../src/ingestion/application/oag/cargar-oag.js';
 import { jest } from '@jest/globals';
@@ -33,6 +32,10 @@ import { CatalogIdentitiesController } from '../src/etl/catalog-identities.contr
 import { OagService } from '../src/ingestion/oag/oag.service.js';
 import { AdaptadorOag } from '../src/adapters/oag/adaptador-oag.js';
 import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
 describe('BTS mensual por HTTP y jobs', () => {
   const db = createDatabase();
@@ -58,7 +61,7 @@ describe('BTS mensual por HTTP y jobs', () => {
         new VuelosService(prisma),
         new AdaptadorBts(),
       );
-    const configOag = new ConfiguracionOag(segunda, colaOag);
+    const configOag = new ResolverAlcanceOag(segunda);
     const repositorio = new PublicacionOagStore(segunda);
     const oag = new OagService(
       segunda,
@@ -70,9 +73,6 @@ describe('BTS mensual por HTTP y jobs', () => {
     const periodo = periodosCerradosMapa()[0];
     const anterior = process.env.OAG_SUBSCRIPTION_KEY;
     process.env.OAG_SUBSCRIPTION_KEY = 'credencial-sintetica';
-    const configuracionPreviaOag = await db.orm.public.ProcesoEtl.first({
-      id: PROCESO_OAG_ID,
-    });
     const ids: string[] = [];
     let procesoId: string | undefined;
     let ejecucionId: string | undefined;
@@ -87,7 +87,7 @@ describe('BTS mensual por HTTP y jobs', () => {
     let solicitud: ReturnType<BtsService['ejecutar']> | undefined;
     try {
       for (const icao of ['ZXQB', 'ZXQC']) {
-        const aeropuerto = await db.orm.public.Aeropuerto.create({
+        const aeropuerto = await crearAeropuertoFixture(db, {
           icao,
           nombre: icao,
           nombrePais: 'Argentina',
@@ -97,14 +97,12 @@ describe('BTS mensual por HTTP y jobs', () => {
         });
         ids.push(aeropuerto.id);
       }
-      const proceso = await db.orm.public.ProcesoEtl.create({
+      const proceso = await db.orm.public.Servicio.create({
         nombre: nombre,
-        nombreConjunto: 'Operaciones de vuelos',
+        proveedor: 'OAG',
         entidadDestino: 'otp_metrics',
         pausado: false,
-        conexion: {},
-        mapeoEsquema: [],
-        configuracionProgramacion: {},
+        configuracion: {},
       });
       procesoId = proceso.id;
       const alcance = await configOag.resolverAlcance({
@@ -112,7 +110,6 @@ describe('BTS mensual por HTTP y jobs', () => {
         origenId: ids[0],
         destinoId: ids[1],
       });
-      await configOag.inicializar();
 
       jest
         .spyOn(cola, 'add')
@@ -153,27 +150,16 @@ describe('BTS mensual por HTTP y jobs', () => {
       liberar();
       await solicitud?.catch(() => undefined);
       await colaOag.obliterate();
-      if (configuracionPreviaOag) {
-        const { pausado, conexion, configuracionProgramacion } =
-          configuracionPreviaOag;
-        await db.orm.public.ProcesoEtl.where({ id: PROCESO_OAG_ID }).update({
-          pausado,
-          conexion,
-          configuracionProgramacion,
-        });
-      } else {
-        await db.orm.public.ProcesoEtl.where({ id: PROCESO_OAG_ID }).delete();
-      }
       await colaReplica.obliterate();
       await Promise.all([cola.close(), colaReplica.close(), colaOag.close()]);
       if (ejecucionId) {
-        await db.orm.public.EventoEjecucionEtl.where({
+        await db.orm.public.EventoEjecucion.where({
           ejecucionId,
         }).deleteAndCount();
-        await db.orm.public.EjecucionEtl.where({ id: ejecucionId }).delete();
+        await db.orm.public.Ejecucion.where({ id: ejecucionId }).delete();
       }
       if (procesoId)
-        await db.orm.public.ProcesoEtl.where({ id: procesoId }).delete();
+        await db.orm.public.Servicio.where({ id: procesoId }).delete();
       await db.orm.public.Aeropuerto.where((a) =>
         a.id.in(ids),
       ).deleteAndCount();
@@ -216,6 +202,7 @@ describe('BTS mensual por HTTP y jobs', () => {
               useValue: {
                 models: tx.orm.public,
                 db: {
+                  orm: tx.orm,
                   sql: tx.sql,
                   raw: tx.raw,
                   query: tx.query.bind(tx),
@@ -277,8 +264,8 @@ describe('BTS mensual por HTTP y jobs', () => {
             .post('/administracion/bts/ejecutar')
             .send({ periodo: '2026-13' })
             .expect(400);
-          const job = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const job = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'pending',
           });
           const csv =
@@ -354,7 +341,7 @@ describe('BTS mensual por HTTP y jobs', () => {
           const country = await tx.orm.public.Pais.create({
             nombre: `BTS fixture ${randomUUID()}`,
           });
-          const origin = await tx.orm.public.Aeropuerto.create({
+          const origin = await crearAeropuertoFixture(tx, {
             nombre: 'Origen BTS fixture',
             nombrePais: country.nombre,
             paisId: country.id,
@@ -362,7 +349,7 @@ describe('BTS mensual por HTTP y jobs', () => {
             longitud: 0,
             ubicacion: ubicacionAeropuerto(0, 0),
           });
-          const destination = await tx.orm.public.Aeropuerto.create({
+          const destination = await crearAeropuertoFixture(tx, {
             nombre: 'Destino BTS fixture',
             nombrePais: country.nombre,
             paisId: country.id,
@@ -428,8 +415,9 @@ describe('BTS mensual por HTTP y jobs', () => {
               descartadas: 0,
             });
             await module.get(BtsService).recuperar();
-            const interrumpida = await tx.orm.public.EjecucionEtl.create({
-              fuente: 'BTS',
+            const interrumpida = await tx.orm.public.Ejecucion.create({
+              servicioId: await servicioFixture(tx, 'BTS'),
+              periodo: '2026-07',
               estado: 'running',
               instantaneaConfiguracion: {
                 conexion: { periodo: '2026-07' },
@@ -523,10 +511,12 @@ describe('BTS mensual por HTTP y jobs', () => {
               aerolineaId: airline.id,
               periodo: '2026-08-01',
             }),
-          ).toMatchObject({ ejecucionEtlId: ejecucionId });
+          ).toMatchObject({ ejecucionId: ejecucionId });
+          const servicioBts = await servicioFixture(tx, 'BTS');
           const prepararMes = (periodo: string) =>
-            tx.orm.public.EjecucionEtl.create({
-              fuente: 'BTS',
+            tx.orm.public.Ejecucion.create({
+              servicioId: servicioBts,
+              periodo,
               estado: 'pending',
               instantaneaConfiguracion: {
                 conexion: { periodo },
@@ -551,8 +541,8 @@ describe('BTS mensual por HTTP y jobs', () => {
               .get(BtsService)
               .importar(ejecucionId, '2026-08', 'never-read.zip'),
           ).toEqual({ procesadas: 31, insertadas: 31, descartadas: 0 });
-          const broken = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const broken = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'pending',
           });
           await expect(
@@ -580,7 +570,7 @@ describe('BTS mensual por HTTP y jobs', () => {
           };
           await tx.orm.public.MetricaRuta.create({
             ...poblacionVacia,
-            ejecucionEtlId: retry.id,
+            ejecucionId: retry.id,
             fuentes: ['BTS'],
             vuelosTotales: 1,
             actualizadoEn: '2026-09-01 00:00:00',
@@ -600,11 +590,11 @@ describe('BTS mensual por HTTP y jobs', () => {
             await tx.orm.public.MetricaRuta.first(poblacionVacia),
           ).toMatchObject({
             vuelosTotales: 0,
-            ejecucionEtlId: revision.id,
+            ejecucionId: revision.id,
           });
           for (const id of [ejecucionId, retry.id, revision.id]) {
             const operaciones = await tx.orm.public.Vuelo.where({
-              ejecucionEtlId: id,
+              ejecucionId: id,
             }).all();
             expect(operaciones).toHaveLength(31);
           }
@@ -629,7 +619,7 @@ describe('BTS mensual por HTTP y jobs', () => {
           await tx.orm.public.Aerolinea.where({ id: airline.id }).update({
             iata: 'QZ',
           });
-          const countryAirport = await tx.orm.public.Aeropuerto.create({
+          const countryAirport = await crearAeropuertoFixture(tx, {
             nombre: 'Aeropuerto adicional BTS',
             nombrePais: country.nombre,
             paisId: country.id,
@@ -645,7 +635,7 @@ describe('BTS mensual por HTTP y jobs', () => {
               .expect(201)
           ).body as { ejecucionId: string };
           expect(
-            await tx.orm.public.EventoEjecucionEtl.first({
+            await tx.orm.public.EventoEjecucion.first({
               ejecucionId: partialId,
               intento: 0,
               nivel: 'info',
@@ -673,8 +663,8 @@ describe('BTS mensual por HTTP y jobs', () => {
             descartadas: 1,
           });
           expect(
-            await tx.orm.public.IdentidadAeropuertoFuente.first({
-              fuente: 'BTS',
+            await tx.orm.public.IdentidadAeropuerto.first({
+              proveedor: 'BTS',
               identificador: '99991',
             }),
           ).toMatchObject({ aeropuertoId: countryAirport.id });
@@ -723,8 +713,8 @@ describe('BTS mensual por HTTP y jobs', () => {
               },
             ],
           });
-          const oag = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'OAG',
+          const oag = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'OAG'),
             estado: 'pending',
           });
           const conflicto = await api
@@ -732,8 +722,8 @@ describe('BTS mensual por HTTP y jobs', () => {
             .send({ periodo: '2026-06' })
             .expect(409);
           expect(conflicto.body).toMatchObject({ ejecucionId: oag.id });
-          const fallida = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const fallida = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'failed',
           });
           const leer = jest.fn<() => Promise<Readable>>();
@@ -742,9 +732,9 @@ describe('BTS mensual por HTTP y jobs', () => {
           ).rejects.toMatchObject({ response: { ejecucionId: oag.id } });
           expect(leer).not.toHaveBeenCalled();
           expect(
-            await tx.orm.public.EjecucionEtl.first({ id: fallida.id }),
+            await tx.orm.public.Ejecucion.first({ id: fallida.id }),
           ).toMatchObject({ estado: 'failed' });
-          await tx.orm.public.EjecucionEtl.where({ id: oag.id }).update({
+          await tx.orm.public.Ejecucion.where({ id: oag.id }).update({
             estado: 'completed',
             iniciadoEn: '2026-07-01 00:00:00',
             finalizadoEn: '2026-07-01 00:01:00',
@@ -756,7 +746,7 @@ describe('BTS mensual por HTTP y jobs', () => {
           };
           const poblacion = { ...autorizada, periodo: '2026-06-01' };
           await tx.orm.public.MetricaRuta.where(poblacion).update({
-            ejecucionEtlId: oag.id,
+            ejecucionId: oag.id,
             fuentes: ['OAG'],
             vuelosPuntuales: 0,
           });
@@ -785,18 +775,18 @@ describe('BTS mensual por HTTP y jobs', () => {
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: oag.id,
+            ejecucionId: oag.id,
             vuelosPuntuales: 0,
           });
           const btsAutorizada = await iniciarBts([autorizada]);
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: btsAutorizada,
+            ejecucionId: btsAutorizada,
             vuelosPuntuales: 29,
           });
-          const diagnostico = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const diagnostico = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'pending',
           });
           const filasInvalidas = [
@@ -815,7 +805,7 @@ describe('BTS mensual por HTTP y jobs', () => {
                 ]),
               ),
           ).rejects.toThrow('Mes incompleto');
-          const eventos = await tx.orm.public.EventoEjecucionEtl.where({
+          const eventos = await tx.orm.public.EventoEjecucion.where({
             ejecucionId: diagnostico.id,
             nivel: 'error',
           }).all();

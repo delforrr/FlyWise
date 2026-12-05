@@ -12,8 +12,6 @@ coverage/
 .env
 .env.*
 !.env.example
-/generated/prisma
-backend/generated/
 backend/src/infrastructure/postgres/generated/
 **/__pycache__/
 

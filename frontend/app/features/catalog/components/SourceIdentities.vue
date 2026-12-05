@@ -14,9 +14,9 @@ const notice = ref('');
 const fallo = ref('');
 
 const describir = (identity: PendingIdentity): CorrespondenciaPendiente => ({
-  clave: `${identity.fuente}:${identity.identificador}`,
+  clave: `${identity.proveedor}:${identity.identificador}`,
   titulo: identity.observacion.nombre ?? identity.identificador,
-  detalle: `${identity.fuente} · ${identity.observacion.iata ?? identity.observacion.icao ?? 'Sin código'}`,
+  detalle: `${identity.proveedor} · ${identity.observacion.iata ?? identity.observacion.icao ?? 'Sin código'}`,
 });
 
 /** Mutación con aviso propio: los errores se muestran aquí, no en un toast. */

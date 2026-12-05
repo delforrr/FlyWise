@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createDatabase } from '../src/infrastructure/postgres/db.js';
 import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Global connections (PostgreSQL)', () => {
   const db = createDatabase();
@@ -39,7 +40,7 @@ describe('Global connections (PostgreSQL)', () => {
           codigoIso: 'XX',
         });
         async function airport(paisId: string, iata: string) {
-          return tx.orm.public.Aeropuerto.create({
+          return crearAeropuertoFixture(tx, {
             paisId,
             nombrePais: 'test',
             nombre: `${iata}-${tag}`,

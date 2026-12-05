@@ -5,8 +5,8 @@ import EtlServiceHistoryModal from '../../app/features/etl/components/EtlService
 import { useEtlMonitoring } from '../../app/features/etl/composables/useEtlMonitoring';
 
 const fetcher = vi.fn();
-const proceso = { id: 'p1', nombre: 'Routes', nombreConjunto: 'OpenFlights', descripcion: '', entidadDestino: 'rutas', pausado: false, configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, maximoReintentos: 2, tiempoLimiteSegundos: 300 } };
-const job = { id: 'j1', procesoId: 'p1', fuente: 'rutas', estado: 'completed', filasTotales: 10, filasProcesadas: 8, filasInsertadas: 2, filasDescartadas: 2, iniciadoEn: '2026-10-24T00:00:00Z', finalizadoEn: '2026-10-24T00:00:02Z', durationMs: 2000, mensajeError: null };
+const proceso = { id: 'p1', nombre: 'Routes', descripcion: '', entidadDestino: 'rutas', pausado: false, configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, maximoReintentos: 2, tiempoLimiteSegundos: 300 } };
+const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'completed', filasTotales: 10, filasProcesadas: 8, filasInsertadas: 2, filasDescartadas: 2, iniciadoEn: '2026-10-24T00:00:00Z', finalizadoEn: '2026-10-24T00:00:02Z', durationMs: 2000, mensajeError: null };
 const modal = { props: ['open'], template: '<div v-if="open" role="dialog"><slot name="body" /><slot name="footer" /></div>' };
 const badge = { template: '<span><slot /></span>' };
 const button = { template: '<button><slot /></button>' };
@@ -29,8 +29,8 @@ describe('Real ETL monitoring', () => {
     fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos'
       ? [{ ...proceso, nombre: 'OAG', pausado: terminado && pausado }]
       : url === '/api/etl/historial'
-        ? [terminado ? { ...job, fuente: 'OAG', estado, mensajeError, filasProcesadas: 70, filasTotales: 74, filasDescartadas: 4 }
-          : { ...job, fuente: 'OAG', estado: 'running', filasProcesadas: 0, filasTotales: 0, filasDescartadas: 0, finalizadoEn: null }]
+        ? [terminado ? { ...job, proveedor: 'OAG', estado, mensajeError, filasProcesadas: 70, filasTotales: 74, filasDescartadas: 4 }
+          : { ...job, proveedor: 'OAG', estado: 'running', filasProcesadas: 0, filasTotales: 0, filasDescartadas: 0, finalizadoEn: null }]
         : []);
     const wrapper = mount(Monitoring, { global: {
       components: { UModal: modal, UBadge: badge, UButton: button, UIcon: badge, UProgress: badge, UAlert: badge, EtlHeaderMetrics: badge, EtlLiveLogFeed: badge, EtlTriggerModal: badge, EtlDiscardedModal: badge },
@@ -61,8 +61,8 @@ describe('Real ETL monitoring', () => {
     const monitor = useEtlMonitoring();
     await monitor.refresh();
     fetcher.mockClear();
-    fetcher.mockResolvedValueOnce([{ ...job, fuente: 'OAG', estado: 'running' }]);
-    fetcher.mockResolvedValueOnce([{ ...job, fuente: 'OAG' }]);
+    fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG', estado: 'running' }]);
+    fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG' }]);
     const wrapper = mount(EtlServiceHistoryModal, {
       props: { servicio: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
       global: { components: { UModal: modal, UButton: button } },
@@ -165,8 +165,8 @@ describe('Real ETL monitoring', () => {
     fetcher.mockImplementation(async (url: string) => {
       if (url === '/api/etl/procesos') return [oag];
       if (url === '/api/etl/historial') return [
-        { ...job, fuente: 'OAG', estado: 'pending' },
-        { ...job, id: 'j2', procesoId: null, fuente: 'BTS', estado: 'pending' },
+        { ...job, proveedor: 'OAG', estado: 'pending' },
+        { ...job, id: 'j2', servicioId: 'servicio-bts', proveedor: 'BTS', estado: 'pending' },
       ];
       return url.includes('/j1/') ? [evento] : [{ ...evento, id: 'e2', mensaje: 'Carga BTS solicitada' }];
     });

@@ -16,14 +16,13 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import {
   coincideProgramacion,
+  disparoNuevo,
   mesCalendarioAnterior,
-  registrarDisparo,
   validarProgramacion,
   type DisparoServicio,
-  type ProgramacionServicio,
 } from '../ingestion/infrastructure/programacion-servicio.js';
-import { PROCESO_OAG_ID } from '../ingestion/infrastructure/cron-operaciones.js';
 import { exigirServicioDisponible } from '../ingestion/infrastructure/admision-operaciones.js';
+import { esDatasetOpenFlights } from '../adapters/catalog.js';
 import { Transform } from 'node:stream';
 import { pipeline as proceso } from 'node:stream/promises';
 import csv from 'csv-parser';
@@ -47,19 +46,23 @@ import {
   timestampToDate,
   ahoraUtc,
 } from '../infrastructure/postgres/timestamp.js';
-import { OPENFLIGHTS_COLUMNS, OPENFLIGHTS_FILES } from '../adapters/catalog.js';
+import { SERVICIOS_SISTEMA } from './servicios-sistema.js';
 import { borrarCarga, type ArchivoSubido } from './cargas-archivo.js';
 import {
+  configuracionDe,
+  filaDe,
+  vistaServicio,
+  proveedorDeConexion,
   uriFuenteDe,
   type ConexionHttp,
   type PipelineConfiguration,
-  type PipelineConnectionConfig,
 } from '../adapters/pipeline-configuration.js';
+import { randomUUID } from 'node:crypto';
 
-export const CARGA_LOCAL_RETIRADA =
-  'La carga local fue retirada. Ejecutá un proceso de catálogo configurado.';
-
-const FUENTES_LOCALES = ['all', 'countries', 'airports', 'airlines', 'routes'];
+// ANAC y EUROCONTROL programan sus propias colas; este planificador cubre catálogos y operaciones.
+const PROGRAMABLES = [...CATALOG_TARGETS, 'otp_metrics' as const];
+const esProgramable = (entidad: string) =>
+  (PROGRAMABLES as readonly string[]).includes(entidad);
 
 @Injectable()
 export class PipelinesService implements OnModuleInit {
@@ -71,69 +74,9 @@ export class PipelinesService implements OnModuleInit {
 
   async onModuleInit() {
     await this.queue.setGlobalConcurrency(1);
-    const defaults = (
-      ['paises', 'aeropuertos', 'aerolineas', 'rutas'] as const
-    ).map((dataset, index) => ({
-      id: `00000000-0000-4000-8000-00000000000${index + 1}`,
-      nombre: `OpenFlights: ${dataset}`,
-      nombreConjunto: dataset,
-      descripcion:
-        'Catálogo OpenFlights; rutas históricas, sin información OTP.',
-      entidadDestino: dataset,
-      esSistema: true,
-      pausado: false,
-      conexion: {
-        tipoFuente: 'http_stream',
-        urlEndpoint: `https://raw.githubusercontent.com/jpatokal/openflights/master/data/${OPENFLIGHTS_FILES[dataset]}`,
-        metodoHttp: 'GET',
-        formatoDatos: 'csv',
-        csvConCabecera: false,
-        separadorCsv: ',',
-      },
-      mapeoEsquema: OPENFLIGHTS_COLUMNS[dataset].flatMap(
-        (campoDestino, position) =>
-          campoDestino.startsWith('_')
-            ? []
-            : [{ columnaOrigen: String(position), campoDestino }],
-      ),
-      configuracionProgramacion: {
-        expresionCron: '',
-        tamanoLote: 2000,
-        tiempoLimiteSegundos: 300,
-        maximoReintentos: 2,
-      },
-    }));
-    await this.prisma.models.ProcesoEtl.createAndCount(defaults, {
+    await this.prisma.models.Servicio.createAndCount(SERVICIOS_SISTEMA, {
       onConflict: 'skip',
     });
-    await this.prisma.models.ProcesoEtl.createAndCount(
-      (['paises', 'aeropuertos'] as const).map((dataset, index) => ({
-        id: `00000000-0000-4000-8000-00000000001${index}`,
-        nombre: `OurAirports: ${dataset}`,
-        nombreConjunto: dataset,
-        descripcion:
-          'Catálogo geográfico OurAirports; importar países primero.',
-        entidadDestino: dataset,
-        esSistema: true,
-        pausado: true,
-        conexion: {
-          tipoFuente: 'http_stream',
-          proveedor: 'ourairports',
-          metodoHttp: 'GET',
-          formatoDatos: 'csv',
-          csvConCabecera: true,
-          urlEndpoint: `https://davidmegginson.github.io/ourairports-data/${dataset === 'paises' ? 'countries' : 'airports'}.csv`,
-        },
-        mapeoEsquema: [],
-        configuracionProgramacion: {
-          expresionCron: index === 0 ? '0 3 * * *' : '30 3 * * *',
-          tamanoLote: 2000,
-          tiempoLimiteSegundos: 300,
-          maximoReintentos: 2,
-        },
-      })),
-      { onConflict: 'skip' },
-    );
     await this.queue.upsertJobScheduler(
       'recuperar-catalogos',
       { every: 15000 },
@@ -148,8 +91,8 @@ export class PipelinesService implements OnModuleInit {
   async recuperar() {
     let cursor = '';
     for (;;) {
-      const servicios = await this.prisma.models.ProcesoEtl.where((row) =>
-        row.id.gt(cursor),
+      const servicios = await this.prisma.models.Servicio.where((row) =>
+        and(row.id.gt(cursor), row.entidadDestino.in(PROGRAMABLES)),
       )
         .select('id')
         .orderBy((row) => row.id.asc())
@@ -163,20 +106,29 @@ export class PipelinesService implements OnModuleInit {
   }
 
   private async reconcileFailedExecutions() {
+    const catalogos = new Map(
+      (
+        await this.prisma.models.Servicio.where((servicio) =>
+          servicio.entidadDestino.in([...CATALOG_TARGETS]),
+        )
+          .select('id', 'entidadDestino')
+          .all()
+      ).map(({ id, entidadDestino }) => [id, entidadDestino]),
+    );
     let cursor = '';
     for (;;) {
-      const rows = await this.prisma.models.EjecucionEtl.where((row) =>
+      const rows = await this.prisma.models.Ejecucion.where((row) =>
         and(
           row.id.gt(cursor),
           row.estado.in(['pending', 'running']),
-          row.fuente.in([...CATALOG_TARGETS, ...FUENTES_LOCALES]),
+          row.servicioId.in([...catalogos.keys()]),
         ),
       )
         .select(
           'id',
           'intento',
           'estado',
-          'fuente',
+          'servicioId',
           'iniciadoEn',
           'instantaneaConfiguracion',
         )
@@ -184,17 +136,14 @@ export class PipelinesService implements OnModuleInit {
         .limit(100)
         .all();
       for (const row of rows) {
-        if (!row.instantaneaConfiguracion) {
-          await this.cerrarCargaLocal(row);
-          continue;
-        }
         const { id, intento } = row;
+        const dataset = catalogos.get(row.servicioId) as CatalogTarget;
         const job = await this.queue.getJob(id);
         const estado = await job?.getState();
         if (job && estado !== 'failed' && estado !== 'completed') continue;
         if (!job) {
           const config = await this.validateConfiguration(
-            row.fuente,
+            dataset,
             row.instantaneaConfiguracion,
           ).catch((error: unknown) => {
             if (!(error instanceof BadRequestException)) throw error;
@@ -204,7 +153,7 @@ export class PipelinesService implements OnModuleInit {
             config &&
             intento <= config.configuracionProgramacion.maximoReintentos
           ) {
-            await this.encolarCatalogo(id, row.fuente, config, intento);
+            await this.encolarCatalogo(id, dataset, config, intento);
             continue;
           }
         }
@@ -213,7 +162,7 @@ export class PipelinesService implements OnModuleInit {
             ? 'La conexión con PostgreSQL se cerró durante la ingesta. Podés reintentar.'
             : 'La cola agotó los intentos de ingesta. Podés reintentar.';
         await this.prisma.db.transaction(async (tx) => {
-          const execution = await tx.orm.public.EjecucionEtl.where({
+          const execution = await tx.orm.public.Ejecucion.where({
             id,
             intento,
             estado: row.estado,
@@ -223,7 +172,7 @@ export class PipelinesService implements OnModuleInit {
             mensajeError: mensaje,
           });
           if (execution)
-            await tx.orm.public.EventoEjecucionEtl.create({
+            await tx.orm.public.EventoEjecucion.create({
               ejecucionId: id,
               intento,
               nivel: 'error',
@@ -236,74 +185,28 @@ export class PipelinesService implements OnModuleInit {
     }
   }
 
-  async cerrarCargaLocal({
-    id,
-    intento,
-    iniciadoEn,
-  }: {
-    id: string;
-    intento: number;
-    iniciadoEn: string | null;
-  }) {
-    await this.prisma.db.transaction(async (tx) => {
-      const activa = await tx.orm.public.EjecucionEtl.where({ id })
-        .select('estado', 'intento', 'instantaneaConfiguracion')
-        .forUpdate()
-        .first();
-      if (
-        !activa ||
-        activa.intento !== intento ||
-        activa.instantaneaConfiguracion ||
-        !['pending', 'running'].includes(activa.estado)
-      )
-        return;
-      const execution = await tx.orm.public.EjecucionEtl.where({
-        id,
-        intento,
-        estado: activa.estado,
-        instantaneaConfiguracion: null,
-      }).update({
-        estado: 'failed',
-        finalizadoEn: iniciadoEn ? ahoraUtc() : null,
-        mensajeError: CARGA_LOCAL_RETIRADA,
-      });
-      if (execution) {
-        await tx.orm.public.EventoEjecucionEtl.create({
-          ejecucionId: id,
-          intento,
-          nivel: 'error',
-          mensaje: CARGA_LOCAL_RETIRADA,
-        });
-      }
-    });
+  private catalogos() {
+    return this.prisma.models.Servicio.where({ archivadoEn: null }).where(
+      (servicio) => servicio.entidadDestino.in([...CATALOG_TARGETS]),
+    );
   }
 
-  list() {
-    return this.prisma.models.ProcesoEtl.where({ archivadoEn: null })
-      .where((row) =>
-        row.entidadDestino.in(['paises', 'aerolineas', 'aeropuertos', 'rutas']),
-      )
+  async list() {
+    const filas = await this.catalogos()
       .orderBy((p) => p.creadoEn.desc())
       .limit(1000)
       .all();
+    return filas.map((fila) => vistaServicio(fila));
+  }
+
+  private async fila(id: string) {
+    const row = await this.catalogos().where({ id }).first();
+    if (!row) throw new NotFoundException('Pipeline no encontrado');
+    return row;
   }
 
   async find(id: string) {
-    const row = await this.prisma.models.ProcesoEtl.where({
-      id,
-      archivadoEn: null,
-    })
-      .where((proceso) =>
-        proceso.entidadDestino.in([
-          'paises',
-          'aerolineas',
-          'aeropuertos',
-          'rutas',
-        ]),
-      )
-      .first();
-    if (!row) throw new NotFoundException('Pipeline no encontrado');
-    return row;
+    return vistaServicio(await this.fila(id));
   }
 
   async validateConfiguration(fuente: string, configuration: unknown) {
@@ -324,7 +227,7 @@ export class PipelinesService implements OnModuleInit {
     this.validate(dto);
     // validate() ya comprobó que la conexión cumple su variante (HTTP o archivo).
     return {
-      conexion: dto.conexion as PipelineConnectionConfig,
+      conexion: dto.conexion as PipelineConfiguration['conexion'],
       mapeoEsquema: dto.mapeoEsquema,
       configuracionProgramacion: dto.configuracionProgramacion,
     } satisfies PipelineConfiguration;
@@ -347,7 +250,7 @@ export class PipelinesService implements OnModuleInit {
         );
     } else {
       validateSourceUrl(dto.conexion.urlEndpoint ?? '');
-      sourceHeaders(dto.conexion as PipelineConnectionConfig);
+      sourceHeaders(dto.conexion as PipelineConfiguration['conexion']);
     }
     if (dto.conexion.proveedor === 'ourairports') {
       if (
@@ -360,23 +263,22 @@ export class PipelinesService implements OnModuleInit {
         );
       return;
     }
+    const destino = dto.entidadDestino;
+    if (!esDatasetOpenFlights(destino))
+      throw new BadRequestException(
+        'Países y aeropuertos se importan solo desde OurAirports',
+      );
     const fields = dto.mapeoEsquema.map((rule) => rule.campoDestino);
     if (
       new Set(fields).size !== fields.length ||
-      fields.some(
-        (campo) => !CATALOG_FIELDS[dto.entidadDestino].includes(campo),
-      )
+      fields.some((campo) => !CATALOG_FIELDS[destino].includes(campo))
     )
       throw new BadRequestException(
         'Mapeo duplicado o campo de destino desconocido',
       );
-    const required: Record<CatalogTarget, string[]> = {
-      paises: ['nombre'],
-      aeropuertos: ['idOpenflights', 'nombre', 'latitud', 'longitud'],
-      aerolineas: ['idOpenflights', 'nombre'],
-      rutas: ['escalas'],
-    };
-    if (required[dto.entidadDestino].some((campo) => !fields.includes(campo)))
+    const required =
+      destino === 'rutas' ? ['escalas'] : ['idOpenflights', 'nombre'];
+    if (required.some((campo) => !fields.includes(campo)))
       throw new BadRequestException(
         'El mapeo no cubre los campos obligatorios del destino',
       );
@@ -396,23 +298,21 @@ export class PipelinesService implements OnModuleInit {
 
   async reconciliarProgramacion(id: string) {
     await this.prisma.db.transaction(async (tx) => {
-      const row = await tx.orm.public.ProcesoEtl.where({ id })
+      const row = await tx.orm.public.Servicio.where({ id })
         .forUpdate()
         .first();
       const actual = await this.queue.getJobScheduler(id);
-      const plan = row?.configuracionProgramacion as
-        ProgramacionServicio | undefined;
-      const { expresionCron, zonaHoraria = 'UTC' } = plan ?? {};
       if (
         !row ||
         row.pausado ||
         row.archivadoEn ||
-        !expresionCron ||
-        (id === PROCESO_OAG_ID && !plan?.zonaHoraria)
+        !row.expresionCron ||
+        !esProgramable(row.entidadDestino)
       ) {
         if (actual) await this.queue.removeJobScheduler(id);
         return;
       }
+      const { expresionCron, zonaHoraria } = row;
       try {
         validarProgramacion({ expresionCron, zonaHoraria });
       } catch (error) {
@@ -470,18 +370,15 @@ export class PipelinesService implements OnModuleInit {
       metatype: CreatePipelineDto,
     })) as CreatePipelineDto;
     this.validate(dto);
-    const row = await this.prisma.models.ProcesoEtl.create({
-      ...dto,
-      pausado: true,
+    const row = await this.prisma.models.Servicio.create({
+      nombre: dto.nombre,
       descripcion: dto.descripcion ?? '',
-      conexion: {
-        ...dto.conexion,
-        headers: dto.conexion.headers?.map((h) => ({ ...h })) ?? [],
-      },
-      mapeoEsquema: dto.mapeoEsquema.map((r) => ({ ...r })),
-      configuracionProgramacion: { ...dto.configuracionProgramacion },
+      entidadDestino: dto.entidadDestino,
+      proveedor: proveedorDeConexion(dto.conexion),
+      pausado: true,
+      ...filaDe(copiaConfiguracion(dto)),
     });
-    return row;
+    return vistaServicio(row);
   }
 
   async update(id: string, patch: UpdatePipelineDto) {
@@ -493,7 +390,6 @@ export class PipelinesService implements OnModuleInit {
     }).transform(
       {
         nombre: row.nombre,
-        nombreConjunto: row.nombreConjunto,
         descripcion: row.descripcion,
         entidadDestino: row.entidadDestino,
         pausado: row.pausado,
@@ -505,33 +401,26 @@ export class PipelinesService implements OnModuleInit {
       { type: 'body', metatype: CreatePipelineDto },
     )) as CreatePipelineDto;
     this.validate(dto);
-    const saved = await this.prisma.models.ProcesoEtl.where({
+    const saved = await this.prisma.models.Servicio.where({
       id,
       archivadoEn: null,
     }).update({
       nombre: patch.nombre === undefined ? undefined : dto.nombre,
-      nombreConjunto:
-        patch.nombreConjunto === undefined ? undefined : dto.nombreConjunto,
       descripcion:
         patch.descripcion === undefined ? undefined : dto.descripcion,
       entidadDestino: patch.entidadDestino,
       pausado: patch.pausado,
       ...(patch.conexion && {
-        conexion: {
-          ...dto.conexion,
-          headers: dto.conexion.headers?.map((h) => ({ ...h })) ?? [],
-        },
+        proveedor: proveedorDeConexion(dto.conexion, row.proveedor),
       }),
-      ...(patch.mapeoEsquema && {
-        mapeoEsquema: dto.mapeoEsquema.map((r) => ({ ...r })),
-      }),
-      ...(patch.configuracionProgramacion && {
-        configuracionProgramacion: { ...dto.configuracionProgramacion },
-      }),
+      ...((patch.conexion ||
+        patch.mapeoEsquema ||
+        patch.configuracionProgramacion) &&
+        filaDe(copiaConfiguracion(dto))),
     });
     if (!saved) throw new NotFoundException('Pipeline no encontrado');
     await this.sincronizarProgramacion(id);
-    return saved;
+    return vistaServicio(saved);
   }
 
   async archive(id: string) {
@@ -540,7 +429,7 @@ export class PipelinesService implements OnModuleInit {
       throw new BadRequestException(
         'Los pipelines de sistema no pueden archivarse',
       );
-    const saved = await this.prisma.models.ProcesoEtl.where({ id }).update({
+    const saved = await this.prisma.models.Servicio.where({ id }).update({
       archivadoEn: ahoraUtc(),
       pausado: true,
     });
@@ -550,7 +439,7 @@ export class PipelinesService implements OnModuleInit {
   }
 
   async run(id: string, solicitanteId?: string, disparo?: DisparoServicio) {
-    const row = await this.find(id).catch((error: unknown) => {
+    const row = await this.fila(id).catch((error: unknown) => {
       if (disparo && error instanceof NotFoundException) return null;
       throw error;
     });
@@ -559,17 +448,13 @@ export class PipelinesService implements OnModuleInit {
       if (disparo) return null;
       throw new ConflictException('Pipeline pausado');
     }
-    const configuration = {
-      conexion: row.conexion,
-      mapeoEsquema: row.mapeoEsquema,
-      configuracionProgramacion: row.configuracionProgramacion,
-    } as PipelineConfiguration;
+    const configuration = configuracionDe(row);
     if (configuration.conexion.tipoFuente === 'archivo')
       throw new BadRequestException(
         'Este servicio se carga con un archivo. Subilo para ejecutarlo.',
       );
     return this.enqueue(
-      row.entidadDestino,
+      row.entidadDestino as CatalogTarget,
       configuration,
       row.id,
       solicitanteId,
@@ -580,22 +465,22 @@ export class PipelinesService implements OnModuleInit {
   /** Ejecuta un servicio de tipo archivo con el archivo recién subido; si no se admite, lo borra. */
   async runArchivo(id: string, archivo: ArchivoSubido, solicitanteId: string) {
     try {
-      const row = await this.find(id);
-      const conexion = row.conexion as PipelineConnectionConfig;
+      const row = await this.fila(id);
+      const configuracion = configuracionDe(row);
+      const conexion = configuracion.conexion;
       if (conexion.tipoFuente !== 'archivo')
         throw new BadRequestException('Este servicio no se carga con archivos');
       if (row.pausado) throw new ConflictException('Pipeline pausado');
       const resultado = await this.enqueue(
-        row.entidadDestino,
+        row.entidadDestino as CatalogTarget,
         {
+          ...configuracion,
           conexion: {
             ...conexion,
             archivoId: archivo.filename,
             nombreArchivo: archivo.originalname.slice(0, 255),
           },
-          mapeoEsquema: row.mapeoEsquema,
-          configuracionProgramacion: row.configuracionProgramacion,
-        } as PipelineConfiguration,
+        },
         row.id,
         solicitanteId,
       );
@@ -608,58 +493,65 @@ export class PipelinesService implements OnModuleInit {
   }
 
   private async enqueue(
-    fuente: string,
+    dataset: CatalogTarget,
     configuration: PipelineConfiguration,
-    procesoId?: string,
+    servicioId: string,
     solicitanteId?: string,
     disparo?: DisparoServicio,
   ) {
-    configuration = await this.validateConfiguration(fuente, configuration);
+    configuration = await this.validateConfiguration(dataset, configuration);
     const datos = {
-      fuente,
-      procesoId,
+      id: randomUUID(),
+      servicioId,
       solicitanteId,
       instantaneaConfiguracion: configuration,
-      estado: 'pending',
+      estado: 'pending' as const,
       uriFuente: uriFuenteDe(configuration.conexion),
     };
-    const record =
-      disparo && procesoId
-        ? await this.prisma.db.transaction(async (tx) => {
-            const fila = await exigirServicioDisponible(tx, {
-              id: procesoId,
-              actualizadoEn: disparo.revision,
-            });
-            if (!coincideProgramacion(fila, disparo)) return null;
-            const registrado = await registrarDisparo(
-              tx,
-              procesoId,
-              disparo.id,
-              mesCalendarioAnterior(disparo.zonaHoraria),
-            );
-            return registrado ? tx.orm.public.EjecucionEtl.create(datos) : null;
-          })
-        : await this.prisma.models.EjecucionEtl.create(datos);
-    if (!record) return null;
+    const creada = disparo
+      ? await this.prisma.db.transaction(async (tx) => {
+          const fila = await exigirServicioDisponible(tx, {
+            id: servicioId,
+            actualizadoEn: disparo.revision,
+          });
+          if (
+            !coincideProgramacion(fila, disparo) ||
+            !(await disparoNuevo(tx, disparo.id))
+          )
+            return 0;
+          // La clave única descarta un disparo concurrente del mismo cron.
+          return tx.orm.public.Ejecucion.createAndCount(
+            [
+              {
+                ...datos,
+                claveDisparo: disparo.id,
+                periodo: mesCalendarioAnterior(disparo.zonaHoraria),
+              },
+            ],
+            { onConflict: 'skip' },
+          );
+        })
+      : (await this.prisma.models.Ejecucion.create(datos), 1);
+    if (!creada) return null;
     try {
-      await this.encolarCatalogo(record.id, fuente, configuration);
+      await this.encolarCatalogo(datos.id, dataset, configuration);
     } catch {
       this.logger.warn(
-        `Catálogo ${record.id}: encolado pendiente de recuperación`,
+        `Catálogo ${datos.id}: encolado pendiente de recuperación`,
       );
     }
-    return { ejecucionId: record.id };
+    return { ejecucionId: datos.id };
   }
 
   private encolarCatalogo(
     id: string,
-    fuente: string,
+    dataset: CatalogTarget,
     config: PipelineConfiguration,
     intentoBase = 0,
   ) {
     return this.queue.add(
       'process-dataset',
-      { jobId: id, dataset: fuente, intentoBase },
+      { jobId: id, dataset, intentoBase },
       {
         jobId: id,
         attempts:
@@ -670,13 +562,19 @@ export class PipelinesService implements OnModuleInit {
     );
   }
 
-  async getHistory(procesoId?: string) {
-    const modelo = this.prisma.models.EjecucionEtl;
-    const ejecuciones = await (procesoId ? modelo.where({ procesoId }) : modelo)
-      .orderBy((job) => job.iniciadoEn.desc())
+  async getHistory(servicioId?: string) {
+    const modelo = this.prisma.models.Ejecucion.where((job) =>
+      job.estado.neq('omitted'),
+    );
+    const ejecuciones = await (
+      servicioId ? modelo.where({ servicioId }) : modelo
+    )
+      .include('servicio', (servicio) => servicio.select('proveedor'))
+      .orderBy((job) => job.creadoEn.desc())
       .limit(20)
       .all();
-    return ejecuciones.map((job) => {
+    // La fuente de una ejecución es el proveedor de su servicio.
+    return ejecuciones.map(({ servicio, ...job }) => {
       const iniciadoEn = job.iniciadoEn
         ? timestampToDate(job.iniciadoEn)
         : null;
@@ -685,6 +583,7 @@ export class PipelinesService implements OnModuleInit {
         : null;
       return {
         ...job,
+        proveedor: servicio?.proveedor ?? null,
         iniciadoEn,
         finalizadoEn,
         durationMs:
@@ -696,13 +595,13 @@ export class PipelinesService implements OnModuleInit {
   }
 
   async job(id: string) {
-    const row = await this.prisma.models.EjecucionEtl.where({ id }).first();
+    const row = await this.prisma.models.Ejecucion.where({ id }).first();
     if (!row) throw new NotFoundException('Ejecución no encontrada');
     return row;
   }
   async eventos(id: string) {
     await this.job(id);
-    const rows = await this.prisma.models.EventoEjecucionEtl.where({
+    const rows = await this.prisma.models.EventoEjecucion.where({
       ejecucionId: id,
     })
       .orderBy((e) => e.creadoEn.desc())
@@ -715,7 +614,10 @@ export class PipelinesService implements OnModuleInit {
   }
   async samples(id: string, intento?: number) {
     const job = await this.job(id);
-    const rows = await this.prisma.models.MuestraDescartadaEtl.where({
+    const servicio = await this.prisma.models.Servicio.first({
+      id: job.servicioId,
+    });
+    const rows = await this.prisma.models.MuestraDescartada.where({
       ejecucionId: id,
       intento: intento ?? job.intento,
     })
@@ -724,23 +626,27 @@ export class PipelinesService implements OnModuleInit {
       .all();
     return rows.map((row) => ({
       ...row,
-      muestraOriginal: job.fuente === 'ANAC' ? '' : row.muestraOriginal,
+      muestraOriginal:
+        servicio?.proveedor === 'ANAC' ? '' : row.muestraOriginal,
       creadoEn: timestampToDate(row.creadoEn).toISOString(),
     }));
   }
   async retry(id: string, solicitanteId: string) {
     const job = await this.job(id);
-    if (job.fuente === 'OAG')
-      throw new ConflictException('Reintentá desde la administración de OAG');
-    if (!job.instantaneaConfiguracion)
-      throw new ConflictException(CARGA_LOCAL_RETIRADA);
+    const servicio = await this.catalogos()
+      .where({ id: job.servicioId })
+      .first();
+    if (!servicio || !job.instantaneaConfiguracion)
+      throw new ConflictException(
+        'Reintentá desde la administración del proveedor',
+      );
     if (job.estado !== 'failed' && job.estado !== 'completed')
       throw new ConflictException('La ejecución todavía está activa');
 
     const resultado = await this.enqueue(
-      job.fuente,
+      servicio.entidadDestino as CatalogTarget,
       job.instantaneaConfiguracion as PipelineConfiguration,
-      job.procesoId ?? undefined,
+      servicio.id,
       solicitanteId,
     );
     if (!resultado) throw new ConflictException('La ejecución cambió');
@@ -811,4 +717,16 @@ export class PipelinesService implements OnModuleInit {
       };
     }
   }
+}
+
+/** Copia profunda de lo que se persiste, para no guardar instancias de los DTO. */
+function copiaConfiguracion(dto: CreatePipelineDto): PipelineConfiguration {
+  return {
+    conexion: {
+      ...dto.conexion,
+      headers: dto.conexion.headers?.map((h) => ({ ...h })) ?? [],
+    } as PipelineConfiguration['conexion'],
+    mapeoEsquema: dto.mapeoEsquema.map((r) => ({ ...r })),
+    configuracionProgramacion: { ...dto.configuracionProgramacion },
+  };
 }

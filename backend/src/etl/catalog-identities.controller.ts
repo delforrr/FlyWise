@@ -20,8 +20,9 @@ import { ConsultaCatalogoDto } from '../common/dto/consulta-catalogo.dto.js';
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { escaparLike } from '../infrastructure/postgres/escape-like.js';
 
+// Solo OurAirports aporta aeropuertos al catálogo; ANAC y BTS resuelven los suyos aparte.
 class IdentityParams {
-  @IsIn(['OurAirports', 'OpenFlights']) fuente!: string;
+  @IsIn(['OurAirports']) fuente!: 'OurAirports';
   @IsString() @Length(1, 100) identificador!: string;
 }
 class ResolveIdentityDto {
@@ -50,9 +51,10 @@ export class CatalogIdentitiesController {
   constructor(private readonly prisma: PrismaService) {}
   @Get()
   async pending(@Query() query: ConsultaIdentidadesDto) {
-    let rows = this.prisma.models.IdentidadAeropuertoFuente.where({
+    let rows = this.prisma.models.IdentidadAeropuerto.where({
       aeropuertoId: null,
-    }).where((identity) => identity.fuente.in(['OurAirports', 'OpenFlights']));
+      proveedor: 'OurAirports',
+    });
     rows = query.rechazadas
       ? rows.where((i) => i.rechazadoEn.isNotNull())
       : rows.where({ rechazadoEn: null });

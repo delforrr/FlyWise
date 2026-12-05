@@ -11,14 +11,13 @@ describe('EtlProcessor', () => {
   const eventos = mockCollection();
   const importCatalog = jest.fn();
   const run = jest.fn();
-  const cerrarCargaLocal = jest.fn();
   const config = {
     conexion: {},
     configuracionProgramacion: { tiempoLimiteSegundos: 300 },
   };
   const validateConfiguration = jest.fn().mockResolvedValue(config);
   const record = {
-    fuente: 'aeropuertos',
+    servicioId: '00000000-0000-4000-8000-000000000011',
     estado: 'pending',
     intento: 0,
     instantaneaConfiguracion: config,
@@ -26,11 +25,10 @@ describe('EtlProcessor', () => {
   const processor = new EtlProcessor(
     { importCatalog } as unknown as CatalogImportService,
     {
-      models: { EjecucionEtl: ejecuciones, EventoEjecucionEtl: eventos },
+      models: { Ejecucion: ejecuciones, EventoEjecucion: eventos },
     } as unknown as PrismaService,
     {
       run,
-      cerrarCargaLocal,
       validateConfiguration,
     } as unknown as PipelinesService,
     {} as ServiciosOperacionesService,
@@ -82,20 +80,9 @@ describe('EtlProcessor', () => {
       expect.objectContaining({ estado: 'completed' }),
     );
   });
-  it('rejects old local jobs permanently before opening a source', async () => {
-    const local = { ...record, instantaneaConfiguracion: null };
-    ejecuciones.firstOrThrow.mockResolvedValueOnce(local);
-    await expect(processor.process(crearJob('all'))).rejects.toMatchObject({
-      name: 'UnrecoverableError',
-    });
-    expect(cerrarCargaLocal).toHaveBeenCalledWith(local);
-    expect(importCatalog).not.toHaveBeenCalled();
-  });
-
   it('does not silently complete unsupported datasets', async () => {
     ejecuciones.firstOrThrow.mockResolvedValueOnce({
       ...record,
-      fuente: 'unknown',
     });
     await expect(processor.process(crearJob('unknown'))).rejects.toThrow();
     expect(importCatalog).not.toHaveBeenCalled();
@@ -105,7 +92,7 @@ describe('EtlProcessor', () => {
   });
   it.each([
     ['42703', 'column "vuelos_sin_evidencia" does not exist', true],
-    ['42P01', 'relation "identidades_aerolinea_fuente" does not exist', true],
+    ['42P01', 'relation "identidades_aerolinea" does not exist', true],
     [undefined, 'password=secret', false],
   ])(
     'logs only schema error details (%s)',

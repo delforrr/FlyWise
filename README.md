@@ -245,32 +245,22 @@ backend. `OAG_MIN_REQUEST_INTERVAL_MS` configura en Redis la separación mínima
 entre peticiones de la misma suscripción. Por defecto vale 0. La pausa compartida
 por `Retry-After` ante un HTTP 429 se aplica también con intervalo 0.
 
-1. Exportar `DATABASE_URL` en la terminal (sin `?schema=public` para compatibilidad con `psql`) y crear el esquema inicial:
+1. Crear el esquema en una base vacía con un solo comando (usa `DATABASE_URL` de `.env`, o la URL que se pase como argumento):
 
 ```bash
-npx prisma contract emit
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/functions.sql
-npx prisma db init --db "$DATABASE_URL"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/constraints.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/changes/20261115_bloqueos_transaccionales.sql
-npx prisma db verify --db "$DATABASE_URL"
+npm run db:instalar
+# o, para otra base: npm run db:instalar -- postgresql://usuario:clave@localhost:5432/otra_base
 ```
 
-Las funciones y triggers propios se trasladaron al backend; ver la [arquitectura por contratos](docs/specs/02-arquitectura-por-contratos.md).
+El script (`scripts/instalar-db.sh`) instala PostGIS (`prisma/extensiones.sql`), emite el contrato, crea las tablas con `prisma db init`, agrega lo que el contrato no expresa (`prisma/restricciones.sql`: unicidades `NULLS NOT DISTINCT` de ofertas y publicaciones) y verifica la firma con `prisma db verify`. No siembra datos: los servicios de sistema se crean al arrancar el backend.
 
-El contrato de Prisma crea las tablas BTS en instalaciones nuevas. En bases anteriores que ya ejecutaron `20261108_bts.sql`, adoptar esas tablas emitiendo el contrato nuevo, verificando el esquema y firmando la base con `prisma db sign --no-advance-ref`. `constraints.sql` instala la restricción de ofertas y las configuraciones iniciales de ANAC y EUROCONTROL. Para una base existente con el modelo en español, consultar el [orden de actualización y recuperación del catálogo](docs/tickets/T07.md#actualización-y-recuperación).
-
-Para actualizar una base existente a los bloqueos por fila, detener todas las instancias que escriben (API y workers). Emitir el contrato nuevo, aplicar `20261115_bloqueos_transaccionales.sql`, verificar con `prisma db verify --schema-only`, firmar con `prisma db sign --no-advance-ref` y verificar el contrato completo antes de iniciar la versión nueva. Para volver a la versión anterior, detener primero la nueva, emitir el contrato anterior, firmar y verificar antes de reanudar el servicio. La tabla adicional se puede conservar.
-
-Para actualizar una instalación con el esquema anterior de ANAC, consultar primero el [procedimiento de T08](docs/tickets/T08.md#actualización-y-recuperación). Para retirar los CHECK de negocio y la vista de conteo, seguir la [actualización y recuperación de T09](docs/tickets/T09.md#actualización-y-recuperación).
+El esquema genérico (servicios, ejecuciones y publicaciones comunes a todos los proveedores; dominio normalizado de países, aeropuertos, aerolíneas y rutas) es una línea base nueva: no hay ruta de actualización desde el esquema anterior. Para pasar una base existente, exportar los usuarios (`\copy usuarios TO 'usuarios.csv' CSV HEADER`), recrear la base vacía (`DROP DATABASE` / `CREATE DATABASE`), ejecutar `npm run db:instalar`, reimportar los usuarios (`\copy usuarios FROM 'usuarios.csv' CSV HEADER`), vaciar las colas de Redis y volver a ingerir desde el panel. La vuelta atrás es la operación inversa con la versión anterior del código y un respaldo previo (`pg_dump`) de la base. Los cambios de esquema posteriores se aplican con scripts incrementales en `prisma/changes/`.
 
 Prisma 8 está fijado a las versiones RC del lockfile. Se parte del contrato actual, sin historial de migraciones. El arranque requiere `psql`.
 
 Consultar también la [integración de OAG](docs/specs/04-implementacion-oag-transicion.md) y el [cierre de T12](docs/tickets/T12.md).
 
-El ETL importa países, aeropuertos, aerolíneas y rutas por HTTPS desde los procesos configurados de OpenFlights y OurAirports, con streams y upsert. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
-
-Si actualizás desde una versión que ofrecía cargas locales, detené los workers anteriores antes de arrancar la nueva versión. Las cargas locales pendientes se cierran y quedan en el historial. Ejecutá el proceso configurado para volver a cargar el catálogo.
+El ETL importa países y aeropuertos desde OurAirports, y aerolíneas y rutas desde OpenFlights, por HTTPS con streams y upsert; las rutas resuelven sus extremos contra los aeropuertos de OurAirports por IATA/ICAO. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
 
 1. Iniciar el servidor de desarrollo:
 
@@ -304,17 +294,18 @@ La aplicación web estará disponible en `http://localhost:3000`.
 
 Verificación del cliente: `npm run lint` (ESLint de `@nuxt/eslint`, sin warnings), `npm run typecheck` (`vue-tsc`; TypeScript queda fijado en 6.0 porque la 7 no es compatible con `vue-tsc` ni `typescript-eslint`), `npm run check:arquitectura` (reglas de capas y tamaño de archivos) y `npm test`.
 
-Para cargar OpenFlights desde el panel de servicios, ejecutá los procesos configurados en orden: países, aeropuertos, aerolíneas y rutas. Para OurAirports, ejecutá primero países y luego aeropuertos. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
+Para cargar el catálogo desde el panel de servicios, ejecutá en orden: OurAirports países, OurAirports aeropuertos, OpenFlights aerolíneas y OpenFlights rutas. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
 
 
-### Pruebas E2E con el catálogo de OpenFlights
+### Pruebas E2E del backend
 
-Las suites de catálogo, identidad de importación y reintentos usan una versión fija de los cuatro archivos de OpenFlights. Desde la raíz del repositorio, extraelos a un directorio temporal:
+Las e2e escriben y confirman datos, así que nunca corren contra la base de desarrollo: `test/setup-e2e.ts` exige `FLYWISE_TEST_DATABASE_URL` y la usa como `DATABASE_URL`. Crear una base descartable, instalarla y correr la suite (en serie, con PostgreSQL y Redis levantados):
 
 ```bash
-export OPENFLIGHTS_FIXTURE_DIR="$(mktemp -d)"
-git archive c7868fb9dc476916410c520daa05ce01db3b4b8f backend/data |
-  tar -x -C "$OPENFLIGHTS_FIXTURE_DIR" --strip-components=2
+createdb -h localhost -U dev_user flywise_test
+npm run db:instalar -- postgresql://dev_user:dev_password@localhost:5432/flywise_test
+export FLYWISE_TEST_DATABASE_URL=postgresql://dev_user:dev_password@localhost:5432/flywise_test
+npm run test:e2e
 ```
 
-Para las pruebas que consultan un catálogo ya importado, cargá los archivos en una base de pruebas aislada en este orden: países, aeropuertos, aerolíneas y rutas. Usá el mismo directorio de fixtures al ejecutar las suites.
+Las suites de catálogo usan un catálogo sintético versionado en `test/fixtures/catalogo/` (países y aeropuertos con forma OurAirports, aerolíneas y rutas con forma OpenFlights); no requieren descargar datos reales.

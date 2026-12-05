@@ -19,10 +19,10 @@ export function nombreRegistro(registro: RegistroCatalogo) {
     : registro.nombre;
 }
 
-/** Línea secundaria del listado: país del registro o, si no tiene, su fuente. */
+/** Línea secundaria del listado: país del registro (las rutas no tienen). */
 export function detalleRegistro(registro: RegistroCatalogo) {
-  if (esRuta(registro)) return registro.fuente ?? '';
-  return (esAeropuerto(registro) ? registro.nombrePais : registro.pais) ?? registro.fuente ?? '';
+  if (esRuta(registro)) return '';
+  return (esAeropuerto(registro) ? registro.nombrePais : registro.pais) ?? '';
 }
 
 /** Por qué un registro no se puede editar; vacío si se puede. Espeja las reglas del backend. */

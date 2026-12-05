@@ -43,7 +43,6 @@ function candidato(i: number): [string, VueloResuelto] {
 function observacion(i: number) {
   const [, vuelo] = candidato(i);
   return {
-    fuente: 'OAG',
     idRegistroFuente: JSON.stringify([vuelo.aerolineaId, vuelo.id]),
     origenId: '00000000-0000-4000-8000-0000000000aa',
     destinoId: '00000000-0000-4000-8000-0000000000bb',
@@ -156,7 +155,14 @@ describe('Redis y BullMQ: política, retención y tamaño del checkpoint', () =>
         },
       });
       const bytes = Number(
-        await redis.call('MEMORY', 'USAGE', `bull:${cola.name}:${job.id}`),
+        // SAMPLES 0 mide todos los campos: el muestreo por defecto puede omitir `data`.
+        await redis.call(
+          'MEMORY',
+          'USAGE',
+          `bull:${cola.name}:${job.id}`,
+          'SAMPLES',
+          '0',
+        ),
       );
       filas.push(
         `${n} filas: ${(bytes / 1024).toFixed(0)} KiB (${(bytes / n).toFixed(0)} B/fila)`,

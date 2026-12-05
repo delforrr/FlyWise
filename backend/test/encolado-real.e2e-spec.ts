@@ -1,4 +1,4 @@
-import { openFlightsFixture } from './helpers/catalog-file.js';
+import { archivoCatalogo } from './helpers/catalogo-sintetico.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -9,9 +9,7 @@ import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js'
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
 import type { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
 
-const openCsvSource = await mockCatalogHttp(
-  openFlightsFixture('countries.dat'),
-);
+const openCsvSource = await mockCatalogHttp(archivoCatalogo('airlines.dat'));
 const { EtlProcessor } = await import('../src/etl/etl.processor.js');
 const { PipelinesService } = await import('../src/etl/pipelines.service.js');
 
@@ -52,11 +50,10 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         { connection },
       );
       await events.waitUntilReady();
-      const snapshot = catalogSnapshot('paises');
+      const snapshot = catalogSnapshot('aerolineas');
       const proceso = await pipelines.create({
         nombre: `Catálogo de prueba ${name}`,
-        nombreConjunto: 'paises',
-        entidadDestino: 'paises',
+        entidadDestino: 'aerolineas',
         ...snapshot,
       });
       procesoId = proceso.id;
@@ -69,7 +66,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       expect(await pipelines.job(first.ejecucionId)).toMatchObject({
         estado: 'completed',
         intento: 1,
-        filasProcesadas: 261,
+        filasProcesadas: 3,
       });
       expect(await pipelines.eventos(first.ejecucionId)).toEqual(
         expect.arrayContaining([
@@ -98,41 +95,9 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       } finally {
         await db.orm.public.Usuario.where({ id: user.id }).delete();
       }
-      const cargasLocales = await Promise.all(
-        ['all', 'paises'].map((fuente) =>
-          db.orm.public.EjecucionEtl.create({ fuente, estado: 'pending' }),
-        ),
-      );
-      ids.push(...cargasLocales.map(({ id }) => id));
-      const [encolada, huerfana] = cargasLocales;
-      const localJob = await queue.add(
-        'process-dataset',
-        { jobId: encolada.id, dataset: 'all' },
-        { jobId: encolada.id, attempts: 3 },
-      );
-      await expect(localJob.waitUntilFinished(events, 15000)).rejects.toThrow(
-        /carga local fue retirada/,
-      );
-      expect((await queue.getJob(localJob.id!))?.attemptsMade).toBe(1);
-      await pipelines.onModuleInit();
-      for (const { id } of [encolada, huerfana]) {
-        expect(await pipelines.job(id)).toMatchObject({
-          estado: 'failed',
-          filasProcesadas: 0,
-        });
-        expect(await pipelines.eventos(id)).toEqual([
-          expect.objectContaining({
-            nivel: 'error',
-            mensaje: expect.stringContaining('carga local fue retirada'),
-          }),
-        ]);
-        await expect(pipelines.retry(id, 'unused')).rejects.toMatchObject({
-          status: 409,
-        });
-      }
       expect(openCsvSource).toHaveBeenCalledTimes(2);
-      const huerfanaCatalogo = await db.orm.public.EjecucionEtl.create({
-        fuente: 'paises',
+      const huerfanaCatalogo = await db.orm.public.Ejecucion.create({
+        servicioId: procesoId,
         estado: 'running',
         intento: 1,
         iniciadoEn: '2026-01-01 00:00:00',
@@ -148,11 +113,11 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       expect(await pipelines.job(huerfanaCatalogo.id)).toMatchObject({
         estado: 'completed',
         intento: 2,
-        filasProcesadas: 261,
+        filasProcesadas: 3,
       });
       await recuperada!.remove();
-      const agotada = await db.orm.public.EjecucionEtl.create({
-        fuente: 'paises',
+      const agotada = await db.orm.public.Ejecucion.create({
+        servicioId: procesoId,
         estado: 'running',
         intento: snapshot.configuracionProgramacion.maximoReintentos + 1,
         iniciadoEn: '2026-01-01 00:00:00',
@@ -174,16 +139,16 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       await queue.obliterate();
       await queue.close();
       for (const id of ids) {
-        await db.orm.public.EventoEjecucionEtl.where({
+        await db.orm.public.EventoEjecucion.where({
           ejecucionId: id,
         }).deleteAndCount();
-        await db.orm.public.MuestraDescartadaEtl.where({
+        await db.orm.public.MuestraDescartada.where({
           ejecucionId: id,
         }).deleteAndCount();
-        await db.orm.public.EjecucionEtl.where({ id }).delete();
+        await db.orm.public.Ejecucion.where({ id }).delete();
       }
       if (procesoId)
-        await db.orm.public.ProcesoEtl.where({ id: procesoId }).delete();
+        await db.orm.public.Servicio.where({ id: procesoId }).delete();
       await db.close();
     }
   }, 30000);

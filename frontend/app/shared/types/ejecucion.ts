@@ -1,15 +1,16 @@
 /** Proveedores de operaciones de vuelo que alimentan el OTP-15. */
 export type ProveedorOperaciones = 'OAG' | 'BTS';
 
-export type EstadoEjecucion = 'pending' | 'running' | 'completed' | 'failed';
+export type EstadoEjecucion = 'pending' | 'running' | 'ready' | 'completed' | 'failed';
 
-/** Ejecución ETL (`ejecuciones_etl`): común a catálogos, OTP e indicadores. */
+/** Ejecución (`ejecuciones`): común a catálogos, OTP e indicadores. */
 export interface EjecucionEtl {
   id: string;
-  fuente: string;
+  /** Proveedor del servicio dueño de la ejecución. */
+  proveedor: string;
   estado: EstadoEjecucion;
   intento: number;
-  procesoId: string | null;
+  servicioId: string;
   filasTotales: number;
   filasProcesadas: number;
   filasInsertadas: number;

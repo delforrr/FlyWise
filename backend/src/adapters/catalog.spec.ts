@@ -1,34 +1,6 @@
 import { normalizeCatalogRow, catalogValue } from './catalog.js';
 
 describe('OpenFlights catalog validation', () => {
-  it('preserves the textual NAN code used by Nadi in airports.dat', () => {
-    expect(
-      normalizeCatalogRow('aeropuertos', {
-        idOpenflights: '1960',
-        nombre: 'Nadi International Aeropuerto',
-        iata: 'NAN',
-        icao: 'NFFN',
-        latitud: '-17.755399703979492',
-        longitud: '177.4429931640625',
-      }),
-    ).toMatchObject({ iata: 'NAN', icao: 'NFFN' });
-  });
-  it('preserves aeropuertos without codes and coordenadas at zero', () => {
-    expect(
-      normalizeCatalogRow('aeropuertos', {
-        idOpenflights: '42',
-        nombre: 'Aeropuerto',
-        iata: '\\N',
-        latitud: '0',
-        longitud: '-58',
-      }),
-    ).toMatchObject({
-      idOpenflights: 42,
-      iata: null,
-      latitud: 0,
-      longitud: -58,
-    });
-  });
   it('keeps inactive aerolineas and unknown activity', () => {
     expect(
       normalizeCatalogRow('aerolineas', {
@@ -44,16 +16,6 @@ describe('OpenFlights catalog validation', () => {
         activa: '\\N',
       }),
     ).toMatchObject({ activa: null });
-  });
-  it('rejects missing coordenadas instead of creating a point at zero', () => {
-    expect(() =>
-      normalizeCatalogRow('aeropuertos', {
-        idOpenflights: '1',
-        nombre: 'Aeropuerto',
-        latitud: '\\N',
-        longitud: '10',
-      }),
-    ).toThrow(/latitud/);
   });
   it('keeps entities when optional codes are malformed', () => {
     expect(

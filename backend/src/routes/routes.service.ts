@@ -284,7 +284,7 @@ export class RoutesService {
         iata: first.origen.iata,
         nombre: first.origen.nombre,
         ciudad: first.origen.ciudad,
-        pais: first.origen.nombrePais,
+        pais: first.origen.pais?.nombre ?? null,
         codigoIsoPais: first.origen.pais?.codigoIso ?? null,
         coordenadas: [first.origen.longitud, first.origen.latitud],
       },
@@ -292,7 +292,7 @@ export class RoutesService {
         iata: first.destino.iata,
         nombre: first.destino.nombre,
         ciudad: first.destino.ciudad,
-        pais: first.destino.nombrePais,
+        pais: first.destino.pais?.nombre ?? null,
         codigoIsoPais: first.destino.pais?.codigoIso ?? null,
         coordenadas: [first.destino.longitud, first.destino.latitud],
       },
@@ -375,7 +375,7 @@ export class RoutesService {
         iata: route.origen.iata,
         nombre: route.origen.nombre,
         ciudad: route.origen.ciudad,
-        pais: route.origen.nombrePais,
+        pais: route.origen.pais?.nombre ?? '',
         codigoIsoPais: route.origen.pais?.codigoIso ?? null,
         coordenadas: [route.origen.longitud, route.origen.latitud],
       },
@@ -385,7 +385,7 @@ export class RoutesService {
         iata: route.destino.iata,
         nombre: route.destino.nombre,
         ciudad: route.destino.ciudad,
-        pais: route.destino.nombrePais,
+        pais: route.destino.pais?.nombre ?? '',
         codigoIsoPais: route.destino.pais?.codigoIso ?? null,
         coordenadas: [route.destino.longitud, route.destino.latitud],
       },
@@ -567,7 +567,6 @@ export class RoutesService {
       const oferta = await tx.orm.public.OfertaRuta.create({
         ...datos,
         rutaId,
-        fuente: 'Administrativa',
         protegidoManualmente: true,
       });
       return oferta;

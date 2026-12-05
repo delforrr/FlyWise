@@ -92,8 +92,8 @@ const columns: TableColumn<ProcesoEtl>[] = [
                 Custom
               </UBadge>
             </div>
-            <span class="text-2xs text-text-muted block truncate font-mono" :title="row.original.nombreConjunto">
-              {{ row.original.nombreConjunto }}
+            <span class="text-2xs text-text-muted block truncate font-mono" :title="row.original.proveedor">
+              {{ row.original.proveedor }}
             </span>
           </div>
         </div>

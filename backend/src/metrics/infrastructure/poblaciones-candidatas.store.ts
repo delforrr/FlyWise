@@ -35,7 +35,7 @@ export async function publicarPoblacionesCandidatas(
         }))
         .where((v, sql) =>
           sql.and(
-            sql.eq(v.ejecucion_etl_id, ejecucionId),
+            sql.eq(v.ejecucion_id, ejecucionId),
             sql.gte(v.fecha_vuelo, desde),
             sql.lte(v.fecha_vuelo, hasta),
             ...(tramo
@@ -67,16 +67,18 @@ export async function publicarPoblacionesCandidatas(
     );
     for (const clave of candidatas) {
       const actual = await MetricaRuta.where({ ...clave, periodo: desde })
-        .select('ejecucionEtlId', 'actualizadoEn', 'vuelosTotales', 'fuentes')
-        .include('ejecucionEtl', (e) => e.select('fuente'))
+        .select('ejecucionId', 'actualizadoEn', 'vuelosTotales', 'fuentes')
+        .include('ejecucion', (e) =>
+          e.select('id').include('servicio', (s) => s.select('proveedor')),
+        )
         .first();
       if (
         !actual ||
         admiteFuente(
           {
-            ejecucionId: actual.ejecucionEtlId,
+            ejecucionId: actual.ejecucionId,
             actualizada: actual.actualizadoEn !== null,
-            fuente: actual.ejecucionEtl?.fuente ?? null,
+            fuente: actual.ejecucion?.servicio?.proveedor ?? null,
             vuelosTotales: actual.vuelosTotales,
             fuentes: actual.fuentes,
           },
@@ -101,8 +103,8 @@ export async function publicarPoblacionesCandidatas(
   })
     .where((m) =>
       and(
-        m.ejecucionEtl.some({ fuente }),
-        not(m.ejecucionEtlId.eq(ejecucionId)),
+        m.ejecucion.some((e) => e.servicio.some({ proveedor: fuente })),
+        not(m.ejecucionId.eq(ejecucionId)),
       ),
     )
     .select('origenId', 'destinoId', 'aerolineaId')

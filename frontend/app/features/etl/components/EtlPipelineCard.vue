@@ -33,7 +33,7 @@ const emit = defineEmits<{
             </h3>
             <div class="flex items-center gap-1.5 mt-0.5">
               <span class="text-xs font-medium text-text-muted">
-                {{ proceso.nombreConjunto }}
+                {{ proceso.proveedor }}
               </span>
               <span
                 class="text-3xs font-mono px-1 py-0.2 bg-surface-accent rounded text-text-dim border border-border-subtle/60"

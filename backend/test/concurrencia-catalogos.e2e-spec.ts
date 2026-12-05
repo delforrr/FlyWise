@@ -1,5 +1,8 @@
 import { catalogFile } from './helpers/catalog-file.js';
-import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
+import {
+  archivoCatalogo,
+  configuracionOurAirports,
+} from './helpers/catalogo-sintetico.js';
 import { Test } from '@nestjs/testing';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -23,8 +26,9 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
 
   it('actualiza ubicación por ingesta y conserva edición y archivo frente a importaciones concurrentes', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'flywise-concurrencia-'));
-    const file = join(directory, 'airports.dat');
-    const idOpenflights = randomInt(900_000_000, 2_000_000_000);
+    const file = join(directory, 'airports.csv');
+    const identificador = `concurrencia-${randomInt(900_000_000, 2_000_000_000)}`;
+    const configuracion = configuracionOurAirports('airports.csv');
     let app: INestApplication<Server> | undefined;
     try {
       const module = await Test.createTestingModule({
@@ -52,14 +56,31 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
       await app.init();
       const etl = module.get(CatalogImportService);
       const api = request(app.getHttpServer());
+      await etl.importCatalog(
+        'paises',
+        catalogFile(archivoCatalogo('countries.csv')),
+        undefined,
+        configuracionOurAirports('countries.csv'),
+      );
+      const importar = () =>
+        etl.importCatalog(
+          'aeropuertos',
+          catalogFile(file),
+          undefined,
+          configuracion,
+        );
       const source = (lat: number, lng: number) =>
-        `${idOpenflights},Importado,City,Argentina,\\N,\\N,${lat},${lng},0,0,N,UTC,airport,OpenFlights`;
+        `id,type,name,latitude_deg,longitude_deg,iso_country,municipality,icao_code,iata_code\n${identificador},small_airport,Importado,${lat},${lng},AR,City,,\n`;
       await writeFile(file, source(90, 180));
-      await etl.importCatalog('aeropuertos', catalogFile(file));
-      const airport = await aeropuertoOpenFlights(
-        db,
-        idOpenflights,
-      ).firstOrThrow();
+      await importar();
+      const { aeropuertoId } =
+        await db.orm.public.IdentidadAeropuerto.firstOrThrow({
+          proveedor: 'OurAirports',
+          identificador,
+        });
+      const airport = await db.orm.public.Aeropuerto.firstOrThrow({
+        id: aeropuertoId!,
+      });
       const nearby = async (lat: number, lng: number) =>
         (
           await api
@@ -71,7 +92,7 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
         expect.arrayContaining([expect.objectContaining({ id: airport.id })]),
       );
       await writeFile(file, source(-90, -180));
-      await etl.importCatalog('aeropuertos', catalogFile(file));
+      await importar();
       expect(await nearby(-90, -180)).toEqual(
         expect.arrayContaining([expect.objectContaining({ id: airport.id })]),
       );
@@ -83,9 +104,9 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
           .patch(`/administracion/aeropuertos/${airport.id}`)
           .send({ nombre: 'Edición manual concurrente' })
           .expect(200),
-        etl.importCatalog('aeropuertos', catalogFile(file)),
+        importar(),
       ]);
-      await etl.importCatalog('aeropuertos', catalogFile(file));
+      await importar();
       expect(
         await db.orm.public.Aeropuerto.firstOrThrow({ id: airport.id }),
       ).toMatchObject({
@@ -94,9 +115,9 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
       });
       await Promise.all([
         api.delete(`/administracion/aeropuertos/${airport.id}`).expect(204),
-        etl.importCatalog('aeropuertos', catalogFile(file)),
+        importar(),
       ]);
-      await etl.importCatalog('aeropuertos', catalogFile(file));
+      await importar();
       expect(
         (await db.orm.public.Aeropuerto.firstOrThrow({ id: airport.id }))
           .archivadoEn,
@@ -106,14 +127,10 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
       ).toBe(false);
     } finally {
       await app?.close();
-      const identity = {
-        fuente: 'OpenFlights',
-        identificador: String(idOpenflights),
-      };
+      const identity = { proveedor: 'OurAirports' as const, identificador };
       await db.transaction(async (tx) => {
-        const row =
-          await tx.orm.public.IdentidadAeropuertoFuente.first(identity);
-        await tx.orm.public.IdentidadAeropuertoFuente.where(identity).delete();
+        const row = await tx.orm.public.IdentidadAeropuerto.first(identity);
+        await tx.orm.public.IdentidadAeropuerto.where(identity).delete();
         if (row?.aeropuertoId)
           await tx.orm.public.Aeropuerto.where({
             id: row.aeropuertoId,

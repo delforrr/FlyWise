@@ -1,19 +1,15 @@
 import type { Transaction } from './db.js';
 
-export async function bloquearRecurso(
-  tx: Transaction,
-  recurso: 'catalogo' | 'metricas' | 'admisiones' | 'bts',
-) {
-  await tx.orm.public.BloqueoTransaccional.where({ recurso })
-    .forUpdate()
-    .firstOrThrow();
-}
-
-/** Serializa los cambios que pueden dejar al sistema sin cuentas ADMIN. */
-export async function bloquearAdministradores(tx: Transaction) {
-  const recurso = 'usuarios:admin';
-  await tx.orm.public.BloqueoTransaccional.upsert({
-    create: { recurso },
-    update: { recurso },
-  });
+/**
+ * Mutex con nombre que dura hasta el fin de la transacción (`pg_advisory_xact_lock`).
+ * Recursos en uso: `catalogo`, `metricas`, `admisiones`, `bts`, `usuarios:admin`
+ * y `anac:<AAAA-MM>` (un mes ANAC sin bloquear los demás).
+ */
+export async function bloquear(tx: Transaction, recurso: string) {
+  await tx.query(
+    tx.raw
+      .sql`SELECT 1 AS bloqueado FROM (SELECT pg_advisory_xact_lock(hashtext(${recurso}))) AS l`
+      .returnsRow({ bloqueado: 'pg/int4@1' })
+      .build(),
+  );
 }

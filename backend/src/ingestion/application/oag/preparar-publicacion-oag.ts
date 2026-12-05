@@ -11,7 +11,6 @@ export function prepararPublicacionOag(
   const observaciones: ObservacionVuelo[] = [];
   for (const vuelo of candidatos) {
     observaciones.push({
-      fuente: 'OAG',
       idRegistroFuente: JSON.stringify([vuelo.aerolineaId, vuelo.id]),
       ...validarOperacion({
         origenId: alcance.origenId,

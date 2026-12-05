@@ -1,8 +1,6 @@
+import { bloquear } from '../../infrastructure/postgres/bloqueo-transaccional.js';
 import { ahoraUtc } from '../../infrastructure/postgres/timestamp.js';
-import {
-  bloquearCambiosMetricas,
-  leerPublicacionesDelTramo,
-} from '../../metrics/infrastructure/publicacion.store.js';
+import { leerPublicacionesDelTramo } from '../../metrics/infrastructure/publicacion.store.js';
 import { publicarPoblacionesCandidatas } from '../../metrics/infrastructure/poblaciones-candidatas.store.js';
 import { Injectable } from '@nestjs/common';
 import { avisarCambio } from '../../infrastructure/cache/cambios-publicados.js';
@@ -32,12 +30,11 @@ export class PublicacionOagStore implements RepositorioCargaOag {
     progreso: ProgresoOag,
   ) {
     return this.prisma.db.transaction(async (tx) => {
-      await bloquearCambiosMetricas(tx);
-      const activa = await tx.orm.public.EjecucionEtl.where({
+      await bloquear(tx, 'metricas');
+      const activa = await tx.orm.public.Ejecucion.where({
         id,
         intento,
         estado: 'running',
-        listaParaPublicar: false,
       })
         .select('id')
         .forUpdate()
@@ -61,14 +58,14 @@ export class PublicacionOagStore implements RepositorioCargaOag {
         }
       }
       progreso.descartadas = progreso.total - procesadas;
-      await tx.orm.public.EjecucionEtl.where({ id, intento }).update({
-        listaParaPublicar: true,
+      await tx.orm.public.Ejecucion.where({ id, intento }).update({
+        estado: 'ready',
         filasTotales: progreso.total,
         filasProcesadas: procesadas,
         filasDescartadas: progreso.descartadas,
         filasInsertadas: insertadas,
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: id,
         intento,
         nivel: 'info',
@@ -82,7 +79,7 @@ export class PublicacionOagStore implements RepositorioCargaOag {
     alcance: TramoOag,
     iniciadoEn: string,
   ) {
-    await bloquearCambiosMetricas(tx);
+    await bloquear(tx, 'metricas');
     const publicaciones = await leerPublicacionesDelTramo(tx, alcance);
     return publicaciones.some(
       (actual) =>
@@ -121,12 +118,11 @@ export class PublicacionOagStore implements RepositorioCargaOag {
 
   private publicarEnTransaccion(id: string, intento: number) {
     return this.prisma.db.transaction(async (tx) => {
-      await bloquearCambiosMetricas(tx);
-      const registro = await tx.orm.public.EjecucionEtl.where({
+      await bloquear(tx, 'metricas');
+      const registro = await tx.orm.public.Ejecucion.where({
         id,
         intento,
-        estado: 'running',
-        listaParaPublicar: true,
+        estado: 'ready',
       })
         .forUpdate()
         .first();
@@ -147,13 +143,12 @@ export class PublicacionOagStore implements RepositorioCargaOag {
           { conservarAusentes: true },
         );
       }
-      await tx.orm.public.EjecucionEtl.where({ id }).update({
+      await tx.orm.public.Ejecucion.where({ id }).update({
         estado: 'completed',
         mensajeError: null,
-        listaParaPublicar: false,
         finalizadoEn: ahoraUtc(),
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: id,
         intento,
         nivel: 'success',

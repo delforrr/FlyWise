@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { ADAPTADOR_BTS } from '../src/adapters/bts/adaptador-bts.js';
-import { ConfiguracionOag } from '../src/ingestion/oag/configuracion-oag.js';
+import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
 import { OagService } from '../src/ingestion/oag/oag.service.js';
 import { JwtAuthGuard } from '../src/auth/auth.guard.js';
 import { BtsService } from '../src/bts/bts.service.js';
@@ -46,7 +46,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         BtsService,
         VuelosService,
         { provide: OagService, useValue: {} },
-        { provide: ConfiguracionOag, useValue: {} },
+        { provide: ResolverAlcanceOag, useValue: {} },
         { provide: ADAPTADOR_BTS, useValue: {} },
         { provide: getQueueToken('etl-queue'), useValue: cola },
         { provide: getQueueToken('bts-queue'), useValue: bts },
@@ -155,7 +155,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         .expect(201);
       const { ejecucionId: activa } = manual.body as { ejecucionId: string };
       expect(
-        await db.orm.public.EjecucionEtl.firstOrThrow({ id: activa }),
+        await db.orm.public.Ejecucion.firstOrThrow({ id: activa }),
       ).toMatchObject({
         instantaneaConfiguracion: { conexion: { periodo: '2025-01' } },
       });
@@ -185,7 +185,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         (await api.get(`${base}/${primero}/historial`).expect(200)).body,
       ).toEqual([]);
       await (await bts.getJob(activa))?.remove();
-      await db.orm.public.EjecucionEtl.where({ id: activa }).update({
+      await db.orm.public.Ejecucion.where({ id: activa }).update({
         estado: 'failed',
       });
       await disparar(primero, 'omitido', ahora);
@@ -202,7 +202,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
       expect(
         (await bts.getJobs(['wait'])).filter(({ name }) => name === 'mes'),
       ).toHaveLength(1);
-      const programada = await db.orm.public.EjecucionEtl.firstOrThrow({
+      const programada = await db.orm.public.Ejecucion.firstOrThrow({
         id: aceptadas[0].ejecucionId,
       });
       const periodo = new Intl.DateTimeFormat('en-CA', {
@@ -224,10 +224,10 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         .send({})
         .expect(409);
       await (await bts.getJob(programada.id))?.remove();
-      await db.orm.public.EjecucionEtl.where({ id: programada.id }).update({
+      await db.orm.public.Ejecucion.where({ id: programada.id }).update({
         estado: 'failed',
       });
-      const servicioProgramado = programada.procesoId!;
+      const servicioProgramado = programada.servicioId;
       await disparar(
         servicioProgramado,
         a ? 'exclusivo-a' : 'exclusivo-b',
@@ -245,7 +245,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         ejecucionId: string;
       };
       expect(
-        await db.orm.public.EjecucionEtl.firstOrThrow({ id: reintento }),
+        await db.orm.public.Ejecucion.firstOrThrow({ id: reintento }),
       ).toMatchObject({
         instantaneaConfiguracion: { conexion: { periodo: esperado } },
       });
@@ -253,21 +253,23 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
       avisos.mockRestore();
       await worker.close();
       await eventos.close();
-      for (const procesoId of servicios) {
-        await db.orm.public.DisparoEtl.where({ procesoId }).deleteAndCount();
-        const ejecuciones = await db.orm.public.EjecucionEtl.where({
-          procesoId,
-        })
+      // Los disparos omitidos apuntan a la ejecución que los bloqueó, quizá de otro servicio: van primero.
+      for (const estado of ['omitted', null] as const) {
+        const filas = db.orm.public.Ejecucion.where((fila) =>
+          fila.servicioId.in(servicios),
+        );
+        const ejecuciones = await (estado ? filas.where({ estado }) : filas)
           .select('id')
           .all();
         for (const { id } of ejecuciones) {
-          await db.orm.public.EventoEjecucionEtl.where({
+          await db.orm.public.EventoEjecucion.where({
             ejecucionId: id,
           }).deleteAndCount();
-          await db.orm.public.EjecucionEtl.where({ id }).delete();
+          await db.orm.public.Ejecucion.where({ id }).delete();
         }
-        await db.orm.public.ProcesoEtl.where({ id: procesoId }).delete();
       }
+      for (const id of servicios)
+        await db.orm.public.Servicio.where({ id }).delete();
       await db.orm.public.Usuario.where({ id: usuario.id }).delete();
       await app.close();
       await cola.obliterate();

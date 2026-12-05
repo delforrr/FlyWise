@@ -13,6 +13,7 @@ import { RoutesController } from '../src/routes/routes.controller.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Lectura pública del mapa por HTTP', () => {
   const db = createDatabase();
@@ -28,7 +29,7 @@ describe('Lectura pública del mapa por HTTP', () => {
       await db.transaction(async (tx) => {
         const [origen, destino, sinDatos] = await Promise.all(
           ['Origen mapa', 'Destino mapa', 'Sin datos mapa'].map((nombre) =>
-            tx.orm.public.Aeropuerto.create({
+            crearAeropuertoFixture(tx, {
               nombre,
               nombrePais: 'Argentina',
               latitud: 0,

@@ -1,8 +1,8 @@
-import { OPENFLIGHTS_COLUMNS, type CatalogDataset } from '../catalog.js';
+import { OPENFLIGHTS_COLUMNS, type OpenFlightsDataset } from '../catalog.js';
 
 // OpenFlights has no header: field order is part of its published contract.
 export function readOpenFlightsRow(
-  dataset: CatalogDataset,
+  dataset: OpenFlightsDataset,
   row: Record<string, string>,
 ): Record<string, unknown> {
   const columns = OPENFLIGHTS_COLUMNS[dataset];

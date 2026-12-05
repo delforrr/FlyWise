@@ -39,6 +39,15 @@ describe('AirportsService', () => {
     longitud: -58.5358,
     cantidadRutas: 120,
   };
+  // Fila del modelo: el país llega normalizado como relación y la API lo aplana.
+  const fila = ({
+    nombrePais,
+    codigoIsoPais,
+    ...aeropuerto
+  }: typeof mockAirport) => ({
+    ...aeropuerto,
+    pais: { nombre: nombrePais, codigoIso: codigoIsoPais },
+  });
 
   const { raw, sql, toSql } = createDatabase(
     'postgresql://localhost/flywise_test',
@@ -65,7 +74,7 @@ describe('AirportsService', () => {
         },
       },
     };
-    prismaService.models.Aeropuerto.all.mockResolvedValue([mockAirport]);
+    prismaService.models.Aeropuerto.all.mockResolvedValue([fila(mockAirport)]);
     prismaService.db.orm.public.Aeropuerto.all.mockResolvedValue([
       { id: mockAirport.id, rutasOrigen: 60, rutasDestino: 60 },
       { id: 'airport-uuid-2', rutasOrigen: 60, rutasDestino: 60 },
@@ -109,7 +118,7 @@ describe('AirportsService', () => {
     prismaService.models.Aeropuerto.all
       .mockResolvedValueOnce([candidata(mockAirport)])
       .mockResolvedValueOnce([candidata(other, 90, 90), candidata(mockAirport)])
-      .mockResolvedValueOnce([other, mockAirport]);
+      .mockResolvedValueOnce([fila(other), fila(mockAirport)]);
     await expect(service.search({ q: ' eZe ', limit: 2 })).resolves.toEqual([
       mockAirport,
       other,
@@ -152,7 +161,7 @@ describe('AirportsService', () => {
   describe('findByCode', () => {
     it('should return airport when found by IATA or ICAO', async () => {
       prismaService.models.Aeropuerto.all.mockResolvedValue([
-        { ...mockAirport, rutasOrigen: [] },
+        { ...fila(mockAirport), rutasOrigen: [] },
       ]);
 
       const result = await service.findByCode('EZE');

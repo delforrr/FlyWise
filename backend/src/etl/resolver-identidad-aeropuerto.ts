@@ -3,16 +3,19 @@ import { escribirCatalogo } from '../catalogos/catalog-state.js';
 import type { Database } from '../infrastructure/postgres/db.js';
 import { storeOurAirportsBatch } from '../infrastructure/postgres/ourairports-store.js';
 import type { CatalogRecord } from '../adapters/catalog.js';
-import { upsertCatalogBatch } from './catalog-store.js';
 
+/** Vincula una identidad OurAirports pendiente con un aeropuerto y reaplica su observación. */
 export function resolverIdentidadAeropuerto(
   db: Database,
-  params: { fuente: string; identificador: string },
+  {
+    fuente: proveedor,
+    identificador,
+  }: { fuente: 'OurAirports'; identificador: string },
   aeropuertoId: string,
 ) {
+  const params = { proveedor, identificador };
   return escribirCatalogo(db, async (tx) => {
-    const identity =
-      await tx.orm.public.IdentidadAeropuertoFuente.first(params);
+    const identity = await tx.orm.public.IdentidadAeropuerto.first(params);
     if (!identity) throw new NotFoundException('Identidad no encontrada');
     const airport = await tx.orm.public.Aeropuerto.first({
       id: aeropuertoId,
@@ -23,31 +26,13 @@ export function resolverIdentidadAeropuerto(
     if (identity.aeropuertoId && identity.aeropuertoId !== airport.id)
       throw new BadRequestException('La identidad ya está resuelta');
     if (identity.aeropuertoId === airport.id) return identity;
-    await tx.orm.public.IdentidadAeropuertoFuente.where(params).update({
+    await tx.orm.public.IdentidadAeropuerto.where(params).update({
       aeropuertoId: airport.id,
       rechazadoEn: null,
     });
-    if (params.fuente === 'OpenFlights') {
-      const otra = await tx.orm.public.IdentidadAeropuertoFuente.where({
-        fuente: 'OpenFlights',
-        aeropuertoId: airport.id,
-      })
-        .where((i) => i.identificador.neq(params.identificador))
-        .first();
-      if (otra)
-        throw new BadRequestException('Identificador OpenFlights incompatible');
-      await upsertCatalogBatch(tx, 'aeropuertos', [
-        {
-          ...(identity.observacion as CatalogRecord),
-          id: airport.id,
-          idOpenflights: Number(params.identificador),
-        },
-      ]);
-    } else {
-      await storeOurAirportsBatch(tx, 'aeropuertos', [
-        identity.observacion as CatalogRecord,
-      ]);
-    }
-    return tx.orm.public.IdentidadAeropuertoFuente.firstOrThrow(params);
+    await storeOurAirportsBatch(tx, 'aeropuertos', [
+      identity.observacion as CatalogRecord,
+    ]);
+    return tx.orm.public.IdentidadAeropuerto.firstOrThrow(params);
   });
 }

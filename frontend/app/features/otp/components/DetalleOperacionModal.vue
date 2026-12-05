@@ -75,7 +75,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
           <section class="flex items-start gap-2 text-sm" aria-label="Procedencia">
             <UIcon name="i-lucide-database" class="mt-0.5 size-4 text-text-muted" aria-hidden="true" />
             <p>
-              <span class="text-text-muted">Procedencia · </span>{{ detalle.fuente }}<span v-if="detalle.ejecucionEtlId" class="text-text-muted"> · ejecución {{ detalle.ejecucionEtlId }}</span>
+              <span class="text-text-muted">Procedencia · </span>{{ detalle.fuente }}<span v-if="detalle.ejecucionId" class="text-text-muted"> · ejecución {{ detalle.ejecucionId }}</span>
             </p>
           </section>
 

@@ -37,7 +37,7 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
   const conexion = computed(() => conexionDe(form));
 
   const identidad = computed(() => pipelineIdentitySchema.safeParse({
-    nombre: form.nombre, nombreConjunto: form.nombreConjunto, descripcion: form.descripcion, icon: form.icon, entidadDestino: form.entidadDestino,
+    nombre: form.nombre, descripcion: form.descripcion, icon: form.icon, entidadDestino: form.entidadDestino,
   }));
   const conexionValida = computed(() => pipelineConnectionSchema.safeParse(conexion.value));
   const programacion = computed(() => pipelineScheduleConfigSchema.safeParse({
@@ -62,7 +62,6 @@ export function usePipelineWizard(abierto: () => boolean, servicio: () => Proces
   /** Errores visibles por campo: solo después de intentar dejar el paso. */
   const errores = computed(() => ({
     nombre: intentados[1] ? errorDeCampo(identidad.value, 'nombre') : '',
-    nombreConjunto: intentados[1] ? errorDeCampo(identidad.value, 'nombreConjunto') : '',
     urlEndpoint: intentados[2] ? errorDeCampo(conexionValida.value, 'urlEndpoint') : '',
     separadorCsv: intentados[2] ? errorDeCampo(conexionValida.value, 'separadorCsv') : '',
     mapeo: intentados[3] && camposSinMapear.value.length > 0,

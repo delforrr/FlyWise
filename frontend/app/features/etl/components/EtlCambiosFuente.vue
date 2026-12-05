@@ -8,8 +8,8 @@ const autorizadas = defineModel<PoblacionOperacion[]>({ required: true });
 const { cambios, total, cargando, error, pagina, limite, cargar } = useCambiosFuente(() => props.procesoId);
 
 const clave = ({ origenId, destinoId, aerolineaId }: PoblacionOperacion) => JSON.stringify([origenId, destinoId, aerolineaId]);
-const fuenteActual = ({ ejecucionEtl, fuentes }: CambioFuente) =>
-  ejecucionEtl?.fuente || fuentes.join(", ") || "Fuente histórica";
+const fuenteActual = ({ ejecucion, fuentes }: CambioFuente) =>
+  ejecucion?.servicio?.proveedor || fuentes.join(", ") || "Fuente histórica";
 
 function seleccionar({ origenId, destinoId, aerolineaId }: CambioFuente, activa: boolean) {
   const poblacion = { origenId, destinoId, aerolineaId };

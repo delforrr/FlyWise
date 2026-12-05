@@ -1,5 +1,4 @@
 import { catalogFile } from './helpers/catalog-file.js';
-import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -20,6 +19,7 @@ import { AirportsController } from '../src/airports/airports.controller.js';
 import request from 'supertest';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
+import { paisFixture, servicioFixture } from './helpers/esquema-fixture.js';
 
 describe('Data validation regressions (PostgreSQL)', () => {
   const db = createDatabase();
@@ -45,6 +45,7 @@ describe('Data validation regressions (PostgreSQL)', () => {
           useValue: {
             models: tx.orm.public,
             db: {
+              orm: tx.orm,
               raw: tx.raw,
               query: tx.query.bind(tx),
               execute: tx.execute.bind(tx),
@@ -64,11 +65,12 @@ describe('Data validation regressions (PostgreSQL)', () => {
         { nombre: 'Historical one', iata: 'ZZ' },
         { nombre: 'Historical two', iata: 'ZZ' },
       ]);
+      const paisId = await paisFixture(tx, 'Test');
       await tx.orm.public.Aeropuerto.createAndCount([
         {
           nombre: 'Historical one',
           iata: 'ZZZ',
-          nombrePais: 'Test',
+          paisId,
           latitud: 0,
           longitud: 0,
           ubicacion: ubicacionAeropuerto(0, 0),
@@ -76,7 +78,7 @@ describe('Data validation regressions (PostgreSQL)', () => {
         {
           nombre: 'Historical two',
           iata: 'ZZZ',
-          nombrePais: 'Test',
+          paisId,
           latitud: 1,
           longitud: 1,
           ubicacion: ubicacionAeropuerto(1, 1),
@@ -119,47 +121,24 @@ describe('Data validation regressions (PostgreSQL)', () => {
     try {
       await isolated(async (tx) => {
         const service = await importer(tx);
-        const file = join(directory, 'countries.dat');
-        await writeFile(file, 'Preserved fixture,AR,AR\n');
-        await service.importCatalog('paises', catalogFile(file));
-        await writeFile(file, 'Preserved fixture,INVALID,AR\n');
-        await service.importCatalog('paises', catalogFile(file));
-        expect(
-          await tx.orm.public.Pais.first({ nombre: 'Preserved fixture' }),
-        ).toMatchObject({ codigoIso: 'AR' });
-        await writeFile(file, 'Preserved fixture,\\N,AR\n');
-        await service.importCatalog('paises', catalogFile(file));
-        expect(
-          await tx.orm.public.Pais.first({ nombre: 'Preserved fixture' }),
-        ).toMatchObject({ codigoIso: null });
-        for (const dataset of ['aeropuertos', 'aerolineas'] as const) {
-          const input = (iata: string, icao: string) =>
-            dataset === 'aeropuertos'
-              ? `2147483001,Preserved airport,City,Argentina,${iata},${icao},0,0,0,0,N,UTC,airport,OpenFlights\n`
-              : `2147483001,Preserved aerolinea,Alias,${iata},${icao},Callsign,Argentina,Y\n`;
-          const stored = () =>
-            dataset === 'aeropuertos'
-              ? aeropuertoOpenFlights(tx, 2147483001).first()
-              : tx.orm.public.Aerolinea.where((aerolinea) =>
-                  aerolinea.identidadesFuente.some({
-                    fuente: 'OpenFlights',
-                    identificador: '2147483001',
-                  }),
-                ).first();
-          const validIata = dataset === 'aeropuertos' ? 'ZZZ' : 'ZZ';
-          const validIcao = dataset === 'aeropuertos' ? 'ZZZZ' : 'ZZZ';
-          await writeFile(file, input(validIata, validIcao));
-          await service.importCatalog(dataset, catalogFile(file));
-          await writeFile(file, input('INVALID', 'INVALID'));
-          await service.importCatalog(dataset, catalogFile(file));
-          expect(await stored()).toMatchObject({
-            iata: validIata,
-            icao: validIcao,
-          });
-          await writeFile(file, input('\\N', '\\N'));
-          await service.importCatalog(dataset, catalogFile(file));
-          expect(await stored()).toMatchObject({ iata: null, icao: null });
-        }
+        const file = join(directory, 'airlines.dat');
+        const input = (iata: string, icao: string) =>
+          `2147483001,Preserved aerolinea,Alias,${iata},${icao},Callsign,Argentina,Y\n`;
+        const stored = () =>
+          tx.orm.public.Aerolinea.where((aerolinea) =>
+            aerolinea.identidades.some({
+              proveedor: 'OpenFlights',
+              identificador: '2147483001',
+            }),
+          ).first();
+        await writeFile(file, input('ZZ', 'ZZZ'));
+        await service.importCatalog('aerolineas', catalogFile(file));
+        await writeFile(file, input('INVALID', 'INVALID'));
+        await service.importCatalog('aerolineas', catalogFile(file));
+        expect(await stored()).toMatchObject({ iata: 'ZZ', icao: 'ZZZ' });
+        await writeFile(file, input('\\N', '\\N'));
+        await service.importCatalog('aerolineas', catalogFile(file));
+        expect(await stored()).toMatchObject({ iata: null, icao: null });
       });
     } finally {
       await rm(directory, { recursive: true });
@@ -168,16 +147,16 @@ describe('Data validation regressions (PostgreSQL)', () => {
   it('rejects a required optional code after normalization and records its motivo', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'flywise-required-e2e-'));
     try {
-      const file = join(directory, 'paises.csv');
-      await writeFile(file, 'nombre,iso\nRequired fixture,INVALID\n');
+      const file = join(directory, 'aerolineas.csv');
+      await writeFile(file, 'id,nombre,iata\n7,Required fixture,INVALID\n');
       await isolated(async (tx) => {
         const service = await importer(tx);
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'paises',
+        const job = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'aerolineas'),
           estado: 'running',
         });
         const result = await service.importCatalog(
-          'paises',
+          'aerolineas',
           catalogFile(file),
           job.id,
           {
@@ -189,12 +168,13 @@ describe('Data validation regressions (PostgreSQL)', () => {
               urlEndpoint: 'https://raw.githubusercontent.com/fixture',
             },
             mapeoEsquema: [
-              { columnaOrigen: 'nombre', campoDestino: 'nombre' },
               {
-                columnaOrigen: 'iso',
-                campoDestino: 'codigoIso',
-                required: true,
+                columnaOrigen: 'id',
+                campoDestino: 'idOpenflights',
+                transform: 'to_number',
               },
+              { columnaOrigen: 'nombre', campoDestino: 'nombre' },
+              { columnaOrigen: 'iata', campoDestino: 'iata', required: true },
             ],
             configuracionProgramacion: {
               expresionCron: '',
@@ -206,15 +186,15 @@ describe('Data validation regressions (PostgreSQL)', () => {
         );
         expect(result).toMatchObject({ processed: 0, discarded: 1 });
         expect(
-          await tx.orm.public.Pais.first({ nombre: 'Required fixture' }),
+          await tx.orm.public.Aerolinea.first({ nombre: 'Required fixture' }),
         ).toBeNull();
         expect(
-          await tx.orm.public.MuestraDescartadaEtl.where({
+          await tx.orm.public.MuestraDescartada.where({
             ejecucionId: job.id,
           }).first(),
         ).toMatchObject({
-          campo: 'codigoIso',
-          motivo: 'codigoIso: obligatorio o inválido',
+          campo: 'iata',
+          motivo: 'iata: obligatorio o inválido',
         });
       });
     } finally {

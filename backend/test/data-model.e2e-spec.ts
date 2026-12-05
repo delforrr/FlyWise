@@ -8,11 +8,15 @@ import {
   type Transaction,
 } from '../src/infrastructure/postgres/db.js';
 import { randomUUID } from 'node:crypto';
-import { linkCatalogCountries } from '../src/catalogos/link-catalog-countries.js';
 import type { PipelineConfiguration } from '../src/adapters/pipeline-configuration.js';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import {
+  crearAeropuertoFixture,
+  paisFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 const configuration: PipelineConfiguration = {
   conexion: {
     tipoFuente: 'http_stream',
@@ -96,7 +100,7 @@ describe('Data model (PostgreSQL integration)', () => {
   });
   it('queries route codes through aeropuertos and computes uncached distances in PostGIS', async () => {
     await isolated(async (tx) => {
-      const origen = await tx.orm.public.Aeropuerto.create({
+      const origen = await crearAeropuertoFixture(tx, {
         nombre: 'EZE fixture',
         nombrePais: 'Argentina',
         iata: 'QZA',
@@ -104,7 +108,7 @@ describe('Data model (PostgreSQL integration)', () => {
         longitud: -58.5358,
         ubicacion: ubicacionAeropuerto(-34.8222, -58.5358),
       });
-      const destino = await tx.orm.public.Aeropuerto.create({
+      const destino = await crearAeropuertoFixture(tx, {
         nombre: 'MIA fixture',
         nombrePais: 'United States',
         iata: 'QZB',
@@ -138,63 +142,6 @@ describe('Data model (PostgreSQL integration)', () => {
       }
     });
   });
-  it('links only unique normalized pais names and preserves explicit links and labels', async () => {
-    await isolated(async (tx) => {
-      const prefix = randomUUID();
-      const pais = await tx.orm.public.Pais.create({
-        nombre: `${prefix} Unique`,
-      });
-      await tx.orm.public.Pais.createAndCount([
-        { nombre: `${prefix} Ambiguous` },
-        { nombre: ` ${prefix} AMBIGUOUS ` },
-      ]);
-      const aeropuertos = await Promise.all(
-        [`${prefix} UNIQUE `, `${prefix} ambiguous`, `${prefix} unknown`].map(
-          (nombrePais) =>
-            tx.orm.public.Aeropuerto.create({
-              nombre: 'Test airport',
-              nombrePais,
-              latitud: 0,
-              longitud: 0,
-              ubicacion: ubicacionAeropuerto(0, 0),
-            }),
-        ),
-      );
-      const aerolinea = await tx.orm.public.Aerolinea.create({
-        nombre: prefix,
-        pais: ` ${prefix} unique`,
-      });
-      await linkCatalogCountries(tx);
-      const linked = await tx.orm.public.Aeropuerto.where((row) =>
-        row.id.in(aeropuertos.map((a) => a.id)),
-      ).all();
-      expect(linked.find((a) => a.id === aeropuertos[0].id)?.paisId).toBe(
-        pais.id,
-      );
-      expect(linked.filter((a) => a.paisId === null)).toHaveLength(2);
-      expect(
-        (await tx.orm.public.Aerolinea.firstOrThrow({ id: aerolinea.id }))
-          .paisId,
-      ).toBe(pais.id);
-      await tx.orm.public.Aeropuerto.where({ id: aeropuertos[2].id }).update({
-        paisId: pais.id,
-      });
-      await linkCatalogCountries(tx);
-      expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: aeropuertos[2].id }))
-          .nombrePais,
-      ).toBe(`${prefix} unknown`);
-      expect(
-        (await tx.orm.public.Aeropuerto.firstOrThrow({ id: aeropuertos[2].id }))
-          .paisId,
-      ).toBe(pais.id);
-      await rejected(
-        tx,
-        () => tx.orm.public.Pais.where({ id: pais.id }).delete(),
-        /foreign key/i,
-      );
-    });
-  });
   it('archives pipelines without losing execution configuration, samples or eventos', async () => {
     await isolated(async (tx) => {
       const user = await tx.orm.public.Usuario.create({
@@ -202,43 +149,42 @@ describe('Data model (PostgreSQL integration)', () => {
         hashContrasena: 'fixture',
       });
       expect(user.rol).toBe('OPERATOR');
-      const proceso = await tx.orm.public.ProcesoEtl.create({
-        nombre: 'BTS',
-        nombreConjunto: 'Flights',
+      const proceso = await tx.orm.public.Servicio.create({
+        nombre: `BTS ${randomUUID()}`,
+        proveedor: 'BTS',
         entidadDestino: 'otp_metrics',
-        ...configuration,
+        configuracion: {
+          conexion: { ...configuration.conexion },
+          mapeoEsquema: [...configuration.mapeoEsquema],
+        },
       });
-      const job = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'bts-transtats',
+      const job = await tx.orm.public.Ejecucion.create({
+        servicioId: proceso.id,
         estado: 'pending',
-        procesoId: proceso.id,
         solicitanteId: user.id,
         instantaneaConfiguracion: configuration,
         uriFuente: 's3://flywise/vuelos.csv',
         checksumFuente: 'a'.repeat(64),
       });
-      await tx.orm.public.MuestraDescartadaEtl.create({
+      await tx.orm.public.MuestraDescartada.create({
         ejecucionId: job.id,
         numeroFila: 2,
         campo: 'origenId',
         motivo: 'Unknown airport',
         muestraOriginal: 'UNKNOWN',
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: job.id,
         nivel: 'warn',
         mensaje: 'Discarded row 2',
       });
-      await tx.orm.public.ProcesoEtl.where({ id: proceso.id }).update({
+      await tx.orm.public.Servicio.where({ id: proceso.id }).update({
         archivadoEn: new Date()
           .toISOString()
           .replace('T', ' ')
           .replace('Z', ''),
-        mapeoEsquema: [],
       });
-      const saved = await tx.orm.public.EjecucionEtl.include(
-        'muestrasDescartadas',
-      )
+      const saved = await tx.orm.public.Ejecucion.include('muestrasDescartadas')
         .include('eventos')
         .firstOrThrow({ id: job.id });
       expect(saved.instantaneaConfiguracion).toEqual(configuration);
@@ -246,59 +192,94 @@ describe('Data model (PostgreSQL integration)', () => {
       expect(saved.eventos).toHaveLength(1);
       await rejected(
         tx,
-        () => tx.orm.public.ProcesoEtl.where({ id: proceso.id }).delete(),
+        () => tx.orm.public.Servicio.where({ id: proceso.id }).delete(),
         /foreign key/i,
       );
       await rejected(
         tx,
-        () => tx.orm.public.EjecucionEtl.where({ id: job.id }).delete(),
+        () => tx.orm.public.Ejecucion.where({ id: job.id }).delete(),
         /foreign key/i,
       );
       await tx.orm.public.Usuario.where({ id: user.id }).delete();
       expect(
-        (await tx.orm.public.EjecucionEtl.firstOrThrow({ id: job.id }))
+        (await tx.orm.public.Ejecucion.firstOrThrow({ id: job.id }))
           .solicitanteId,
       ).toBeNull();
     });
   });
-  it('rejects missing snapshots and unknown snapshot fields', async () => {
+  it('un disparo omitido exige su ejecución bloqueante y la clave de disparo es única', async () => {
     await isolated(async (tx) => {
-      const data = {
-        nombre: 'Pipeline',
-        nombreConjunto: 'Flights',
-        entidadDestino: 'otp_metrics' as const,
-        ...configuration,
-      };
-      const proceso = await tx.orm.public.ProcesoEtl.create(data);
+      const servicioId = await servicioFixture(tx, 'BTS');
+      const bloqueante = await tx.orm.public.Ejecucion.create({
+        servicioId,
+        estado: 'running',
+        iniciadoEn: '2026-01-01 00:00:00',
+      });
       await rejected(
         tx,
-        () =>
-          tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
-            estado: 'pending',
-            procesoId: proceso.id,
-          }),
-        /etl_jobs_snapshot_check/,
+        () => tx.orm.public.Ejecucion.create({ servicioId, estado: 'omitted' }),
+        /ck_ejecuciones_omitida_check/,
       );
       await rejected(
         tx,
         () =>
-          tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          tx.orm.public.Ejecucion.create({
+            servicioId,
             estado: 'pending',
-            instantaneaConfiguracion: { password: 'secret' },
+            ejecucionBloqueanteId: bloqueante.id,
           }),
-        /etl_jobs_snapshot_check/,
+        /ck_ejecuciones_omitida_check/,
+      );
+      const omitida = {
+        servicioId,
+        estado: 'omitted' as const,
+        claveDisparo: `disparo-${randomUUID()}`,
+        ejecucionBloqueanteId: bloqueante.id,
+      };
+      await tx.orm.public.Ejecucion.create(omitida);
+      await rejected(
+        tx,
+        () => tx.orm.public.Ejecucion.create(omitida),
+        /unique constraint/i,
+      );
+    });
+  });
+  it('una publicación por servicio y período, también sin período', async () => {
+    await isolated(async (tx) => {
+      const servicioId = await servicioFixture(tx, 'EUROCONTROL:network');
+      const ejecucion = await tx.orm.public.Ejecucion.create({
+        servicioId,
+        estado: 'pending',
+      });
+      const publicacion = { servicioId, ejecucionId: ejecucion.id };
+      await tx.orm.public.Publicacion.create({ ...publicacion, periodo: null });
+      await rejected(
+        tx,
+        () =>
+          tx.orm.public.Publicacion.create({ ...publicacion, periodo: null }),
+        /publicaciones_servicio_periodo_key/,
+      );
+      await tx.orm.public.Publicacion.create({
+        ...publicacion,
+        periodo: '2026-01',
+      });
+      await rejected(
+        tx,
+        () =>
+          tx.orm.public.Publicacion.create({
+            ...publicacion,
+            periodo: '2026-01',
+          }),
+        /publicaciones_servicio_periodo_key/,
       );
     });
   });
   it('bounds discarded samples and accepts legacy ejecuciones without inferred provenance', async () => {
     await isolated(async (tx) => {
-      const job = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'all',
+      const job = await tx.orm.public.Ejecucion.create({
+        servicioId: await servicioFixture(tx, 'aerolineas'),
         estado: 'pending',
       });
-      expect(job.procesoId).toBeNull();
       expect(job.instantaneaConfiguracion).toBeNull();
       const sample = {
         ejecucionId: job.id,
@@ -309,16 +290,16 @@ describe('Data model (PostgreSQL integration)', () => {
       await rejected(
         tx,
         () =>
-          tx.orm.public.MuestraDescartadaEtl.create({
+          tx.orm.public.MuestraDescartada.create({
             ...sample,
             numeroFila: 0,
           }),
-        /etl_discarded_samples_row_check/,
+        /ck_muestras_descartadas_fila_check/,
       );
       await rejected(
         tx,
         () =>
-          tx.orm.public.MuestraDescartadaEtl.create({
+          tx.orm.public.MuestraDescartada.create({
             ...sample,
             muestraOriginal: 'x'.repeat(4097),
           }),
@@ -326,19 +307,19 @@ describe('Data model (PostgreSQL integration)', () => {
       );
       await rejected(
         tx,
-        () =>
-          tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+        async () =>
+          tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'pending',
             checksumFuente: 'invalid',
           }),
-        /etl_jobs_checksum_check/,
+        /ck_ejecuciones_checksum_check/,
       );
     });
   });
   it('keeps WGS 84 locations synchronized and rejects invalid coordenadas', async () => {
     await isolated(async (tx) => {
-      const airport = await tx.orm.public.Aeropuerto.create({
+      const airport = await crearAeropuertoFixture(tx, {
         nombre: 'EZE',
         nombrePais: 'Argentina',
         latitud: -34.8222,
@@ -369,20 +350,20 @@ describe('Data model (PostgreSQL integration)', () => {
           tx.orm.public.Aeropuerto.where({ id: airport.id }).update({
             latitud: 91,
           }),
-        /valid_airport_coordinates/,
+        /ck_aeropuertos_coordenadas_check/,
       );
     });
   });
   it('preserves flight history, fuente identity and monthly aggregation semantics', async () => {
     await isolated(async (tx) => {
-      const origen = await tx.orm.public.Aeropuerto.create({
+      const origen = await crearAeropuertoFixture(tx, {
         nombre: 'Origin',
         nombrePais: 'Test',
         latitud: 0,
         longitud: 0,
         ubicacion: ubicacionAeropuerto(0, 0),
       });
-      const destino = await tx.orm.public.Aeropuerto.create({
+      const destino = await crearAeropuertoFixture(tx, {
         nombre: 'Destination',
         nombrePais: 'Test',
         latitud: 1,
@@ -392,9 +373,10 @@ describe('Data model (PostgreSQL integration)', () => {
       const aerolinea = await tx.orm.public.Aerolinea.create({
         nombre: 'Operator',
       });
-      const ejecucion = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'test',
+      const ejecucion = await tx.orm.public.Ejecucion.create({
+        servicioId: await servicioFixture(tx, 'BTS'),
         estado: 'running',
+        iniciadoEn: '2026-01-01 00:00:00',
       });
       const tuple = {
         origenId: origen.id,
@@ -403,8 +385,7 @@ describe('Data model (PostgreSQL integration)', () => {
       };
       const flight = {
         ...tuple,
-        ejecucionEtlId: ejecucion.id,
-        fuente: 'test',
+        ejecucionId: ejecucion.id,
         fechaVuelo: '2026-09-01',
         numeroVuelo: '001',
       };
@@ -454,15 +435,8 @@ describe('Data model (PostgreSQL integration)', () => {
       expect(sinEvidencia.demoraLlegadaMinutos).toBeNull();
       await rejected(
         tx,
-        () => tx.orm.public.EjecucionEtl.where({ id: ejecucion.id }).delete(),
+        () => tx.orm.public.Ejecucion.where({ id: ejecucion.id }).delete(),
         /foreign key/i,
-      );
-      // Manual operations have explicit provenance without an invented ETL execution.
-      await tx.execute(
-        tx.raw
-          .sql`UPDATE vuelos SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
-          .affectedCount()
-          .build(),
       );
       const [result] = await tx.query(
         tx.raw.sql`
@@ -479,7 +453,7 @@ describe('Data model (PostgreSQL integration)', () => {
       expect(result.otp).toBe(50);
       expect(result.mean).toBe(7);
       const metric = await tx.orm.public.MetricaRuta.create({
-        ejecucionEtlId: ejecucion.id,
+        ejecucionId: ejecucion.id,
         ...tuple,
         periodo: '2026-09-01',
         vuelosTotales: 5,
@@ -492,7 +466,7 @@ describe('Data model (PostgreSQL integration)', () => {
         tx,
         () =>
           tx.orm.public.MetricaRuta.create({
-            ejecucionEtlId: ejecucion.id,
+            ejecucionId: ejecucion.id,
             ...tuple,
             periodo: metric.periodo,
             vuelosTotales: 1,
@@ -500,17 +474,17 @@ describe('Data model (PostgreSQL integration)', () => {
         /unique constraint/i,
       );
       await tx.orm.public.MetricaRuta.create({
-        ejecucionEtlId: ejecucion.id,
+        ejecucionId: ejecucion.id,
         ...tuple,
         periodo: '2026-10-01',
         vuelosTotales: 100,
         vuelosPuntuales: 100,
       });
-      expect(metric.ejecucionEtlId).toBe(ejecucion.id);
+      expect(metric.ejecucionId).toBe(ejecucion.id);
       // A monthly aggregate may contain manual operations and several imported sources.
       await tx.execute(
         tx.raw
-          .sql`UPDATE metricas_ruta SET ejecucion_etl_id=NULL WHERE origen_id=${origen.id}`
+          .sql`UPDATE metricas_ruta SET ejecucion_id=NULL WHERE origen_id=${origen.id}`
           .affectedCount()
           .build(),
       );
@@ -551,10 +525,11 @@ describe('Data model (PostgreSQL integration)', () => {
 
   it('combines airport and aerolinea filters in the database', async () => {
     await isolated(async (tx) => {
+      const paisId = await paisFixture(tx, 'Audit');
       const aeropuertos = [0, 1, 2].map((index) => ({
         id: randomUUID(),
         nombre: 'Audit airport',
-        nombrePais: 'Audit',
+        paisId,
         iata: `QX${String.fromCharCode(65 + index)}`,
         latitud: index,
         longitud: index,

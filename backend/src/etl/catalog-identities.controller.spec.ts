@@ -28,15 +28,14 @@ describe('API de correspondencias pendientes', () => {
     identidades.first.mockResolvedValue(pendiente);
     identidades.update.mockResolvedValue(pendiente);
     identidades.updateAndCount.mockResolvedValue(7);
-    (
-      db.orm.public as unknown as Record<string, unknown>
-    ).IdentidadAeropuertoFuente = identidades;
+    (db.orm.public as unknown as Record<string, unknown>).IdentidadAeropuerto =
+      identidades;
     const module = await Test.createTestingModule({
       controllers: [CatalogIdentitiesController],
       providers: [
         {
           provide: PrismaService,
-          useValue: { models: { IdentidadAeropuertoFuente: identidades }, db },
+          useValue: { models: { IdentidadAeropuerto: identidades }, db },
         },
       ],
     })
@@ -64,7 +63,10 @@ describe('API de correspondencias pendientes', () => {
     await request(app.getHttpServer())
       .get('/administracion/fuentes/identidades')
       .expect(200, { datos: [], total: 0, pagina: 1, limite: 20 });
-    expect(identidades.where).toHaveBeenCalledWith({ aeropuertoId: null });
+    expect(identidades.where).toHaveBeenCalledWith({
+      proveedor: 'OurAirports',
+      aeropuertoId: null,
+    });
     expect(identidades.where).toHaveBeenCalledWith({ rechazadoEn: null });
   });
 
@@ -81,10 +83,10 @@ describe('API de correspondencias pendientes', () => {
       .patch('/administracion/fuentes/identidades/rechazar-todo')
       .expect(200, { rechazadas: 7 });
     expect(identidades.where).toHaveBeenCalledWith({
+      proveedor: 'OurAirports',
       aeropuertoId: null,
       rechazadoEn: null,
     });
-    expect(identidades.where).toHaveBeenCalledWith(expect.any(Function));
     expect(identidades.updateAndCount).toHaveBeenCalledWith({
       rechazadoEn: expect.any(String),
     });

@@ -27,11 +27,16 @@ import { CatalogAirportsDto } from './dto/catalog-airports.dto.js';
 import { SearchAirportsDto } from './dto/search-airports.dto.js';
 import { NearbyAirportsDto } from './dto/nearby-airports.dto.js';
 
+/** Aplana el país normalizado en los campos `nombrePais` y `codigoIsoPais` de la API. */
 function withCountryCode<
-  T extends { pais?: { codigoIso: string | null } | null },
+  T extends { pais?: { codigoIso: string | null; nombre: string } | null },
 >(row: T) {
   const { pais, ...airport } = row;
-  return { ...airport, codigoIsoPais: pais?.codigoIso ?? null };
+  return {
+    ...airport,
+    nombrePais: pais?.nombre ?? null,
+    codigoIsoPais: pais?.codigoIso ?? null,
+  };
 }
 
 /** Más rutas primero; a igual cantidad, por nombre e identificador. */
@@ -76,14 +81,13 @@ export class AirportsService {
     return db.query(
       db.raw.sql`
         WITH cantidades AS MATERIALIZED (${consultaCantidadesRutas(db)})
-        SELECT a.id,a.nombre,a.ciudad,a.nombre_pais AS "nombrePais",a.iata,a.icao,
-          a.latitud,a.longitud,a.pais_id AS "paisId",a.fuente,
+        SELECT a.id,a.nombre,a.ciudad,p.nombre AS "nombrePais",a.iata,a.icao,
+          a.latitud,a.longitud,a.pais_id AS "paisId",
           a.protegido_manualmente AS "protegidoManualmente",
-          a.vinculo_pais_inferido AS "vinculoPaisInferido",
           a.archivado_en::text AS "archivadoEn",p.codigo_iso AS "codigoIsoPais",
           COALESCE(c.cantidad,0) AS "cantidadRutas"
         FROM aeropuertos a
-        LEFT JOIN paises p ON p.id=a.pais_id
+        JOIN paises p ON p.id=a.pais_id
         LEFT JOIN cantidades c ON c.aeropuerto_id=a.id
         WHERE a.archivado_en IS NULL
         ORDER BY "cantidadRutas" DESC,a.id ASC
@@ -99,11 +103,9 @@ export class AirportsService {
           latitud: 'pg/float8@1',
           longitud: 'pg/float8@1',
           codigoIsoPais: { codecId: 'pg/text@1', nullable: true },
-          paisId: { codecId: 'pg/text@1', nullable: true },
-          fuente: { codecId: 'pg/text@1', nullable: true },
+          paisId: 'pg/text@1',
           archivadoEn: { codecId: 'pg/text@1', nullable: true },
           protegidoManualmente: 'pg/bool@1',
-          vinculoPaisInferido: 'pg/bool@1',
           cantidadRutas: 'pg/int4@1',
         })
         .build(),
@@ -161,7 +163,7 @@ export class AirportsService {
     const posicion = new Map(elegidos.map(({ id }, indice) => [id, indice]));
     const filas = await active
       .where((airport) => airport.id.in(elegidos.map(({ id }) => id)))
-      .include('pais', (pais) => pais.select('codigoIso'))
+      .include('pais', (pais) => pais.select('codigoIso', 'nombre'))
       .all();
     return filas
       .sort((a, b) => (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0))
@@ -177,14 +179,14 @@ export class AirportsService {
     const cercanos = await db.query(
       aeropuertos
         .as('airport')
-        .outerLeftJoin(paises.as('country'), (f, sql) =>
+        .innerJoin(paises.as('country'), (f, sql) =>
           sql.eq(f.airport.pais_id, f.country.id),
         )
         .select(({ airport, country }) => ({
           id: airport.id,
           nombre: airport.nombre,
           ciudad: airport.ciudad,
-          nombrePais: airport.nombre_pais,
+          nombrePais: country.nombre,
           codigoIsoPais: country.codigo_iso,
           iata: airport.iata,
           icao: airport.icao,
@@ -220,7 +222,7 @@ export class AirportsService {
       or(airport.iata.eq(upperCode), airport.icao.eq(upperCode)),
     )
       .where({ archivadoEn: null })
-      .include('pais', (pais) => pais.select('codigoIso'))
+      .include('pais', (pais) => pais.select('codigoIso', 'nombre'))
       .include('rutasOrigen', (rutas) =>
         rutas
           .where((r) =>
@@ -301,6 +303,7 @@ export class AirportsService {
     const [datos, resumen] = await Promise.all([
       query
         .with(cantidadesRutas(this.prisma.db))
+        .include('pais', (pais) => pais.select('codigoIso', 'nombre'))
         .orderBy([(a) => a.nombre.asc(), (a) => a.id.asc()])
         .offset((consulta.pagina - 1) * consulta.limite)
         .limit(consulta.limite)
@@ -308,7 +311,7 @@ export class AirportsService {
       query.aggregate((a) => ({ total: a.count() })),
     ]);
     return {
-      datos: datos.map(sumarCantidadesRutas),
+      datos: datos.map((fila) => withCountryCode(sumarCantidadesRutas(fila))),
       total: Number(resumen.total),
       pagina: consulta.pagina,
       limite: consulta.limite,
@@ -318,23 +321,23 @@ export class AirportsService {
   async detalleAdmin(id: string) {
     const registro = await this.prisma.models.Aeropuerto.with(
       cantidadesRutas(this.prisma.db),
-    ).first({ id });
+    )
+      .include('pais', (pais) => pais.select('codigoIso', 'nombre'))
+      .first({ id });
     if (!registro) throw new NotFoundException('El aeropuerto no existe');
-    return sumarCantidadesRutas(registro);
+    return withCountryCode(sumarCantidadesRutas(registro));
   }
 
   crearAdmin(datos: CrearAeropuertoDto) {
     return escribirCatalogo(this.prisma.db, async (tx) => {
       const pais = await tx.orm.public.Pais.first({ id: datos.paisId });
       if (!pais) throw new NotFoundException('El país no existe');
-      return tx.orm.public.Aeropuerto.create({
+      const creado = await tx.orm.public.Aeropuerto.create({
         ...datos,
         ubicacion: ubicacionAeropuerto(datos.latitud, datos.longitud),
-        nombrePais: pais.nombre,
-        fuente: 'Administrativa',
         protegidoManualmente: true,
-        vinculoPaisInferido: false,
       });
+      return withCountryCode({ ...creado, pais });
     });
   }
 
@@ -350,21 +353,25 @@ export class AirportsService {
         : undefined;
       if (datos.paisId && !pais)
         throw new NotFoundException('El país no existe');
-      return tx.orm.public.Aeropuerto.where({ id }).update({
+      const editado = await tx.orm.public.Aeropuerto.where({ id }).update({
         ...cambios,
         ubicacion: ubicacionAeropuerto(
           datos.latitud ?? actual.latitud,
           datos.longitud ?? actual.longitud,
         ),
-        ...(pais
-          ? { nombrePais: pais.nombre, vinculoPaisInferido: false }
-          : {}),
         protegidoManualmente: proteccionManual(
           cambios,
           protegidoManualmente,
           actual.protegidoManualmente,
         ),
       });
+      return (
+        editado &&
+        withCountryCode({
+          ...editado,
+          pais: pais ?? (await tx.orm.public.Pais.first({ id: actual.paisId })),
+        })
+      );
     });
   }
 

@@ -11,6 +11,7 @@ import { RoutesService } from '../src/routes/routes.service.js';
 import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { RoutesController } from '../src/routes/routes.controller.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
   const db = createDatabase();
@@ -19,7 +20,7 @@ describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
     const rollback = new Error('rollback route fixtures');
     try {
       await db.transaction(async (tx) => {
-        const origen = await tx.orm.public.Aeropuerto.create({
+        const origen = await crearAeropuertoFixture(tx, {
           nombre: 'Identity origen',
           iata: 'QVA',
           icao: 'ZQVA',
@@ -28,7 +29,7 @@ describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
           longitud: 0,
           ubicacion: ubicacionAeropuerto(0, 0),
         });
-        const destino = await tx.orm.public.Aeropuerto.create({
+        const destino = await crearAeropuertoFixture(tx, {
           nombre: 'Identity destino',
           iata: 'QVB',
           icao: 'ZQVB',

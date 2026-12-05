@@ -4,6 +4,7 @@ import { MetricsService } from '../../metrics/metrics.service.js';
 import type { Database, Transaction } from '../postgres/db.js';
 import type { PrismaService } from '../postgres/prisma.service.js';
 import { alCambiar, type DominioCache } from './cambios-publicados.js';
+import { mockBloqueo } from '../../../test/helpers/prisma-mock.js';
 
 describe('Avisos de cambio tras el commit', () => {
   const eventos: string[] = [];
@@ -19,17 +20,7 @@ describe('Avisos de cambio tras el commit', () => {
 
   /** Base falsa: registra cuándo se confirma la transacción. */
   const baseFalsa = () => {
-    const tx = {
-      orm: {
-        public: {
-          BloqueoTransaccional: {
-            where: () => ({
-              forUpdate: () => ({ firstOrThrow: () => Promise.resolve({}) }),
-            }),
-          },
-        },
-      },
-    } as unknown as Transaction;
+    const tx = mockBloqueo() as unknown as Transaction;
     return {
       transaction: async <T>(trabajo: (t: Transaction) => Promise<T>) => {
         const resultado = await trabajo(tx);

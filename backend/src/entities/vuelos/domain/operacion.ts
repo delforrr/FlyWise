@@ -18,10 +18,8 @@ export interface Operacion {
   estado: 'ARRIVED' | 'CANCELLED' | 'DIVERTED' | 'UNKNOWN';
   demoraLlegadaMinutos: number | null;
 }
-export type ObservacionVuelo = Operacion & {
-  fuente: string;
-  idRegistroFuente: string;
-};
+/** Operación observada; su proveedor es el del servicio de la ejecución que la carga. */
+export type ObservacionVuelo = Operacion & { idRegistroFuente: string };
 
 export function validarOperacion(
   datos: Omit<Operacion, 'demoraLlegadaMinutos'> & {

@@ -20,7 +20,7 @@ sequenceDiagram
   alt Ingesta de operaciones activa
     DB-->>App: Identificador de la ejecución activa
     App-->>API: Si es manual, HTTP 409 con ID activo
-    App-->>Cron: Si es programada, registrar omisión
+    App->>DB: Si es programada, registrar ejecución omitted con su clave de disparo
   else Ejecución admitida
     DB-->>App: ID de la nueva ejecución
     App->>Q: Notificar trabajo
@@ -37,6 +37,7 @@ sequenceDiagram
     DB-->>API: Último resultado válido o Sin datos
     API-->>User: Mostrar resultado vigente
     alt Descarga completa y cobertura validada para la población
+      App->>DB: Marcar la ejecución ready (lista para publicar)
       App->>DB: Leer candidata y calcular OTP con política FlyWise
       Note over App,DB: Un vacío verificado produce Sin datos
       opt Primera publicación real

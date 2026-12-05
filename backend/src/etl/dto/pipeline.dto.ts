@@ -234,17 +234,6 @@ export class CreatePipelineDto {
     maxLength: 120,
   })
   nombre!: string;
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsString()
-  @Length(1, 120)
-  @ApiProperty({
-    description: 'Nombre del conjunto de datos',
-    minLength: 1,
-    maxLength: 120,
-  })
-  nombreConjunto!: string;
   @ApiPropertyOptional({
     description: 'Descripción de la configuración',
     maxLength: 1000,
@@ -305,28 +294,18 @@ export class PipelineExecutionDto extends PickType(CreatePipelineDto, [
   'configuracionProgramacion',
 ] as const) {}
 
-export const CATALOG_FIELDS: Record<CatalogTarget, readonly string[]> = {
-  paises: ['nombre', 'codigoIso'],
-  aeropuertos: [
-    'idOpenflights',
-    'nombre',
-    'ciudad',
-    'nombrePais',
-    'iata',
-    'icao',
-    'latitud',
-    'longitud',
-    'fuente',
-  ],
-  aerolineas: ['idOpenflights', 'nombre', 'iata', 'icao', 'pais', 'activa'],
-  rutas: [
-    'codigoAerolinea',
-    'idOpenflightsAerolinea',
-    'idOpenflightsOrigen',
-    'codigoOrigen',
-    'idOpenflightsDestino',
-    'codigoDestino',
-    'codigoCompartido',
-    'escalas',
-  ],
-};
+/** Campos destino del mapeo propio; países y aeropuertos solo se importan desde OurAirports. */
+export const CATALOG_FIELDS: Record<'aerolineas' | 'rutas', readonly string[]> =
+  {
+    aerolineas: ['idOpenflights', 'nombre', 'iata', 'icao', 'pais', 'activa'],
+    rutas: [
+      'codigoAerolinea',
+      'idOpenflightsAerolinea',
+      'idOpenflightsOrigen',
+      'codigoOrigen',
+      'idOpenflightsDestino',
+      'codigoDestino',
+      'codigoCompartido',
+      'escalas',
+    ],
+  };

@@ -4,7 +4,12 @@ import {
   RETENCION_PERIODICA,
 } from '../infrastructure/redis/redis.config.js';
 import { or } from '@prisma/orm-postgres/orm-client';
-import { bloquearRecurso } from '../infrastructure/postgres/bloqueo-transaccional.js';
+import { bloquear } from '../infrastructure/postgres/bloqueo-transaccional.js';
+import {
+  publicarEjecucion,
+  SERVICIO_BTS_ID,
+  serviciosDe,
+} from '../infrastructure/postgres/servicios.js';
 import {
   admitirDisparo,
   exigirIngestaDisponible,
@@ -48,7 +53,6 @@ import {
 import { ingerirOperaciones } from '../ingestion/application/ingesta-operaciones.js';
 import { createHash } from 'node:crypto';
 import { abrirCsvBts, descargarBts } from '../adapters/bts/bts-source.js';
-import { bloquearCambiosMetricas } from '../metrics/infrastructure/publicacion.store.js';
 import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
 import { publicarPoblacionesCandidatas } from '../metrics/infrastructure/poblaciones-candidatas.store.js';
 import { VuelosService } from '../vuelos/vuelos.service.js';
@@ -81,10 +85,11 @@ export class BtsService implements OnModuleInit {
   async recuperar() {
     let cursor = '';
     for (;;) {
-      const jobs = await this.prisma.models.EjecucionEtl.where({
-        fuente: 'BTS',
-      })
-        .where((job) => job.estado.in(['pending', 'running']))
+      const servicios = await serviciosDe(this.prisma.db, 'BTS');
+      const jobs = await this.prisma.models.Ejecucion.where((job) =>
+        job.servicioId.in(servicios),
+      )
+        .where((job) => job.estado.in(['pending', 'running', 'ready']))
         .where((job) => job.id.gt(cursor))
         .orderBy((job) => job.id.asc())
         .limit(100)
@@ -92,26 +97,25 @@ export class BtsService implements OnModuleInit {
       for (const job of jobs) {
         const periodo = periodoDe(job);
         if (!periodo) {
-          await this.prisma.models.EjecucionEtl.where({
+          await this.prisma.models.Ejecucion.where({
             id: job.id,
             intento: job.intento,
             estado: job.estado,
           }).update({
             estado: 'failed',
-            listaParaPublicar: false,
             finalizadoEn: job.iniciadoEn ? ahoraUtc() : null,
             mensajeError: 'La ejecución BTS no conserva su mes',
           });
           continue;
         }
-        if (job.listaParaPublicar) {
+        if (job.estado === 'ready') {
           try {
             await this.publicar(job.id, job.intento, periodo);
           } catch (error) {
-            await this.prisma.models.EjecucionEtl.where({
+            await this.prisma.models.Ejecucion.where({
               id: job.id,
               intento: job.intento,
-              listaParaPublicar: true,
+              estado: 'ready',
             }).update({
               mensajeError: 'BTS: publicación pendiente de reintento',
             });
@@ -126,10 +130,9 @@ export class BtsService implements OnModuleInit {
           !queued ||
           ['failed', 'completed'].includes(await queued.getState())
         ) {
-          await this.prisma.models.EjecucionEtl.where({
+          await this.prisma.models.Ejecucion.where({
             id: job.id,
             intento: job.intento,
-            listaParaPublicar: false,
           })
             .where((row) => row.estado.in(['pending', 'running']))
             .update({
@@ -142,9 +145,6 @@ export class BtsService implements OnModuleInit {
       if (jobs.length < 100) break;
       cursor = jobs[jobs.length - 1].id;
     }
-  }
-  private bloquear(tx: Transaction) {
-    return bloquearRecurso(tx, 'bts');
   }
   async ejecutar(
     periodo: string | undefined,
@@ -165,6 +165,7 @@ export class BtsService implements OnModuleInit {
     )
       throw new BadRequestException('Seleccioná un mes finalizado');
     const uriFuente = urlBts(periodo);
+    if (!servicio) await this.asegurarServicio();
     const record = await this.prisma.db.transaction(async (tx) => {
       const disparo = servicio?.disparo;
       if (servicio && disparo) {
@@ -174,10 +175,12 @@ export class BtsService implements OnModuleInit {
         await exigirIngestaDisponible(tx);
         if (servicio) await exigirServicioDisponible(tx, servicio);
       }
-      const ejecucion = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'BTS',
+      const ejecucion = await tx.orm.public.Ejecucion.create({
+        servicioId: servicio?.id ?? SERVICIO_BTS_ID,
+        // La clave del disparo hace idempotente el cron aunque la ejecución falle.
+        claveDisparo: disparo?.id ?? null,
+        periodo,
         estado: 'pending',
-        procesoId: servicio?.id,
         solicitanteId: solicitanteId ?? null,
         uriFuente,
         instantaneaConfiguracion: {
@@ -196,7 +199,7 @@ export class BtsService implements OnModuleInit {
           configuracionProgramacion: disparo ?? programacionOriginal ?? null,
         },
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: ejecucion.id,
         nivel: 'info',
         mensaje: `Carga BTS solicitada para ${periodo}`,
@@ -227,20 +230,47 @@ export class BtsService implements OnModuleInit {
       },
     );
   }
+  /** BTS no se siembra: su servicio por defecto nace con la primera carga manual. */
+  private async asegurarServicio() {
+    await this.prisma.models.Servicio.createAndCount(
+      [
+        {
+          id: SERVICIO_BTS_ID,
+          nombre: 'BTS: On-Time Performance',
+          proveedor: 'BTS',
+          entidadDestino: 'otp_metrics',
+          descripcion: 'Cargas mensuales manuales de BTS.',
+          esSistema: true,
+          configuracion: { conexion: {}, mapeoEsquema: [] },
+        },
+      ],
+      { onConflict: 'skip' },
+    );
+  }
+
+  /** Ejecución BTS (de cualquier servicio BTS) o null. */
+  private async ejecucionBts(id: string) {
+    const servicios = await serviciosDe(this.prisma.db, 'BTS');
+    return this.prisma.models.Ejecucion.where({ id })
+      .where((row) => row.servicioId.in(servicios))
+      .first();
+  }
+
   async ejecuciones() {
-    const rows = await this.prisma.models.EjecucionEtl.where({ fuente: 'BTS' })
-      .orderBy((row) => row.iniciadoEn.desc())
+    const servicios = await serviciosDe(this.prisma.db, 'BTS');
+    const rows = await this.prisma.models.Ejecucion.where((row) =>
+      row.servicioId.in(servicios),
+    )
+      .where((row) => row.estado.neq('omitted'))
+      .orderBy((row) => row.creadoEn.desc())
       .limit(20)
       .all();
     return rows.map((row) => ({ ...row, periodo: periodoDe(row) }));
   }
   async descartes(id: string, intento?: number) {
-    const job = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente: 'BTS',
-    });
+    const job = await this.ejecucionBts(id);
     if (!job) throw new NotFoundException('Ejecución BTS inexistente');
-    return this.prisma.models.MuestraDescartadaEtl.where({
+    return this.prisma.models.MuestraDescartada.where({
       ejecucionId: id,
       intento: intento ?? job.intento,
     })
@@ -249,10 +279,7 @@ export class BtsService implements OnModuleInit {
       .all();
   }
   async reintentar(id: string, solicitanteId?: string) {
-    const job = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente: 'BTS',
-    });
+    const job = await this.ejecucionBts(id);
     if (!job) throw new NotFoundException('Ejecución BTS inexistente');
     if (
       job.estado !== 'failed' &&
@@ -264,9 +291,10 @@ export class BtsService implements OnModuleInit {
     const periodo = periodoDe(job);
     if (!periodo)
       throw new BadRequestException('La ejecución no conserva su mes');
-    const proceso = job.procesoId
-      ? await this.prisma.models.ProcesoEtl.first({ id: job.procesoId })
-      : null;
+    const proceso =
+      job.servicioId === SERVICIO_BTS_ID
+        ? null
+        : await this.prisma.models.Servicio.first({ id: job.servicioId });
     return this.ejecutar(
       periodo,
       solicitanteId,
@@ -281,23 +309,25 @@ export class BtsService implements OnModuleInit {
       )?.configuracionProgramacion,
     );
   }
+  /** Meses BTS publicados: la publicación vigente de cada período. */
   async cobertura() {
-    const filas = await this.prisma.models.CoberturaBts.include(
-      'ejecucion',
-      (ejecucion) => ejecucion.select('filasDescartadas'),
-    )
+    const filas = await this.prisma.models.Publicacion.where({
+      servicioId: SERVICIO_BTS_ID,
+    })
+      .include('ejecucion', (ejecucion) =>
+        ejecucion.select('filasProcesadas', 'filasDescartadas'),
+      )
       .orderBy((fila) => fila.periodo.desc())
       .limit(100)
       .all();
-    return filas.flatMap(({ ejecucion, ...fila }) =>
+    return filas.flatMap(({ periodo, ejecucionId, publicadoEn, ejecucion }) =>
       ejecucion
         ? [
             {
-              ...fila,
-              publicadoEn: fila.publicadoEn.replace(
-                /(\.\d*?[1-9])0+$|\.0+$/,
-                '$1',
-              ),
+              periodo,
+              ejecucionId,
+              filas: ejecucion.filasProcesadas,
+              publicadoEn: publicadoEn.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'),
               descartadas: ejecucion.filasDescartadas,
             },
           ]
@@ -313,24 +343,25 @@ export class BtsService implements OnModuleInit {
   }
 
   private async pendientesOperadores(dto: ConsultaBtsDto) {
-    const pendientes = this.prisma.models.IdentidadOperadorBts.where({
+    const pendientes = this.prisma.models.IdentidadAerolinea.where({
+      proveedor: 'BTS',
       aerolineaId: null,
     });
-    const [datos, { total }] = await Promise.all([
+    const [filas, { total }] = await Promise.all([
       pendientes
-        .select('identificador', 'codigo')
+        .select('identificador', 'observacion')
         .orderBy((i) => i.identificador.asc())
         .offset((dto.pagina - 1) * dto.limite)
         .limit(dto.limite)
         .all(),
       pendientes.aggregate((i) => ({ total: i.count() })),
     ]);
-    return { datos, total: datos.length ? total : 0 };
+    return { datos: filas.map(conCodigo), total: filas.length ? total : 0 };
   }
 
   private async pendientesAeropuertos(dto: ConsultaBtsDto) {
-    const pendientes = this.prisma.models.IdentidadAeropuertoFuente.where({
-      fuente: 'BTS',
+    const pendientes = this.prisma.models.IdentidadAeropuerto.where({
+      proveedor: 'BTS',
       aeropuertoId: null,
     });
     const [filas, { total }] = await Promise.all([
@@ -342,24 +373,12 @@ export class BtsService implements OnModuleInit {
         .all(),
       pendientes.aggregate((i) => ({ total: i.count() })),
     ]);
-    const datos = filas.map(({ identificador, observacion }) => {
-      const codigo =
-        observacion &&
-        typeof observacion === 'object' &&
-        'codigo' in observacion
-          ? observacion.codigo
-          : null;
-      return {
-        identificador,
-        codigo: typeof codigo === 'string' ? codigo : '',
-      };
-    });
-    return { datos, total: datos.length ? total : 0 };
+    return { datos: filas.map(conCodigo), total: filas.length ? total : 0 };
   }
 
   async resolver(dto: CorrespondenciaBtsDto) {
     return this.prisma.db.transaction(async (db) => {
-      await this.bloquear(db);
+      await bloquear(db, 'bts');
       const changed =
         dto.tipo === 'operadores'
           ? await this.resolverOperador(db, dto.identificador, dto.entidadId)
@@ -383,7 +402,10 @@ export class BtsService implements OnModuleInit {
     if (!aerolinea)
       throw new BadRequestException('Entidad inexistente o archivada');
 
-    return tx.orm.public.IdentidadOperadorBts.where({ identificador })
+    return tx.orm.public.IdentidadAerolinea.where({
+      proveedor: 'BTS',
+      identificador,
+    })
       .where((i) => or(i.aerolineaId.isNull(), i.aerolineaId.eq(entidadId)))
       .select('identificador')
       .update({ aerolineaId: entidadId });
@@ -395,9 +417,9 @@ export class BtsService implements OnModuleInit {
     entidadId: string,
   ) {
     const aeropuerto = await tx.orm.public.Aeropuerto.select('id')
-      .include('identidadesFuente', (identidades) =>
+      .include('identidades', (identidades) =>
         identidades
-          .where({ fuente: 'BTS' })
+          .where({ proveedor: 'BTS' })
           .where((i) => i.identificador.neq(identificador))
           .select('identificador')
           .limit(1),
@@ -405,10 +427,10 @@ export class BtsService implements OnModuleInit {
       .first({ id: entidadId, archivadoEn: null });
     if (!aeropuerto)
       throw new BadRequestException('Entidad inexistente o archivada');
-    if (aeropuerto.identidadesFuente.length) return null;
+    if (aeropuerto.identidades.length) return null;
 
-    return tx.orm.public.IdentidadAeropuertoFuente.where({
-      fuente: 'BTS',
+    return tx.orm.public.IdentidadAeropuerto.where({
+      proveedor: 'BTS',
       identificador,
     })
       .where((i) => or(i.aeropuertoId.isNull(), i.aeropuertoId.eq(entidadId)))
@@ -450,12 +472,9 @@ export class BtsService implements OnModuleInit {
     source: Readable | (() => Promise<Readable>),
     quedanIntentos = false,
   ) {
-    const job = await this.prisma.models.EjecucionEtl.first({
-      id: ejecucionId,
-      fuente: 'BTS',
-    });
+    const job = await this.ejecucionBts(ejecucionId);
     if (!job) throw new NotFoundException('Ejecución BTS inexistente');
-    if (job.estado === 'completed' || job.listaParaPublicar)
+    if (job.estado === 'completed' || job.estado === 'ready')
       return {
         procesadas: job.filasProcesadas,
         insertadas: job.filasInsertadas,
@@ -467,11 +486,10 @@ export class BtsService implements OnModuleInit {
     const db = this.prisma.db;
     await db.transaction(async (tx) => {
       if (job.estado === 'failed') await exigirIngestaDisponible(tx);
-      const iniciada = await tx.orm.public.EjecucionEtl.where({
+      const iniciada = await tx.orm.public.Ejecucion.where({
         id: ejecucionId,
         estado: job.estado,
         intento: job.intento,
-        listaParaPublicar: false,
       }).update({
         estado: 'running',
         intento,
@@ -490,11 +508,10 @@ export class BtsService implements OnModuleInit {
       }).deleteAndCount();
     });
     const verificarIntento = async (tx: Transaction) => {
-      const activa = await tx.orm.public.EjecucionEtl.where({
+      const activa = await tx.orm.public.Ejecucion.where({
         id: ejecucionId,
         intento,
         estado: 'running',
-        listaParaPublicar: false,
       })
         .select('id')
         .forUpdate()
@@ -502,7 +519,7 @@ export class BtsService implements OnModuleInit {
       if (!activa)
         throw new ConflictException('La ejecución BTS cambió de estado');
     };
-    await this.prisma.models.EventoEjecucionEtl.create({
+    await this.prisma.models.EventoEjecucion.create({
       ejecucionId,
       intento,
       nivel: 'info',
@@ -528,7 +545,7 @@ export class BtsService implements OnModuleInit {
       descartadas++;
       descartesPorCausa[causa]++;
       if (samples++ < 100)
-        await this.prisma.models.MuestraDescartadaEtl.create({
+        await this.prisma.models.MuestraDescartada.create({
           ejecucionId,
           intento,
           numeroFila,
@@ -540,44 +557,45 @@ export class BtsService implements OnModuleInit {
       if (!batch.length) return;
       const input = JSON.stringify(batch);
       await db.transaction(async (tx) => {
-        await this.bloquear(tx);
+        await bloquear(tx, 'bts');
         await verificarIntento(tx);
         await tx.execute(
           tx.raw
-            .sql`INSERT INTO identidades_aeropuerto_fuente(fuente,identificador,observacion)
+            .sql`INSERT INTO identidades_aeropuerto(proveedor,identificador,observacion)
         SELECT 'BTS',identificador,jsonb_build_object('codigo',codigo) FROM (
           SELECT DISTINCT ON(identificador) identificador,codigo FROM jsonb_to_recordset(${input}::jsonb) x("origenBts" text,"destinoBts" text,"codigoOrigen" text,"codigoDestino" text)
           CROSS JOIN LATERAL (VALUES(x."origenBts",x."codigoOrigen"),(x."destinoBts",x."codigoDestino")) y(identificador,codigo)
-        ) z ON CONFLICT(fuente,identificador) DO UPDATE SET observacion=EXCLUDED.observacion`
+        ) z ON CONFLICT(proveedor,identificador) DO UPDATE SET observacion=EXCLUDED.observacion`
             .affectedCount()
             .build(),
         );
         await tx.execute(
-          tx.raw.sql`INSERT INTO identidades_operador_bts(identificador,codigo)
-        SELECT DISTINCT ON("operadorBts") "operadorBts","codigoOperador" FROM jsonb_to_recordset(${input}::jsonb) x("operadorBts" text,"codigoOperador" text)
-        ON CONFLICT(identificador) DO UPDATE SET codigo=EXCLUDED.codigo`
+          tx.raw
+            .sql`INSERT INTO identidades_aerolinea(proveedor,identificador,observacion)
+        SELECT DISTINCT ON("operadorBts") 'BTS',"operadorBts",jsonb_build_object('codigo',"codigoOperador") FROM jsonb_to_recordset(${input}::jsonb) x("operadorBts" text,"codigoOperador" text)
+        ON CONFLICT(proveedor,identificador) DO UPDATE SET observacion=EXCLUDED.observacion`
             .affectedCount()
             .build(),
         );
         await tx.execute(
           tx.raw.sql`WITH candidatos AS (
             SELECT i.identificador, min(a.id) AS entidad
-            FROM identidades_aeropuerto_fuente i
+            FROM identidades_aeropuerto i
             JOIN aeropuertos a ON a.iata=i.observacion->>'codigo' AND a.archivado_en IS NULL
-            WHERE i.fuente='BTS' AND i.aeropuerto_id IS NULL
+            WHERE i.proveedor='BTS' AND i.aeropuerto_id IS NULL
               AND i.identificador IN (
                 SELECT y.identificador FROM jsonb_to_recordset(${input}::jsonb) x("origenBts" text,"destinoBts" text)
                 CROSS JOIN LATERAL (VALUES(x."origenBts"),(x."destinoBts")) y(identificador)
               )
               AND NOT EXISTS (
-                SELECT 1 FROM identidades_aeropuerto_fuente j
-                WHERE j.fuente='BTS' AND j.identificador<>i.identificador
+                SELECT 1 FROM identidades_aeropuerto j
+                WHERE j.proveedor='BTS' AND j.identificador<>i.identificador
                   AND (j.aeropuerto_id=a.id OR j.observacion->>'codigo'=a.iata)
               )
             GROUP BY i.identificador HAVING count(*)=1
           )
-          UPDATE identidades_aeropuerto_fuente i SET aeropuerto_id=c.entidad
-          FROM candidatos c WHERE i.fuente='BTS' AND i.identificador=c.identificador
+          UPDATE identidades_aeropuerto i SET aeropuerto_id=c.entidad
+          FROM candidatos c WHERE i.proveedor='BTS' AND i.identificador=c.identificador
             AND i.aeropuerto_id IS NULL`
             .affectedCount()
             .build(),
@@ -585,20 +603,21 @@ export class BtsService implements OnModuleInit {
         await tx.execute(
           tx.raw.sql`WITH candidatos AS (
             SELECT i.identificador, min(a.id) AS entidad
-            FROM identidades_operador_bts i
-            JOIN aerolineas a ON a.iata=i.codigo AND a.archivado_en IS NULL AND a.activa IS DISTINCT FROM false
-            WHERE i.aerolinea_id IS NULL
+            FROM identidades_aerolinea i
+            JOIN aerolineas a ON a.iata=i.observacion->>'codigo' AND a.archivado_en IS NULL AND a.activa IS DISTINCT FROM false
+            WHERE i.proveedor='BTS' AND i.aerolinea_id IS NULL
               AND i.identificador IN (
                 SELECT x."operadorBts" FROM jsonb_to_recordset(${input}::jsonb) x("operadorBts" text)
               )
               AND NOT EXISTS (
-                SELECT 1 FROM identidades_operador_bts j WHERE j.identificador<>i.identificador
-                  AND (j.aerolinea_id=a.id OR j.codigo=i.codigo)
+                SELECT 1 FROM identidades_aerolinea j
+                WHERE j.proveedor='BTS' AND j.identificador<>i.identificador
+                  AND (j.aerolinea_id=a.id OR j.observacion->>'codigo'=i.observacion->>'codigo')
               )
             GROUP BY i.identificador HAVING count(*)=1
           )
-          UPDATE identidades_operador_bts i SET aerolinea_id=c.entidad
-          FROM candidatos c WHERE i.identificador=c.identificador AND i.aerolinea_id IS NULL`
+          UPDATE identidades_aerolinea i SET aerolinea_id=c.entidad
+          FROM candidatos c WHERE i.proveedor='BTS' AND i.identificador=c.identificador AND i.aerolinea_id IS NULL`
             .affectedCount()
             .build(),
         );
@@ -651,7 +670,7 @@ export class BtsService implements OnModuleInit {
         procesadas += staged.length;
       }
       batch = [];
-      await this.prisma.models.EjecucionEtl.where({
+      await this.prisma.models.Ejecucion.where({
         id: ejecucionId,
         intento,
         estado: 'running',
@@ -696,19 +715,18 @@ export class BtsService implements OnModuleInit {
         );
       const checksumFuente = hash.copy().digest('hex');
       return await db.transaction(async (tx) => {
-        await this.bloquear(tx);
+        await bloquear(tx, 'bts');
         await verificarIntento(tx);
         const insertadas = await this.importarOperacionesPreparadas(
           tx,
           ejecucionId,
         );
         const listaParaPublicar = descartadas === 0;
-        await tx.orm.public.EjecucionEtl.where({
+        await tx.orm.public.Ejecucion.where({
           id: ejecucionId,
           intento,
         }).update({
-          estado: listaParaPublicar ? 'running' : 'completed',
-          listaParaPublicar,
+          estado: listaParaPublicar ? 'ready' : 'completed',
           finalizadoEn: listaParaPublicar ? null : ahoraUtc(),
           filasTotales: total,
           filasProcesadas: procesadas,
@@ -716,7 +734,7 @@ export class BtsService implements OnModuleInit {
           filasDescartadas: descartadas,
           checksumFuente,
         });
-        await tx.orm.public.EventoEjecucionEtl.create({
+        await tx.orm.public.EventoEjecucion.create({
           ejecucionId,
           intento,
           nivel: listaParaPublicar ? 'info' : 'warn',
@@ -735,7 +753,7 @@ export class BtsService implements OnModuleInit {
         quedanIntentos &&
         !(error instanceof UnrecoverableError);
       await db.transaction(async (tx) => {
-        const fallida = await tx.orm.public.EjecucionEtl.where({
+        const fallida = await tx.orm.public.Ejecucion.where({
           id: ejecucionId,
           intento,
           estado: 'running',
@@ -749,7 +767,7 @@ export class BtsService implements OnModuleInit {
           mensajeError: mensaje,
         });
         if (!fallida) return;
-        await tx.orm.public.EventoEjecucionEtl.create({
+        await tx.orm.public.EventoEjecucion.create({
           ejecucionId,
           intento,
           nivel: 'error',
@@ -768,13 +786,12 @@ export class BtsService implements OnModuleInit {
     ];
     const operadores = [...new Set(batch.map((fila) => fila.operadorBts))];
     const [coincidenciasAeropuerto, coincidenciasOperador] = await Promise.all([
-      this.prisma.models.IdentidadAeropuertoFuente.where({ fuente: 'BTS' })
+      this.prisma.models.IdentidadAeropuerto.where({ proveedor: 'BTS' })
         .where((i) => i.identificador.in(aeropuertos))
         .select('identificador', 'aeropuertoId')
         .all(),
-      this.prisma.models.IdentidadOperadorBts.where((i) =>
-        i.identificador.in(operadores),
-      )
+      this.prisma.models.IdentidadAerolinea.where({ proveedor: 'BTS' })
+        .where((i) => i.identificador.in(operadores))
         .select('identificador', 'aerolineaId')
         .all(),
     ]);
@@ -848,7 +865,6 @@ export class BtsService implements OnModuleInit {
       estado,
       demoraLlegadaMinutos,
       horarios: fechaInformadaBts,
-      fuente: 'BTS',
       idRegistroFuente: identidad,
     } satisfies ObservacionVuelo;
   }
@@ -860,12 +876,11 @@ export class BtsService implements OnModuleInit {
 
   private publicarEnTransaccion(id: string, intento: number, periodo: string) {
     return this.prisma.db.transaction(async (tx) => {
-      await bloquearCambiosMetricas(tx);
-      const job = await tx.orm.public.EjecucionEtl.where({
+      await bloquear(tx, 'metricas');
+      const job = await tx.orm.public.Ejecucion.where({
         id,
         intento,
-        estado: 'running',
-        listaParaPublicar: true,
+        estado: 'ready',
       })
         .forUpdate()
         .first();
@@ -884,21 +899,14 @@ export class BtsService implements OnModuleInit {
         permiso.has(clave(poblacion)),
       );
 
-      await tx.orm.public.CoberturaBts.upsert({
-        create: { periodo, ejecucionId: id, filas: job.filasProcesadas },
-        update: {
-          ejecucionId: id,
-          filas: job.filasProcesadas,
-          publicadoEn: ahoraUtc(),
-        },
-      });
-      await tx.orm.public.EjecucionEtl.where({ id }).update({
+      await bloquear(tx, `bts:${periodo}`);
+      await publicarEjecucion(tx, SERVICIO_BTS_ID, periodo, id);
+      await tx.orm.public.Ejecucion.where({ id }).update({
         estado: 'completed',
         mensajeError: null,
-        listaParaPublicar: false,
         finalizadoEn: ahoraUtc(),
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: id,
         intento,
         nivel: 'success',
@@ -913,13 +921,22 @@ function urlBts(periodo: string) {
   return `https://www.transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_${year}_${Number(month)}.zip`;
 }
 
-function periodoDe(job: { instantaneaConfiguracion: unknown }) {
-  const snapshot = job.instantaneaConfiguracion as {
-    conexion?: { periodo?: unknown };
-  } | null;
-  const periodo = snapshot?.conexion?.periodo;
-  return typeof periodo === 'string' &&
-    /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(periodo)
+function periodoDe(job: { periodo: string | null }) {
+  const periodo = job.periodo;
+  return periodo && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(periodo)
     ? periodo
     : null;
+}
+
+/** Identidad BTS pendiente con el código informado en su observación. */
+function conCodigo(fila: { identificador: string; observacion: unknown }) {
+  const { observacion } = fila;
+  const codigo =
+    observacion && typeof observacion === 'object' && 'codigo' in observacion
+      ? observacion.codigo
+      : null;
+  return {
+    identificador: fila.identificador,
+    codigo: typeof codigo === 'string' ? codigo : '',
+  };
 }

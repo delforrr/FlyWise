@@ -8,6 +8,10 @@ import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { createDatabase } from '../src/infrastructure/postgres/db.js';
 import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
 describe('Contexto público de una ruta', () => {
   const db = createDatabase();
@@ -17,14 +21,14 @@ describe('Contexto público de una ruta', () => {
     const rollback = new Error('rollback contexto');
     try {
       await db.transaction(async (tx) => {
-        const origen = await tx.orm.public.Aeropuerto.create({
+        const origen = await crearAeropuertoFixture(tx, {
           nombre: 'Origen prueba',
           nombrePais: 'Argentina',
           latitud: 0,
           longitud: 0,
           ubicacion: ubicacionAeropuerto(0, 0),
         });
-        const destino = await tx.orm.public.Aeropuerto.create({
+        const destino = await crearAeropuertoFixture(tx, {
           nombre: 'Destino prueba',
           nombrePais: 'Argentina',
           icao: 'ZZZZ',
@@ -32,40 +36,36 @@ describe('Contexto público de una ruta', () => {
           longitud: 0,
           ubicacion: ubicacionAeropuerto(0, 0),
         });
-        const periodo = '2026-10-01';
-        const anac = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'ANAC',
+        const anac = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'ANAC'),
+          periodo: '2026-10',
           estado: 'completed',
           iniciadoEn: '2026-11-01 10:00:00',
           finalizadoEn: '2026-11-01 11:00:00',
         });
-        const eurocontrol = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'EUROCONTROL:stakeholder',
+        const eurocontrol = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'EUROCONTROL:stakeholder'),
           estado: 'completed',
           iniciadoEn: '2026-11-01 10:00:00',
           finalizadoEn: '2026-11-01 11:00:00',
         });
-        await tx.orm.public.RevisionActividad.create({
-          id: anac.id,
-          periodo,
-          uri: 'test',
-          estado: 'publicada',
-        });
-        await tx.execute(
-          tx.raw.sql`
-          INSERT INTO actividad_publicaciones (periodo, revision_id)
-          VALUES (${periodo}::date, ${anac.id})
-          ON CONFLICT (periodo) DO UPDATE SET revision_id = EXCLUDED.revision_id
-        `
-            .affectedCount()
-            .build(),
-        );
+        // ANAC publica por mes y EUROCONTROL sin período: ambas lecturas parten de `publicaciones`.
+        for (const [servicioId, periodoPublicado, ejecucionId] of [
+          [anac.servicioId, '2026-10', anac.id],
+          [eurocontrol.servicioId, null, eurocontrol.id],
+        ] as const)
+          await tx.orm.public.Publicacion.create({
+            servicioId,
+            periodo: periodoPublicado,
+            ejecucionId,
+            publicadoEn: '2026-11-01 11:00:00',
+          });
         for (const [identificador, aeropuertoId] of [
           ['PRUEBA1', origen.id],
           ['PRUEBA2', destino.id],
         ]) {
-          await tx.orm.public.IdentidadAeropuertoFuente.create({
-            fuente: 'ANAC',
+          await tx.orm.public.IdentidadAeropuerto.create({
+            proveedor: 'ANAC',
             identificador,
             aeropuertoId,
             observacion: {},
@@ -76,7 +76,7 @@ describe('Contexto público de una ruta', () => {
           [2, 'ATERRIZAJE', 'PRUEBA2'],
         ] as const) {
           await tx.orm.public.MovimientoAeropuerto.create({
-            revisionId: anac.id,
+            ejecucionId: anac.id,
             numeroFila,
             movimiento,
             aeropuerto,
@@ -89,16 +89,8 @@ describe('Contexto público de una ruta', () => {
             calidad: '',
           });
         }
-        await tx.orm.public.InstantaneaIndicador.create({
-          id: eurocontrol.id,
-          producto: 'stakeholder',
-          ejecucionId: eurocontrol.id,
-          checksum: '1'.repeat(64),
-          uri: 'test',
-          publicada: true,
-        });
         await tx.orm.public.IndicadorExterno.create({
-          instantaneaId: eurocontrol.id,
+          ejecucionId: eurocontrol.id,
           ambito: 'AIRPORT',
           entidad: 'ZZZZ',
           nombre: 'Destino prueba',
@@ -115,7 +107,12 @@ describe('Contexto público de una ruta', () => {
             {
               provide: PrismaService,
               useValue: {
-                db: { sql: tx.sql, raw: tx.raw, query: tx.query.bind(tx) },
+                db: {
+                  orm: tx.orm,
+                  sql: tx.sql,
+                  raw: tx.raw,
+                  query: tx.query.bind(tx),
+                },
               },
             },
           ],

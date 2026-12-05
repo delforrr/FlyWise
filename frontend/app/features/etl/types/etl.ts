@@ -116,7 +116,8 @@ export interface ProcesoEtl {
   estadoEjecucion?: EstadoEjecucion;
   pausado?: boolean;
   nombre: string;
-  nombreConjunto: string;
+  /** Proveedor del servicio (OurAirports, OpenFlights, OAG, BTS…); lo deriva el backend. */
+  proveedor?: string;
   descripcion: string;
   icon: string;
   estado: PipelineStatus;
@@ -176,5 +177,5 @@ export interface TriggerSyncOptions {
 /** Ejecución del historial ETL, con la duración que calcula el backend. */
 export type EjecucionHistorial = EjecucionEtl & { durationMs: number | null };
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
-export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
-export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'nombreConjunto' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };
+export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
+export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };

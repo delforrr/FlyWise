@@ -6,6 +6,7 @@ import {
 } from '../../metrics/application/contexto-ruta.js';
 import { PrismaService } from './prisma.service.js';
 import { ultimoDiaDelMes } from './timestamp.js';
+import { SERVICIO_ANAC_ID, SERVICIOS_EUROCONTROL } from './servicios.js';
 
 /**
  * Contexto de ruta respaldado por las publicaciones de ANAC (actividad) y del
@@ -29,8 +30,8 @@ export class LecturaContextoRutaPostgres extends LecturaContextoRuta {
       .innerJoin(tablas.indicadores_externos.as('indicador'), (f, sql) =>
         sql.eq(f.aeropuerto.icao, f.indicador.entidad),
       )
-      .innerJoin(tablas.indicadores_instantaneas.as('instantanea'), (f, sql) =>
-        sql.eq(f.indicador.instantanea_id, f.instantanea.id),
+      .innerJoin(tablas.publicaciones.as('publicacion'), (f, sql) =>
+        sql.eq(f.indicador.ejecucion_id, f.publicacion.ejecucion_id),
       )
       .select((f) => ({
         id: f.aeropuerto.id,
@@ -44,16 +45,13 @@ export class LecturaContextoRutaPostgres extends LecturaContextoRuta {
           sql.in(f.aeropuerto.id, ids),
           sql.eq(f.aeropuerto.archivado_en, null),
           sql.eq(f.indicador.ambito, 'AIRPORT'),
-          sql.eq(f.instantanea.publicada, true),
-          sql.eq(f.instantanea.producto, 'stakeholder'),
+          sql.eq(f.publicacion.servicio_id, SERVICIOS_EUROCONTROL.stakeholder),
           sql.in(f.indicador.granularidad, ['WK', 'DY']),
           sql.gte(f.indicador.desde, mes),
           sql.lte(f.indicador.hasta, hasta),
         ),
       )
       .orderBy('id')
-      .orderBy((f) => f.instantanea.creado_en, { direction: 'desc' })
-      .orderBy((f) => f.instantanea.id, { direction: 'desc' })
       .orderBy('hasta', { direction: 'desc' })
       .orderBy('desde')
       .build();
@@ -91,28 +89,29 @@ export class LecturaContextoRutaPostgres extends LecturaContextoRuta {
   ): Promise<ActividadRuta | null> {
     const db = this.prisma.db;
     const tablas = db.sql.public;
-    const plan = tablas.actividad_publicaciones
+    const plan = tablas.publicaciones
       .as('publicacion')
       .innerJoin(tablas.movimientos_aeropuerto.as('movimientos'), (f, sql) =>
-        sql.eq(f.movimientos.revision_id, f.publicacion.revision_id),
+        sql.eq(f.movimientos.ejecucion_id, f.publicacion.ejecucion_id),
       )
       .innerJoin(
-        tablas.identidades_aeropuerto_fuente.as('identidadOrigen'),
+        tablas.identidades_aeropuerto.as('identidadOrigen'),
         (f, sql) =>
           sql.eq(f.identidadOrigen.identificador, f.movimientos.origen),
       )
       .innerJoin(
-        tablas.identidades_aeropuerto_fuente.as('identidadDestino'),
+        tablas.identidades_aeropuerto.as('identidadDestino'),
         (f, sql) =>
           sql.eq(f.identidadDestino.identificador, f.movimientos.destino),
       )
       .select('despegues', (_f, sql) => sql.count())
       .where((f, sql) =>
         sql.and(
-          sql.eq(f.publicacion.periodo, mes),
+          sql.eq(f.publicacion.servicio_id, SERVICIO_ANAC_ID),
+          sql.eq(f.publicacion.periodo, mes.slice(0, 7)),
           sql.eq(f.movimientos.movimiento, 'DESPEGUE'),
-          sql.eq(f.identidadOrigen.fuente, 'ANAC'),
-          sql.eq(f.identidadDestino.fuente, 'ANAC'),
+          sql.eq(f.identidadOrigen.proveedor, 'ANAC'),
+          sql.eq(f.identidadDestino.proveedor, 'ANAC'),
           sql.eq(f.identidadOrigen.aeropuerto_id, origenId),
           sql.eq(f.identidadDestino.aeropuerto_id, destinoId),
         ),

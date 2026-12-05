@@ -16,7 +16,7 @@ export interface Vuelo {
   fuente: string;
   idRegistroFuente: string;
   /** Solo ADMIN recibe la ejecución ETL de procedencia. */
-  ejecucionEtlId?: string | null;
+  ejecucionId?: string | null;
   fechaVuelo: string;
   numeroVuelo: string;
   origenId: string;

@@ -25,6 +25,7 @@ describe('AirlinesService', () => {
     nombre: 'Aerolineas Argentinas',
     iata: 'AR',
     icao: 'ARG',
+    paisId: 'pais-uuid-1',
     activa: true,
   };
 
@@ -46,6 +47,9 @@ describe('AirlinesService', () => {
       db: { ...mockDatabase(), sql: { public: { aerolineas: query } } },
     };
     prismaService.models.Aerolinea.all.mockResolvedValue([mockAirline]);
+    prismaService.models.Pais.all.mockResolvedValue([
+      { id: 'pais-uuid-1', nombre: 'Argentina' },
+    ]);
     prismaService.db.query
       .mockResolvedValueOnce([mockAirline])
       .mockResolvedValueOnce([{ total: 1 }]);
@@ -71,7 +75,7 @@ describe('AirlinesService', () => {
     it('should return paginated aerolineas', async () => {
       const res = await service.findAll({ page: 1, limit: 10 });
       expect(prismaService.db.query).toHaveBeenCalledTimes(2);
-      expect(res.datos).toEqual([mockAirline]);
+      expect(res.datos).toEqual([{ ...mockAirline, pais: 'Argentina' }]);
       expect(res.total).toBe(1);
     });
   });

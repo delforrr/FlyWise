@@ -107,7 +107,7 @@ Pedir confirmación explícita en el chat antes de:
 - La clave de agregación OTP-15 es `(originId, destinationId, airlineId, period)`; las consultas analíticas se respaldan con índices compuestos.
 - **Esquema:** el proyecto usa el contrato de Prisma 8 ([contract.prisma](backend/prisma/contract.prisma)), no `prisma migrate`. Para cambiar el esquema:
   1. Editar `contract.prisma` y emitir con `npx prisma contract emit` (en `backend/`).
-  2. Para bases existentes, agregar un script incremental en `backend/prisma/changes/AAAAMMDD_<nombre>.sql`, transaccional y sin `CASCADE` implícito.
+  2. Para bases existentes, agregar un script incremental en `backend/prisma/changes/AAAAMMDD_<nombre>.sql`, transaccional y sin `CASCADE` implícito. La línea base es el esquema genérico (servicios, ejecuciones y publicaciones): una base nueva se instala con `npm run db:instalar` y los scripts incrementales rigen solo para cambios posteriores; si alguno agrega algo que el contrato no expresa, sumarlo también a `prisma/restricciones.sql`.
   3. Verificar y firmar: `npx prisma db verify --schema-only`, `npx prisma db sign --no-advance-ref`, `npx prisma db verify`.
   4. Documentar el orden de actualización y la vuelta atrás (ver 2.3).
 

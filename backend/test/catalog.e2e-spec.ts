@@ -1,25 +1,30 @@
-import { catalogFile, openFlightsFixture } from './helpers/catalog-file.js';
-import { aeropuertoOpenFlights } from './helpers/identidad-openflights.js';
+import { catalogFile } from './helpers/catalog-file.js';
+import {
+  archivoCatalogo,
+  configuracionOurAirports,
+  importarCatalogoSintetico,
+} from './helpers/catalogo-sintetico.js';
 import {
   createDatabase,
   type Transaction,
 } from '../src/infrastructure/postgres/db.js';
-import { OPENFLIGHTS_FILES } from '../src/adapters/catalog.js';
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import { servicioFixture } from './helpers/esquema-fixture.js';
 
-// Stream the pinned OpenFlights fixtures; rollback preserves the developer's database.
-describe('OpenFlights complete import (PostgreSQL)', () => {
+// Importa el catálogo sintético versionado; el rollback deja la base como estaba.
+describe('Catálogo completo: OurAirports + OpenFlights (PostgreSQL)', () => {
   const db = createDatabase();
   afterAll(async () => {
     await db.close();
   });
-  it('recovers valid catalogues, explains residual discards and updates without duplicating nullable offers', async () => {
+  it('importa, explica descartes y reimporta sin duplicar ni pisar ediciones manuales', async () => {
     const rollback = new Error('rollback catalogue verification');
     try {
       await db.transaction(async (tx) => {
         const database = {
+          orm: tx.orm,
           raw: tx.raw,
           toSql: tx.toSql.bind(tx),
           sql: tx.sql,
@@ -33,163 +38,132 @@ describe('OpenFlights complete import (PostgreSQL)', () => {
           db: database,
         } as unknown as PrismaService;
         const service = new CatalogImportService(prisma);
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'all',
+        const job = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'rutas'),
           estado: 'running',
+          iniciadoEn: '2026-01-01 00:00:00',
         });
-        const results: Awaited<
-          ReturnType<CatalogImportService['importCatalog']>
-        >[] = [];
-        for (const target of [
-          'paises',
-          'aeropuertos',
-          'aerolineas',
-          'rutas',
-        ] as const) {
-          results.push(
-            await service.importCatalog(
-              target,
-              catalogFile(openFlightsFixture(OPENFLIGHTS_FILES[target])),
-              job.id,
-            ),
-          );
-        }
-        expect(results.map((r) => r.total)).toEqual([261, 7698, 6162, 67663]);
-        expect(results[1]).toMatchObject({ processed: 7698, discarded: 0 });
-        expect(results[2]).toMatchObject({ processed: 6161, discarded: 1 });
-        expect(results[3]).toMatchObject({ processed: 66197, discarded: 1466 });
-        const first = await tx.orm.public.EjecucionEtl.firstOrThrow({
+        const resultados = await importarCatalogoSintetico(service, job.id);
+        expect(resultados.paises).toMatchObject({ total: 3, processed: 3 });
+        expect(resultados.aeropuertos).toMatchObject({
+          total: 7,
+          processed: 5,
+          discarded: 2,
+        });
+        expect(resultados.aerolineas).toMatchObject({
+          total: 4,
+          processed: 3,
+          discarded: 1,
+        });
+        expect(resultados.rutas).toMatchObject({
+          total: 7,
+          processed: 4,
+          discarded: 3,
+        });
+        const ejecucion = await tx.orm.public.Ejecucion.firstOrThrow({
           id: job.id,
         });
-        expect(first.filasTotales).toBe(
-          first.filasProcesadas + first.filasDescartadas,
+        expect(ejecucion.filasTotales).toBe(
+          ejecucion.filasProcesadas + ejecucion.filasDescartadas,
         );
-        const samples = await tx.orm.public.MuestraDescartadaEtl.where({
-          ejecucionId: job.id,
-        }).all();
-        expect(samples).toHaveLength(100);
+        const motivos = (
+          await tx.orm.public.MuestraDescartada.where({
+            ejecucionId: job.id,
+          }).all()
+        ).map((m) => m.motivo);
+        expect(motivos).toEqual(
+          expect.arrayContaining([
+            'endpoints: ausentes, ambiguos o iguales',
+            'tipo: instalación sin aeropuerto operativo',
+          ]),
+        );
+
+        // Los aeropuertos traen su país normalizado y las aerolíneas lo vinculan por nombre.
+        const ezeiza = await tx.orm.public.Aeropuerto.include('pais', (p) =>
+          p.select('codigoIso'),
+        ).firstOrThrow({ iata: 'EZE' });
+        expect(ezeiza.pais?.codigoIso).toBe('AR');
+        const argentinas = await tx.orm.public.Aerolinea.include('pais', (p) =>
+          p.select('codigoIso'),
+        ).firstOrThrow({ iata: 'AR' });
+        expect(argentinas.pais?.codigoIso).toBe('AR');
         expect(
-          samples.some((sample) =>
-            sample.motivo.includes('identifican aeropuertos distintos'),
-          ),
-        ).toBe(true);
-        const missingCode = await tx.orm.public.Aeropuerto.where({
-          iata: null,
-        }).firstOrThrow();
-        expect(missingCode.ubicacion).toBeDefined();
-        const before = await tx.orm.public.OfertaRuta.aggregate((a) => ({
+          (await tx.orm.public.Aerolinea.firstOrThrow({ icao: 'HIS' })).paisId,
+        ).toBeNull();
+
+        // Reimportar no duplica ofertas y respeta protecciones y archivos.
+        const antes = await tx.orm.public.OfertaRuta.aggregate((a) => ({
           count: a.count(),
         }));
-        // Primera fila real de routes.dat: sus referencias son coherentes con el catálogo.
-        const [unambiguous] = await tx.query(
-          tx.raw.sql`
-          SELECT o.id,o.aerolinea_id AS "aerolineaId" FROM ofertas_ruta o
-          JOIN rutas r ON r.id=o.ruta_id
-          JOIN aeropuertos origen ON origen.id=r.origen_id
-          JOIN aeropuertos destino ON destino.id=r.destino_id
-          JOIN aerolineas a ON a.id=o.aerolinea_id
-          JOIN identidades_aerolinea_fuente ai ON ai.aerolinea_id=a.id AND ai.fuente='OpenFlights'
-          JOIN identidades_aeropuerto_fuente oi ON oi.aeropuerto_id=origen.id AND oi.fuente='OpenFlights'
-          JOIN identidades_aeropuerto_fuente di ON di.aeropuerto_id=destino.id AND di.fuente='OpenFlights'
-          WHERE ai.identificador='410' AND oi.identificador='2965' AND di.identificador='2990'
-            AND o.codigo_aerolinea='2B' AND NOT o.codigo_compartido AND o.escalas=0
-        `
-            .returnsRow({ id: 'pg/text@1', aerolineaId: 'pg/text@1' })
-            .build(),
-        );
-        await tx.orm.public.OfertaRuta.where({ id: unambiguous.id }).update({
-          aerolineaId: null,
-        });
-        const candidatas = await tx.orm.public.OfertaRuta.orderBy((r) =>
+        const protegida = await tx.orm.public.OfertaRuta.orderBy((r) =>
           r.id.asc(),
-        )
-          .limit(2)
-          .all();
-        const protegida = candidatas.find((r) => r.id !== unambiguous.id)!;
+        ).firstOrThrow();
         await tx.orm.public.OfertaRuta.where({ id: protegida.id }).update({
-          escalas: 99,
+          escalas: 9,
           protegidoManualmente: true,
         });
-        const repeated = await service.importCatalog(
-          'rutas',
-          catalogFile(openFlightsFixture('routes.dat')),
-        );
-        expect(repeated).toMatchObject({
-          processed: 66197,
-          inserted: 0,
-          discarded: 1466,
-        });
-        const after = await tx.orm.public.OfertaRuta.aggregate((a) => ({
-          count: a.count(),
-        }));
-        const aeropuerto = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
-        const aerolinea = await tx.orm.public.Aerolinea.orderBy((a) =>
-          a.id.asc(),
-        ).firstOrThrow();
-        await tx.orm.public.Aeropuerto.where({ id: aeropuerto.id }).update({
-          fuente: 'OpenFlights',
+        await tx.orm.public.Aeropuerto.where({ id: ezeiza.id }).update({
           nombre: 'Edición manual conservada',
           protegidoManualmente: true,
         });
-        await tx.orm.public.Aerolinea.where({ id: aerolinea.id }).update({
+        await tx.orm.public.Aerolinea.where({ id: argentinas.id }).update({
           archivadoEn: '2026-10-30 00:00:00',
         });
+        await expect(
+          service.importCatalog(
+            'rutas',
+            catalogFile(archivoCatalogo('routes.dat')),
+          ),
+        ).resolves.toMatchObject({ processed: 4, inserted: 0, discarded: 3 });
         await service.importCatalog(
           'aeropuertos',
-          catalogFile(openFlightsFixture('airports.dat')),
+          catalogFile(archivoCatalogo('airports.csv')),
+          undefined,
+          configuracionOurAirports('airports.csv'),
         );
         await service.importCatalog(
           'aerolineas',
-          catalogFile(openFlightsFixture('airlines.dat')),
+          catalogFile(archivoCatalogo('airlines.dat')),
         );
-        expect(
-          await tx.orm.public.Aeropuerto.first({ id: aeropuerto.id }),
-        ).toMatchObject({ nombre: 'Edición manual conservada' });
-        expect(
-          (await tx.orm.public.Aerolinea.firstOrThrow({ id: aerolinea.id }))
-            .archivadoEn,
-        ).not.toBeNull();
-        await tx.orm.public.Aeropuerto.where({ id: aeropuerto.id }).update({
-          protegidoManualmente: false,
-        });
-        await service.importCatalog(
-          'aeropuertos',
-          catalogFile(openFlightsFixture('airports.dat')),
-        );
-        expect(
-          await tx.orm.public.Aeropuerto.first({ id: aeropuerto.id }),
-        ).toMatchObject({
-          nombre: aeropuerto.nombre,
-          fuente: aeropuerto.fuente,
-        });
-        expect(after.count).toBe(before.count);
+        const despues = await tx.orm.public.OfertaRuta.aggregate((a) => ({
+          count: a.count(),
+        }));
+        expect(despues.count).toBe(antes.count);
         expect(
           await tx.orm.public.OfertaRuta.first({ id: protegida.id }),
-        ).toMatchObject({ escalas: 99, protegidoManualmente: true });
+        ).toMatchObject({ escalas: 9, protegidoManualmente: true });
         expect(
-          (await tx.orm.public.OfertaRuta.firstOrThrow({ id: unambiguous.id }))
-            .aerolineaId,
-        ).toBe(unambiguous.aerolineaId);
-        const route = await tx.orm.public.Ruta.firstOrThrow();
-        const arcs = await new RoutesService(prisma).explore({
-          origenId: route.origenId,
-          destinoId: route.destinoId,
+          await tx.orm.public.Aeropuerto.first({ id: ezeiza.id }),
+        ).toMatchObject({ nombre: 'Edición manual conservada' });
+        expect(
+          (await tx.orm.public.Aerolinea.firstOrThrow({ id: argentinas.id }))
+            .archivadoEn,
+        ).not.toBeNull();
+
+        // Aerolíneas Argentinas quedó archivada: se explora un tramo de American.
+        const [miami, jfk] = await Promise.all(
+          ['MIA', 'JFK'].map((iata) =>
+            tx.orm.public.Aeropuerto.firstOrThrow({ iata }),
+          ),
+        );
+        const arcos = await new RoutesService(prisma).explore({
+          origenId: miami.id,
+          destinoId: jfk.id,
           limit: 10,
         });
+        expect(arcos.length).toBeGreaterThan(0);
         expect(
-          arcs.every(
-            (r) =>
-              r.origen.id === route.origenId &&
-              r.destino.id === route.destinoId,
+          arcos.every(
+            (r) => r.origen.id === miami.id && r.destino.id === jfk.id,
           ),
         ).toBe(true);
-        expect(arcs[0]).toMatchObject({ otp15: null });
-        expect(arcs[0]?.distanciaKm).toBeGreaterThan(0);
+        expect(arcos[0]).toMatchObject({ aerolinea: { iata: 'AA' } });
+        expect(arcos[0]?.distanciaKm).toBeGreaterThan(1500);
         throw rollback;
       });
       throw new Error('Expected catalogue verification to rollback');
     } catch (error) {
       if (error !== rollback) throw error;
     }
-  }, 120000);
+  });
 });

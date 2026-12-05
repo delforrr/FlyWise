@@ -23,6 +23,15 @@ export function mockCollection() {
   };
 }
 
+/** Lo mínimo de una transacción para `bloquear`: el SQL crudo y su ejecución. */
+export function mockBloqueo() {
+  const plan = {
+    returnsRow: () => plan,
+    build: () => plan,
+  };
+  return { raw: { sql: () => plan }, query: () => Promise.resolve([]) };
+}
+
 export function mockDatabase() {
   const plan = {
     returnsRow: jest.fn().mockReturnThis(),
@@ -36,11 +45,6 @@ export function mockDatabase() {
         Pais: mockCollection(),
         Aeropuerto: mockCollection(),
         Ruta: mockCollection(),
-        BloqueoTransaccional: {
-          where: jest.fn().mockReturnThis(),
-          forUpdate: jest.fn().mockReturnThis(),
-          firstOrThrow: jest.fn().mockResolvedValue({}),
-        },
       },
     },
     raw: {

@@ -3,6 +3,7 @@ import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js'
 import { PipelinesService } from '../src/etl/pipelines.service.js';
 import { CreatePipelineDto } from '../src/etl/dto/pipeline.dto.js';
 import type { Queue } from 'bullmq';
+import { servicioFixture } from './helpers/esquema-fixture.js';
 
 // Real JSON persistence and constraints, with only the Redis enqueue boundary replaced.
 describe('Pipeline persistence and immutable execution configuration', () => {
@@ -26,6 +27,7 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           {
             models: tx.orm.public,
             db: {
+              orm: tx.orm,
               transaction: (work: (inner: typeof tx) => unknown) => work(tx),
             },
           } as unknown as PrismaService,
@@ -33,19 +35,23 @@ describe('Pipeline persistence and immutable execution configuration', () => {
         );
         const dto: CreatePipelineDto = {
           nombre: 'Pipeline fixture',
-          nombreConjunto: 'paises',
-          entidadDestino: 'paises',
+          entidadDestino: 'aerolineas',
           conexion: {
             tipoFuente: 'http_stream',
             urlEndpoint:
-              'https://raw.githubusercontent.com/jpatokal/openflights/master/data/countries.dat',
+              'https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat',
             metodoHttp: 'GET',
             formatoDatos: 'csv',
             csvConCabecera: false,
           },
           mapeoEsquema: [
-            { columnaOrigen: '0', campoDestino: 'nombre' },
-            { columnaOrigen: '1', campoDestino: 'codigoIso' },
+            {
+              columnaOrigen: '0',
+              campoDestino: 'idOpenflights',
+              transform: 'to_number',
+            },
+            { columnaOrigen: '1', campoDestino: 'nombre' },
+            { columnaOrigen: '3', campoDestino: 'iata' },
           ],
           configuracionProgramacion: {
             expresionCron: '0 4 * * *',
@@ -99,7 +105,10 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           mapeoEsquema: dto.mapeoEsquema,
         });
         await service.update(proceso.id, {
-          mapeoEsquema: [{ columnaOrigen: '1', campoDestino: 'nombre' }],
+          mapeoEsquema: [
+            dto.mapeoEsquema[0],
+            { columnaOrigen: '2', campoDestino: 'nombre' },
+          ],
         });
         expect((await service.job(job.id)).instantaneaConfiguracion).toEqual(
           job.instantaneaConfiguracion,
@@ -108,7 +117,7 @@ describe('Pipeline persistence and immutable execution configuration', () => {
         expect(queue.removeJobScheduler).toHaveBeenCalledWith(proceso.id);
         await expect(service.run(proceso.id)).rejects.toThrow(/pausado/);
         await service.archive(proceso.id);
-        expect((await service.job(job.id)).procesoId).toBe(proceso.id);
+        expect((await service.job(job.id)).servicioId).toBe(proceso.id);
         await expect(service.run(proceso.id)).rejects.toThrow(/no encontrado/);
         const another = await service.create({
           ...dto,
@@ -121,19 +130,16 @@ describe('Pipeline persistence and immutable execution configuration', () => {
         await expect(service.run(another.id)).resolves.toMatchObject({
           ejecucionId: expect.any(String),
         });
-        const pendiente = await tx.orm.public.EjecucionEtl.where({
-          procesoId: another.id,
+        const pendiente = await tx.orm.public.Ejecucion.where({
+          servicioId: another.id,
         }).firstOrThrow();
         expect(pendiente.estado).toBe('pending');
         expect(pendiente.mensajeError).toBeNull();
-        await tx.orm.public.ProcesoEtl.where({ id: another.id }).update({
-          configuracionProgramacion: {
-            ...dto.configuracionProgramacion,
-            expresionCron: 'invalid',
-          },
+        await tx.orm.public.Servicio.where({ id: another.id }).update({
+          expresionCron: 'invalid',
         });
         await expect(service.run(another.id)).rejects.toThrow(/Expresión cron/);
-        await tx.orm.public.EjecucionEtl.where({ id: job.id }).update({
+        await tx.orm.public.Ejecucion.where({ id: job.id }).update({
           estado: 'running',
           iniciadoEn: '2026-11-09 14:44:05',
         });
@@ -154,11 +160,11 @@ describe('Pipeline persistence and immutable execution configuration', () => {
             'La conexión con PostgreSQL se cerró durante la ingesta. Podés reintentar.',
         });
         expect(queue.removeJobScheduler).toHaveBeenCalledWith(another.id);
-        const anac = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'ANAC',
+        const anac = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'ANAC'),
           estado: 'pending',
         });
-        await tx.orm.public.MuestraDescartadaEtl.create({
+        await tx.orm.public.MuestraDescartada.create({
           ejecucionId: anac.id,
           numeroFila: 2,
           motivo: 'Hora UTC inválida',

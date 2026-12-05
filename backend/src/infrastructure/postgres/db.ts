@@ -5,7 +5,7 @@ import type { Contract } from './generated/contract.d.js';
 import contractJson from './generated/contract.json' with { type: 'json' };
 
 // Jest loads JSON in another VM realm; normalize objects before Prisma validates them.
-export const contract = contractFromJson<Contract>(
+const contract = contractFromJson<Contract>(
   JSON.parse(JSON.stringify(contractJson)),
 );
 

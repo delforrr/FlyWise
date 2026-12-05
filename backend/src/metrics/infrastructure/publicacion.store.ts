@@ -1,4 +1,3 @@
-import { bloquearRecurso } from '../../infrastructure/postgres/bloqueo-transaccional.js';
 import {
   ultimoDiaDelMes,
   ahoraUtc,
@@ -22,28 +21,28 @@ export async function leerPublicacionesDelTramo(
   })
     .select(
       'aerolineaId',
-      'ejecucionEtlId',
+      'ejecucionId',
       'actualizadoEn',
       'vuelosTotales',
       'fuentes',
     )
-    .include('ejecucionEtl', (ejecucion) => ejecucion.select('fuente'))
+    .include('ejecucion', (ejecucion) =>
+      ejecucion.select('id').include('servicio', (s) => s.select('proveedor')),
+    )
     .all();
-  return filas.map(
-    ({ ejecucionEtl, ejecucionEtlId, actualizadoEn, ...fila }) => ({
-      ...fila,
-      fuente: ejecucionEtl?.fuente ?? null,
-      ejecucionId: ejecucionEtlId,
-      actualizadoEn,
-      actualizada: actualizadoEn !== null,
-      incluyeOag: Array.isArray(fila.fuentes)
-        ? fila.fuentes.includes('OAG')
-        : fila.fuentes === 'OAG' ||
-          (fila.fuentes !== null &&
-            typeof fila.fuentes === 'object' &&
-            Object.hasOwn(fila.fuentes, 'OAG')),
-    }),
-  );
+  return filas.map(({ ejecucion, ejecucionId, actualizadoEn, ...fila }) => ({
+    ...fila,
+    fuente: ejecucion?.servicio?.proveedor ?? null,
+    ejecucionId: ejecucionId,
+    actualizadoEn,
+    actualizada: actualizadoEn !== null,
+    incluyeOag: Array.isArray(fila.fuentes)
+      ? fila.fuentes.includes('OAG')
+      : fila.fuentes === 'OAG' ||
+        (fila.fuentes !== null &&
+          typeof fila.fuentes === 'object' &&
+          Object.hasOwn(fila.fuentes, 'OAG')),
+  }));
 }
 
 export async function escribirPublicacion(
@@ -57,19 +56,21 @@ export async function escribirPublicacion(
   return publicarOtp(
     {
       async *leer() {
+        // La publicación administrativa no tiene ejecución: recalcula sin operaciones.
+        const ejecucionId = autoridad.ejecucionId;
+        if (!ejecucionId) return;
         let ultimoId = '';
         for (;;) {
           const lote = await tx.orm.public.Vuelo.where({
             origenId,
             destinoId,
             aerolineaId,
-            fuente: autoridad.fuente,
-            ejecucionEtlId: autoridad.ejecucionId || null,
+            ejecucionId,
           })
             .where((v) => v.fechaVuelo.gte(desde))
             .where((v) => v.fechaVuelo.lte(hasta))
             .where((v) => v.id.gt(ultimoId))
-            .select('id', 'estado', 'fuente', 'demoraLlegadaMinutos')
+            .select('id', 'estado', 'demoraLlegadaMinutos')
             .orderBy((v) => v.id.asc())
             .limit(1000)
             .all();
@@ -82,7 +83,7 @@ export async function escribirPublicacion(
             ) {
               throw new Error('Estado de operación inválido para calcular OTP');
             }
-            return { ...vuelo, estado: vuelo.estado };
+            return { ...vuelo, estado: vuelo.estado, fuente: autoridad.fuente };
           });
           if (lote.length < 1000) break;
           ultimoId = lote[lote.length - 1].id;
@@ -98,7 +99,7 @@ export async function escribirPublicacion(
           vuelosSinEstado: resumen.sinEstado,
           demoraLlegadaTotalMinutos: resumen.demoraTotal,
           fuentes,
-          ejecucionEtlId: autoridad.ejecucionId || null,
+          ejecucionId: autoridad.ejecucionId || null,
           actualizadoEn: ahoraUtc(),
           pendiente: false,
           errorActualizacion: null,
@@ -111,9 +112,4 @@ export async function escribirPublicacion(
     },
     autoridad.fuente,
   );
-}
-
-export async function bloquearCambiosMetricas(tx: Transaction) {
-  // A publication sees every operation and its pending marker in the same generation.
-  await bloquearRecurso(tx, 'metricas');
 }

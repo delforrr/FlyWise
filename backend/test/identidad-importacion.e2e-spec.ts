@@ -1,8 +1,8 @@
-import { catalogFile, openFlightsFixture } from './helpers/catalog-file.js';
+import { catalogFile } from './helpers/catalog-file.js';
 import {
-  aeropuertoOpenFlights,
-  asociarAeropuertoOpenFlights,
-} from './helpers/identidad-openflights.js';
+  archivoCatalogo,
+  importarCatalogoSintetico,
+} from './helpers/catalogo-sintetico.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -23,8 +23,12 @@ import {
   claveRutaFuente,
 } from '../src/adapters/catalog.js';
 import { resolveRouteBatch } from '../src/etl/catalog-store.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
-describe('Claves de importación con una fila real de routes.dat', () => {
+describe('Claves de importación de rutas OpenFlights', () => {
   const db = createDatabase();
   let directorio: string;
   let fichero: string;
@@ -32,7 +36,7 @@ describe('Claves de importación con una fila real de routes.dat', () => {
   beforeAll(async () => {
     directorio = await mkdtemp(join(tmpdir(), 'flywise-identidad-'));
     fichero = join(directorio, 'routes.dat');
-    const fuente = createReadStream(openFlightsFixture('routes.dat'));
+    const fuente = createReadStream(archivoCatalogo('routes.dat'));
     const lector = createInterface({ input: fuente, crlfDelay: Infinity });
     try {
       for await (const registro of lector) {
@@ -65,6 +69,7 @@ describe('Claves de importación con una fila real de routes.dat', () => {
               useValue: {
                 models: tx.orm.public,
                 db: {
+                  orm: tx.orm,
                   raw: tx.raw,
                   query: tx.query.bind(tx),
                   execute: tx.execute.bind(tx),
@@ -77,7 +82,10 @@ describe('Claves de importación con una fila real de routes.dat', () => {
           ],
         }).compile();
         try {
-          await trabajo(tx, module.get(CatalogImportService));
+          const service = module.get(CatalogImportService);
+          // Cada caso parte del catálogo sintético completo y lo revierte al terminar.
+          await importarCatalogoSintetico(service);
+          await trabajo(tx, service);
         } finally {
           await module.close();
         }
@@ -158,7 +166,7 @@ describe('Claves de importación con una fila real de routes.dat', () => {
 
   it('crea una ruta y su oferta cuando el nuevo par de aeropuertos no existe', async () => {
     await aislado(async (tx, service) => {
-      const aeropuerto = await tx.orm.public.Aeropuerto.create({
+      const aeropuerto = await crearAeropuertoFixture(tx, {
         nombre: 'Origen nuevo de importación',
         iata: 'ZZZ',
         nombrePais: 'Test',
@@ -167,7 +175,6 @@ describe('Claves de importación con una fila real de routes.dat', () => {
         ubicacion: ubicacionAeropuerto(1, 2),
       });
       const celdas = linea.split(',');
-      await asociarAeropuertoOpenFlights(tx, 2147483001, aeropuerto.id);
       celdas[2] = 'ZZZ';
       celdas[3] = '2147483001';
       await writeFile(fichero, celdas.join(',') + '\n');
@@ -201,15 +208,15 @@ describe('Claves de importación con una fila real de routes.dat', () => {
       const celdas = linea.split(',');
       celdas[1] = String.raw`\N`;
       await writeFile(fichero, celdas.join(',') + '\n');
-      const job = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'rutas',
+      const job = await tx.orm.public.Ejecucion.create({
+        servicioId: await servicioFixture(tx, 'rutas'),
         estado: 'running',
       });
       expect(
         await service.importCatalog('rutas', catalogFile(fichero), job.id),
       ).toMatchObject({ processed: 0, inserted: 0, discarded: 1 });
       expect(
-        await tx.orm.public.MuestraDescartadaEtl.first({ ejecucionId: job.id }),
+        await tx.orm.public.MuestraDescartada.first({ ejecucionId: job.id }),
       ).toMatchObject({
         campo: 'identidad',
         motivo: expect.stringContaining('ambigua'),
@@ -282,14 +289,14 @@ describe('Claves de importación con una fila real de routes.dat', () => {
         const primera = celdas.join(',');
         celdas[0] = codigo;
         await writeFile(fichero, primera + '\n' + celdas.join(',') + '\n');
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'rutas',
+        const job = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'rutas'),
           estado: 'running',
         });
         expect(
           await service.importCatalog('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, inserted: 0, discarded: 2 });
-        const muestras = await tx.orm.public.MuestraDescartadaEtl.where({
+        const muestras = await tx.orm.public.MuestraDescartada.where({
           ejecucionId: job.id,
         }).all();
         expect(muestras).toHaveLength(2);
@@ -304,45 +311,12 @@ describe('Claves de importación con una fila real de routes.dat', () => {
     },
   );
 
-  it.each([
-    ['origen', 2],
-    ['destino', 4],
-  ] as const)(
-    'omite y audita el conflicto entre ID externo y código de %s',
-    async (extremo, columna) => {
-      await aislado(async (tx, service) => {
-        const otro = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
-        const celdas = linea.split(',');
-        celdas[columna] = otro.iata!;
-        await writeFile(fichero, celdas.join(',') + '\n');
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'rutas',
-          estado: 'running',
-        });
-        expect(
-          await service.importCatalog('rutas', catalogFile(fichero), job.id),
-        ).toMatchObject({ processed: 0, discarded: 1 });
-        expect(
-          await tx.orm.public.MuestraDescartadaEtl.first({
-            ejecucionId: job.id,
-          }),
-        ).toMatchObject({
-          campo: 'identidad',
-          motivo: expect.stringContaining(
-            `ambigua de ${extremo}: ID externo ${celdas[columna + 1]} y código ${otro.iata} identifican aeropuertos distintos`,
-          ),
-        });
-      });
-    },
-  );
-
   it('acepta IATA e ICAO del mismo aeropuerto sin confundirlos con contradicciones', async () => {
     await aislado(async (tx, service) => {
       const celdas = linea.split(',');
-      const origen = await aeropuertoOpenFlights(
-        tx,
-        Number(celdas[3]),
-      ).firstOrThrow();
+      const origen = await tx.orm.public.Aeropuerto.firstOrThrow({
+        iata: celdas[2],
+      });
       expect(origen.icao).not.toBeNull();
       celdas[2] = origen.icao!;
       await writeFile(fichero, linea + '\n' + celdas.join(',') + '\n');
@@ -358,7 +332,7 @@ describe('Claves de importación con una fila real de routes.dat', () => {
 
   it('acepta el mismo aeropuerto de origen en ofertas con destinos diferentes', async () => {
     await aislado(async (tx, service) => {
-      const otro = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
+      const otro = await tx.orm.public.Aeropuerto.firstOrThrow({ iata: 'JFK' });
       const celdas = linea.split(',');
       celdas[7] = '99';
       const primera = celdas.join(',');
@@ -382,7 +356,9 @@ describe('Claves de importación con una fila real de routes.dat', () => {
     'omite la misma clave con %s distinto al de una oferta de una carga anterior',
     async (extremo, columna) => {
       await aislado(async (tx, service) => {
-        const otro = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
+        const otro = await tx.orm.public.Aeropuerto.firstOrThrow({
+          iata: 'JFK',
+        });
         const celdas = linea.split(',');
         celdas[columna + 1] = '2147483002';
         celdas[7] = '99';
@@ -395,15 +371,15 @@ describe('Claves de importación con una fila real de routes.dat', () => {
         });
         celdas[columna] = otro.iata!;
         await writeFile(fichero, celdas.join(',') + '\n');
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'rutas',
+        const job = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'rutas'),
           estado: 'running',
         });
         expect(
           await service.importCatalog('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, discarded: 1 });
         expect(
-          await tx.orm.public.MuestraDescartadaEtl.first({
+          await tx.orm.public.MuestraDescartada.first({
             ejecucionId: job.id,
           }),
         ).toMatchObject({
@@ -419,78 +395,39 @@ describe('Claves de importación con una fila real de routes.dat', () => {
     ['origen', 2],
     ['destino', 4],
   ] as const)(
-    'omite dos filas del lote con el mismo ID externo desconocido y %s resuelto distinto',
+    'omite dos filas del lote con la misma clave y %s resuelto distinto',
     async (extremo, columna) => {
       await aislado(async (tx, service) => {
-        const otro = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
+        const otro = await tx.orm.public.Aeropuerto.firstOrThrow({
+          iata: 'JFK',
+        });
         const celdas = linea.split(',');
         celdas[columna + 1] = '2147483002';
         celdas[7] = '99';
         const primera = celdas.join(',');
         celdas[columna] = otro.iata!;
         await writeFile(fichero, primera + '\n' + celdas.join(',') + '\n');
-        const job = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'rutas',
+        const job = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'rutas'),
           estado: 'running',
         });
         expect(
           await service.importCatalog('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, inserted: 0, discarded: 2 });
-        const muestras = await tx.orm.public.MuestraDescartadaEtl.where({
+        const muestras = await tx.orm.public.MuestraDescartada.where({
           ejecucionId: job.id,
         }).all();
         expect(muestras).toHaveLength(2);
         expect(
           muestras.every((m) =>
             m.motivo.includes(
-              `ambigua de ${extremo}: ID externo 2147483002 se asocia a aeropuertos distintos en el lote`,
+              `misma clave de importación con aeropuertos de ${extremo} distintos`,
             ),
           ),
         ).toBe(true);
       });
     },
   );
-
-  it('omite IDs de aeropuerto contradictorios aunque cambien las claves y el extremo donde aparecen', async () => {
-    await aislado(async (tx, service) => {
-      const otro = await aeropuertoOpenFlights(tx, 1).firstOrThrow();
-      const primera = linea.split(',');
-      primera[3] = '2147483002';
-      primera[7] = '99';
-      const segunda = linea.split(',');
-      segunda[4] = otro.iata!;
-      segunda[5] = '2147483002';
-      segunda[7] = '98';
-      await writeFile(
-        fichero,
-        primera.join(',') + '\n' + segunda.join(',') + '\n',
-      );
-      const job = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'rutas',
-        estado: 'running',
-      });
-      expect(
-        await service.importCatalog('rutas', catalogFile(fichero), job.id),
-      ).toMatchObject({ processed: 0, inserted: 0, discarded: 2 });
-      const muestras = await tx.orm.public.MuestraDescartadaEtl.where({
-        ejecucionId: job.id,
-      }).all();
-      expect(muestras).toHaveLength(2);
-      expect(
-        muestras.every((m) =>
-          m.motivo.includes(
-            'ID externo 2147483002 se asocia a aeropuertos distintos en el lote',
-          ),
-        ),
-      ).toBe(true);
-      expect(muestras.map((m) => m.motivo)).toEqual(
-        expect.arrayContaining([
-          expect.stringContaining('ambigua de origen'),
-          expect.stringContaining('ambigua de destino'),
-        ]),
-      );
-    });
-  });
 
   it('audita una colisión en la ruta efectiva después de cambiar sus aeropuertos', async () => {
     await aislado(async (tx, service) => {
@@ -509,7 +446,7 @@ describe('Claves de importación con una fila real de routes.dat', () => {
       ).toMatchObject({
         discarded: 0,
       });
-      const aeropuerto = await tx.orm.public.Aeropuerto.create({
+      const aeropuerto = await crearAeropuertoFixture(tx, {
         nombre: 'Destino administrativo',
         nombrePais: 'Test',
         latitud: 1,
@@ -526,20 +463,19 @@ describe('Claves de importación con una fila real de routes.dat', () => {
         codigoAerolinea: String(original.codigoAerolinea),
         codigoCompartido: Boolean(original.codigoCompartido),
         escalas: Number(original.escalas),
-        fuente: 'Administrativa',
       });
       await tx.orm.public.OfertaRuta.where({ id: oferta.id }).update({
         protegidoManualmente: false,
       });
-      const job = await tx.orm.public.EjecucionEtl.create({
-        fuente: 'rutas',
+      const job = await tx.orm.public.Ejecucion.create({
+        servicioId: await servicioFixture(tx, 'rutas'),
         estado: 'running',
       });
       expect(
         await service.importCatalog('rutas', catalogFile(fichero), job.id),
       ).toMatchObject({ processed: 0, discarded: 1 });
       expect(
-        await tx.orm.public.MuestraDescartadaEtl.first({ ejecucionId: job.id }),
+        await tx.orm.public.MuestraDescartada.first({ ejecucionId: job.id }),
       ).toMatchObject({ campo: 'identidad' });
       expect(
         await tx.orm.public.OfertaRuta.first({ id: oferta.id }),

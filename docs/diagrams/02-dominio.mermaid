@@ -1,48 +1,148 @@
 erDiagram
-  PAISES |o--o{ AEROPUERTOS : ubica
+  %% Núcleo genérico: servicios, ejecuciones y publicaciones comunes a todos los proveedores.
+  USUARIOS |o--o{ EJECUCIONES : solicita
+  SERVICIOS ||--o{ EJECUCIONES : ejecuta
+  EJECUCIONES |o--o{ EJECUCIONES : "bloquea (omitida)"
+  EJECUCIONES ||--o{ EVENTOS_EJECUCION : registra
+  EJECUCIONES ||--o{ MUESTRAS_DESCARTADAS : descarta
+  SERVICIOS ||--o{ PUBLICACIONES : publica
+  EJECUCIONES ||--o{ PUBLICACIONES : vigente
+  %% Dominio canónico normalizado.
+  PAISES ||--o{ AEROPUERTOS : ubica
   PAISES |o--o{ AEROLINEAS : registra
-  AEROPUERTOS ||--o{ RUTAS : origen
-  AEROPUERTOS ||--o{ RUTAS : destino
+  AEROPUERTOS |o--o{ IDENTIDADES_AEROPUERTO : "se conoce como"
+  AEROLINEAS |o--o{ IDENTIDADES_AEROLINEA : "se conoce como"
+  AEROPUERTOS ||--o{ RUTAS : "origen/destino"
   RUTAS ||--o{ OFERTAS_RUTA : contiene
   AEROLINEAS |o--o{ OFERTAS_RUTA : ofrece
-  PROCESOS_ETL |o--o{ EJECUCIONES_ETL : configura
-  EJECUCIONES_ETL ||--o{ VUELOS : incorpora
-  EJECUCIONES_ETL ||--o{ METRICAS_RUTA : respalda
-  AEROPUERTOS ||--o{ VUELOS : origen
-  AEROPUERTOS ||--o{ VUELOS : destino
+  EJECUCIONES ||--o{ VUELOS : incorpora
+  AEROPUERTOS ||--o{ VUELOS : "origen/destino"
   AEROLINEAS ||--o{ VUELOS : opera
-  AEROPUERTOS ||--o{ METRICAS_RUTA : origen
-  AEROPUERTOS ||--o{ METRICAS_RUTA : destino
-  AEROLINEAS ||--o{ METRICAS_RUTA : operadora
+  EJECUCIONES |o--o{ METRICAS_RUTA : respalda
+  AEROPUERTOS ||--o{ METRICAS_RUTA : "origen/destino"
+  AEROLINEAS ||--o{ METRICAS_RUTA : opera
+  %% Datos propios de cada proveedor, colgados de su ejecución.
+  EJECUCIONES ||--o{ MOVIMIENTOS_AEROPUERTO : ANAC
+  EJECUCIONES ||--o{ INDICADORES_EXTERNOS : EUROCONTROL
+  EJECUCIONES ||--o{ PREPARACION_BTS : "BTS staging"
 
+  USUARIOS {
+    uuid id PK
+    string correo UK
+    string hash_contrasena
+    enum rol "ADMIN|OPERATOR"
+    timestamp creado_en
+    timestamp actualizado_en
+  }
+  SERVICIOS {
+    uuid id PK
+    string nombre
+    enum proveedor "OpenFlights|OurAirports|OAG|BTS|ANAC|EUROCONTROL|Personalizado"
+    enum entidad_destino
+    string descripcion
+    boolean es_sistema
+    boolean pausado
+    string expresion_cron
+    string zona_horaria
+    jsonb configuracion "conexion, mapeo y limites; validado por adaptador"
+    timestamp archivado_en
+    timestamp creado_en
+    timestamp actualizado_en
+  }
+  EJECUCIONES {
+    uuid id PK
+    uuid servicio_id FK
+    uuid solicitante_id FK
+    uuid ejecucion_bloqueante_id FK "solo omitted"
+    string clave_disparo UK "idempotencia del cron"
+    enum estado "pending|running|ready|completed|failed|omitted"
+    string periodo
+    int intento
+    int filas_totales
+    int filas_procesadas
+    int filas_insertadas
+    int filas_descartadas
+    string uri_fuente
+    string checksum_fuente
+    jsonb instantanea_configuracion
+    jsonb resultado "metadatos del producto publicado"
+    string mensaje_error
+    timestamp creado_en
+    timestamp iniciado_en
+    timestamp finalizado_en
+  }
+  EVENTOS_EJECUCION {
+    uuid id PK
+    uuid ejecucion_id FK
+    int intento
+    enum nivel
+    string mensaje
+    timestamp creado_en
+  }
+  MUESTRAS_DESCARTADAS {
+    uuid id PK
+    uuid ejecucion_id FK
+    int intento
+    int numero_fila
+    string campo
+    string motivo
+    string muestra_original
+    timestamp creado_en
+  }
+  PUBLICACIONES {
+    uuid id PK
+    uuid servicio_id FK "UK con periodo (NULLS NOT DISTINCT)"
+    string periodo "nulo = sin periodo"
+    uuid ejecucion_id FK
+    timestamp publicado_en
+  }
   PAISES {
     uuid id PK
-    string codigo_iso UK
-    string nombre
+    string nombre UK
+    string codigo_iso
   }
   AEROPUERTOS {
     uuid id PK
     uuid pais_id FK
+    string nombre
+    string ciudad
     string iata
     string icao
-    string nombre
-    string zona_horaria
-    geometry geom "Point SRID 4326"
-    datetime archivado_en
+    float latitud
+    float longitud
+    geography ubicacion "Point SRID 4326"
+    boolean protegido_manualmente
+    timestamp archivado_en
   }
   AEROLINEAS {
     uuid id PK
     uuid pais_id FK
+    string nombre
     string iata
     string icao
-    string nombre
-    datetime archivado_en
+    boolean activa
+    boolean protegido_manualmente
+    timestamp archivado_en
+  }
+  IDENTIDADES_AEROPUERTO {
+    enum proveedor PK
+    string identificador PK
+    uuid aeropuerto_id FK
+    jsonb observacion
+    timestamp rechazado_en
+  }
+  IDENTIDADES_AEROLINEA {
+    enum proveedor PK
+    string identificador PK
+    uuid aerolinea_id FK
+    jsonb observacion
   }
   RUTAS {
     uuid id PK
     uuid origen_id FK
     uuid destino_id FK
-    datetime archivado_en
+    boolean protegido_manualmente
+    timestamp archivado_en
   }
   OFERTAS_RUTA {
     uuid id PK
@@ -51,58 +151,67 @@ erDiagram
     string codigo_aerolinea
     boolean codigo_compartido
     int escalas
-    datetime archivado_en
-  }
-  PROCESOS_ETL {
-    uuid id PK
-    string nombre
-    string fuente
-    json alcance_configurado
-    json programacion
-    boolean pausado
-  }
-  EJECUCIONES_ETL {
-    uuid id PK
-    uuid proceso_id FK
-    string fuente
-    string estado
-    json alcance
-    boolean descarga_completa
-    int filas_recibidas
-    int filas_aceptadas
-    json descartes_por_motivo
-    datetime iniciada_en
-    datetime finalizada_en
+    string clave_importacion UK
+    boolean protegido_manualmente
+    timestamp archivado_en
   }
   VUELOS {
     uuid id PK
-    uuid ejecucion_etl_id FK
-    string clave_en_fuente "Unica por ejecucion"
+    uuid ejecucion_id FK "UK con id_registro_fuente"
+    string id_registro_fuente
+    date fecha_vuelo
+    string numero_vuelo
     uuid origen_id FK
     uuid destino_id FK
-    uuid operadora_id FK
-    string numero_vuelo
-    date mes_observado
-    date fecha_operativa
-    string zona_origen
-    string estado_final
-    datetime salida_programada_utc
-    datetime salida_real_utc
-    datetime llegada_programada_utc
-    datetime llegada_real_utc
-    int demora_reportada_minutos
+    uuid aerolinea_id FK
+    enum estado
+    int demora_llegada_minutos
+    jsonb horarios
   }
   METRICAS_RUTA {
-    uuid origen_id PK, FK
-    uuid destino_id PK, FK
-    uuid operadora_id PK, FK
-    date mes PK
-    uuid ejecucion_publicada_id FK
-    string version_calculo
-    int puntuales
-    int elegibles
-    int canceladas
-    int desviadas
-    int evidencia_insuficiente
-    datetime publicada_en
+    uuid origen_id PK
+    uuid destino_id PK
+    uuid aerolinea_id PK
+    date periodo PK
+    uuid ejecucion_id FK "publicacion OTP vigente"
+    jsonb fuentes
+    int vuelos_totales
+    int vuelos_puntuales
+    int vuelos_cancelados
+    int vuelos_desviados
+    int vuelos_sin_evidencia
+    int vuelos_sin_estado
+    bigint demora_llegada_total_minutos
+    boolean pendiente
+    string error_actualizacion
+    timestamp actualizado_en
+  }
+  MOVIMIENTOS_AEROPUERTO {
+    uuid ejecucion_id PK
+    int numero_fila PK
+    timestamp fecha_utc
+    string movimiento
+    string aeropuerto "codigo ANAC -> identidades"
+    string origen
+    string destino
+    string operador
+    string clase
+    string clasificacion
+    string calidad
+  }
+  INDICADORES_EXTERNOS {
+    uuid ejecucion_id PK
+    string ambito PK
+    string entidad PK
+    string granularidad PK
+    date hasta PK
+    string nombre
+    date desde
+    jsonb valores
+  }
+  PREPARACION_BTS {
+    uuid ejecucion_id PK
+    string identidad PK
+    int numero_fila
+    jsonb observacion
   }

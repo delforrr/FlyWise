@@ -1,4 +1,4 @@
-import { openFlightsFixture } from './helpers/catalog-file.js';
+import { archivoCatalogo } from './helpers/catalogo-sintetico.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker } from 'bullmq';
@@ -11,8 +11,9 @@ import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js'
 import { CatalogImportService } from '../src/etl/catalog-import.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
 import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
+import { servicioFixture } from './helpers/esquema-fixture.js';
 
-await mockCatalogHttp(openFlightsFixture('airlines.dat'));
+await mockCatalogHttp(archivoCatalogo('airlines.dat'));
 const { EtlProcessor } = await import('../src/etl/etl.processor.js');
 const { PipelinesService } = await import('../src/etl/pipelines.service.js');
 
@@ -52,6 +53,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
                 useValue: {
                   models: tx.orm.public,
                   db: {
+                    orm: tx.orm,
                     raw: tx.raw,
                     query: tx.query.bind(tx),
                     execute: tx.execute.bind(tx),
@@ -78,8 +80,8 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
             },
             { connection: conexion, lockDuration: 1000, stalledInterval: 500 },
           );
-          const record = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'aerolineas',
+          const record = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'aerolineas'),
             estado: 'pending',
             instantaneaConfiguracion: { ...catalogSnapshot('aerolineas') },
           });
@@ -101,7 +103,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
           const service = module.get(PipelinesService);
           expect(await service.job(record.id)).toMatchObject({
             intento: 1,
-            filasTotales: 6162,
+            filasTotales: 4,
             filasDescartadas: 1,
           });
           expect(await service.samples(record.id)).toEqual([

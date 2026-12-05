@@ -5,7 +5,7 @@ import { Logger, type BeforeApplicationShutdown } from '@nestjs/common';
 import { Readable } from 'node:stream';
 import { CatalogImportService } from './catalog-import.service.js';
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
-import { CARGA_LOCAL_RETIRADA, PipelinesService } from './pipelines.service.js';
+import { PipelinesService } from './pipelines.service.js';
 import { CATALOG_TARGETS } from './dto/pipeline.dto.js';
 import { openCsvSource } from '../adapters/http-source.js';
 import {
@@ -55,14 +55,12 @@ export class EtlProcessor
         : this.pipelines.run(pipelineId, undefined, disparo);
     }
     const { jobId: ejecucionId } = job.data;
-    const record = await this.prisma.models.EjecucionEtl.firstOrThrow({
+    const record = await this.prisma.models.Ejecucion.firstOrThrow({
       id: ejecucionId,
     });
-    if (!record.instantaneaConfiguracion) {
-      await this.pipelines.cerrarCargaLocal(record);
-      throw new UnrecoverableError(CARGA_LOCAL_RETIRADA);
-    }
-    const dataset = CATALOG_TARGETS.find((target) => target === record.fuente);
+    const dataset = CATALOG_TARGETS.find(
+      (target) => target === job.data.dataset,
+    );
     if (!['pending', 'running'].includes(record.estado)) return;
     const intentoBase = job.data.intentoBase ?? 0;
     const numeroIntento = job.attemptsStarted || job.attemptsMade + 1;
@@ -70,7 +68,7 @@ export class EtlProcessor
     const maximo = job.opts?.attempts ?? 1;
     if (numeroIntento > maximo || intento > intentoBase + maximo)
       throw new UnrecoverableError('La cola agotó los intentos de ingesta');
-    const reservada = await this.prisma.models.EjecucionEtl.where({
+    const reservada = await this.prisma.models.Ejecucion.where({
       id: ejecucionId,
       intento: record.intento,
       estado: record.estado,
@@ -87,7 +85,7 @@ export class EtlProcessor
       filasDescartadas: 0,
     });
     if (!reservada) return;
-    await this.prisma.models.EventoEjecucionEtl.create({
+    await this.prisma.models.EventoEjecucion.create({
       ejecucionId,
       intento,
       nivel: 'info',
@@ -124,13 +122,13 @@ export class EtlProcessor
         config,
         intento,
       );
-      await this.prisma.models.EventoEjecucionEtl.create({
+      await this.prisma.models.EventoEjecucion.create({
         ejecucionId,
         intento,
         nivel: 'info',
         mensaje: `${dataset}: ${filasProcesadas} procesadas, ${filasInsertadas} nuevas, ${filasDescartadas} descartadas`,
       });
-      const completada = await this.prisma.models.EjecucionEtl.where({
+      const completada = await this.prisma.models.Ejecucion.where({
         id: ejecucionId,
         intento,
         estado: 'running',
@@ -139,7 +137,7 @@ export class EtlProcessor
         finalizadoEn: ahoraUtc(),
       });
       if (!completada) return;
-      await this.prisma.models.EventoEjecucionEtl.create({
+      await this.prisma.models.EventoEjecucion.create({
         ejecucionId,
         intento,
         nivel: 'success',
@@ -172,7 +170,7 @@ export class EtlProcessor
       this.logger.error(`${ejecucionId}: ${mensaje}${detalleEsquema}`);
       const agotado =
         numeroIntento >= maximo || intento >= intentoBase + maximo;
-      const actualizada = await this.prisma.models.EjecucionEtl.where({
+      const actualizada = await this.prisma.models.Ejecucion.where({
         id: ejecucionId,
         intento,
         estado: 'running',
@@ -181,7 +179,7 @@ export class EtlProcessor
         mensajeError: mensaje,
       });
       if (actualizada)
-        await this.prisma.models.EventoEjecucionEtl.create({
+        await this.prisma.models.EventoEjecucion.create({
           ejecucionId,
           intento,
           nivel: 'error',

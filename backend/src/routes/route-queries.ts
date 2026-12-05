@@ -26,10 +26,10 @@ export function includeRouteDetails(prisma: PrismaService) {
     .include('ruta', (ruta) =>
       ruta
         .include('origen', (airport) =>
-          airport.include('pais', (pais) => pais.select('codigoIso')),
+          airport.include('pais', (pais) => pais.select('codigoIso', 'nombre')),
         )
         .include('destino', (airport) =>
-          airport.include('pais', (pais) => pais.select('codigoIso')),
+          airport.include('pais', (pais) => pais.select('codigoIso', 'nombre')),
         ),
     )
     .include('aerolinea');

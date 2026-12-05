@@ -65,7 +65,7 @@ function combinarRevision(actual: VueloResuelto, previa?: VueloResuelto) {
 
 export interface RepositorioCargaOag {
   resolverAerolinea(codigos: Codigos): Promise<string | null>;
-  // Confirma las observaciones y listaParaPublicar en la misma transacción.
+  // Confirma las observaciones y el estado 'ready' en la misma transacción.
   guardar(
     id: string,
     intento: number,

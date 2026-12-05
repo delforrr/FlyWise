@@ -31,8 +31,8 @@ export function validatePipeline(data: Partial<ProcesoEtl>): PipelineValidationR
 }
 
 function pipelinePayload(data: Partial<ProcesoEtl>) {
-  const { nombre, nombreConjunto, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion, pausado } = data;
-  return { nombre, nombreConjunto, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion: configuracionProgramacion && {
+  const { nombre, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion, pausado } = data;
+  return { nombre, descripcion, entidadDestino, conexion, mapeoEsquema, configuracionProgramacion: configuracionProgramacion && {
     expresionCron: configuracionProgramacion.expresionCron, zonaHoraria: configuracionProgramacion.zonaHoraria,
     tamanoLote: configuracionProgramacion.tamanoLote,
     tiempoLimiteSegundos: configuracionProgramacion.tiempoLimiteSegundos, maximoReintentos: configuracionProgramacion.maximoReintentos,
@@ -47,7 +47,7 @@ export function usePipelineCrud() {
   const filteredServices = computed(() => pipelines.value.filter(p =>
     (selectedEntityFilter.value === 'all' || p.entidadDestino === selectedEntityFilter.value) &&
     (selectedSourceTypeFilter.value === 'all' || Boolean(p.esSistema) === (selectedSourceTypeFilter.value === 'system')) &&
-    `${p.nombre} ${p.nombreConjunto} ${p.descripcion} ${p.conexion?.urlEndpoint ?? ''}`.toLowerCase().includes(searchQuery.value.trim().toLowerCase())
+    `${p.nombre} ${p.proveedor ?? ''} ${p.descripcion} ${p.conexion?.urlEndpoint ?? ''}`.toLowerCase().includes(searchQuery.value.trim().toLowerCase())
   ));
   const serviceStats = computed(() => ({
     total: pipelines.value.length, systemCount: pipelines.value.filter(p => p.esSistema).length,

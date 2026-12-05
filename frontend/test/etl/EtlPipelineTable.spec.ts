@@ -5,7 +5,7 @@ import EtlPipelineTable from '../../app/features/etl/components/EtlPipelineTable
 import type { ProcesoEtl } from '../../app/features/etl/types/etl';
 
 const proceso = (n: number): ProcesoEtl => ({
-  id: `p${n}`, nombre: `Proceso ${n}`, nombreConjunto: 'x', descripcion: '', icon: '', estado: 'success', progressPercent: 100,
+  id: `p${n}`, nombre: `Proceso ${n}`, descripcion: '', icon: '', estado: 'success', progressPercent: 100,
   filasProcesadas: 0, totalEstimatedRows: 0, filasDescartadas: 0, lastSyncAt: null, nextScheduledSync: '', scheduleDescription: '',
   averageSpeedRowsPerSec: 0,
 });

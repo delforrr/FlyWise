@@ -23,8 +23,9 @@ describe('API de historial ETL', () => {
         mensajeError: 'error interno',
         iniciadoEn: '2026-09-01 00:00:00',
         finalizadoEn: '2026-09-01 00:00:02',
+        servicio: { proveedor: 'OurAirports' },
       },
-      { id: 'pending', iniciadoEn: null, finalizadoEn: null },
+      { id: 'pending', iniciadoEn: null, finalizadoEn: null, servicio: null },
     ]);
     const module = await Test.createTestingModule({
       controllers: [EtlHistoryController, PipelineController],
@@ -36,7 +37,7 @@ describe('API de historial ETL', () => {
             getHistory: (id?: string) =>
               new PipelinesService(
                 {
-                  models: { EjecucionEtl: ejecuciones },
+                  models: { Ejecucion: ejecuciones },
                 } as unknown as PrismaService,
                 {} as Queue,
               ).getHistory(id),
@@ -68,12 +69,14 @@ describe('API de historial ETL', () => {
         {
           id: 'completed',
           mensajeError: 'error interno',
+          proveedor: 'OurAirports',
           iniciadoEn: '2026-09-01T00:00:00.000Z',
           finalizadoEn: '2026-09-01T00:00:02.000Z',
           durationMs: 2000,
         },
         {
           id: 'pending',
+          proveedor: null,
           iniciadoEn: null,
           finalizadoEn: null,
           durationMs: null,

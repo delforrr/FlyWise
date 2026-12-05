@@ -40,7 +40,7 @@ const filteredPipelines = computed(() => {
     if (searchQuery.value.trim() !== "") {
       const q = searchQuery.value.toLowerCase();
       const matchName = p.nombre.toLowerCase().includes(q);
-      const matchDataset = p.nombreConjunto.toLowerCase().includes(q);
+      const matchDataset = (p.proveedor ?? '').toLowerCase().includes(q);
       const matchDesc = p.descripcion.toLowerCase().includes(q);
       if (!matchName && !matchDataset && !matchDesc) return false;
     }

@@ -8,9 +8,8 @@ describe('Pipeline input validation', () => {
     forbidNonWhitelisted: true,
   });
   const valid = {
-    nombre: 'Airports',
-    nombreConjunto: 'OpenFlights',
-    entidadDestino: 'aeropuertos',
+    nombre: 'Aerolíneas',
+    entidadDestino: 'aerolineas',
     conexion: {
       tipoFuente: 'http_stream',
       urlEndpoint: 'https://raw.githubusercontent.com/data',

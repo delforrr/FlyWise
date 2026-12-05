@@ -1,20 +1,20 @@
-import { bloquearRecurso } from '../../infrastructure/postgres/bloqueo-transaccional.js';
+import { bloquear } from '../../infrastructure/postgres/bloqueo-transaccional.js';
 import { ConflictException } from '@nestjs/common';
 import type { Transaction } from '../../infrastructure/postgres/db.js';
+import { serviciosDe } from '../../infrastructure/postgres/servicios.js';
 import {
   coincideProgramacion,
-  registrarDisparo,
+  disparoNuevo,
   registrarOmision,
   type DisparoServicio,
 } from './programacion-servicio.js';
 
 async function ingestaActiva(tx: Transaction) {
   // El lock serializa la admisión. La fila activa reserva el cupo tras el commit.
-  await bloquearRecurso(tx, 'admisiones');
-  return tx.orm.public.EjecucionEtl.where((fila) =>
-    fila.fuente.in(['OAG', 'BTS']),
-  )
-    .where((fila) => fila.estado.in(['pending', 'running']))
+  await bloquear(tx, 'admisiones');
+  const servicios = await serviciosDe(tx, 'OAG', 'BTS');
+  return tx.orm.public.Ejecucion.where((fila) => fila.servicioId.in(servicios))
+    .where((fila) => fila.estado.in(['pending', 'running', 'ready']))
     .orderBy((fila) => fila.id.asc())
     .first();
 }
@@ -36,40 +36,38 @@ export type ServicioAdmitido = {
   disparo?: DisparoServicio;
 };
 
+/** Admite un disparo de cron; si otra ingesta ocupa el cupo, lo registra como omitido. */
 export async function admitirDisparo(
   tx: Transaction,
   servicio: ServicioAdmitido & { disparo: DisparoServicio },
   periodo: string,
-  soloOmitir = false,
 ) {
   const activa = await ingestaActiva(tx);
   const fila = await exigirServicioDisponible(tx, servicio);
   if (!coincideProgramacion(fila, servicio.disparo)) return false;
-  if (soloOmitir && !activa) return true;
-  const nuevo = await registrarDisparo(
+  if (!(await disparoNuevo(tx, servicio.disparo.id))) return false;
+  if (!activa) return true;
+  await registrarOmision(
     tx,
     servicio.id,
     servicio.disparo.id,
     periodo,
-    activa?.id,
+    activa.id,
   );
-  if (!nuevo) return false;
-  if (activa)
-    registrarOmision(servicio.disparo.id, servicio.id, periodo, activa.id);
-  return !activa;
+  return false;
 }
 
 export async function exigirServicioDisponible(
   tx: Transaction,
   { id, actualizadoEn }: ServicioAdmitido,
 ) {
-  const servicio = await tx.orm.public.ProcesoEtl.where({
+  const servicio = await tx.orm.public.Servicio.where({
     id,
     actualizadoEn,
     archivadoEn: null,
     pausado: false,
   })
-    .select('id', 'actualizadoEn', 'configuracionProgramacion')
+    .select('id', 'actualizadoEn', 'expresionCron', 'zonaHoraria')
     .forUpdate()
     .first();
   if (!servicio)

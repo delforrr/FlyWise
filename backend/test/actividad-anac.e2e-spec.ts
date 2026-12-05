@@ -14,6 +14,7 @@ import { ActividadStore } from '../src/actividad/infrastructure/actividad.store.
 import { ActividadService } from '../src/actividad/actividad.service.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
+import { servicioFixture } from './helpers/esquema-fixture.js';
 
 describe('ANAC: movimientos y revisiones por HTTP', () => {
   const db = createDatabase();
@@ -43,6 +44,7 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               useValue: {
                 models: tx.orm.public,
                 db: {
+                  orm: tx.orm,
                   sql: tx.sql,
                   raw: tx.raw,
                   query: tx.query.bind(tx),
@@ -76,9 +78,9 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
         try {
           const api = request(app.getHttpServer() as Server);
           const service = module.get(ActividadService);
-          const job = await tx.orm.public.EjecucionEtl.create({
+          const job = await tx.orm.public.Ejecucion.create({
             id: randomUUID(),
-            fuente: 'ANAC',
+            servicioId: await servicioFixture(tx, 'ANAC'),
             estado: 'running',
             intento: 1,
             iniciadoEn: '2020-01-01 00:00:00',
@@ -158,8 +160,8 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
             .get('/administracion/actividad-anac')
             .query({ periodo: '2026-08', limite: 101 })
             .expect(400);
-          const failed = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'ANAC',
+          const failed = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'ANAC'),
             estado: 'running',
             intento: 1,
             iniciadoEn: '2020-01-01 00:00:00',
@@ -197,8 +199,8 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               }),
             ]),
           );
-          const revision = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'ANAC',
+          const revision = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'ANAC'),
             estado: 'running',
             intento: 1,
             iniciadoEn: '2020-01-01 00:00:00',
@@ -235,8 +237,8 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
           expect(revised).not.toHaveProperty('datos.0.matricula');
           expect(revised).not.toHaveProperty('datos.0.pasajeros');
           expect(revised).not.toHaveProperty('datos.0.pax');
-          const truncated = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'ANAC',
+          const truncated = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'ANAC'),
             estado: 'running',
             intento: 1,
             iniciadoEn: '2020-01-01 00:00:00',
@@ -303,8 +305,8 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               }),
             ]),
           );
-          const empty = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'ANAC',
+          const empty = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'ANAC'),
             estado: 'running',
             intento: 1,
             iniciadoEn: '2020-01-01 00:00:00',

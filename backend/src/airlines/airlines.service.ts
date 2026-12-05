@@ -18,6 +18,28 @@ import {
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import { QueryAirlinesDto } from './dto/query-airlines.dto.js';
 
+/** Agrega el nombre del país normalizado (`pais`) que expone la API de aerolíneas. */
+async function conNombrePais<T extends { paisId: string | null }>(
+  paises: PrismaService['models']['Pais'],
+  filas: T[],
+) {
+  const ids = [...new Set(filas.flatMap((f) => (f.paisId ? [f.paisId] : [])))];
+  const nombres = new Map(
+    ids.length
+      ? (
+          await paises
+            .where((p) => p.id.in(ids))
+            .select('id', 'nombre')
+            .all()
+        ).map((p) => [p.id, p.nombre])
+      : [],
+  );
+  return filas.map((fila) => ({
+    ...fila,
+    pais: (fila.paisId && nombres.get(fila.paisId)) || null,
+  }));
+}
+
 @Injectable()
 export class AirlinesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -41,7 +63,7 @@ export class AirlinesService {
             : []),
         ),
       );
-    const [datos, [{ total }]] = await Promise.all([
+    const [filas, [{ total }]] = await Promise.all([
       db.query(
         aerolineas
           .select((a) => ({
@@ -49,13 +71,10 @@ export class AirlinesService {
             nombre: a.nombre,
             iata: a.iata,
             icao: a.icao,
-            pais: a.pais,
             paisId: a.pais_id,
             activa: a.activa,
-            fuente: a.fuente,
             archivadoEn: a.archivado_en,
             protegidoManualmente: a.protegido_manualmente,
-            vinculoPaisInferido: a.vinculo_pais_inferido,
           }))
           .orderBy('activa', { direction: 'desc', nulls: 'last' })
           .orderBy('nombre')
@@ -67,7 +86,12 @@ export class AirlinesService {
       db.query(aerolineas.select('total', (_a, sql) => sql.count()).build()),
     ]);
     // Mismo envelope que el resto de los listados paginados.
-    return { datos, total, pagina: page, limite: limit };
+    return {
+      datos: await conNombrePais(this.prisma.models.Pais, filas),
+      total,
+      pagina: page,
+      limite: limit,
+    };
   }
 
   async findByCode(code: string) {
@@ -130,7 +154,7 @@ export class AirlinesService {
       query.aggregate((a) => ({ total: a.count() })),
     ]);
     return {
-      datos,
+      datos: await conNombrePais(this.prisma.models.Pais, datos),
       total: Number(resumen.total),
       pagina: consulta.pagina,
       limite: consulta.limite,
@@ -140,7 +164,8 @@ export class AirlinesService {
   async detalleAdmin(id: string) {
     const registro = await this.prisma.models.Aerolinea.first({ id });
     if (!registro) throw new NotFoundException('La aerolínea no existe');
-    return registro;
+    const [conPais] = await conNombrePais(this.prisma.models.Pais, [registro]);
+    return conPais;
   }
 
   crearAdmin(datos: CrearAerolineaDto) {
@@ -150,13 +175,11 @@ export class AirlinesService {
         : null;
       if (datos.paisId && !pais)
         throw new NotFoundException('El país no existe');
-      return tx.orm.public.Aerolinea.create({
+      const creada = await tx.orm.public.Aerolinea.create({
         ...datos,
-        pais: pais?.nombre ?? null,
-        fuente: 'Administrativa',
         protegidoManualmente: true,
-        vinculoPaisInferido: false,
       });
+      return { ...creada, pais: pais?.nombre ?? null };
     });
   }
 
@@ -172,17 +195,17 @@ export class AirlinesService {
         : null;
       if (datos.paisId && !pais)
         throw new NotFoundException('El país no existe');
-      return tx.orm.public.Aerolinea.where({ id }).update({
+      const editada = await tx.orm.public.Aerolinea.where({ id }).update({
         ...cambios,
-        ...(datos.paisId !== undefined
-          ? { pais: pais?.nombre ?? null, vinculoPaisInferido: false }
-          : {}),
         protegidoManualmente: proteccionManual(
           cambios,
           protegidoManualmente,
           actual.protegidoManualmente,
         ),
       });
+      if (!editada) return editada;
+      const [conPais] = await conNombrePais(tx.orm.public.Pais, [editada]);
+      return conPais;
     });
   }
 

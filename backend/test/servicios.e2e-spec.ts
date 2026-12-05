@@ -1,4 +1,4 @@
-import { ConfiguracionOag } from '../src/ingestion/oag/configuracion-oag.js';
+import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -16,6 +16,7 @@ import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js'
 import { VuelosService } from '../src/vuelos/vuelos.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Servicios de operaciones', () => {
   const db = disposableDatabase();
@@ -40,7 +41,7 @@ describe('Servicios de operaciones', () => {
             BtsService,
             VuelosService,
             { provide: OagService, useValue: {} },
-            { provide: ConfiguracionOag, useValue: {} },
+            { provide: ResolverAlcanceOag, useValue: {} },
             { provide: ADAPTADOR_BTS, useValue: {} },
             {
               provide: getQueueToken('etl-queue'),
@@ -66,6 +67,7 @@ describe('Servicios de operaciones', () => {
               useValue: {
                 models: tx.orm.public,
                 db: {
+                  orm: tx.orm,
                   transaction: (trabajo: (interior: typeof tx) => unknown) =>
                     trabajo(tx),
                 },
@@ -136,7 +138,7 @@ describe('Servicios de operaciones', () => {
             .expect(200);
           const [origen, destino] = await Promise.all(
             ['origen', 'destino'].map((nombre) =>
-              tx.orm.public.Aeropuerto.create({
+              crearAeropuertoFixture(tx, {
                 nombre,
                 nombrePais: 'Argentina',
                 latitud: 0,
@@ -166,7 +168,7 @@ describe('Servicios de operaciones', () => {
               {
                 aerolineaId: operador.id,
                 fuentes: ['OAG', 'BTS'],
-                ejecucionEtl: null,
+                ejecucion: null,
               },
             ],
           });
@@ -185,7 +187,7 @@ describe('Servicios de operaciones', () => {
             .send({})
             .expect(409);
           expect(conflicto.body).toMatchObject({ ejecucionId });
-          await tx.orm.public.EjecucionEtl.where({ id: ejecucionId }).update({
+          await tx.orm.public.Ejecucion.where({ id: ejecucionId }).update({
             estado: 'failed',
           });
           const reintento = await api
@@ -196,10 +198,14 @@ describe('Servicios de operaciones', () => {
           const historial = await api.get(`${servicio}/historial`).expect(200);
           expect(historial.body).toEqual(
             expect.arrayContaining([
-              expect.objectContaining({ id: ejecucionId, procesoId: id }),
+              expect.objectContaining({
+                id: ejecucionId,
+                servicioId: id,
+                proveedor: 'BTS',
+              }),
               expect.objectContaining({
                 id: (reintento.body as { ejecucionId: string }).ejecucionId,
-                procesoId: id,
+                servicioId: id,
               }),
             ]),
           );

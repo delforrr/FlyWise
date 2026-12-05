@@ -1,8 +1,43 @@
 // use prisma-8
 
+// Tres capas: núcleo genérico de servicios y ejecuciones, dominio canónico
+// normalizado y datos propios de un proveedor solo donde el dato difiere.
+// Lo que PSL no expresa (PostGIS, UNIQUE NULLS NOT DISTINCT) vive en prisma/instalacion.sql.
+
 enum Role {
   ADMIN = "ADMIN"
   OPERATOR = "OPERATOR"
+}
+
+enum Proveedor {
+  OPENFLIGHTS = "OpenFlights"
+  OURAIRPORTS = "OurAirports"
+  OAG = "OAG"
+  BTS = "BTS"
+  ANAC = "ANAC"
+  EUROCONTROL = "EUROCONTROL"
+  PERSONALIZADO = "Personalizado"
+}
+
+enum EntidadDestino {
+  paises = "paises"
+  aeropuertos = "aeropuertos"
+  aerolineas = "aerolineas"
+  rutas = "rutas"
+  otp_metrics = "otp_metrics"
+  actividad = "actividad"
+  indicadores = "indicadores"
+}
+
+// ready: datos guardados, pendientes de publicar. omitted: disparo de cron
+// descartado porque otra ejecución ocupaba la admisión.
+enum EstadoEjecucion {
+  pending = "pending"
+  running = "running"
+  ready = "ready"
+  completed = "completed"
+  failed = "failed"
+  omitted = "omitted"
 }
 
 enum FlightStatus {
@@ -10,14 +45,6 @@ enum FlightStatus {
   CANCELLED = "CANCELLED"
   DIVERTED = "DIVERTED"
   UNKNOWN = "UNKNOWN"
-}
-
-enum EtlTargetEntity {
-  paises = "paises"
-  aerolineas = "aerolineas"
-  aeropuertos = "aeropuertos"
-  rutas = "rutas"
-  otp_metrics = "otp_metrics"
 }
 
 enum EtlLogLevel {
@@ -34,445 +61,368 @@ model Usuario {
   rol          Role     @default(OPERATOR)
   creadoEn     TimestampString(3) @default(now()) @map("creado_en")
   actualizadoEn     TimestampString(3) @onCreate(now()) @onUpdate(now()) @map("actualizado_en")
-  ejecucionesSolicitadas EjecucionEtl[]
+  ejecucionesSolicitadas Ejecucion[]
 
   // PostgreSQL btrim's default is ASCII space; this set matches JavaScript String.trim.
-  @@check(expression: sql`((correo = lower(btrim(correo, ((((((((((((((((((((((((chr(9) || chr(10)) || chr(11)) || chr(12)) || chr(13)) || chr(32)) || chr(160)) || chr(5760)) || chr(8192)) || chr(8193)) || chr(8194)) || chr(8195)) || chr(8196)) || chr(8197)) || chr(8198)) || chr(8199)) || chr(8200)) || chr(8201)) || chr(8202)) || chr(8232)) || chr(8233)) || chr(8239)) || chr(8287)) || chr(12288)) || chr(65279))))) AND (correo <> ''::text))`, map: "users_email_canonical_check")
+  @@check(expression: sql`((correo = lower(btrim(correo, ((((((((((((((((((((((((chr(9) || chr(10)) || chr(11)) || chr(12)) || chr(13)) || chr(32)) || chr(160)) || chr(5760)) || chr(8192)) || chr(8193)) || chr(8194)) || chr(8195)) || chr(8196)) || chr(8197)) || chr(8198)) || chr(8199)) || chr(8200)) || chr(8201)) || chr(8202)) || chr(8232)) || chr(8233)) || chr(8239)) || chr(8287)) || chr(12288)) || chr(65279))))) AND (correo <> ''::text))`, name: "ck_users_email_canonical_check")
   @@map("usuarios")
 }
 
+// ---------------------------------------------------------------- Núcleo
+
+// Definición estática en código; aquí solo el estado que edita el administrador.
+// `configuracion` guarda conexión, mapeo y límites; la valida el adaptador del proveedor.
+model Servicio {
+  id             String          @id @onCreate(uuid())
+  nombre         String
+  proveedor      Proveedor
+  entidadDestino EntidadDestino  @map("entidad_destino")
+  descripcion    String          @default("")
+  esSistema      Boolean         @default(false) @map("es_sistema")
+  pausado        Boolean         @default(true)
+  expresionCron  String          @default("") @map("expresion_cron")
+  zonaHoraria    String          @default("UTC") @map("zona_horaria")
+  configuracion  Jsonb
+  archivadoEn    TimestampString(3)? @map("archivado_en")
+  creadoEn       TimestampString(3)  @default(now()) @map("creado_en")
+  actualizadoEn  TimestampString(3)  @onCreate(now()) @onUpdate(now()) @map("actualizado_en")
+  ejecuciones    Ejecucion[]
+  publicaciones  Publicacion[]
+
+  @@index([proveedor, archivadoEn], map: "servicios_proveedor_idx")
+  @@check(expression: sql`(length(btrim(nombre)) > 0)`, name: "ck_servicios_nombre_check")
+  @@check(expression: sql`(jsonb_typeof(configuracion) = 'object'::text)`, name: "ck_servicios_configuracion_check")
+  @@map("servicios")
+}
+
+model Ejecucion {
+  id                       String          @id @onCreate(uuid())
+  servicioId               String          @map("servicio_id")
+  solicitanteId            String?         @map("solicitante_id")
+  ejecucionBloqueanteId    String?         @map("ejecucion_bloqueante_id")
+  claveDisparo             String?         @unique @map("clave_disparo")
+  estado                   EstadoEjecucion @default(pending)
+  periodo                  String?
+  intento                  Int             @default(0)
+  filasTotales             Int             @default(0) @map("filas_totales")
+  filasProcesadas          Int             @default(0) @map("filas_procesadas")
+  filasInsertadas          Int             @default(0) @map("filas_insertadas")
+  filasDescartadas         Int             @default(0) @map("filas_descartadas")
+  uriFuente                String?         @map("uri_fuente")
+  checksumFuente           String?         @map("checksum_fuente")
+  instantaneaConfiguracion Jsonb?          @map("instantanea_configuracion")
+  resultado                Jsonb?
+  mensajeError             String?         @map("mensaje_error")
+  creadoEn                 TimestampString(3) @default(now()) @map("creado_en")
+  iniciadoEn               TimestampString(3)? @map("iniciado_en")
+  finalizadoEn             TimestampString(3)? @map("finalizado_en")
+
+  servicio    Servicio   @relation(fields: [servicioId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "ejecuciones_servicio_idx")
+  solicitante Usuario?   @relation(fields: [solicitanteId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  bloqueante  Ejecucion? @relation("EjecucionBloqueante", fields: [ejecucionBloqueanteId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+  omitidas    Ejecucion[] @relation("EjecucionBloqueante")
+  eventos     EventoEjecucion[]
+  muestrasDescartadas MuestraDescartada[]
+  publicaciones Publicacion[]
+  vuelos      Vuelo[]
+  metricas    MetricaRuta[]
+  movimientos MovimientoAeropuerto[]
+  indicadores IndicadorExterno[]
+  preparacionBts PreparacionBts[]
+
+  @@index([servicioId, creadoEn], map: "ejecuciones_servicio_idx")
+  @@index([estado], map: "ejecuciones_estado_idx")
+  @@index([solicitanteId], map: "ejecuciones_solicitante_idx")
+  @@check(expression: sql`((finalizado_en IS NULL) OR ((iniciado_en IS NOT NULL) AND (finalizado_en >= iniciado_en)))`, name: "ck_ejecuciones_tiempos_check")
+  @@check(expression: sql`((estado <> 'completed'::text) OR ((iniciado_en IS NOT NULL) AND (finalizado_en IS NOT NULL) AND ((filas_totales)::bigint = ((filas_procesadas)::bigint + filas_descartadas))))`, name: "ck_ejecuciones_completada_check")
+  @@check(expression: sql`((filas_totales >= 0) AND (filas_procesadas >= 0) AND (filas_descartadas >= 0) AND (filas_insertadas >= 0) AND (filas_insertadas <= filas_procesadas) AND (((filas_procesadas)::bigint + filas_descartadas) <= filas_totales))`, name: "ck_ejecuciones_filas_check")
+  @@check(expression: sql`((uri_fuente IS NULL) OR ((length(btrim(uri_fuente)) > 0) AND (uri_fuente !~ '://[^/]*@|[?#]'::text)))`, name: "ck_ejecuciones_uri_check")
+  @@check(expression: sql`((checksum_fuente IS NULL) OR (checksum_fuente ~ '^[0-9a-fA-F]{64}$'::text))`, name: "ck_ejecuciones_checksum_check")
+  @@check(expression: sql`((estado = 'omitted'::text) = (ejecucion_bloqueante_id IS NOT NULL))`, name: "ck_ejecuciones_omitida_check")
+  @@check(expression: sql`(intento >= 0)`, name: "ck_ejecuciones_intento_check")
+  @@map("ejecuciones")
+}
+
+model EventoEjecucion {
+  id          String      @id @onCreate(uuid())
+  ejecucionId String      @map("ejecucion_id")
+  intento     Int         @default(0)
+  nivel       EtlLogLevel
+  mensaje     String
+  creadoEn    TimestampString(3) @default(now()) @map("creado_en")
+  ejecucion   Ejecucion   @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "eventos_ejecucion_idx")
+
+  @@index([ejecucionId, creadoEn], map: "eventos_ejecucion_idx")
+  @@check(expression: sql`(length(btrim(mensaje)) > 0)`, name: "ck_eventos_ejecucion_mensaje_check")
+  @@check(expression: sql`(intento >= 0)`, name: "ck_eventos_ejecucion_intento_check")
+  @@map("eventos_ejecucion")
+}
+
+model MuestraDescartada {
+  id              String    @id @onCreate(uuid())
+  ejecucionId     String    @map("ejecucion_id")
+  intento         Int       @default(0)
+  numeroFila      Int       @map("numero_fila")
+  campo           String?
+  motivo          String
+  muestraOriginal VarChar(4096) @map("muestra_original")
+  creadoEn        TimestampString(3) @default(now()) @map("creado_en")
+  ejecucion       Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "muestras_descartadas_ejecucion_idx")
+
+  @@index([ejecucionId, numeroFila], map: "muestras_descartadas_ejecucion_idx")
+  @@check(expression: sql`(length(btrim(motivo)) > 0)`, name: "ck_muestras_descartadas_motivo_check")
+  @@check(expression: sql`(numero_fila > 0)`, name: "ck_muestras_descartadas_fila_check")
+  @@check(expression: sql`(intento >= 0)`, name: "ck_muestras_descartadas_intento_check")
+  @@map("muestras_descartadas")
+}
+
+// Publicación vigente por servicio y período (AAAA-MM); período nulo = el servicio no tiene período.
+// La unicidad (servicio_id, periodo) con NULLS NOT DISTINCT se instala en instalacion.sql.
+model Publicacion {
+  id          String    @id @onCreate(uuid())
+  servicioId  String    @map("servicio_id")
+  periodo     String?
+  ejecucionId String    @map("ejecucion_id")
+  publicadoEn TimestampString(3) @default(now()) @map("publicado_en")
+  servicio    Servicio  @relation(fields: [servicioId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+  ejecucion   Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([servicioId, periodo], map: "publicaciones_servicio_periodo_key")
+  @@map("publicaciones")
+}
+
+// ---------------------------------------------------------------- Dominio canónico
+
 model Pais {
-  id       String    @id @onCreate(uuid())
-  nombre     String    @unique
-  codigoIso  String?   @map("codigo_iso")
+  id          String       @id @onCreate(uuid())
+  nombre      String       @unique
+  codigoIso   String?      @map("codigo_iso")
   aeropuertos Aeropuerto[]
-  aerolineas Aerolinea[]
+  aerolineas  Aerolinea[]
 
   @@map("paises")
 }
 
 model Aeropuerto {
-  archivadoEn TimestampString(3)? @map("archivado_en")
-  protegidoManualmente Boolean @default(false) @map("protegido_manualmente")
-  vinculoPaisInferido Boolean @default(false) @map("vinculo_pais_inferido")
-  id            String                                @id @onCreate(uuid())
-  nombre          String
-  ciudad          String?
-  nombrePais   String                                @map("nombre_pais")
-  paisId     String?                               @map("pais_id")
-  pais       Pais?                              @relation(fields: [paisId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  iata          String?                               @map("iata")
-  icao          String?                               @map("icao")
-  latitud      Float
-  longitud     Float
+  id                   String  @id @onCreate(uuid())
+  paisId               String  @map("pais_id")
+  nombre               String
+  ciudad               String?
+  iata                 String?
+  icao                 String?
+  latitud              Float
+  longitud             Float
   // El backend escribe coordenadas y geometría WGS 84 en la misma operación.
-  ubicacion      Raw(sql`geography(Point,4326)`)?
-  fuente        String?                               @default("OurAirports/OpenFlights")
+  ubicacion            Raw(sql`geography(Point,4326)`)?
+  protegidoManualmente Boolean @default(false) @map("protegido_manualmente")
+  archivadoEn          TimestampString(3)? @map("archivado_en")
 
-  rutasOrigen       Ruta[]       @relation("OriginAirport")
-  rutasDestino  Ruta[]       @relation("DestinationAirport")
-  vuelosSalida   Vuelo[]      @relation("FlightOrigin")
-  vuelosLlegada    Vuelo[]      @relation("FlightDestination")
-  metricasOrigen      MetricaRuta[] @relation("MetricOrigin")
+  pais            Pais          @relation(fields: [paisId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  rutasOrigen     Ruta[]        @relation("OriginAirport")
+  rutasDestino    Ruta[]        @relation("DestinationAirport")
+  vuelosSalida    Vuelo[]       @relation("FlightOrigin")
+  vuelosLlegada   Vuelo[]       @relation("FlightDestination")
+  metricasOrigen  MetricaRuta[] @relation("MetricOrigin")
   metricasDestino MetricaRuta[] @relation("MetricDestination")
-  identidadesFuente IdentidadAeropuertoFuente[]
+  identidades     IdentidadAeropuerto[]
 
-  @@index([ubicacion], type: "gist", map: "airports_location_idx")
-  @@index([iata], map: "airports_iata_idx")
-  @@index([icao], map: "airports_icao_idx")
-  @@index([nombrePais], map: "airports_country_name_idx")
-  @@index([paisId], map: "airports_country_id_idx")
-  @@check(expression: sql`(ubicacion IS NOT NULL)`, map: "airports_location_check")
-  @@check(expression: sql`(((latitud >= ('-90'::integer)::double precision) AND (latitud <= (90)::double precision)) AND ((longitud >= ('-180'::integer)::double precision) AND (longitud <= (180)::double precision)))`, name: "valid_airport_coordinates")
+  @@index([ubicacion], type: "gist", map: "aeropuertos_ubicacion_idx")
+  @@index([iata], map: "aeropuertos_iata_idx")
+  @@index([icao], map: "aeropuertos_icao_idx")
+  @@index([paisId], map: "aeropuertos_pais_idx")
+  @@check(expression: sql`(ubicacion IS NOT NULL)`, name: "ck_aeropuertos_ubicacion_check")
+  @@check(expression: sql`(((latitud >= ('-90'::integer)::double precision) AND (latitud <= (90)::double precision)) AND ((longitud >= ('-180'::integer)::double precision) AND (longitud <= (180)::double precision)))`, name: "ck_aeropuertos_coordenadas_check")
   @@map("aeropuertos")
 }
 
-model IdentidadAeropuertoFuente {
-  fuente String
-  identificador String
-  aeropuertoId String? @map("aeropuerto_id")
-  aeropuerto Aeropuerto? @relation(fields: [aeropuertoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  observacion Json
-  rechazadoEn TimestampString(3)? @map("rechazado_en")
-  @@id([fuente, identificador])
-  @@index([aeropuertoId])
-  @@index([fuente, rechazadoEn])
-  @@map("identidades_aeropuerto_fuente")
-}
-
 model Aerolinea {
-  fuente String @default("OpenFlights")
-  archivadoEn TimestampString(3)? @map("archivado_en")
-  protegidoManualmente Boolean @default(false) @map("protegido_manualmente")
-  vinculoPaisInferido Boolean @default(false) @map("vinculo_pais_inferido")
-  id            String   @id @onCreate(uuid())
-  nombre          String
-  iata          String?  @map("iata")
-  icao          String?  @map("icao")
-  pais       String?
-  paisId     String?  @map("pais_id")
-  registroPais Pais? @relation(fields: [paisId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  activa        Boolean?
+  id                   String   @id @onCreate(uuid())
+  paisId               String?  @map("pais_id")
+  nombre               String
+  iata                 String?
+  icao                 String?
+  activa               Boolean?
+  protegidoManualmente Boolean  @default(false) @map("protegido_manualmente")
+  archivadoEn          TimestampString(3)? @map("archivado_en")
 
-  identidadesFuente IdentidadAerolineaFuente[]
-  ofertas  OfertaRuta[]
-  vuelos Vuelo[]
-  metricas MetricaRuta[]
+  pais        Pais?         @relation(fields: [paisId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  identidades IdentidadAerolinea[]
+  ofertas     OfertaRuta[]
+  vuelos      Vuelo[]
+  metricas    MetricaRuta[]
 
-  identidadesOperadorBts IdentidadOperadorBts[]
-
-  @@index([iata], map: "airlines_iata_idx")
-  @@index([icao], map: "airlines_icao_idx")
-  @@index([paisId], map: "airlines_country_id_idx")
+  @@index([iata], map: "aerolineas_iata_idx")
+  @@index([icao], map: "aerolineas_icao_idx")
+  @@index([paisId], map: "aerolineas_pais_idx")
   @@map("aerolineas")
 }
 
-model IdentidadAerolineaFuente {
-  fuente String
+// Cómo conoce cada proveedor a un aeropuerto; sin aeropuerto = pendiente de resolver.
+model IdentidadAeropuerto {
+  proveedor     Proveedor
   identificador String
-  aerolineaId String @map("aerolinea_id")
-  aerolinea Aerolinea @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  observacion Json
-  @@id([fuente, identificador])
-  @@index([aerolineaId], map: "identidades_aerolinea_fuente_aerolinea_id_idx")
-  @@map("identidades_aerolinea_fuente")
+  aeropuertoId  String?     @map("aeropuerto_id")
+  observacion   Jsonb
+  rechazadoEn   TimestampString(3)? @map("rechazado_en")
+  aeropuerto    Aeropuerto? @relation(fields: [aeropuertoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([proveedor, identificador])
+  @@index([aeropuertoId], map: "identidades_aeropuerto_aeropuerto_idx")
+  @@index([proveedor, rechazadoEn], map: "identidades_aeropuerto_pendientes_idx")
+  @@map("identidades_aeropuerto")
+}
+
+model IdentidadAerolinea {
+  proveedor     Proveedor
+  identificador String
+  aerolineaId   String?    @map("aerolinea_id")
+  observacion   Jsonb
+  aerolinea     Aerolinea? @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([proveedor, identificador])
+  @@index([aerolineaId], map: "identidades_aerolinea_aerolinea_idx")
+  @@map("identidades_aerolinea")
 }
 
 model Ruta {
-  id String @id @onCreate(uuid())
-  origenId String @map("origen_id")
-  destinoId String @map("destino_id")
-  archivadoEn TimestampString(3)? @map("archivado_en")
+  id                   String  @id @onCreate(uuid())
+  origenId             String  @map("origen_id")
+  destinoId            String  @map("destino_id")
   protegidoManualmente Boolean @default(false) @map("protegido_manualmente")
-  origen Aeropuerto @relation("OriginAirport", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "rutas_extremos_key")
-  destino Aeropuerto @relation("DestinationAirport", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  archivadoEn          TimestampString(3)? @map("archivado_en")
+  origen  Aeropuerto   @relation("OriginAirport", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "rutas_extremos_key")
+  destino Aeropuerto   @relation("DestinationAirport", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   ofertas OfertaRuta[]
+
   @@unique([origenId, destinoId], map: "rutas_extremos_key")
   @@index([destinoId], map: "rutas_destino_idx")
   @@map("rutas")
 }
 
+// La unicidad de la oferta (NULLS NOT DISTINCT) se instala en instalacion.sql.
 model OfertaRuta {
-  id String @id @onCreate(uuid())
-  rutaId String @map("ruta_id")
-  aerolineaId String? @map("aerolinea_id")
-  codigoAerolinea String? @map("codigo_aerolinea")
-  codigoCompartido Boolean @default(false) @map("codigo_compartido")
-  escalas Int @default(0)
-  fuente String @default("OpenFlights")
-  claveImportacion String? @unique @map("clave_importacion")
-  archivadoEn TimestampString(3)? @map("archivado_en")
+  id                   String  @id @onCreate(uuid())
+  rutaId               String  @map("ruta_id")
+  aerolineaId          String? @map("aerolinea_id")
+  codigoAerolinea      String? @map("codigo_aerolinea")
+  codigoCompartido     Boolean @default(false) @map("codigo_compartido")
+  escalas              Int     @default(0)
+  claveImportacion     String? @unique @map("clave_importacion")
   protegidoManualmente Boolean @default(false) @map("protegido_manualmente")
-  ruta Ruta @relation(fields: [rutaId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "ofertas_ruta_identidad_key")
+  archivadoEn          TimestampString(3)? @map("archivado_en")
+  ruta      Ruta       @relation(fields: [rutaId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "ofertas_ruta_identidad_key")
   aerolinea Aerolinea? @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
   @@unique([rutaId, aerolineaId, codigoAerolinea, codigoCompartido, escalas], map: "ofertas_ruta_identidad_key")
-  @@index([aerolineaId], map: "routes_airline_id_idx")
+  @@index([aerolineaId], map: "ofertas_ruta_aerolinea_idx")
   @@map("ofertas_ruta")
 }
 
-model EjecucionEtl {
-  listaParaPublicar Boolean @default(false) @map("lista_para_publicar")
-  revisionesAnac RevisionActividad[]
-  intento               Int                  @default(0)
-  id                    String               @id @onCreate(uuid())
-  fuente                String               @map("fuente")
-  estado                String               @map("estado")
-  filasTotales             Int                  @default(0) @map("filas_totales")
-  filasProcesadas         Int                  @default(0) @map("filas_procesadas")
-  filasInsertadas          Int                  @default(0) @map("filas_insertadas")
-  filasDescartadas         Int                  @default(0) @map("filas_descartadas")
-  iniciadoEn             TimestampString(3)?            @map("iniciado_en")
-  finalizadoEn            TimestampString(3)?            @map("finalizado_en")
-  mensajeError          String?              @map("mensaje_error")
-  vuelos               Vuelo[]
-  metricas             MetricaRuta[]
-  instantaneasEurocontrol InstantaneaIndicador[]
-  procesoId            String?              @map("proceso_id")
-  solicitanteId         String?              @map("solicitante_id")
-  instantaneaConfiguracion Jsonb?                @map("instantanea_configuracion")
-  uriFuente             String?              @map("uri_fuente")
-  checksumFuente        String?              @map("checksum_fuente")
-  proceso              ProcesoEtl?         @relation(fields: [procesoId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "etl_jobs_pipeline_id_started_at_idx")
-  solicitante           Usuario?                @relation(fields: [solicitanteId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  muestrasDescartadas      MuestraDescartadaEtl[]
-  eventos                EventoEjecucionEtl[]
-
-  preparacionBts PreparacionBts[]
-  coberturasBts CoberturaBts[]
-
-  @@index([fuente, estado], map: "etl_jobs_source_status_idx")
-  @@index([procesoId, iniciadoEn], map: "etl_jobs_pipeline_id_started_at_idx")
-  @@index([solicitanteId], map: "etl_jobs_requested_by_id_idx")
-  @@check(expression: sql`((finalizado_en IS NULL) OR ((iniciado_en IS NOT NULL) AND (finalizado_en >= iniciado_en)))`, map: "etl_jobs_timestamps_check")
-  @@check(expression: sql`((estado <> 'completed'::text) OR ((iniciado_en IS NOT NULL) AND (finalizado_en IS NOT NULL) AND ((filas_totales)::bigint = ((filas_procesadas)::bigint + filas_descartadas))))`, map: "etl_jobs_completion_check")
-  @@check(expression: sql`((filas_totales >= 0) AND (filas_procesadas >= 0) AND (filas_descartadas >= 0) AND (filas_insertadas >= 0) AND (filas_insertadas <= filas_procesadas) AND (((filas_procesadas)::bigint + filas_descartadas) <= filas_totales))`, map: "etl_jobs_rows_check")
-  @@check(expression: sql`(estado = ANY (ARRAY['pending'::text, 'running'::text, 'completed'::text, 'failed'::text]))`, map: "etl_jobs_status_check")
-  @@check(expression: sql`((uri_fuente IS NULL) OR ((length(btrim(uri_fuente)) > 0) AND (uri_fuente !~ '://[^/]*@|[?#]'::text)))`, map: "etl_jobs_source_uri_check")
-  @@check(expression: sql`((checksum_fuente IS NULL) OR (checksum_fuente ~ '^[0-9a-fA-F]{64}$'::text))`, map: "etl_jobs_checksum_check")
-  @@check(expression: sql`((((instantanea_configuracion IS NULL) AND (proceso_id IS NULL)) OR ((jsonb_typeof(instantanea_configuracion) = 'object'::text) AND (instantanea_configuracion ?& ARRAY['conexion'::text, 'mapeoEsquema'::text, 'configuracionProgramacion'::text]) AND ((instantanea_configuracion - ARRAY['conexion'::text, 'mapeoEsquema'::text, 'configuracionProgramacion'::text]) = '{}'::jsonb))) IS TRUE)`, map: "etl_jobs_snapshot_check")
-  @@map("ejecuciones_etl")
-  @@check(expression: sql`(intento >= 0)`, map: "etl_jobs_attempt_check")
-}
-
-model ActividadAnacConfiguracion {
-  id String @id
-  fichaUrl String @map("ficha_url")
-  expresionCron String @default("0 5 20 * *") @map("expresion_cron")
-  pausado Boolean @default(true)
-  @@check(expression: sql`(id = 'ANAC'::text)`, map: "actividad_anac_config_id_check")
-  @@map("actividad_anac_config")
-}
-
-model RevisionActividad {
-  id String @id
-  periodo DateString
-  uri String
-  checksum String?
-  estado String @default("procesando")
-  filasProcesadas Int @default(0) @map("filas_procesadas")
-  filasDescartadas Int @default(0) @map("filas_descartadas")
-  actualizadoEn TimestampString(3) @default(now()) @map("actualizado_en")
-  ejecucion EjecucionEtl @relation(fields: [id], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  publicaciones PublicacionActividad[]
-  movimientos MovimientoAeropuerto[]
-  @@index([periodo, actualizadoEn], map: "actividad_anac_revisiones_periodo_idx")
-  @@map("actividad_revisiones")
-}
-
-model PublicacionActividad {
-  periodo DateString @id
-  revisionId String @map("revision_id")
-  revision RevisionActividad @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  @@map("actividad_publicaciones")
-}
-
-model MovimientoAeropuerto {
-  revisionId String @map("revision_id")
-  numeroFila Int @map("numero_fila")
-  fechaUtc TimestampString(6) @map("fecha_utc")
-  movimiento String
-  aeropuerto String
-  origen String
-  destino String
-  operador String
-  clase String
-  clasificacion String
-  calidad String
-  revision RevisionActividad @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: NoAction, index: false)
-  @@id([revisionId, numeroFila])
-  @@index([revisionId, aeropuerto, operador, clasificacion], map: "actividad_anac_movimientos_filtros_idx")
-  @@map("movimientos_aeropuerto")
-}
-
-model ProcesoEtl {
-  id             String          @id @onCreate(uuid())
-  nombre           String
-  nombreConjunto    String          @map("nombre_conjunto")
-  descripcion    String          @default("")
-  entidadDestino   EtlTargetEntity @map("entidad_destino")
-  esSistema       Boolean         @default(false) @map("es_sistema")
-  pausado         Boolean         @default(false)
-  conexion     Jsonb
-  mapeoEsquema  Jsonb            @map("mapeo_esquema")
-  configuracionProgramacion Jsonb            @map("configuracion_programacion")
-  archivadoEn     TimestampString(3)?       @map("archivado_en")
-  creadoEn      TimestampString(3)        @default(now()) @map("creado_en")
-  actualizadoEn      TimestampString(3)        @onCreate(now()) @onUpdate(now()) @map("actualizado_en")
-  ejecuciones           EjecucionEtl[]
-  disparos              DisparoEtl[]
-
-  @@index([archivadoEn, pausado], map: "etl_pipelines_archived_at_paused_idx")
-  @@check(expression: sql`((length(btrim(nombre)) > 0) AND (length(btrim(nombre_conjunto)) > 0))`, map: "etl_pipelines_identity_check")
-  @@map("procesos_etl")
-}
-
-model DisparoEtl {
-  id String @id
-  procesoId String? @map("proceso_id")
-  proceso ProcesoEtl? @relation(fields: [procesoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  periodo String?
-  ejecucionActivaId String? @map("ejecucion_activa_id")
-  creadoEn TimestampString(3) @default(now()) @map("creado_en")
-
-  @@index([procesoId], map: "disparos_etl_proceso_id_idx")
-  @@map("disparos_etl")
-}
-
-model MuestraDescartadaEtl {
-  intento   Int      @default(0)
-  id        String   @id @onCreate(uuid())
-  ejecucionId     String   @map("ejecucion_id")
-  numeroFila  Int      @map("numero_fila")
-  campo     String?
-  motivo    String
-  muestraOriginal VarChar(4096)   @map("muestra_original")
-  creadoEn TimestampString(3) @default(now()) @map("creado_en")
-  job       EjecucionEtl   @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "etl_discarded_samples_job_id_row_index_idx")
-
-  @@index([ejecucionId, numeroFila], map: "etl_discarded_samples_job_id_row_index_idx")
-  @@check(expression: sql`(length(btrim(motivo)) > 0)`, map: "etl_discarded_samples_reason_check")
-  @@check(expression: sql`(numero_fila > 0)`, map: "etl_discarded_samples_row_check")
-  @@map("muestras_descartadas_etl")
-  @@check(expression: sql`(intento >= 0)`, map: "etl_discarded_samples_attempt_check")
-}
-
-model EventoEjecucionEtl {
-  intento   Int      @default(0)
-  id        String      @id @onCreate(uuid())
-  ejecucionId     String      @map("ejecucion_id")
-  nivel     EtlLogLevel
-  mensaje   String
-  creadoEn TimestampString(3)    @default(now()) @map("creado_en")
-  job       EjecucionEtl      @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "etl_job_events_job_id_created_at_idx")
-
-  @@index([ejecucionId, creadoEn], map: "etl_job_events_job_id_created_at_idx")
-  @@check(expression: sql`(length(btrim(mensaje)) > 0)`, map: "etl_job_events_message_check")
-  @@map("eventos_ejecucion_etl")
-  @@check(expression: sql`(intento >= 0)`, map: "etl_job_events_attempt_check")
-}
-
-// La identidad de fuente es estable dentro de una ejecución.
+// Observaciones inmutables por ejecución; la identidad de fuente es estable dentro de una ejecución.
 model Vuelo {
-  id                  String       @id @onCreate(uuid())
-  fuente              String
-  idRegistroFuente      String       @map("id_registro_fuente")
-  fechaVuelo          DateString     @map("fecha_vuelo")
-  horarios            Jsonb?
-  numeroVuelo        String       @map("numero_vuelo")
-  origenId            String       @map("origen_id")
-  destinoId       String       @map("destino_id")
-  aerolineaId           String       @map("aerolinea_id")
-  estado              FlightStatus
-  demoraLlegadaMinutos Int?         @map("demora_llegada_minutos")
-  ejecucionEtlId            String?      @map("ejecucion_etl_id")
+  id                   String     @id @onCreate(uuid())
+  ejecucionId          String     @map("ejecucion_id")
+  idRegistroFuente     String     @map("id_registro_fuente")
+  fechaVuelo           DateString @map("fecha_vuelo")
+  horarios             Jsonb?
+  numeroVuelo          String     @map("numero_vuelo")
+  origenId             String     @map("origen_id")
+  destinoId            String     @map("destino_id")
+  aerolineaId          String     @map("aerolinea_id")
+  estado               FlightStatus
+  demoraLlegadaMinutos Int?       @map("demora_llegada_minutos")
 
-  origen      Aeropuerto @relation("FlightOrigin", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "flights_origin_id_destination_id_airline_id_flight_date_idx")
-  destino Aeropuerto @relation("FlightDestination", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  aerolinea     Aerolinea @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  ejecucionEtl      EjecucionEtl? @relation(fields: [ejecucionEtlId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ejecucion Ejecucion  @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+  origen    Aeropuerto @relation("FlightOrigin", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "vuelos_consulta_idx")
+  destino   Aeropuerto @relation("FlightDestination", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  aerolinea Aerolinea  @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  @@unique([fuente, idRegistroFuente, ejecucionEtlId], map: "vuelos_fuente_registro_ejecucion_key")
-  @@index([origenId, destinoId, aerolineaId, fechaVuelo], map: "flights_origin_id_destination_id_airline_id_flight_date_idx")
-  @@index([fechaVuelo], map: "flights_flight_date_idx")
-  @@index([destinoId], map: "flights_destination_id_idx")
-  @@index([aerolineaId], map: "flights_airline_id_idx")
-  @@index([ejecucionEtlId], map: "flights_etl_job_id_idx")
+  @@unique([ejecucionId, idRegistroFuente], map: "vuelos_ejecucion_registro_key")
+  @@index([origenId, destinoId, aerolineaId, fechaVuelo], map: "vuelos_consulta_idx")
+  @@index([fechaVuelo], map: "vuelos_fecha_idx")
+  @@index([destinoId], map: "vuelos_destino_idx")
+  @@index([aerolineaId], map: "vuelos_aerolinea_idx")
   @@map("vuelos")
 }
 
-// Monthly counters: percentages are derived, never averaged across months.
+// Contadores mensuales: los porcentajes se derivan, nunca se promedian entre meses.
 model MetricaRuta {
-  pendiente Boolean @default(false)
-  errorActualizacion String? @map("error_actualizacion")
-  fuentes Jsonb @default(sql`'[]'::jsonb`)
-  ejecucionEtlId String? @map("ejecucion_etl_id")
-  ejecucionEtl EjecucionEtl? @relation(fields: [ejecucionEtlId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  @@index([ejecucionEtlId], map: "metricas_ruta_ejecucion_etl_idx")
-  origenId                 String   @map("origen_id")
-  destinoId            String   @map("destino_id")
-  aerolineaId                String   @map("aerolinea_id")
+  origenId                  String   @map("origen_id")
+  destinoId                 String   @map("destino_id")
+  aerolineaId               String   @map("aerolinea_id")
   periodo                   DateString
+  ejecucionId               String?  @map("ejecucion_id")
+  fuentes                   Jsonb    @default(sql`'[]'::jsonb`)
   vuelosTotales             Int      @map("vuelos_totales")
-  vuelosCancelados         Int      @default(0) @map("vuelos_cancelados")
-  vuelosDesviados          Int      @default(0) @map("vuelos_desviados")
-  vuelosSinEvidencia         Int      @default(0) @map("vuelos_sin_evidencia")
-  vuelosSinEstado            Int      @default(0) @map("vuelos_sin_estado")
-  vuelosPuntuales            Int      @default(0) @map("vuelos_puntuales")
+  vuelosCancelados          Int      @default(0) @map("vuelos_cancelados")
+  vuelosDesviados           Int      @default(0) @map("vuelos_desviados")
+  vuelosSinEvidencia        Int      @default(0) @map("vuelos_sin_evidencia")
+  vuelosSinEstado           Int      @default(0) @map("vuelos_sin_estado")
+  vuelosPuntuales           Int      @default(0) @map("vuelos_puntuales")
   demoraLlegadaTotalMinutos BigInt   @default(0) @map("demora_llegada_total_minutos")
-  actualizadoEn                TimestampString(3)? @map("actualizado_en")
+  pendiente                 Boolean  @default(false)
+  errorActualizacion        String?  @map("error_actualizacion")
+  actualizadoEn             TimestampString(3)? @map("actualizado_en")
 
-  origen      Aeropuerto @relation("MetricOrigin", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
-  destino Aeropuerto @relation("MetricDestination", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  aerolinea     Aerolinea @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  origen    Aeropuerto @relation("MetricOrigin", fields: [origenId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+  destino   Aeropuerto @relation("MetricDestination", fields: [destinoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  aerolinea Aerolinea  @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ejecucion Ejecucion? @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@id([origenId, destinoId, aerolineaId, periodo])
-  @@index([periodo], map: "route_metrics_period_idx")
-  @@index([destinoId], map: "route_metrics_destination_id_idx")
-  @@index([aerolineaId], map: "route_metrics_airline_id_idx")
+  @@index([periodo], map: "metricas_ruta_periodo_idx")
+  @@index([destinoId], map: "metricas_ruta_destino_idx")
+  @@index([aerolineaId], map: "metricas_ruta_aerolinea_idx")
   @@map("metricas_ruta")
 }
 
-// Native external indicators remain separate from flight operations and route OTP.
-model EurocontrolProgramacion {
-  producto String @id
-  pausado Boolean @default(true)
-  actualizadoEn TimestampString(3) @default(now()) @map("actualizado_en")
-  @@map("eurocontrol_programacion")
+// ---------------------------------------------------------------- Datos propios de proveedores
+
+// ANAC: filas tal como las publica la fuente; los códigos se resuelven por identidades_aeropuerto.
+model MovimientoAeropuerto {
+  ejecucionId   String    @map("ejecucion_id")
+  numeroFila    Int       @map("numero_fila")
+  fechaUtc      TimestampString(6) @map("fecha_utc")
+  movimiento    String
+  aeropuerto    String
+  origen        String
+  destino       String
+  operador      String
+  clase         String
+  clasificacion String
+  calidad       String
+  ejecucion     Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+  @@id([ejecucionId, numeroFila])
+  @@index([ejecucionId, aeropuerto, operador, clasificacion], map: "movimientos_aeropuerto_filtros_idx")
+  @@map("movimientos_aeropuerto")
 }
-model InstantaneaIndicador {
-  id String @id
-  producto String
-  ejecucionId String @unique @map("ejecucion_id")
-  checksum String
-  uri String
-  atribucion String @default("EUROCONTROL")
-  aviso String @default("")
-  metodologia Jsonb @default(json`[]`)
-  publicada Boolean @default(false)
-  creadoEn TimestampString(3) @default(now()) @map("creado_en")
-  ejecucion EjecucionEtl @relation(fields:[ejecucionId],references:[id],onDelete:Restrict)
-  indicadores IndicadorExterno[]
-  @@index([producto,publicada,creadoEn],map:"eurocontrol_instantaneas_producto_idx")
-  @@check(expression: sql`(checksum ~ '^[0-9a-f]{64}$'::text)`, map: "eurocontrol_instantaneas_checksum_check")
-  @@map("indicadores_instantaneas")
-}
+
+// EUROCONTROL: indicadores nativos, separados de las operaciones y del OTP por ruta.
 model IndicadorExterno {
-  instantaneaId String @map("instantanea_id")
-  ambito String
-  entidad String
-  nombre String
+  ejecucionId  String     @map("ejecucion_id")
+  ambito       String
+  entidad      String
+  nombre       String
   granularidad String
-  desde DateString
-  hasta DateString
-  valores Jsonb
-  instantanea InstantaneaIndicador @relation(fields:[instantaneaId],references:[id],onDelete:Restrict)
-  @@id([instantaneaId,ambito,entidad,granularidad,hasta])
-  @@index([ambito,entidad,granularidad,hasta],map:"indicadores_externos_consulta_idx")
+  desde        DateString
+  hasta        DateString
+  valores      Jsonb
+  ejecucion    Ejecucion  @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+  @@id([ejecucionId, ambito, entidad, granularidad, hasta])
+  @@index([ambito, entidad, granularidad, hasta], map: "indicadores_externos_consulta_idx")
   @@map("indicadores_externos")
 }
 
-model BloqueoTransaccional {
-  recurso String @id
-
-  @@map("bloqueos_transaccionales")
-}
-
-model ConfiguracionBts {
-  id Boolean @id @default(true)
-  periodo String
-  pausado Boolean @default(true)
-  expresionCron String @default("") @map("expresion_cron")
-
-  @@check(expression: sql`id`, map: "configuracion_bts_id_check")
-  @@map("configuracion_bts")
-}
-
-model IdentidadOperadorBts {
-  identificador String @id
-  codigo String
-  aerolineaId String? @map("aerolinea_id")
-  aerolinea Aerolinea? @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
-
-  @@map("identidades_operador_bts")
-}
-
+// BTS: observaciones en espera de identidades resueltas, por ejecución.
 model PreparacionBts {
-  ejecucionId String @map("ejecucion_id")
-  identidad String
-  numeroFila Int @map("numero_fila")
+  ejecucionId String    @map("ejecucion_id")
+  identidad   String
+  numeroFila  Int       @map("numero_fila")
   observacion Jsonb
-  ejecucion EjecucionEtl @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: NoAction, index: false)
+  ejecucion   Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
 
   @@id([ejecucionId, identidad])
   @@map("preparacion_bts")
-}
-
-model CoberturaBts {
-  periodo String @id
-  ejecucionId String @map("ejecucion_id")
-  filas Int
-  publicadoEn TimestampString(3) @default(now()) @map("publicado_en")
-  ejecucion EjecucionEtl @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: NoAction, index: false)
-
-  @@map("cobertura_bts")
 }

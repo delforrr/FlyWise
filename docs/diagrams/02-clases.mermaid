@@ -60,7 +60,8 @@ classDiagram
   }
   class EjecucionIngesta {
     +UUID id
-    +String fuente
+    +UUID servicioId
+    +String claveDisparo
     +Alcance alcance
     +EstadoIngesta estado
     +Boolean descargaCompleta

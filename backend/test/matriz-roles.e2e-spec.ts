@@ -137,7 +137,6 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     for (const extremo of ['origen', 'destino'] as const) {
       const aeropuerto = await prisma.models.Aeropuerto.create({
         nombre: `${extremo} ${marca}`,
-        nombrePais: pais.nombre,
         paisId: pais.id,
         latitud: 0,
         longitud: extremo === 'origen' ? 0 : 1,
@@ -188,8 +187,6 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     ['get', `/etl/procesos/${randomUUID()}/historial`],
     ['get', `/etl/ejecuciones/${randomUUID()}`],
     ['post', `/etl/ejecuciones/${randomUUID()}/reintentar`, {}],
-    ['get', '/administracion/oag/configuracion'],
-    ['patch', '/administracion/oag/configuracion', {}],
     ['post', '/administracion/oag/ejecutar', {}],
     ['get', '/administracion/oag/ejecuciones'],
     ['post', `/administracion/oag/ejecuciones/${randomUUID()}/reintentar`],
@@ -238,7 +235,7 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
       /^\/(administracion|usuarios|etl)(\/|$)/.test(url),
     );
     // Piso de cobertura: si el escaneo dejara de ver controladores, la prueba no pasa vacía.
-    expect(administrativas.length).toBeGreaterThanOrEqual(78);
+    expect(administrativas.length).toBeGreaterThanOrEqual(77);
     expect(administrativas.filter((r) => !r.roles?.length)).toEqual([]);
     const deOperador =
       /^\/administracion\/(aeropuertos|aerolineas|rutas|paises|vuelos)(\/|$)/;

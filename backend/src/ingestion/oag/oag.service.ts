@@ -3,11 +3,13 @@ import {
   RETENCION_OAG,
   RETENCION_PERIODICA,
 } from '../../infrastructure/redis/redis.config.js';
+import { PROCESO_OAG_ID as PROCESO_ID } from '../infrastructure/cron-operaciones.js';
 import {
-  expresionCronOag,
-  PROCESO_OAG_ID as PROCESO_ID,
-} from '../infrastructure/cron-operaciones.js';
-import { ConfiguracionOag } from './configuracion-oag.js';
+  ResolverAlcanceOag,
+  type ParametrosOag,
+} from './resolver-alcance-oag.js';
+import { serviciosDe } from '../../infrastructure/postgres/servicios.js';
+import { configuracionDe } from '../../adapters/pipeline-configuration.js';
 import {
   admitirDisparo,
   exigirIngestaDisponible,
@@ -16,7 +18,6 @@ import {
 } from '../infrastructure/admision-operaciones.js';
 import {
   DisparoOmitido,
-  mesCalendarioAnterior,
   type ProgramacionServicio,
 } from '../infrastructure/programacion-servicio.js';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -48,7 +49,6 @@ import {
 } from '../application/oag/alcance-oag.js';
 import { INTENTOS_OAG, OAG_QUEUE, type TrabajoOag } from './cola-oag.js';
 
-const fuente = 'OAG';
 @Injectable()
 export class OagService implements OnModuleInit {
   private readonly logger = new Logger(OagService.name);
@@ -56,14 +56,13 @@ export class OagService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue(OAG_QUEUE) private readonly queue: Queue<TrabajoOag>,
-    private readonly config: ConfiguracionOag,
+    private readonly config: ResolverAlcanceOag,
     private readonly carga: CargarOag,
     private readonly publicacion: PublicacionOagStore,
   ) {}
 
   async onModuleInit() {
     await this.queue.setGlobalConcurrency(1);
-    await this.config.inicializar();
     await this.queue.upsertJobScheduler(
       'recuperar-oag',
       { every: 5000 },
@@ -72,25 +71,40 @@ export class OagService implements OnModuleInit {
     await this.recuperar();
   }
 
+  /** Ejecuciones de cualquier servicio OAG (el del sistema y los creados desde Servicios). */
+  private serviciosOag() {
+    return serviciosDe(this.prisma.db, 'OAG');
+  }
+
+  /** Alcance y pausa del servicio OAG del sistema, el que usan las cargas sin servicio propio. */
+  private async sistema(): Promise<ParametrosOag & { pausado: boolean }> {
+    const fila = await this.prisma.models.Servicio.first({ id: PROCESO_ID });
+    if (!fila) return { pausado: true, periodo: '' };
+    const conexion = configuracionDe(fila).conexion as unknown as ParametrosOag;
+    return { ...conexion, pausado: fila.pausado };
+  }
+
   async recuperar() {
-    await this.config.sincronizarCron();
     let cursor = '';
     for (;;) {
-      const pendientes = await this.prisma.models.EjecucionEtl.where({ fuente })
-        .where((row) => row.estado.in(['pending', 'running']))
+      const oag = await this.serviciosOag();
+      const pendientes = await this.prisma.models.Ejecucion.where((row) =>
+        row.servicioId.in(oag),
+      )
+        .where((row) => row.estado.in(['pending', 'running', 'ready']))
         .where((row) => row.id.gt(cursor))
         .orderBy((row) => row.id.asc())
         .limit(100)
         .all();
       for (const pendiente of pendientes) {
-        if (pendiente.listaParaPublicar) {
+        if (pendiente.estado === 'ready') {
           try {
             await this.publicacion.publicar(pendiente.id, pendiente.intento);
           } catch (error) {
-            await this.prisma.models.EjecucionEtl.where({
+            await this.prisma.models.Ejecucion.where({
               id: pendiente.id,
               intento: pendiente.intento,
-              listaParaPublicar: true,
+              estado: 'ready',
             }).update({
               mensajeError: 'OAG: publicación pendiente de reintento',
             });
@@ -116,51 +130,6 @@ export class OagService implements OnModuleInit {
     }
   }
 
-  async ejecutarProgramada(idDisparo: string, cron?: string) {
-    const proceso = await this.prisma.models.ProcesoEtl.first({
-      id: PROCESO_ID,
-    });
-    if (
-      !cron ||
-      !proceso ||
-      proceso.pausado ||
-      (proceso.configuracionProgramacion as ProgramacionServicio).zonaHoraria ||
-      cron !== expresionCronOag(proceso.configuracionProgramacion)
-    )
-      return;
-    const periodo = mesCalendarioAnterior('UTC');
-    const referencia = {
-      id: proceso.id,
-      actualizadoEn: proceso.actualizadoEn,
-      disparo: {
-        id: `oag:${idDisparo}`,
-        revision: proceso.actualizadoEn,
-        expresionCron: cron,
-        zonaHoraria: 'UTC',
-      },
-    };
-    if (
-      !(await this.prisma.db.transaction((tx) =>
-        admitirDisparo(tx, referencia, periodo, true),
-      ))
-    )
-      return;
-    const [principal, ...otrosTramos] = await this.config.resolverTramos(
-      {
-        ...this.config.leerConfiguracion(proceso),
-        periodo,
-      },
-      'UTC',
-    );
-    return this.ejecutar(
-      undefined,
-      { ...principal, otrosTramos },
-      undefined,
-      [],
-      referencia,
-    );
-  }
-
   async ejecutarTramo(
     {
       origenId,
@@ -169,8 +138,7 @@ export class OagService implements OnModuleInit {
     }: { origenId: string; destinoId: string; periodo: string },
     solicitanteId: string,
   ) {
-    const config = await this.config.configuracion();
-    if (config.pausado)
+    if ((await this.sistema()).pausado)
       throw new ConflictException(
         'El servicio de carga por tramo está pausado',
       );
@@ -190,7 +158,7 @@ export class OagService implements OnModuleInit {
     servicio?: ServicioAdmitido,
     programacionOriginal?: ProgramacionServicio,
   ) {
-    const config = servicio ? undefined : await this.config.configuracion();
+    const config = servicio ? undefined : await this.sistema();
     if (config?.pausado) throw new ConflictException('OAG pausado');
     if (!process.env[OAG_CLAVE_ENTORNO]?.trim())
       throw new ConflictException(
@@ -240,7 +208,7 @@ export class OagService implements OnModuleInit {
       if (servicio && !disparo) {
         await exigirServicioDisponible(tx, servicio);
       } else if (!servicio) {
-        const proceso = await tx.orm.public.ProcesoEtl.where({ id: PROCESO_ID })
+        const proceso = await tx.orm.public.Servicio.where({ id: PROCESO_ID })
           .select('pausado')
           .forUpdate()
           .first();
@@ -256,11 +224,12 @@ export class OagService implements OnModuleInit {
         ))
           ? reanudacion.pagina
           : undefined;
-      const record = await tx.orm.public.EjecucionEtl.create({
-        fuente,
+      const record = await tx.orm.public.Ejecucion.create({
         estado: 'pending',
         solicitanteId: solicitanteId ?? null,
-        procesoId: servicio?.id ?? PROCESO_ID,
+        servicioId: servicio?.id ?? PROCESO_ID,
+        claveDisparo: disparo?.id ?? null,
+        periodo: alcance.periodo,
         uriFuente: OAG_ENDPOINT,
         instantaneaConfiguracion: {
           conexion: {
@@ -275,7 +244,7 @@ export class OagService implements OnModuleInit {
           configuracionProgramacion: disparo ?? programacionOriginal ?? {},
         },
       });
-      await tx.orm.public.EventoEjecucionEtl.create({
+      await tx.orm.public.EventoEjecucion.create({
         ejecucionId: record.id,
         nivel: 'info',
         mensaje: `Carga OAG solicitada para ${alcance.periodo}: ${alcance.origenCodigo} → ${alcance.destinoCodigo}${otrosTramos.length ? ` y ${otrosTramos.length} más` : ''}`,
@@ -307,8 +276,12 @@ export class OagService implements OnModuleInit {
   }
 
   async ejecuciones() {
-    const rows = await this.prisma.models.EjecucionEtl.where({ fuente })
-      .orderBy((row) => row.iniciadoEn.desc())
+    const oag = await this.serviciosOag();
+    const rows = await this.prisma.models.Ejecucion.where((row) =>
+      row.servicioId.in(oag),
+    )
+      .where((row) => row.estado.neq('omitted'))
+      .orderBy((row) => row.creadoEn.desc())
       .limit(20)
       .all();
     return rows.map((row) => ({
@@ -318,10 +291,10 @@ export class OagService implements OnModuleInit {
   }
 
   async reintentar(id: string, solicitanteId?: string) {
-    const ejecucion = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente,
-    });
+    const oag = await this.serviciosOag();
+    const ejecucion = await this.prisma.models.Ejecucion.where({ id })
+      .where((row) => row.servicioId.in(oag))
+      .first();
     if (!ejecucion) throw new NotFoundException('Ejecución OAG inexistente');
     if (!['failed', 'completed'].includes(ejecucion.estado))
       throw new ConflictException('La ejecución sigue activa');
@@ -334,9 +307,9 @@ export class OagService implements OnModuleInit {
         autorizarCambioFuente: [],
       })),
     };
-    const proceso = ejecucion.procesoId
-      ? await this.prisma.models.ProcesoEtl.first({ id: ejecucion.procesoId })
-      : null;
+    const proceso = await this.prisma.models.Servicio.first({
+      id: ejecucion.servicioId,
+    });
     const servicio = proceso && {
       id: proceso.id,
       actualizadoEn: proceso.actualizadoEn,
@@ -368,23 +341,21 @@ export class OagService implements OnModuleInit {
 
   async importar(trabajo: Job<TrabajoOag>) {
     const id = trabajo.data.ejecucionId;
-    const anterior = await this.prisma.models.EjecucionEtl.first({
-      id,
-      fuente,
-    });
+    const oag = await this.serviciosOag();
+    const anterior = await this.prisma.models.Ejecucion.where({ id })
+      .where((row) => row.servicioId.in(oag))
+      .first();
     if (
       !anterior ||
-      anterior.listaParaPublicar ||
       anterior.intento >= INTENTOS_OAG ||
       !['pending', 'running'].includes(anterior.estado)
     )
       return;
     const intento = anterior.intento + 1;
-    const ejecucion = await this.prisma.models.EjecucionEtl.where({
+    const ejecucion = await this.prisma.models.Ejecucion.where({
       id,
       intento: anterior.intento,
       estado: anterior.estado,
-      listaParaPublicar: false,
     }).update({
       estado: 'running',
       intento,
@@ -395,10 +366,7 @@ export class OagService implements OnModuleInit {
 
     const progreso: ProgresoOag = { total: 0, descartadas: 0, paginas: 0 };
     try {
-      if (
-        ejecucion.procesoId === PROCESO_ID &&
-        (await this.config.configuracion()).pausado
-      )
+      if (ejecucion.servicioId === PROCESO_ID && (await this.sistema()).pausado)
         throw new FalloOag('OAG pausado');
       const alcance = alcanceDe(ejecucion.instantaneaConfiguracion);
       if (!alcance) throw new FalloOag('Falta el alcance del tramo');
@@ -437,15 +405,11 @@ export class OagService implements OnModuleInit {
         mensaje,
         progreso.total,
         progreso.descartadas,
+        // Sin credencial válida, el servicio se pausa; la reconciliación quita su cron.
         error instanceof CredencialOagRechazada
-          ? (ejecucion.procesoId ?? undefined)
+          ? ejecucion.servicioId
           : undefined,
       );
-      if (
-        error instanceof CredencialOagRechazada &&
-        ejecucion.procesoId === PROCESO_ID
-      )
-        await this.config.sincronizarCron();
       throw new UnrecoverableError(mensaje);
     }
   }
@@ -459,15 +423,13 @@ export class OagService implements OnModuleInit {
     pausarProceso?: string,
   ) {
     await this.prisma.db.transaction(async (tx) => {
-      const ejecucion = await tx.orm.public.EjecucionEtl.where({
+      const ejecucion = await tx.orm.public.Ejecucion.where({
         id,
         intento,
-        listaParaPublicar: false,
       })
         .where((row) => row.estado.in(['pending', 'running']))
         .update({
           estado: 'failed',
-          listaParaPublicar: false,
           finalizadoEn: intento ? ahoraUtc() : null,
           mensajeError: mensaje,
           filasTotales,
@@ -475,10 +437,10 @@ export class OagService implements OnModuleInit {
         });
       if (ejecucion) {
         if (pausarProceso)
-          await tx.orm.public.ProcesoEtl.where({ id: pausarProceso }).update({
+          await tx.orm.public.Servicio.where({ id: pausarProceso }).update({
             pausado: true,
           });
-        await tx.orm.public.EventoEjecucionEtl.create({
+        await tx.orm.public.EventoEjecucion.create({
           ejecucionId: id,
           intento,
           nivel: 'error',

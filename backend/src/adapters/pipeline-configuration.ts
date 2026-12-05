@@ -58,3 +58,114 @@ export type PipelineConfiguration = {
 };
 
 export const MAX_DISCARDED_SAMPLES_PER_JOB = 100;
+
+export type Proveedor =
+  | 'OpenFlights'
+  | 'OurAirports'
+  | 'OAG'
+  | 'BTS'
+  | 'ANAC'
+  | 'EUROCONTROL'
+  | 'Personalizado';
+
+/** Lo que la tabla `servicios` guarda de una configuración: cron y zona en columnas, el resto en `configuracion`. */
+export type FilaServicio = {
+  proveedor: Proveedor;
+  expresionCron: string;
+  zonaHoraria: string;
+  configuracion: unknown;
+};
+
+type ConfiguracionGuardada = {
+  conexion?: Record<string, unknown>;
+  mapeoEsquema?: FieldMappingRule[];
+  tamanoLote?: number;
+  tiempoLimiteSegundos?: number;
+  maximoReintentos?: number;
+};
+
+// La API conserva `conexion.proveedor`; la base lo guarda una sola vez, en su columna.
+const PROVEEDOR_EN_CONEXION: Partial<Record<Proveedor, string>> = {
+  OurAirports: 'ourairports',
+  OAG: 'OAG',
+  BTS: 'BTS',
+};
+
+export function proveedorDeConexion(
+  conexion: { proveedor?: string } | undefined,
+  porDefecto: Proveedor = 'Personalizado',
+): Proveedor {
+  switch (conexion?.proveedor) {
+    case 'ourairports':
+      return 'OurAirports';
+    case 'openflights':
+      return 'OpenFlights';
+    case 'OAG':
+    case 'BTS':
+      return conexion.proveedor;
+    default:
+      return porDefecto;
+  }
+}
+
+/** Reconstruye la configuración que consumen workers, DTO y API a partir de la fila. */
+export function configuracionDe(fila: FilaServicio): PipelineConfiguration {
+  const guardada = (fila.configuracion ?? {}) as ConfiguracionGuardada;
+  const proveedor = PROVEEDOR_EN_CONEXION[fila.proveedor];
+  return {
+    conexion: {
+      ...guardada.conexion,
+      ...(proveedor && { proveedor }),
+    } as PipelineConnectionConfig,
+    mapeoEsquema: guardada.mapeoEsquema ?? [],
+    configuracionProgramacion: {
+      expresionCron: fila.expresionCron,
+      zonaHoraria: fila.zonaHoraria,
+      tamanoLote: guardada.tamanoLote ?? 2000,
+      tiempoLimiteSegundos: guardada.tiempoLimiteSegundos ?? 300,
+      maximoReintentos: guardada.maximoReintentos ?? 2,
+    },
+  };
+}
+
+/** Inversa de `configuracionDe`: separa columnas y JSON, sin duplicar el proveedor. */
+export function filaDe(config: {
+  conexion: object;
+  mapeoEsquema?: object[];
+  configuracionProgramacion: Partial<PipelineScheduleConfig>;
+}) {
+  const conexion: Record<string, unknown> = { ...config.conexion };
+  delete conexion.proveedor;
+  const {
+    expresionCron = '',
+    zonaHoraria = 'UTC',
+    ...limites
+  } = config.configuracionProgramacion;
+  // Sale de DTO validados u objetos literales: es JSON plano.
+  const configuracion = {
+    conexion,
+    mapeoEsquema: config.mapeoEsquema ?? [],
+    ...limites,
+  } as unknown as { [clave: string]: Json };
+  return { expresionCron, zonaHoraria, configuracion };
+}
+
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly Json[]
+  | { readonly [clave: string]: Json };
+
+/** Fila de `servicios` tal como la expone la API: configuración reconstruida, sin columnas internas. */
+export function vistaServicio<T extends FilaServicio>(fila: T) {
+  const datos: Partial<T> = { ...fila };
+  delete datos.configuracion;
+  delete datos.expresionCron;
+  delete datos.zonaHoraria;
+  return {
+    ...(datos as Omit<T, 'configuracion' | 'expresionCron' | 'zonaHoraria'>),
+    ...configuracionDe(fila),
+  };
+}

@@ -10,6 +10,7 @@ const { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, rein
 const estados: Record<EstadoEjecucion, string> = {
   pending: "En cola",
   running: "En curso",
+  ready: "Publicando",
   completed: "Completada",
   failed: "Fallida",
 };
@@ -24,7 +25,7 @@ const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
       <p v-if="cargado && !trabajos.length">Sin ejecuciones.</p>
       <ul v-if="trabajos.length" class="divide-y divide-border-subtle">
         <li v-for="trabajo in trabajos" :key="trabajo.id" class="space-y-1 break-words py-2 text-sm">
-          <p><strong role="status">{{ trabajo.fuente }} · {{ estados[trabajo.estado] }}</strong></p>
+          <p><strong role="status">{{ trabajo.proveedor }} · {{ estados[trabajo.estado] }}</strong></p>
           <p>{{ trabajo.id }}</p>
           <p>{{ trabajo.filasProcesadas }} procesadas · {{ trabajo.filasDescartadas }} descartadas</p>
           <p v-if="trabajo.mensajeError" class="text-error">{{ trabajo.mensajeError }}</p>

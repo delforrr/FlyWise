@@ -7,7 +7,6 @@ import { describirProgramacion } from './programacion';
 /** Valores editables del asistente de servicios ETL. */
 export interface FormularioPipeline {
   nombre: string;
-  nombreConjunto: string;
   descripcion: string;
   icon: string;
   entidadDestino: TargetEntity;
@@ -45,7 +44,7 @@ export const TAMANOS_LOTE = [1000, 2000, 5000];
 /** Un servicio nuevo arranca como fuente HTTP de aeropuertos con la programación diaria de las 04:00. */
 export function formularioVacio(): FormularioPipeline {
   return {
-    nombre: '', nombreConjunto: '', descripcion: '', icon: 'i-lucide-database', entidadDestino: 'aeropuertos',
+    nombre: '', descripcion: '', icon: 'i-lucide-database', entidadDestino: 'aeropuertos',
     tipoFuente: 'http_stream', proveedor: undefined, urlEndpoint: 'https://', metodoHttp: 'GET', formatoDatos: 'csv',
     separadorCsv: ',', csvConCabecera: true, headers: [], mapeoEsquema: [],
     cron: '0 4 * * *', zona: 'UTC', tamanoLote: 2000, tiempoLimiteSegundos: 300, maximoReintentos: 2,
@@ -58,7 +57,6 @@ export function formularioDesdeDetalle(detalle: StoredPipeline, icon = 'i-lucide
   if (!conexion || !mapeoEsquema || !plan || !entidadDestino) throw new Error('La configuración del pipeline está incompleta.');
   return {
     nombre: detalle.nombre,
-    nombreConjunto: detalle.nombreConjunto,
     descripcion: detalle.descripcion,
     icon,
     entidadDestino,
@@ -97,7 +95,6 @@ export function conexionDe(form: FormularioPipeline): PipelineConnectionConfig {
 export function servicioDe(form: FormularioPipeline, editando: boolean): Partial<ProcesoEtl> {
   return {
     nombre: form.nombre.trim(),
-    nombreConjunto: form.nombreConjunto.trim(),
     descripcion: editando ? form.descripcion : form.descripcion.trim() || 'Pipeline de ingesta de datos aeronáuticos.',
     icon: form.icon,
     entidadDestino: form.entidadDestino,

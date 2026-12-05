@@ -25,7 +25,7 @@ export class EurocontrolProcessor extends WorkerHost {
       return this.service.enqueue(producto, undefined, true);
     if (!ejecucionId) throw new Error('Ejecución obligatoria');
     const existing = await this.store.buscarEjecucion(ejecucionId);
-    if (!existing || existing.fuente !== `EUROCONTROL:${producto}`)
+    if (existing?.producto !== producto)
       throw new Error('Ejecución incompatible');
     if (existing.estado === 'completed') return { completed: true };
     const intento = Math.max(

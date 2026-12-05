@@ -1,6 +1,5 @@
 import { ahoraUtc } from '../infrastructure/postgres/timestamp.js';
-import { ConfiguracionOag } from '../ingestion/oag/configuracion-oag.js';
-import { PROCESO_OAG_ID } from '../ingestion/infrastructure/cron-operaciones.js';
+import { ResolverAlcanceOag } from '../ingestion/oag/resolver-alcance-oag.js';
 import { and, not, or } from '@prisma/orm-postgres/orm-client';
 import {
   BadRequestException,
@@ -19,10 +18,15 @@ import {
   mesCalendarioAnterior,
   validarProgramacion,
   type DisparoServicio,
-  type ProgramacionServicio,
 } from '../ingestion/infrastructure/programacion-servicio.js';
 import { PipelinesService } from './pipelines.service.js';
 import { admitirDisparo } from '../ingestion/infrastructure/admision-operaciones.js';
+import { serviciosDe } from '../infrastructure/postgres/servicios.js';
+import {
+  filaDe,
+  vistaServicio,
+  type FilaServicio,
+} from '../adapters/pipeline-configuration.js';
 
 type Configuracion = Omit<
   ServicioOperacionesDto,
@@ -44,23 +48,18 @@ export class ServiciosOperacionesService {
     private readonly prisma: PrismaService,
     private readonly oag: OagService,
     private readonly bts: BtsService,
-    private readonly configOag: ConfiguracionOag,
+    private readonly alcanceOag: ResolverAlcanceOag,
     private readonly pipelines: PipelinesService,
   ) {}
 
-  private presentar<T extends { id: string; conexion: unknown }>(servicio: T) {
-    const { conexion, ...datos } = servicio;
-    const {
-      proveedor = 'OAG',
-      periodo,
-      origenId,
-      destinoId,
-      tramos,
-    } = conexion as Configuracion;
+  private presentar<T extends FilaServicio & { id: string }>(servicio: T) {
+    const { conexion, ...datos } = vistaServicio(servicio);
+    const { periodo, origenId, destinoId, tramos } =
+      conexion as unknown as Configuracion;
     return {
       ...datos,
       operacion: {
-        proveedor,
+        proveedor: servicio.proveedor as 'OAG' | 'BTS',
         periodo,
         origenId,
         destinoId,
@@ -70,7 +69,7 @@ export class ServiciosOperacionesService {
   }
 
   async listar() {
-    const servicios = await this.prisma.models.ProcesoEtl.where(operacion)
+    const servicios = await this.prisma.models.Servicio.where(operacion)
       .orderBy((p) => p.creadoEn.desc())
       .limit(1000)
       .all();
@@ -78,7 +77,7 @@ export class ServiciosOperacionesService {
   }
 
   private buscar(id: string) {
-    return this.prisma.models.ProcesoEtl.first({ id, ...operacion });
+    return this.prisma.models.Servicio.first({ id, ...operacion });
   }
 
   async detalle(id: string) {
@@ -92,13 +91,11 @@ export class ServiciosOperacionesService {
     const actual = id ? await this.buscar(id) : null;
     if (id && !actual)
       throw new NotFoundException('Servicio de operaciones no encontrado');
-    const plan = actual?.configuracionProgramacion as
-      ProgramacionServicio | undefined;
-    const configuracionProgramacion = {
-      expresionCron: expresionCron ?? plan?.expresionCron ?? '',
-      zonaHoraria: zonaHoraria ?? plan?.zonaHoraria ?? 'UTC',
+    const programacion = {
+      expresionCron: expresionCron ?? actual?.expresionCron ?? '',
+      zonaHoraria: zonaHoraria ?? actual?.zonaHoraria ?? 'UTC',
     };
-    validarProgramacion(configuracionProgramacion);
+    validarProgramacion(programacion);
     const conexion = {
       ...config,
       ...(tramos && { tramos: tramos.map((tramo) => ({ ...tramo })) }),
@@ -115,17 +112,15 @@ export class ServiciosOperacionesService {
     }
     const datos = {
       nombre: nombre.trim(),
-      conexion,
       pausado: id ? pausado : true,
-      configuracionProgramacion,
+      proveedor: conexion.proveedor,
+      ...filaDe({ conexion, configuracionProgramacion: programacion }),
     };
     if (!id) {
       return this.presentar(
-        await this.prisma.models.ProcesoEtl.create({
+        await this.prisma.models.Servicio.create({
           ...datos,
           entidadDestino: 'otp_metrics',
-          nombreConjunto: 'Operaciones de vuelos',
-          mapeoEsquema: [],
         }),
       );
     }
@@ -133,24 +128,22 @@ export class ServiciosOperacionesService {
       throw new BadRequestException(
         'El servicio OAG del sistema conserva su proveedor',
       );
-    const row = await this.prisma.models.ProcesoEtl.where({
+    const row = await this.prisma.models.Servicio.where({
       id,
       ...operacion,
     }).update(datos);
     if (!row)
       throw new NotFoundException('Servicio de operaciones no encontrado');
-    if (id === PROCESO_OAG_ID) await this.configOag.sincronizarCron();
     await this.pipelines.sincronizarProgramacion(id);
     return this.presentar(row);
   }
 
   async pausar(id: string, pausado: boolean) {
-    const row = await this.prisma.models.ProcesoEtl.where({
+    const row = await this.prisma.models.Servicio.where({
       id,
       ...operacion,
     }).update({ pausado });
     if (!row) return null;
-    if (id === PROCESO_OAG_ID) await this.configOag.sincronizarCron();
     await this.pipelines.sincronizarProgramacion(id);
     return this.presentar(row);
   }
@@ -162,7 +155,7 @@ export class ServiciosOperacionesService {
       throw new BadRequestException(
         'Los servicios del sistema no pueden archivarse',
       );
-    const row = await this.prisma.models.ProcesoEtl.where({
+    const row = await this.prisma.models.Servicio.where({
       id,
       ...operacion,
     }).update({
@@ -185,13 +178,14 @@ export class ServiciosOperacionesService {
     if (!periodo) return vacio;
     const tramosOag =
       tramos ?? (origenId && destinoId ? [{ origenId, destinoId }] : []);
+    const propios = await serviciosDe(this.prisma.db, proveedor);
     let metricas = this.prisma.models.MetricaRuta.where({
       periodo: periodo + '-01',
     }).where((m) =>
       or(
-        m.ejecucionEtl.some((e) => not(e.fuente.eq(proveedor))),
+        m.ejecucion.some((e) => not(e.servicioId.in(propios))),
         and(
-          m.ejecucionEtlId.isNull(),
+          m.ejecucionId.isNull(),
           m.actualizadoEn.isNotNull(),
           m.vuelosTotales.gt(0),
           not(m.fuentes.eq(['Administrativa'])),
@@ -215,7 +209,9 @@ export class ServiciosOperacionesService {
         .include('origen', (a) => a.select('nombre', 'iata'))
         .include('destino', (a) => a.select('nombre', 'iata'))
         .include('aerolinea', (a) => a.select('nombre'))
-        .include('ejecucionEtl', (e) => e.select('fuente'))
+        .include('ejecucion', (e) =>
+          e.select('id').include('servicio', (s) => s.select('proveedor')),
+        )
         .orderBy([
           (m) => m.origenId.asc(),
           (m) => m.destinoId.asc(),
@@ -250,12 +246,7 @@ export class ServiciosOperacionesService {
         config.periodo = mesCalendarioAnterior(disparo.zonaHoraria);
         if (
           !(await this.prisma.db.transaction((tx) =>
-            admitirDisparo(
-              tx,
-              { ...referencia, disparo },
-              config.periodo,
-              true,
-            ),
+            admitirDisparo(tx, { ...referencia, disparo }, config.periodo),
           ))
         )
           return null;
@@ -321,17 +312,32 @@ export class ServiciosOperacionesService {
     }
   }
 
-  disparosOmitidos(id: string) {
-    return this.prisma.models.DisparoEtl.where({ procesoId: id })
-      .where((fila) => fila.ejecucionActivaId.isNotNull())
+  async disparosOmitidos(id: string) {
+    const omitidas = await this.prisma.models.Ejecucion.where({
+      servicioId: id,
+      estado: 'omitted',
+    })
       .orderBy([(fila) => fila.creadoEn.desc(), (fila) => fila.id.desc()])
       .limit(20)
       .all();
+    return omitidas.map((fila) => ({
+      id: fila.claveDisparo,
+      periodo: fila.periodo,
+      ejecucionActivaId: fila.ejecucionBloqueanteId,
+      creadoEn: fila.creadoEn,
+    }));
   }
 
-  async reintentar(job: { id: string; fuente: string }, solicitanteId: string) {
-    if (job.fuente === 'OAG') return this.oag.reintentar(job.id, solicitanteId);
-    if (job.fuente === 'BTS') return this.bts.reintentar(job.id, solicitanteId);
+  /** Reintenta una ejecución de OAG o BTS; null si el servicio no es de operaciones. */
+  async reintentar(
+    job: { id: string; servicioId: string },
+    solicitanteId: string,
+  ) {
+    const servicio = await this.buscar(job.servicioId);
+    if (servicio?.proveedor === 'OAG')
+      return this.oag.reintentar(job.id, solicitanteId);
+    if (servicio?.proveedor === 'BTS')
+      return this.bts.reintentar(job.id, solicitanteId);
     return null;
   }
 
@@ -345,7 +351,7 @@ export class ServiciosOperacionesService {
       throw new BadRequestException('Los tramos deben ser distintos');
     return Promise.all(
       tramos.map((tramo) =>
-        this.configOag.resolverAlcance(
+        this.alcanceOag.resolverAlcance(
           {
             ...tramo,
             periodo,

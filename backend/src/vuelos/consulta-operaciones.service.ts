@@ -7,9 +7,8 @@ import type { Rol } from '../auth/auth.guard.js';
 // Solo lectura: los metadatos de edición manual se retiraron en T14.
 const CAMPOS_OPERACION = [
   'id',
-  'fuente',
   'idRegistroFuente',
-  'ejecucionEtlId',
+  'ejecucionId',
   'fechaVuelo',
   'horarios',
   'numeroVuelo',
@@ -20,15 +19,21 @@ const CAMPOS_OPERACION = [
   'demoraLlegadaMinutos',
 ] as const;
 
-/** Quita al OPERATOR la procedencia ETL y los errores internos de publicación. */
-function paraRol<T extends { ejecucionEtlId: string | null }>(
-  vuelo: T,
-  rol: Rol,
-) {
-  if (rol === 'ADMIN') return vuelo;
-  const { ejecucionEtlId, ...visible } = vuelo;
-  void ejecucionEtlId;
-  return visible;
+/**
+ * Expone la fuente (proveedor del servicio que cargó la operación) y quita al
+ * OPERATOR la procedencia ETL y los errores internos de publicación.
+ */
+function paraRol<
+  T extends {
+    ejecucionId: string;
+    ejecucion: { servicio: { proveedor: string } | null } | null;
+  },
+>(vuelo: T, rol: Rol) {
+  const { ejecucion, ejecucionId, ...resto } = vuelo;
+  const fuente = ejecucion?.servicio?.proveedor ?? null;
+  return rol === 'ADMIN'
+    ? { ...resto, ejecucionId, fuente }
+    : { ...resto, fuente };
 }
 
 @Injectable()
@@ -42,7 +47,10 @@ export class ConsultaOperacionesService {
     return this.prisma.models.Vuelo.select(...CAMPOS_OPERACION)
       .include('origen', (a) => a.select('id', 'nombre', 'iata'))
       .include('destino', (a) => a.select('id', 'nombre', 'iata'))
-      .include('aerolinea', (a) => a.select('id', 'nombre', 'iata'));
+      .include('aerolinea', (a) => a.select('id', 'nombre', 'iata'))
+      .include('ejecucion', (e) =>
+        e.select('id').include('servicio', (s) => s.select('proveedor')),
+      );
   }
 
   async listar(consulta: ConsultaVuelosDto, rol: Rol) {
@@ -61,7 +69,12 @@ export class ConsultaOperacionesService {
     if (consulta.aerolineaId)
       query = query.where({ aerolineaId: consulta.aerolineaId });
     if (consulta.resultado) query = query.where({ estado: consulta.resultado });
-    if (consulta.fuente) query = query.where({ fuente: consulta.fuente });
+    if (consulta.fuente) {
+      const proveedor = consulta.fuente;
+      query = query.where((v) =>
+        v.ejecucion.some((e) => e.servicio.some({ proveedor })),
+      );
+    }
     const [datos, resumen] = await Promise.all([
       query
         .orderBy([(v) => v.fechaVuelo.desc(), (v) => v.id.asc()])

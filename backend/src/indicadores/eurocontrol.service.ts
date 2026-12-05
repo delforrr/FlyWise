@@ -18,8 +18,6 @@ import { readEurocontrolWorkbook } from '../adapters/eurocontrol/eurocontrol-wor
 import type { ConsultaIndicadoresDto } from './indicadores.dto.js';
 import { IndicadoresStore } from './infrastructure/indicadores.store.js';
 
-const PROGRAMACION_UTC = '0 4 1 * *';
-
 @Injectable()
 export class EurocontrolService implements OnModuleInit {
   constructor(
@@ -27,20 +25,24 @@ export class EurocontrolService implements OnModuleInit {
     @InjectQueue('eurocontrol-queue') private readonly queue: Queue,
   ) {}
   async onModuleInit() {
-    for (const producto of EUROCONTROL_PRODUCTS)
-      await this.queue.upsertJobScheduler(
-        `eurocontrol-${producto}`,
-        { pattern: PROGRAMACION_UTC, tz: 'UTC' },
-        {
-          name: 'scheduled-eurocontrol',
-          data: { producto },
-          opts: {
-            attempts: 1,
-            ...RETENCION_TRABAJO,
-          },
-        },
-      );
+    for (const producto of EUROCONTROL_PRODUCTS) await this.programar(producto);
     await this.recoverJobs();
+  }
+
+  /** Sincroniza el planificador de la cola con la pausa y el cron del servicio. */
+  private async programar(producto: ProductoEurocontrol) {
+    const { pausado, expresionCron } = await this.store.programacion(producto);
+    if (pausado)
+      return this.queue.removeJobScheduler(`eurocontrol-${producto}`);
+    await this.queue.upsertJobScheduler(
+      `eurocontrol-${producto}`,
+      { pattern: expresionCron, tz: 'UTC' },
+      {
+        name: 'scheduled-eurocontrol',
+        data: { producto },
+        opts: { attempts: 1, ...RETENCION_TRABAJO },
+      },
+    );
   }
   private async recoverJobs() {
     for (const producto of EUROCONTROL_PRODUCTS) {
@@ -85,15 +87,17 @@ export class EurocontrolService implements OnModuleInit {
   }
   async sources() {
     const fuentes = await this.store.fuentes();
-    return fuentes.map((fuente) => ({
+    return fuentes.map(({ expresionCron, ...fuente }) => ({
       ...fuente,
-      programacionUtc: PROGRAMACION_UTC,
+      programacionUtc: expresionCron,
     }));
   }
 
   async schedule(producto: ProductoEurocontrol, pausado: boolean) {
     await this.store.actualizarProgramacion(producto, pausado);
-    return { producto, pausado, programacionUtc: PROGRAMACION_UTC };
+    await this.programar(producto);
+    const { expresionCron } = await this.store.programacion(producto);
+    return { producto, pausado, programacionUtc: expresionCron };
   }
   async enqueue(
     producto: ProductoEurocontrol,
@@ -101,8 +105,8 @@ export class EurocontrolService implements OnModuleInit {
     scheduled = false,
   ) {
     if (scheduled) {
-      const pausado = await this.store.programacionPausada(producto);
-      if (pausado !== false) return { pausado: true };
+      const { pausado } = await this.store.programacion(producto);
+      if (pausado) return { pausado: true };
     }
     const job = await this.store.crearEjecucion(
       producto,
@@ -122,14 +126,11 @@ export class EurocontrolService implements OnModuleInit {
   }
   async retry(id: string, solicitanteId?: string) {
     const job = await this.store.buscarEjecucion(id);
-    if (!job || !job.fuente.startsWith('EUROCONTROL:'))
+    if (!job)
       throw new NotFoundException('Ejecución EUROCONTROL no encontrada');
     if (job.estado !== 'failed')
       throw new BadRequestException('Sólo se reintentan ejecuciones fallidas');
-    return this.enqueue(
-      job.fuente.slice('EUROCONTROL:'.length) as ProductoEurocontrol,
-      solicitanteId,
-    );
+    return this.enqueue(job.producto, solicitanteId);
   }
   download(producto: ProductoEurocontrol) {
     return descargarLibroEurocontrol(producto);
@@ -141,20 +142,10 @@ export class EurocontrolService implements OnModuleInit {
     ejecucionId: string,
   ) {
     const job = await this.store.buscarEjecucion(ejecucionId);
-    if (
-      !job ||
-      job.estado !== 'running' ||
-      job.fuente !== `EUROCONTROL:${producto}`
-    )
+    if (!job || job.estado !== 'running' || job.producto !== producto)
       throw new BadRequestException('Ejecución EUROCONTROL incompatible');
     const checksum = await checksumArchivo(path);
-    const snapshot = await this.store.prepararInstantanea(
-      ejecucionId,
-      producto,
-      checksum,
-      EUROCONTROL_URLS[producto],
-    );
-    if (snapshot.publicada)
+    if (!(await this.store.prepararInstantanea(ejecucionId)))
       throw new BadRequestException(
         'La ejecución ya tiene una instantánea publicada',
       );
@@ -164,12 +155,12 @@ export class EurocontrolService implements OnModuleInit {
       producto,
       async (rows) => {
         processed += rows.length;
-        await this.store.guardarLote(ejecucionId, snapshot.id, rows, processed);
+        await this.store.guardarLote(ejecucionId, rows, processed);
       },
     );
     await this.store.publicar({
-      instantaneaId: snapshot.id,
       ejecucionId,
+      producto,
       intento: job.intento,
       checksum,
       aviso: result.aviso,
@@ -177,7 +168,7 @@ export class EurocontrolService implements OnModuleInit {
       total: result.total,
     });
     return {
-      instantaneaId: snapshot.id,
+      instantaneaId: ejecucionId,
       processed: result.total,
       discarded: 0,
     };

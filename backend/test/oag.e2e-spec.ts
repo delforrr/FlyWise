@@ -5,6 +5,7 @@ import {
 } from '../src/etl/cargas-vuelos.controller.js';
 import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
 import { PROCESO_OAG_ID } from '../src/ingestion/infrastructure/cron-operaciones.js';
+import { SERVICIOS_SISTEMA } from '../src/etl/servicios-sistema.js';
 import {
   OagProcessor,
   proveedoresOag,
@@ -38,6 +39,10 @@ import { RedisService } from '../src/infrastructure/redis/redis.service.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { cuotaOag } from '../src/ingestion/oag/cuota-oag.js';
 import { paginasOag } from '../src/adapters/oag/flight-info.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
 describe('Ingesta OAG por administración y lectura pública del mapa', () => {
   const db = createDatabase();
@@ -107,7 +112,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
     const limiteAnterior = process.env.OAG_PAGE_SIZE;
     process.env.OAG_SUBSCRIPTION_KEY = 'clave-sintetica-oag';
     process.env.OAG_PAGE_SIZE = '100';
-    let rol = 'ADMIN';
+    const rol = 'ADMIN';
     const connection = {
       host: process.env.REDIS_HOST ?? 'localhost',
       port: Number(process.env.REDIS_PORT ?? 6379),
@@ -118,13 +123,35 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
     const events = new QueueEvents(queue.name, { connection });
     try {
       await db.transaction(async (tx) => {
-        await tx.orm.public.ProcesoEtl.where({ id: PROCESO_OAG_ID }).update({
-          pausado: true,
-          configuracionProgramacion: {},
+        // El servicio OAG del sistema se siembra al arrancar; la base descartable puede no tenerlo.
+        await tx.orm.public.Servicio.createAndCount(SERVICIOS_SISTEMA, {
+          onConflict: 'skip',
         });
+        const servicioOag = await tx.orm.public.Servicio.where({
+          id: PROCESO_OAG_ID,
+        }).update({ pausado: true });
+        if (!servicioOag) throw new Error('Falta el servicio OAG del sistema');
+        // La configuración de OAG se edita desde Servicios: la prueba escribe el servicio del sistema.
+        const configurarOag = ({
+          pausado,
+          ...conexion
+        }: {
+          pausado: boolean;
+          periodo: string;
+          origenId?: string;
+          destinoId?: string;
+          tramos?: { origenId: string; destinoId: string }[];
+        }) =>
+          tx.orm.public.Servicio.where({ id: PROCESO_OAG_ID }).update({
+            pausado,
+            configuracion: {
+              ...(servicioOag.configuracion as Record<string, never>),
+              conexion,
+            },
+          });
         const [origen, destino] = await Promise.all(
           ['QZXZ', 'QZYZ'].map((icao) =>
-            tx.orm.public.Aeropuerto.create({
+            crearAeropuertoFixture(tx, {
               icao,
               nombre: icao,
               nombrePais: 'Argentina',
@@ -245,20 +272,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
             destinoId: destino.id,
             periodo: periodo,
           };
-          await api
-            .patch(endpoint + '/configuracion')
-            .send({ ...config, subscriptionKey: 'extra' })
-            .expect(400);
-          rol = 'OPERATOR';
-          await api
-            .patch(endpoint + '/configuracion')
-            .send(config)
-            .expect(403);
-          rol = 'ADMIN';
-          await api
-            .patch(endpoint + '/configuracion')
-            .send(config)
-            .expect(200, config);
+          await configurarOag(config);
 
           const fila = (
             flightNumber: number,
@@ -487,13 +501,10 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           await recuperada.waitUntilFinished(events, 5000);
           await app.get(OagService).recuperar();
           expect(fetchOag).toHaveBeenCalledTimes(2);
-          const eventoPaginacion = await tx.orm.public.EventoEjecucionEtl.first(
-            {
-              ejecucionId: idRecuperado,
-              mensaje:
-                'OAG completó la paginación: 2 páginas, 7 filas recibidas',
-            },
-          );
+          const eventoPaginacion = await tx.orm.public.EventoEjecucion.first({
+            ejecucionId: idRecuperado,
+            mensaje: 'OAG completó la paginación: 2 páginas, 7 filas recibidas',
+          });
           expect(eventoPaginacion).toBeTruthy();
           const operaciones = await api
             .get('/administracion/vuelos')
@@ -616,7 +627,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           expect(sinEstado.body).toMatchObject({
             datos: expect.arrayContaining([
               expect.objectContaining({
-                ejecucionEtlId: idSinEstado,
+                ejecucionId: idSinEstado,
                 estado: 'UNKNOWN',
               }),
             ]),
@@ -633,10 +644,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
               .send({})
               .expect(409);
             expect(await metrica()).toEqual(esperado);
-            await api
-              .patch(endpoint + '/configuracion')
-              .send(config)
-              .expect(200);
+            await configurarOag(config);
           }
           errorCredencial = undefined;
           sinCobertura = false;
@@ -655,8 +663,8 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           expect(await metrica()).toEqual(esperado);
           faltanPaginas = false;
           await ejecutar('completed');
-          const bts = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const bts = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'completed',
             iniciadoEn: dia('2026-11-01 00:00:00'),
             finalizadoEn: dia('2026-11-01 00:00:01'),
@@ -668,20 +676,20 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
             periodo: periodo + '-01',
           };
           await tx.orm.public.MetricaRuta.where(poblacion).update({
-            ejecucionEtlId: bts.id,
+            ejecucionId: bts.id,
             fuentes: ['BTS'],
             vuelosPuntuales: 0,
           });
           const previa = await metrica();
           const sinAutorizacion = await ejecutar('completed');
           expect(
-            await tx.orm.public.EjecucionEtl.first({ id: sinAutorizacion }),
+            await tx.orm.public.Ejecucion.first({ id: sinAutorizacion }),
           ).toMatchObject({ filasProcesadas: 6, filasInsertadas: 6 });
           expect(await metrica()).toEqual(previa);
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: bts.id,
+            ejecucionId: bts.id,
           });
           fallarAlPublicar = true;
           await ejecutar(
@@ -695,16 +703,16 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: bts.id,
+            ejecucionId: bts.id,
           });
           await tx.orm.public.MetricaRuta.where(poblacion).update({
-            ejecucionEtlId: null,
+            ejecucionId: null,
           });
           await ejecutar('completed');
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: null,
+            ejecucionId: null,
             fuentes: ['BTS'],
             vuelosPuntuales: 0,
           });
@@ -715,7 +723,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           expect(
             await tx.orm.public.MetricaRuta.first(poblacion),
           ).toMatchObject({
-            ejecucionEtlId: nueva,
+            ejecucionId: nueva,
           });
           const entrada = '/administracion/cargas-vuelos';
           await api.get(entrada).expect(200, {
@@ -738,7 +746,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           const idPorTramo = (cargaPorTramo.body as { ejecucionId: string })
             .ejecucionId;
           expect(
-            await tx.orm.public.EventoEjecucionEtl.first({
+            await tx.orm.public.EventoEjecucion.first({
               ejecucionId: idPorTramo,
               intento: 0,
               nivel: 'info',
@@ -753,48 +761,30 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           await trabajoPorTramo.waitUntilFinished(events, 5000);
           await app.get(OagService).recuperar();
           expect(
-            await tx.orm.public.EjecucionEtl.first({ id: idPorTramo }),
+            await tx.orm.public.Ejecucion.first({ id: idPorTramo }),
           ).toMatchObject({
             estado: 'completed',
             filasProcesadas: 1,
           });
           expect(await metrica()).toEqual(soloSinEstado);
-          const expresionCron = '0 4 15 * *';
-          jest
-            .spyOn(queue, 'upsertJobScheduler')
-            .mockRejectedValueOnce(
-              new Error('Redis temporalmente indisponible'),
-            );
-          await api
-            .patch(endpoint + '/configuracion')
-            .send({
-              ...config,
-              periodo: periodosCerradosMapa()[1],
-              tramos: [
-                { origenId: origen.id, destinoId: destino.id },
-                { origenId: destino.id, destinoId: origen.id },
-              ],
-              expresionCron,
-            })
-            .expect(200);
-          expect(await queue.getJobScheduler('oag-mensual')).toBeUndefined();
-          await app.get(OagService).recuperar();
-          expect(await queue.getJobScheduler('oag-mensual')).toMatchObject({
-            pattern: expresionCron,
+          await configurarOag({
+            pausado: false,
+            periodo,
+            tramos: [
+              { origenId: origen.id, destinoId: destino.id },
+              { origenId: destino.id, destinoId: origen.id },
+            ],
           });
           probarMultiplesTramos = true;
           fetchOag.mockClear();
           sinCobertura = true;
-          const programada = await queue.add('programada', {
-            ejecucionId: '',
-            cron: expresionCron,
-          });
-          const { ejecucionId } = (await programada.waitUntilFinished(
-            events,
-            5000,
-          )) as { ejecucionId: string };
+          const multiple = await api
+            .post(endpoint + '/ejecutar')
+            .send({})
+            .expect(201);
+          const { ejecucionId } = multiple.body as { ejecucionId: string };
           const carga = await queue.getJob(ejecucionId);
-          if (!carga) throw new Error('Falta la carga programada');
+          if (!carga) throw new Error('Falta la carga de varios tramos');
           await carga.waitUntilFinished(events, 5000);
           expect(consultasInversas).toBe(2);
           expect(fetchOag).toHaveBeenCalledTimes(3);

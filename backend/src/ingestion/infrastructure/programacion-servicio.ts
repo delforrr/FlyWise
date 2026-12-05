@@ -16,30 +16,51 @@ export class DisparoOmitido extends Error {}
 
 const logger = new Logger('ProgramacionEtl');
 
-export function registrarOmision(
-  disparo: DisparoServicio['id'],
-  servicio: string,
+/**
+ * Un disparo de cron se procesa a lo sumo una vez: su clave queda en la ejecución
+ * que originó (`clave_disparo` es única), sea una carga real o una omisión.
+ */
+export async function disparoNuevo(tx: Transaction, claveDisparo: string) {
+  return !(await tx.orm.public.Ejecucion.first({ claveDisparo }));
+}
+
+/** Deja constancia de un disparo que no se ejecutó porque otra ingesta ocupaba el cupo. */
+export async function registrarOmision(
+  tx: Transaction,
+  servicioId: string,
+  claveDisparo: string,
   periodo: string,
-  ejecucionActivaId: string,
+  ejecucionBloqueanteId: string,
 ) {
+  await tx.orm.public.Ejecucion.createAndCount(
+    [
+      {
+        servicioId,
+        claveDisparo,
+        periodo,
+        estado: 'omitted',
+        ejecucionBloqueanteId,
+      },
+    ],
+    { onConflict: 'skip' },
+  );
   logger.warn({
     motivo: 'cupo_ocupado',
-    disparo,
-    servicio,
+    disparo: claveDisparo,
+    servicio: servicioId,
     periodo,
-    ejecucionActivaId,
+    ejecucionActivaId: ejecucionBloqueanteId,
   });
 }
 
 export function coincideProgramacion(
-  fila: { actualizadoEn: string; configuracionProgramacion: unknown },
+  fila: { actualizadoEn: string; expresionCron: string; zonaHoraria: string },
   disparo: DisparoServicio,
 ) {
-  const plan = fila.configuracionProgramacion as ProgramacionServicio | null;
   return (
     fila.actualizadoEn === disparo.revision &&
-    plan?.expresionCron === disparo.expresionCron &&
-    (plan?.zonaHoraria ?? 'UTC') === disparo.zonaHoraria
+    fila.expresionCron === disparo.expresionCron &&
+    fila.zonaHoraria === disparo.zonaHoraria
   );
 }
 
@@ -77,18 +98,5 @@ export function mesesCerrados(
   const mes = Number(partes.find(({ type }) => type === 'month')?.value);
   return Array.from({ length: cantidad }, (_, indice) =>
     new Date(Date.UTC(anio, mes - 2 - indice, 1)).toISOString().slice(0, 7),
-  );
-}
-
-export async function registrarDisparo(
-  tx: Transaction,
-  procesoId: string | null,
-  id: string,
-  periodo: string,
-  ejecucionActivaId?: string,
-) {
-  return tx.orm.public.DisparoEtl.createAndCount(
-    [{ id, procesoId, periodo, ejecucionActivaId }],
-    { onConflict: 'skip' },
   );
 }

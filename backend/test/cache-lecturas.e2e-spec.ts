@@ -10,6 +10,7 @@ import { avisarCambio } from '../src/infrastructure/cache/cambios-publicados.js'
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 const config = {
   get: (clave: string, porDefecto?: unknown) =>
@@ -191,7 +192,7 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
       db.transaction(async (tx) => {
         const [origen, destino] = await Promise.all(
           ['Origen caché', 'Destino caché'].map((nombre) =>
-            tx.orm.public.Aeropuerto.create({
+            crearAeropuertoFixture(tx, {
               nombre,
               nombrePais: 'Prueba',
               latitud: 0,

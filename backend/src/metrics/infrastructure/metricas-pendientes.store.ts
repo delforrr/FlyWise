@@ -1,3 +1,4 @@
+import { bloquear } from '../../infrastructure/postgres/bloqueo-transaccional.js';
 import type {
   Database,
   Transaction,
@@ -6,13 +7,10 @@ import {
   LOTE_METRICAS_PENDIENTES,
   recalcularPendientes,
 } from '../application/recalcular-pendientes.js';
-import {
-  bloquearCambiosMetricas,
-  escribirPublicacion,
-} from './publicacion.store.js';
+import { escribirPublicacion } from './publicacion.store.js';
 
 export async function recalcularMetricasPendientes(tx: Transaction) {
-  await bloquearCambiosMetricas(tx);
+  await bloquear(tx, 'metricas');
   return recalcularPendientes({
     leerPendientes: () => leerMetricasPendientes(tx),
     async limpiarPendiente(poblacion) {
@@ -46,7 +44,7 @@ async function leerMetricasPendientes(tx: Transaction) {
       'destinoId',
       'aerolineaId',
       'periodo',
-      'ejecucionEtlId',
+      'ejecucionId',
       'actualizadoEn',
       'vuelosTotales',
       'fuentes',
@@ -59,10 +57,10 @@ async function leerMetricasPendientes(tx: Transaction) {
     ])
     .limit(LOTE_METRICAS_PENDIENTES)
     .all();
-  return filas.map(({ periodo, ejecucionEtlId, actualizadoEn, ...fila }) => ({
+  return filas.map(({ periodo, ejecucionId, actualizadoEn, ...fila }) => ({
     ...fila,
     periodo: periodo.slice(0, 7),
-    ejecucionId: ejecucionEtlId,
+    ejecucionId: ejecucionId,
     actualizada: actualizadoEn !== null,
   }));
 }

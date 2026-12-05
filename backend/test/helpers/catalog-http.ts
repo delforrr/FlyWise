@@ -1,13 +1,13 @@
 import { jest } from '@jest/globals';
 import {
   OPENFLIGHTS_COLUMNS,
-  type CatalogDataset,
+  type OpenFlightsDataset,
 } from '../../src/adapters/catalog.js';
 import { catalogFile } from './catalog-file.js';
 import type { PipelineConfiguration } from '../../src/adapters/pipeline-configuration.js';
 
 export function catalogSnapshot(
-  dataset: CatalogDataset,
+  dataset: OpenFlightsDataset,
 ): PipelineConfiguration {
   return {
     conexion: {

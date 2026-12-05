@@ -13,11 +13,16 @@ import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.s
 import { MetricsController } from '../src/metrics/metrics.controller.js';
 import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
 import { marcarPendiente } from './helpers/marcar-pendiente.js';
+import { publicarPoblacionesCandidatas } from '../src/metrics/infrastructure/poblaciones-candidatas.store.js';
 import { crearValidationPipe } from '../src/common/validation/validation-pipe.js';
 import { MetricsService } from '../src/metrics/metrics.service.js';
 import { MetricsProcessor } from '../src/metrics/metrics.processor.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import type { Operacion } from '../src/entities/vuelos/domain/operacion.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
 function cuerpo<T>(respuesta: { body: unknown }): T {
   return respuesta.body as T;
@@ -34,7 +39,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
       await db.transaction(async (tx) => {
         const [origen, destino] = await Promise.all(
           ['Origen fixture 03', 'Destino fixture 03'].map((nombre) =>
-            tx.orm.public.Aeropuerto.create({
+            crearAeropuertoFixture(tx, {
               nombre,
               nombrePais: 'Argentina',
               latitud: 0,
@@ -99,18 +104,32 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
         const api = request(app.getHttpServer() as Server);
         const vuelos = '/administracion/vuelos';
         const metricas = '/metricas/rutas';
-        // Evidencia previa a T14: correcciones manuales que la publicación todavía cuenta.
-        const sembrarManual = async (datos: Partial<Operacion>) => {
+        // Toda operación pertenece a una ejecución: las sembradas cuelgan de una ingesta BTS.
+        const ingesta = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'BTS'),
+          estado: 'completed',
+          iniciadoEn: '2020-04-01 00:00:00',
+          finalizadoEn: '2020-04-01 00:10:00',
+        });
+        const sembrar = async (datos: Partial<Operacion>) => {
           const vuelo = await tx.orm.public.Vuelo.create({
             ...base,
             ...datos,
-            fuente: 'Administrativa',
             idRegistroFuente: randomUUID(),
-            ejecucionEtlId: null,
+            ejecucionId: ingesta.id,
           });
           await marcarPendiente(tx, { ...base, ...datos });
           return vuelo;
         };
+        // Publica el mes con la autoridad de la ingesta, como al cerrar una carga BTS.
+        const publicar = (periodo: string) =>
+          publicarPoblacionesCandidatas(
+            tx,
+            periodo,
+            ingesta.id,
+            'BTS',
+            () => true,
+          );
         const nombreCola = `metricas-test-${randomUUID()}`;
         const connection = {
           host: process.env.REDIS_HOST ?? 'localhost',
@@ -135,19 +154,21 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           );
         try {
           await eventos.waitUntilReady();
-          const vigente = await sembrarManual({});
-          await sembrarManual({ numeroVuelo: 'FW2', demoraLlegadaMinutos: 40 });
+          const vigente = await sembrar({});
+          await sembrar({ numeroVuelo: 'FW2', demoraLlegadaMinutos: 40 });
           expect((await detalle(vigente.id)).metrica).toMatchObject({
             pendiente: true,
             actualizadoEn: null,
           });
+          await publicar('2020-01');
+          // Con autoridad externa vigente, el recálculo solo limpia la marca.
           await recalcular();
 
-          // Lectura unificada: la operación trae su métrica mensual administrativa.
+          // Lectura unificada: la operación trae su métrica mensual publicada.
           const leida = await detalle(vigente.id);
           expect(leida).toMatchObject({
             numeroVuelo: 'FW1',
-            fuente: 'Administrativa',
+            fuente: 'BTS',
             origen: { id: origen.id },
             metrica: {
               vuelosTotales: 2,
@@ -155,7 +176,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
               otp15: 50,
               pendiente: false,
               errorActualizacion: null,
-              fuentes: ['Administrativa'],
+              fuentes: ['BTS'],
             },
           });
           for (const campo of [
@@ -189,8 +210,8 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           await api.patch(metricas).send({ otp15: 100 }).expect(404);
 
           // La ingesta sigue siendo la entrada de operaciones.
-          const job = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'BTS',
+          const job = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'BTS'),
             estado: 'pending',
           });
           const horarios = {
@@ -203,7 +224,6 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           };
           const observacion = {
             ...base,
-            fuente: 'BTS',
             idRegistroFuente: 'fixture03',
             fechaVuelo: '2020-02-05',
             numeroVuelo: 'BTS1',
@@ -226,24 +246,24 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           expect(await detalle(lista.datos[0].id)).toMatchObject({
             demoraLlegadaMinutos: 16,
             horarios,
-            ejecucionEtlId: job.id,
+            ejecucionId: job.id,
           });
 
           // Casos de frontera de OTP con evidencia previa: cancelados, desvíos y sin evidencia.
           const marzo = { fechaVuelo: '2020-03-01', numeroVuelo: 'FW3' };
-          await sembrarManual({
+          await sembrar({
             ...marzo,
             estado: 'CANCELLED',
             demoraLlegadaMinutos: null,
           });
-          await sembrarManual({
+          await sembrar({
             ...marzo,
             estado: 'DIVERTED',
             demoraLlegadaMinutos: null,
           });
-          await sembrarManual({ ...marzo, demoraLlegadaMinutos: null });
-          const ultima = await sembrarManual(marzo);
-          await recalcular();
+          await sembrar({ ...marzo, demoraLlegadaMinutos: null });
+          const ultima = await sembrar(marzo);
+          await publicar('2020-03');
           expect((await detalle(ultima.id)).metrica).toMatchObject({
             vuelosTotales: 4,
             vuelosOperados: 3,
@@ -252,7 +272,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
             vuelosPuntuales: 1,
             otp15: 50,
           });
-          await sembrarManual({ ...marzo, numeroVuelo: 'FW4' });
+          await sembrar({ ...marzo, numeroVuelo: 'FW4' });
           await module
             .get(MetricsService)
             .registrarError(new Error('Error de actualización fixture'));
@@ -297,9 +317,9 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
               .query({ fuente: 'BTS', periodo: '2020-02', ...ruta })
               .expect(200),
           );
-          expect(ingerida.datos[0]).not.toHaveProperty('ejecucionEtlId');
+          expect(ingerida.datos[0]).not.toHaveProperty('ejecucionId');
           expect(await detalle(lista.datos[0].id)).not.toHaveProperty(
-            'ejecucionEtlId',
+            'ejecucionId',
           );
           await api.post(vuelos).send(base).expect(404);
           rol = 'INVITADO';

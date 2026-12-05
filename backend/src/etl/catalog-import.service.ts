@@ -3,7 +3,6 @@ import { readOpenFlightsRow } from '../adapters/openflights/openflights.js';
 import { readOurAirportsRow } from '../adapters/ourairports/ourairports.js';
 import { storeOurAirportsBatch } from '../infrastructure/postgres/ourairports-store.js';
 import { escribirCatalogo } from '../catalogos/catalog-state.js';
-import { avisarCambio } from '../infrastructure/cache/cambios-publicados.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/postgres/prisma.service.js';
 import type { Readable } from 'node:stream';
@@ -13,6 +12,7 @@ import { createHash } from 'node:crypto';
 import {
   catalogValue,
   claveRutaFuente,
+  esDatasetOpenFlights,
   normalizeCatalogRow,
   type CatalogDataset,
   type CatalogRecord,
@@ -24,7 +24,6 @@ import {
   MAX_DISCARDED_SAMPLES_PER_JOB,
   type PipelineConfiguration,
 } from '../adapters/pipeline-configuration.js';
-import { linkCatalogCountries } from '../catalogos/link-catalog-countries.js';
 import type { Transaction } from '../infrastructure/postgres/db.js';
 
 @Injectable()
@@ -40,6 +39,10 @@ export class CatalogImportService {
     configuration?: PipelineConfiguration,
     intento?: number,
   ) {
+    const esOurAirports =
+      !!configuration && proveedorDe(configuration.conexion) === 'ourairports';
+    if (!esOurAirports && !esDatasetOpenFlights(dataset))
+      throw new Error('Países y aeropuertos se importan desde OurAirports');
     const checksum = createHash('sha256');
     const headers = configuration?.conexion.csvConCabecera ? undefined : false;
     const tamanoLote =
@@ -60,7 +63,7 @@ export class CatalogImportService {
     let normalizedCodes = 0;
     let omitidas = 0;
     const before = ejecucionId
-      ? await this.prisma.models.EjecucionEtl.where({
+      ? await this.prisma.models.Ejecucion.where({
           id: ejecucionId,
         }).firstOrThrow()
       : null;
@@ -71,7 +74,7 @@ export class CatalogImportService {
       throw new Error('El intento de catálogo fue reemplazado');
     const verificarIntento = async (tx: Transaction) => {
       if (intento === undefined || !ejecucionId) return;
-      const activa = await tx.orm.public.EjecucionEtl.where({
+      const activa = await tx.orm.public.Ejecucion.where({
         id: ejecucionId,
         intento,
         estado: 'running',
@@ -104,7 +107,7 @@ export class CatalogImportService {
       }
     };
     if (ejecucionId) {
-      const count = await this.prisma.models.MuestraDescartadaEtl.where({
+      const count = await this.prisma.models.MuestraDescartada.where({
         ejecucionId,
         intento: before?.intento ?? 0,
       }).aggregate((a) => ({ count: a.count() }));
@@ -150,20 +153,18 @@ export class CatalogImportService {
           });
         }
         if (rows.length) {
-          const resultado =
-            (configuration && proveedorDe(configuration.conexion)) ===
-            'ourairports'
-              ? await storeOurAirportsBatch(tx, dataset, rows)
-              : await upsertCatalogBatch(tx, dataset, rows);
+          const resultado = esOurAirports
+            ? await storeOurAirportsBatch(tx, dataset, rows)
+            : await upsertCatalogBatch(tx, dataset, rows);
           inserted += resultado.insertadas;
           omitidas += resultado.omitidas;
         }
         if (ejecucionId) {
           if (samples.length)
-            await tx.orm.public.MuestraDescartadaEtl.createAndCount(
+            await tx.orm.public.MuestraDescartada.createAndCount(
               samples.map((sample) => ({ ...sample, ejecucionId })),
             );
-          await tx.orm.public.EjecucionEtl.where({
+          await tx.orm.public.Ejecucion.where({
             id: ejecucionId,
             intento: before?.intento ?? 0,
           }).update({
@@ -207,10 +208,7 @@ export class CatalogImportService {
           const sample = JSON.stringify(safe).slice(0, 4096);
           try {
             let mapped: Record<string, unknown> = {};
-            if (
-              (configuration && proveedorDe(configuration.conexion)) ===
-              'ourairports'
-            ) {
+            if (esOurAirports) {
               mapped = readOurAirportsRow(dataset, raw);
             } else if (configuration) {
               for (const rule of configuration.mapeoEsquema) {
@@ -248,12 +246,11 @@ export class CatalogImportService {
                   throw new Error(`${rule.campoDestino}: obligatorio`);
                 mapped[rule.campoDestino] = value;
               }
-            } else {
+            } else if (esDatasetOpenFlights(dataset)) {
               mapped = readOpenFlightsRow(dataset, raw);
             }
             const normalized =
-              (configuration && proveedorDe(configuration.conexion)) ===
-              'ourairports'
+              esOurAirports || !esDatasetOpenFlights(dataset)
                 ? (mapped as CatalogRecord)
                 : normalizeCatalogRow(dataset, mapped);
             if (dataset === 'rutas')
@@ -298,33 +295,22 @@ export class CatalogImportService {
           await flush();
       },
     );
-    if (total > discarded && dataset !== 'rutas') {
-      if (intento === undefined) {
-        await linkCatalogCountries(this.prisma.db);
-        // Este vínculo escribe fuera de escribirCatalogo: avisar tras su commit.
-        await avisarCambio('catalogo');
-      } else
-        await escribirCatalogo(this.prisma.db, async (tx) => {
-          await verificarIntento(tx);
-          await linkCatalogCountries(tx);
-        });
-    }
     if (omitidas && ejecucionId)
-      await this.prisma.models.EventoEjecucionEtl.create({
+      await this.prisma.models.EventoEjecucion.create({
         ejecucionId,
         intento: before?.intento ?? 0,
         nivel: 'info',
         mensaje: `${dataset}: ${omitidas} filas conservadas por archivo o protección manual`,
       });
     if (normalizedCodes && ejecucionId)
-      await this.prisma.models.EventoEjecucionEtl.create({
+      await this.prisma.models.EventoEjecucion.create({
         ejecucionId,
         intento: before?.intento ?? 0,
         nivel: 'warn',
         mensaje: `${dataset}: ${normalizedCodes} códigos opcionales inválidos normalizados a NULL`,
       });
     if (ejecucionId && configuration)
-      await this.prisma.models.EjecucionEtl.where({
+      await this.prisma.models.Ejecucion.where({
         id: ejecucionId,
         intento: before?.intento ?? 0,
         ...(intento !== undefined && { estado: 'running' }),

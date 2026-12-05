@@ -16,6 +16,11 @@ import { EurocontrolService } from '../src/indicadores/eurocontrol.service.js';
 import { IndicadoresStore } from '../src/indicadores/infrastructure/indicadores.store.js';
 import { IndicadoresController } from '../src/indicadores/indicadores.controller.js';
 import type { ProductoEurocontrol } from '../src/adapters/eurocontrol/eurocontrol-source.js';
+import { servicioFixture } from './helpers/esquema-fixture.js';
+
+// Dentro de la transacción de la prueba now() no avanza: las ejecuciones fixture
+// se fechan antes para que la encolada por HTTP sea la última, como en producción.
+const CREADA_ANTES = '2026-01-01 00:00:00';
 
 type ConsultaResultado = {
   total: number;
@@ -95,12 +100,14 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
     const queued: string[] = [];
     try {
       await db.transaction(async (tx) => {
-        const orphan = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'EUROCONTROL:network',
+        const orphan = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'EUROCONTROL:network'),
+          creadoEn: CREADA_ANTES,
           estado: 'pending',
         });
-        const stranded = await tx.orm.public.EjecucionEtl.create({
-          fuente: 'EUROCONTROL:network',
+        const stranded = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'EUROCONTROL:network'),
+          creadoEn: CREADA_ANTES,
           estado: 'running',
           iniciadoEn,
         });
@@ -135,6 +142,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
               useValue: {
                 models: tx.orm.public,
                 db: {
+                  orm: tx.orm,
                   sql: tx.sql,
                   raw: tx.raw,
                   query: tx.query.bind(tx),
@@ -182,8 +190,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             .get('/administracion/indicadores/eurocontrol/instantaneas')
             .query({ producto: 'network', limite: 1 })
             .expect(200);
-          const job = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'EUROCONTROL:stakeholder',
+          const job = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'EUROCONTROL:stakeholder'),
+            creadoEn: CREADA_ANTES,
             estado: 'running',
             iniciadoEn,
             intento: 1,
@@ -245,8 +254,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
               expect.objectContaining({ entidad: 'EFHK', nombre: 'Finland' }),
             ],
           });
-          const networkJob = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'EUROCONTROL:network',
+          const networkJob = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'EUROCONTROL:network'),
+            creadoEn: CREADA_ANTES,
             estado: 'running',
             iniciadoEn,
             intento: 1,
@@ -279,8 +289,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             ],
             ['stakeholder', 'stakeholder-incomplete', 'Bloque incompleto'],
           ] as const) {
-            const job = await tx.orm.public.EjecucionEtl.create({
-              fuente: `EUROCONTROL:${product}`,
+            const job = await tx.orm.public.Ejecucion.create({
+              servicioId: await servicioFixture(tx, `EUROCONTROL:${product}`),
+              creadoEn: CREADA_ANTES,
               estado: 'running',
               iniciadoEn,
               intento: 1,
@@ -291,8 +302,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             ).rejects.toThrow(reason);
           }
           await fixture(path, 'invalid');
-          const failed = await tx.orm.public.EjecucionEtl.create({
-            fuente: 'EUROCONTROL:network',
+          const failed = await tx.orm.public.Ejecucion.create({
+            servicioId: await servicioFixture(tx, 'EUROCONTROL:network'),
+            creadoEn: CREADA_ANTES,
             estado: 'running',
             iniciadoEn,
             intento: 1,

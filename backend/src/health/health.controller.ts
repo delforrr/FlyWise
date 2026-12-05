@@ -29,7 +29,7 @@ export class HealthController {
     let redisStatus = 'down';
 
     try {
-      await this.prisma.models.ProcesoEtl.select('id').first();
+      await this.prisma.models.Servicio.select('id').first();
       dbStatus = 'up';
     } catch {
       dbStatus = 'down';

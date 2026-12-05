@@ -30,7 +30,9 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
     };
     const queue = new Queue(name, { connection });
     const events = new QueueEvents(name, { connection });
-    const pais = `País sintético ${randomUUID()}`;
+    // Países y aeropuertos solo llegan de OurAirports: la carga manual usa aerolíneas.
+    const aerolinea = `Aerolínea sintética ${randomUUID()}`;
+    const idOpenflights = 900_000_000 + Math.floor(Math.random() * 1_000_000);
     const procesos: string[] = [];
     const ejecuciones: string[] = [];
     let worker: Worker | undefined;
@@ -100,11 +102,17 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         csvConCabecera: true,
       };
       const servicio = {
-        nombre: `Países por archivo ${name}`,
-        nombreConjunto: 'paises',
-        entidadDestino: 'paises',
+        nombre: `Aerolíneas por archivo ${name}`,
+        entidadDestino: 'aerolineas',
         conexion: conexionArchivo,
-        mapeoEsquema: [{ columnaOrigen: 'nombre', campoDestino: 'nombre' }],
+        mapeoEsquema: [
+          {
+            columnaOrigen: 'id',
+            campoDestino: 'idOpenflights',
+            transform: 'to_number',
+          },
+          { columnaOrigen: 'nombre', campoDestino: 'nombre' },
+        ],
         configuracionProgramacion: {
           expresionCron: '',
           tamanoLote: 1000,
@@ -158,7 +166,11 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
       const { ejecucionId } = (
         await api
           .post(`/etl/procesos/${creado.id}/archivo`)
-          .attach('archivo', Buffer.from(`nombre\n${pais}\n`), 'paises.csv')
+          .attach(
+            'archivo',
+            Buffer.from(`id,nombre\n${idOpenflights},${aerolinea}\n`),
+            'aerolineas.csv',
+          )
           .expect(201)
       ).body as { ejecucionId: string };
       ejecuciones.push(ejecucionId);
@@ -168,9 +180,11 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
       expect(await pipelines.job(ejecucionId)).toMatchObject({
         estado: 'completed',
         filasProcesadas: 1,
-        uriFuente: 'archivo:paises.csv',
+        uriFuente: 'archivo:aerolineas.csv',
       });
-      expect(await db.orm.public.Pais.first({ nombre: pais })).toBeTruthy();
+      expect(
+        await db.orm.public.Aerolinea.first({ nombre: aerolinea }),
+      ).toBeTruthy();
       // El archivo se borró al completar: no quedan cargas nuevas en el directorio.
       const despues = (await readdir(DIRECTORIO_CARGAS)).filter(
         (archivo) => !antes.has(archivo),
@@ -188,11 +202,11 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
           .post('/etl/procesos')
           .send({
             ...servicio,
-            nombre: `Países por URL ${name}`,
+            nombre: `Aerolíneas por URL ${name}`,
             conexion: {
               tipoFuente: 'http_stream',
               urlEndpoint:
-                'https://raw.githubusercontent.com/flywise-test/paises.csv',
+                'https://raw.githubusercontent.com/flywise-test/aerolineas.csv',
               metodoHttp: 'GET',
               formatoDatos: 'csv',
               csvConCabecera: true,
@@ -203,7 +217,7 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
       procesos.push(http.id);
       await api
         .post(`/etl/procesos/${http.id}/archivo`)
-        .attach('archivo', Buffer.from('nombre\nX\n'), 'paises.csv')
+        .attach('archivo', Buffer.from('id,nombre\n1,X\n'), 'aerolineas.csv')
         .expect(400);
       expect(
         (await readdir(DIRECTORIO_CARGAS)).filter(
@@ -216,17 +230,23 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
       await queue.obliterate({ force: true });
       await Promise.all([queue.close(), events.close()]);
       for (const ejecucionId of ejecuciones) {
-        await db.orm.public.EventoEjecucionEtl.where({
+        await db.orm.public.EventoEjecucion.where({
           ejecucionId,
         }).deleteAndCount();
-        await db.orm.public.MuestraDescartadaEtl.where({
+        await db.orm.public.MuestraDescartada.where({
           ejecucionId,
         }).deleteAndCount();
-        await db.orm.public.EjecucionEtl.where({ id: ejecucionId }).delete();
+        await db.orm.public.Ejecucion.where({ id: ejecucionId }).delete();
       }
       for (const id of procesos)
-        await db.orm.public.ProcesoEtl.where({ id }).delete();
-      await db.orm.public.Pais.where({ nombre: pais }).deleteAndCount();
+        await db.orm.public.Servicio.where({ id }).delete();
+      const creada = await db.orm.public.Aerolinea.first({ nombre: aerolinea });
+      if (creada) {
+        await db.orm.public.IdentidadAerolinea.where({
+          aerolineaId: creada.id,
+        }).deleteAndCount();
+        await db.orm.public.Aerolinea.where({ id: creada.id }).delete();
+      }
       await db.close();
     }
   }, 60000);

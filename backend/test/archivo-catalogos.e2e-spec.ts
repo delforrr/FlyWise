@@ -10,6 +10,7 @@ import { AirportsService } from '../src/airports/airports.service.js';
 import { RedisService } from '../src/infrastructure/redis/redis.service.js';
 import { RoutesService } from '../src/routes/routes.service.js';
 import { CountriesService } from '../src/countries/countries.service.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Archivo lógico de catálogos (PostgreSQL)', () => {
   const db = createDatabase();
@@ -21,7 +22,7 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
         const pais = await tx.orm.public.Pais.create({
           nombre: 'País de prueba archivo',
         });
-        const origen = await tx.orm.public.Aeropuerto.create({
+        const origen = await crearAeropuertoFixture(tx, {
           nombre: 'Archivo origen',
           nombrePais: 'Etiqueta original',
           paisId: pais.id,
@@ -29,7 +30,7 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
           longitud: -58,
           ubicacion: ubicacionAeropuerto(-34, -58),
         });
-        const destino = await tx.orm.public.Aeropuerto.create({
+        const destino = await crearAeropuertoFixture(tx, {
           nombre: 'Archivo destino',
           nombrePais: 'Etiqueta original',
           paisId: pais.id,

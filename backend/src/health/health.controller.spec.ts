@@ -9,13 +9,13 @@ import { Response } from 'express';
 describe('HealthController', () => {
   let controller: HealthController;
   let prismaService: {
-    models: { ProcesoEtl: ReturnType<typeof mockCollection> };
+    models: { Servicio: ReturnType<typeof mockCollection> };
   };
   let redisService: { ping: jest.Mock };
 
   beforeEach(async () => {
-    prismaService = { models: { ProcesoEtl: mockCollection() } };
-    prismaService.models.ProcesoEtl.first.mockResolvedValue(null);
+    prismaService = { models: { Servicio: mockCollection() } };
+    prismaService.models.Servicio.first.mockResolvedValue(null);
     redisService = {
       ping: jest.fn().mockResolvedValue('PONG'),
     };
@@ -48,7 +48,7 @@ describe('HealthController', () => {
   });
 
   it('should return 503 SERVICE_UNAVAILABLE when DB fails', async () => {
-    prismaService.models.ProcesoEtl.first.mockRejectedValue(
+    prismaService.models.Servicio.first.mockRejectedValue(
       new Error('Connection lost'),
     );
 

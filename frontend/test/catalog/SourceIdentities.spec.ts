@@ -8,7 +8,7 @@ vi.mock("../../app/shared/composables/useBackendRequest", () => ({
 }));
 
 const pendiente = {
-  fuente: "OurAirports",
+  proveedor: "OurAirports",
   identificador: "123",
   observacion: { nombre: "Aeropuerto de prueba", iata: "PRU" },
   rechazadoEn: null,

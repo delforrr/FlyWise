@@ -5,6 +5,7 @@ import {
 import { createDatabase } from '../src/infrastructure/postgres/db.js';
 import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
+import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Conteo tipado de rutas visibles', () => {
   const db = createDatabase();
@@ -17,7 +18,7 @@ describe('Conteo tipado de rutas visibles', () => {
         const aeropuertos: { id: string }[] = [];
         for (const nombre of ['Origen', 'Destino', 'Sin rutas']) {
           aeropuertos.push(
-            await tx.orm.public.Aeropuerto.create({
+            await crearAeropuertoFixture(tx, {
               nombre,
               nombrePais: 'Prueba',
               latitud: 0,

@@ -9,7 +9,7 @@ describe('Discarded sample intento selection', () => {
     let complete!: (rows: unknown[]) => void;
     const fetcher = vi.fn().mockImplementation(() => new Promise(resolve => { complete = resolve; }));
     vi.stubGlobal('$fetch', fetcher);
-    const proceso = reactive<ProcesoEtl>({ id: 'proceso-1', latestJobId: 'job-1', intento: 2, name: 'Fixture', nombreConjunto: 'paises', descripcion: '', icon: '', estado: 'success', progressPercent: 100, filasProcesadas: 0, totalEstimatedRows: 1, filasDescartadas: 1, lastSyncAt: null, nextScheduledSync: '', scheduleDescription: '', averageSpeedRowsPerSec: 0 });
+    const proceso = reactive<ProcesoEtl>({ id: 'proceso-1', latestJobId: 'job-1', intento: 2, name: 'Fixture', descripcion: '', icon: '', estado: 'success', progressPercent: 100, filasProcesadas: 0, totalEstimatedRows: 1, filasDescartadas: 1, lastSyncAt: null, nextScheduledSync: '', scheduleDescription: '', averageSpeedRowsPerSec: 0 });
     const Select = defineComponent({
       props: ['modelValue', 'items'], emits: ['update:modelValue'],
       setup(props, { emit }) {
