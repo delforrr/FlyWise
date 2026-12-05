@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { useResizeObserver } from "@vueuse/core";
+import { useMapPerformance } from "../composables/useMapPerformance";
 import { CAMARA_INICIAL } from "../utils/camaraMapa";
 import { MAP_STYLES } from "../utils/mapUtils";
 import MapLoadingRadar from "./MapLoadingRadar.vue";
@@ -17,7 +18,10 @@ const {
   fitHub,
   fitGlobal,
   setBaseMapStyle,
+  aplicarPerfil,
+  currentZoom,
 } = useFlightMap();
+const performance = useMapPerformance();
 
 const {
   selectedOrigin,
@@ -37,7 +41,7 @@ const colorMode = useColorMode();
 function volverAVistaGeneral(): void {
   if (!mapInstance.value) return;
   if (globalMap.visibleRoutes.value.length) return fitGlobal();
-  mapInstance.value.flyTo({ ...CAMARA_INICIAL, duration: 1200 });
+  mapInstance.value.flyTo({ ...CAMARA_INICIAL, pitch: performance.allow3D.value ? CAMARA_INICIAL.pitch : 0, duration: 1200 });
 }
 
 /** Ruta con ambos extremos, hub con uno solo y vista general sin selección. */
@@ -54,6 +58,12 @@ watch(activeRouteId, () => updateLayers());
 watch(() => colorMode.value, (mode) => {
   setBaseMapStyle(mode === "light" ? MAP_STYLES.light : MAP_STYLES.dark);
   updateLayers();
+});
+
+// Perfil de hardware: actualiza el render sin mover la cámara. El zoom solo redibuja al cruzar el umbral de etiquetas.
+watch([performance.allow3D, performance.dpr], () => { aplicarPerfil(); updateLayers(); });
+watch([performance.enableRadarRings, () => performance.enableLODLabels.value && currentZoom.value < 4], (nuevo, previo) => {
+  if (nuevo.some((valor, i) => valor !== previo[i])) updateLayers();
 });
 
 // Cámara: elegir un extremo encuadra la selección; quitar uno con el otro vigente deja la cámara quieta.

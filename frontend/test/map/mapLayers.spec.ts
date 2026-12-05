@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   getVisibleAirports as getVisibleFromCatalog,
   buildFlightMapLayers,
+  getLabelAirports,
   type BuildLayersOptions,
 } from "../../app/features/map/utils/mapLayers";
 import { SEED_AIRPORTS as AIRPORT_FIXTURES, SEED_ROUTES } from "../fixtures/seedData";
@@ -398,5 +399,24 @@ describe("mapLayers — Generación de Capas WebGL Deck.gl y Lógica Espacial", 
       const connColor = getSourceColor(connectingRoute);
       expect(connColor[3]).toBe(140);
     });
+  });
+});
+
+describe("mapLayers — nivel de detalle y anillos según el perfil", () => {
+  const todos = AIRPORT_FIXTURES.map(a => ({ ...a, id: a.iata }));
+  const menor = { ...todos[0]!, id: "ZZZ", iata: "ZZZ" };
+
+  it("limita las etiquetas a mega-hubs solo sin selección y con zoom general", () => {
+    const lista = [{ ...todos[0]!, id: "EZE", iata: "EZE" }, menor];
+    const etiquetas = (opciones: Parameters<typeof getLabelAirports>[1]) => getLabelAirports(lista, opciones).map(a => a.iata);
+    expect(etiquetas({ hasSelection: false, currentZoom: 3, enableLODLabels: true })).toEqual(["EZE"]);
+    expect(etiquetas({ hasSelection: false, currentZoom: 4, enableLODLabels: true })).toEqual(["EZE", "ZZZ"]);
+    expect(etiquetas({ hasSelection: true, currentZoom: 3, enableLODLabels: true })).toEqual(["EZE", "ZZZ"]);
+  });
+
+  it("omite el anillo exterior cuando el perfil lo desactiva", () => {
+    const ids = buildFlightMapLayers({ isLight: false, matchingRoutes: [], enableRadarRings: false }).map(c => c.id);
+    expect(ids).not.toContain("aeropuertos-radar-ring-outer");
+    expect(ids).toContain("aeropuertos-radar-halo");
   });
 });

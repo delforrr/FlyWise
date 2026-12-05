@@ -8,6 +8,10 @@ export const MAP_STYLES = {
   light: "/map-styles/aero-daylight.json",
 } as const;
 
+export function getBaseMapStyle(colorMode: string): string {
+  return colorMode === "light" ? MAP_STYLES.light : MAP_STYLES.dark;
+}
+
 export function getOtpColor(nivel: NivelOtp, alpha = 210): RGBAColor {
   return [...PRESENTACION_NIVEL[nivel].rgb, alpha];
 }

@@ -7,6 +7,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FlightRoute } from "../../app/shared/types/route";
 
 import { useFlightMap } from "../../app/features/map/composables/useFlightMap";
+import { useMapPerformance } from "../../app/features/map/composables/useMapPerformance";
+import { Map as MapLibreMap } from "maplibre-gl";
+import { MapboxOverlay } from "@deck.gl/mapbox";
 
 // Mock de maplibre-gl y @deck.gl/mapbox
 const mockEaseTo = vi.fn();
@@ -40,11 +43,19 @@ const mockMap = {
   resize: vi.fn(),
   on: vi.fn(),
   once: vi.fn(),
+  setPixelRatio: vi.fn(),
+  setMaxPitch: vi.fn(),
+  setPitch: vi.fn(),
+  dragRotate: { enable: vi.fn(), disable: vi.fn() },
+  touchPitch: { enable: vi.fn(), disable: vi.fn() },
+  touchZoomRotate: { enableRotation: vi.fn(), disableRotation: vi.fn() },
+  keyboard: { enableRotation: vi.fn(), disableRotation: vi.fn() },
 };
 
 const mockOverlay = {
   setProps: vi.fn(),
   finalize: vi.fn(),
+  pickObject: vi.fn(),
 };
 
 vi.mock("maplibre-gl", () => {
@@ -100,6 +111,7 @@ vi.stubGlobal("useFlightSelection", () => mockFlightSelection);
 describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáuticas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useMapPerformance().setPerformanceOverride({ isMobileOrTouch: false, isLowEnd: false });
     useState("catalog_airports", () => []).value = SEED_AIRPORTS.map(a => ({ ...a, id: a.iata }));
   });
 
@@ -338,4 +350,56 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
     map.destroyMap();
   });
 
+
+  describe("Dispositivos móviles (2D estricto)", () => {
+    beforeEach(() => {
+      useFlightMap().destroyMap();
+      vi.clearAllMocks();
+      useMapPerformance().setPerformanceOverride({ isMobileOrTouch: true, isLowEnd: false });
+    });
+
+    it("no alterna a 3D y encuadra y vuela sin inclinación", () => {
+      const map = useFlightMap();
+      map.mapInstance.value = mockMap as unknown as typeof map.mapInstance.value;
+      map.currentPitch.value = 0;
+      map.toggle3D();
+      map.fitRoute([-58.53, -34.82], [-80.29, 25.79]);
+      map.flyToAirport([-58.53, -34.82], 5);
+      expect(mockEaseTo).not.toHaveBeenCalled();
+      expect(mockFitBounds).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ pitch: 0 }));
+      expect(mockFlyTo).toHaveBeenCalledWith(expect.objectContaining({ pitch: 0 }));
+      map.destroyMap();
+    });
+
+    it("limita ambos canvas y consulta el objeto solo al tocar", () => {
+      const map = useFlightMap();
+      map.initMap(document.createElement("div"));
+      const mapProps = vi.mocked(MapLibreMap).mock.calls[0]![0];
+      const overlayProps = vi.mocked(MapboxOverlay).mock.calls[0]![0];
+      expect(overlayProps.useDevicePixels).toBe(mapProps.pixelRatio);
+      expect(overlayProps._pickable).toBe(false);
+      const aeropuerto = { ...SEED_AIRPORTS[0]!, id: SEED_AIRPORTS[0]!.iata };
+      mockOverlay.pickObject.mockReturnValue({ object: aeropuerto });
+      overlayProps.onClick?.({ x: 10, y: 20 } as Parameters<NonNullable<typeof overlayProps.onClick>>[0], {} as never);
+      expect(mockOverlay.pickObject).toHaveBeenCalledWith({ x: 10, y: 20, radius: 12 });
+      expect(mockFlightSelection.setOrigin).toHaveBeenCalledWith(aeropuerto.id);
+      expect(mockOverlay.setProps).toHaveBeenLastCalledWith({ _pickable: false });
+      map.destroyMap();
+    });
+
+    it("al cambiar de perfil actualiza el render sin mover la cámara", () => {
+      useMapPerformance().setPerformanceOverride({ isMobileOrTouch: false });
+      const map = useFlightMap();
+      map.initMap(document.createElement("div"));
+      vi.clearAllMocks();
+      useMapPerformance().setPerformanceOverride({ isMobileOrTouch: true });
+      map.aplicarPerfil();
+      expect(mockMap.setMaxPitch).toHaveBeenCalledWith(0);
+      expect(mockMap.dragRotate.disable).toHaveBeenCalledOnce();
+      expect(mockOverlay.setProps).toHaveBeenCalledWith(expect.objectContaining({ _pickable: false }));
+      expect(mockFitBounds).not.toHaveBeenCalled();
+      expect(mockFlyTo).not.toHaveBeenCalled();
+      map.destroyMap();
+    });
+  });
 });

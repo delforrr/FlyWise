@@ -1,17 +1,16 @@
 import { watch } from 'vue';
 import type { IControl, Map } from 'maplibre-gl';
-import * as maplibregl from 'maplibre-gl';
-import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { MapboxOverlay } from '@deck.gl/mapbox';
+import type { MapboxOverlay } from '@deck.gl/mapbox';
 import { useCatalog } from '~/features/map/composables/useCatalog';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
-import { CAMARA_INICIAL } from '../utils/camaraMapa';
+import type { CAMARA_INICIAL } from '../utils/camaraMapa';
 import { crearLocalizadorEtiquetas } from '../utils/localizadorEtiquetas';
 import { buildFlightMapLayers } from '../utils/mapLayers';
-import { MAP_STYLES } from '../utils/mapUtils';
-import { cambioPorClic, objetoDelMapa } from '../utils/seleccionDesdeMapa';
+import { createFlightOverlay, getOverlayRenderProps } from '../utils/flightOverlay';
+import { applyMapRenderProfile, createBaseMap } from '../utils/maplibreRuntime';
 import { useCamaraMapa } from './useCamaraMapa';
 import { useGlobalMap } from './useGlobalMap';
+import { observeMapPerformance, useMapPerformance } from './useMapPerformance';
 
 // Un único mapa por aplicación: los controles del HUD y la vista comparten su estado.
 const mapInstance = shallowRef<Map | null>(null);
@@ -22,15 +21,16 @@ const currentZoom = ref<number>(0);
 const currentBearing = ref<number>(0);
 let stopLanguageWatch: (() => void) | null = null;
 let resilienceTimer: ReturnType<typeof setTimeout> | null = null;
+let stopPerformanceTracking: (() => void) | null = null;
 
 /** Si el mapa no avisa que cargó en este tiempo, se lo da por listo para no bloquear la vista. */
 const ESPERA_CARGA_MS = 800;
 
 export const useFlightMap = () => {
   const { aeropuertos } = useCatalog();
-  const {
-    setHoveredEntity, clearHoveredEntity, setRoute, setOrigin, setDestination, selectedOrigin, selectedDestination, matchingRoutes,
-  } = useFlightSelection();
+  const seleccion = useFlightSelection();
+  const { clearHoveredEntity, selectedOrigin, selectedDestination, matchingRoutes } = seleccion;
+  const performance = useMapPerformance();
   const colorMode = useColorMode();
   const globalMap = useGlobalMap();
   const { locale } = useCountryLocale();
@@ -44,6 +44,9 @@ export const useFlightMap = () => {
       selectedDestination: selectedDestination.value,
       matchingRoutes: selectedOrigin.value || selectedDestination.value ? matchingRoutes.value : globalMap.visibleRoutes.value,
       aeropuertos: aeropuertos.value,
+      currentZoom: currentZoom.value,
+      enableRadarRings: performance.enableRadarRings.value,
+      enableLODLabels: performance.enableLODLabels.value,
     });
   }
 
@@ -55,49 +58,29 @@ export const useFlightMap = () => {
     mapInstance.value?.setStyle(styleUrl);
   }
 
-  function crearOverlay() {
-    return new MapboxOverlay({
-      interleaved: false,
-      pickingRadius: 10,
-      layers: buildLayers(),
-      getCursor: ({ isHovering }) => (isHovering ? 'pointer' : 'default'),
-      onHover: (info) => {
-        const objeto = objetoDelMapa(info?.object);
-        if (!objeto) return clearHoveredEntity();
-        setHoveredEntity({ ...objeto, x: Math.round(info.x), y: Math.round(info.y) });
-      },
-      onClick: (info) => {
-        const objeto = objetoDelMapa(info?.object);
-        const cambio = objeto && cambioPorClic(objeto, selectedOrigin.value, selectedDestination.value);
-        if (!cambio) return;
-        if (cambio.accion === 'ruta') setRoute(cambio.origenId, cambio.destinoId);
-        else if (cambio.accion === 'destino') setDestination(cambio.id);
-        else if (cambio.id) setOrigin(cambio.id);
-        else setOrigin();
-      },
-    });
+  /** Reaplica el perfil de render cuando cambia el dispositivo (giro, redimensionado). */
+  function aplicarPerfil(): void {
+    if (!mapInstance.value) return;
+    applyMapRenderProfile(mapInstance.value, { allow3D: performance.allow3D.value, dpr: performance.dpr.value });
+    overlayInstance.value?.setProps(getOverlayRenderProps(performance));
+    clearHoveredEntity();
   }
 
   /** Crea MapLibre en el contenedor y le acopla Deck.gl. Solo en el cliente. */
   function initMap(container: HTMLElement | string, options?: Partial<typeof CAMARA_INICIAL>): void {
     if (!container || mapInstance.value) return;
     try {
-      // Nuxt publica el worker y sus dependencias con una URL generada por Vite.
-      maplibregl.setWorkerUrl(mapWorkerUrl);
-      const map = new maplibregl.Map({
+      stopPerformanceTracking = observeMapPerformance();
+      const map = createBaseMap(
         container,
-        style: colorMode.value === 'light' ? MAP_STYLES.light : MAP_STYLES.dark,
-        ...CAMARA_INICIAL,
-        ...options,
-        minZoom: 1.5,
-        maxZoom: 7.5, // Máximo zoom aeronáutico: evita renderizar calles y edificios
-        attributionControl: { compact: true },
-        renderWorldCopies: false,
-      });
+        colorMode.value,
+        { allow3D: performance.allow3D.value, dpr: performance.dpr.value },
+        options,
+      );
       mapInstance.value = map;
       stopLanguageWatch = watch(locale, crearLocalizadorEtiquetas(map, () => locale.value));
 
-      const deckOverlay = crearOverlay();
+      const deckOverlay = createFlightOverlay(buildLayers(), seleccion, performance);
       overlayInstance.value = deckOverlay;
       // MapboxOverlay implementa la interfaz de control de Mapbox, compatible con MapLibre en tiempo de ejecución.
       map.addControl(deckOverlay as unknown as IControl);
@@ -127,6 +110,7 @@ export const useFlightMap = () => {
       map.on('zoom', () => { currentZoom.value = map.getZoom(); });
       map.on('rotate', () => { currentBearing.value = map.getBearing(); });
     } catch (err) {
+      destroyMap();
       console.error('[FlyWise useFlightMap] Error al inicializar MapLibre / Deck.gl:', err);
     }
   }
@@ -134,6 +118,8 @@ export const useFlightMap = () => {
   function destroyMap(): void {
     stopLanguageWatch?.();
     stopLanguageWatch = null;
+    stopPerformanceTracking?.();
+    stopPerformanceTracking = null;
     if (resilienceTimer) {
       clearTimeout(resilienceTimer);
       resilienceTimer = null;
@@ -171,6 +157,7 @@ export const useFlightMap = () => {
     destroyMap,
     updateLayers,
     setBaseMapStyle,
+    aplicarPerfil,
     ...camara,
   };
 };

@@ -1,4 +1,5 @@
 import { ArcLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
+import type { Layer } from "@deck.gl/core";
 import type { Aeropuerto } from "~/shared/types/airport";
 import type { FlightRoute } from "~/shared/types/route";
 import { getOtpColor } from "./mapUtils";
@@ -10,6 +11,26 @@ export interface BuildLayersOptions {
   selectedDestination?: string | null;
   matchingRoutes: FlightRoute[];
   aeropuertos?: Aeropuerto[];
+  currentZoom?: number;
+  enableRadarRings?: boolean;
+  enableLODLabels?: boolean;
+}
+
+/** Hubs más relevantes a nivel mundial: limitan las etiquetas en la vista general. */
+export const MEGA_HUBS_IATA = new Set<string>([
+  "ATL", "LHR", "JFK", "DXB", "HND", "CDG", "FRA", "SIN", "AMS",
+  "EZE", "MAD", "BOG", "MEX", "SCL", "GRU", "LAX", "ORD", "MIA",
+  "SYD", "ICN", "YYZ", "PTY", "LIM", "BCN", "DOH",
+]);
+
+/** Sin selección, con LOD activo y zoom general (< 4) solo se etiquetan los mega-hubs. */
+export function getLabelAirports(
+  aeropuertos: Aeropuerto[],
+  { hasSelection, currentZoom = 2.5, enableLODLabels = false }:
+    { hasSelection: boolean; currentZoom?: number; enableLODLabels?: boolean },
+): Aeropuerto[] {
+  if (hasSelection || !enableLODLabels || currentZoom >= 4) return aeropuertos;
+  return aeropuertos.filter((a) => MEGA_HUBS_IATA.has(a.iata));
 }
 
 /**
@@ -75,7 +96,10 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
     (a) => a.id === orig || a.id === dest,
   );
 
-  return [
+  const { currentZoom, enableRadarRings = true, enableLODLabels } = options;
+  const labelAirports = getLabelAirports(visibleAirports, { hasSelection, currentZoom, enableLODLabels });
+
+  const layers: (Layer | false)[] = [
     // Capa de Arcos Geodésicos 3D (Rutas y puntualidad OTP-15)
     new ArcLayer<FlightRoute>({
       id: "flight-rutas-arc",
@@ -103,7 +127,8 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
     }),
 
     // Capa de Anillo Exterior Sonar / Pulso Táctico para Hubs Activos
-    new ScatterplotLayer<Aeropuerto>({
+    // El anillo se omite en móviles y equipos modestos para reducir overdraw.
+    enableRadarRings && new ScatterplotLayer<Aeropuerto>({
       id: "aeropuertos-radar-ring-outer",
       data: activeSelectedAirports,
       pickable: false,
@@ -195,7 +220,7 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
     // Capa de Etiquetas IATA de Aeropuertos en WebGL
     new TextLayer<Aeropuerto>({
       id: "aeropuertos-labels",
-      data: visibleAirports,
+      data: labelAirports,
       pickable: true,
       getPosition: (d: Aeropuerto) => d.coordenadas,
       getText: (d: Aeropuerto) => d.iata,
@@ -226,4 +251,6 @@ export function buildFlightMapLayers(options: BuildLayersOptions) {
       },
     }),
   ];
+
+  return layers.filter((capa): capa is Layer => capa !== false);
 }
