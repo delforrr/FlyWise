@@ -1,5 +1,7 @@
 # FlyWise · Plan de arquitectura y confiabilidad
 
+> Las specs y los tickets que se citan se retiraron del árbol; quedan en el historial de git.
+
 Consolidado: 2026-11-14. Estado: planificación aprobada en conversación; implementación pendiente de evidencia por ticket.
 
 ## Objetivo y precedencia
@@ -12,12 +14,12 @@ No hay tracker configurado. Los tickets locales usan ready-for-agent como vocabu
 
 ## Specs independientes
 
-- [SPEC-01 · Base de datos mínima sin reglas de negocio](specs/01-base-datos-minima.md) — tickets [T03](tickets/T03.md), [T06](tickets/T06.md), [T07](tickets/T07.md), [T08](tickets/T08.md), [T09](tickets/T09.md).
-- [SPEC-02 · Arquitectura limpia por contratos](specs/02-arquitectura-por-contratos.md) — tickets [T04](tickets/T04.md), [T05](tickets/T05.md), [T10](tickets/T10.md).
-- [SPEC-03 · Administración clara y frontend de presentación](specs/03-frontend-presentacion.md) — tickets [T11](tickets/T11.md), [T14](tickets/T14.md), [T15](tickets/T15.md), [T16](tickets/T16.md).
-- [SPEC-04 · OAG mínimo y transición incremental](specs/04-implementacion-oag-transicion.md) — tickets [T00](tickets/T00.md), [T01](tickets/T01.md), [T12](tickets/T12.md), [T20](tickets/T20.md).
-- [SPEC-05 · Redis y BullMQ: rendimiento y recuperación](specs/05-redis-bullmq.md) — tickets [T13](tickets/T13.md), [T17](tickets/T17.md), [T18](tickets/T18.md).
-- [SPEC-06 · Estructura por responsabilidades y límites verificables](specs/06-estructura-concerns.md) — tickets [T02](tickets/T02.md), [T19](tickets/T19.md).
+- SPEC-01 · Base de datos mínima sin reglas de negocio — tickets T03, T06, T07, T08, T09.
+- SPEC-02 · Arquitectura limpia por contratos — tickets T04, T05, T10.
+- SPEC-03 · Administración clara y frontend de presentación — tickets T11, T14, T15, T16.
+- SPEC-04 · OAG mínimo y transición incremental — tickets T00, T01, T12, T20.
+- SPEC-05 · Redis y BullMQ: rendimiento y recuperación — tickets T13, T17, T18.
+- SPEC-06 · Estructura por responsabilidades y límites verificables — tickets T02, T19.
 
 ## Decisiones cerradas
 
@@ -54,27 +56,27 @@ El orden es OAG mínimo -> límites/contratos -> desacoplamiento con dos adaptad
 
 | Ticket | Spec | Resultado | Depende de |
 | --- | --- | --- | --- |
-| [T00](tickets/T00.md) | 04 | Conciliar trabajo existente y fijar línea base | — |
-| [T01](tickets/T01.md) | 04 | Cerrar recorrido OAG mínimo | T00 |
-| [T02](tickets/T02.md) | 06 | Fijar límites y reglas de dependencias | T01 |
-| [T03](tickets/T03.md) | 01 | Inventariar y trasladar invariantes SQL | T02 |
-| [T04](tickets/T04.md) | 02 | Centralizar cálculo y publicación por contratos | T02 |
-| [T05](tickets/T05.md) | 02 | Validar el contrato con BTS | T04 |
-| [T06](tickets/T06.md) | 01 | Incorporar horarios y período reproducible | T03, T04 |
-| [T07](tickets/T07.md) | 01 | Normalizar identidades y catálogo | T05, T06 |
-| [T08](tickets/T08.md) | 01 | Retirar datos ajenos a confiabilidad | T07 |
-| [T09](tickets/T09.md) | 01 | Contraer esquema y retirar reglas SQL | T03, T07, T08 |
-| [T10](tickets/T10.md) | 02 | Hacer durable la admisión exclusiva, el cálculo y la promoción | T04, T06 |
-| [T11](tickets/T11.md) | 03 | Unificar CRUD de servicios | T05 |
-| [T12](tickets/T12.md) | 04 | Validar piloto y primera publicación automática | T05, T06, T10, T11 |
-| [T13](tickets/T13.md) | 05 | Unificar programación y recuperación de cargas | T10, T11 |
-| [T14](tickets/T14.md) | 03 | Unificar entidades y operación finalizada en administración | T06, T07, T08, T11 |
-| [T15](tickets/T15.md) | 03 | Preparar lecturas y reducir lógica frontend | T04, T10, T14 |
-| [T16](tickets/T16.md) | 03 | Cerrar UX y mapa público | T13, T15 |
-| [T17](tickets/T17.md) | 05 | Medir y asegurar Redis y BullMQ | T13 |
-| [T18](tickets/T18.md) | 05 | Cachear lecturas con coherencia de publicación | T15, T17 |
-| [T19](tickets/T19.md) | 06 | Completar movimientos por responsabilidad | T09, T10, T13, T15 |
-| [T20](tickets/T20.md) | 04 | Validación integral y cierre adversarial | T12, T16, T18, T19 |
+| T00 | 04 | Conciliar trabajo existente y fijar línea base | — |
+| T01 | 04 | Cerrar recorrido OAG mínimo | T00 |
+| T02 | 06 | Fijar límites y reglas de dependencias | T01 |
+| T03 | 01 | Inventariar y trasladar invariantes SQL | T02 |
+| T04 | 02 | Centralizar cálculo y publicación por contratos | T02 |
+| T05 | 02 | Validar el contrato con BTS | T04 |
+| T06 | 01 | Incorporar horarios y período reproducible | T03, T04 |
+| T07 | 01 | Normalizar identidades y catálogo | T05, T06 |
+| T08 | 01 | Retirar datos ajenos a confiabilidad | T07 |
+| T09 | 01 | Contraer esquema y retirar reglas SQL | T03, T07, T08 |
+| T10 | 02 | Hacer durable la admisión exclusiva, el cálculo y la promoción | T04, T06 |
+| T11 | 03 | Unificar CRUD de servicios | T05 |
+| T12 | 04 | Validar piloto y primera publicación automática | T05, T06, T10, T11 |
+| T13 | 05 | Unificar programación y recuperación de cargas | T10, T11 |
+| T14 | 03 | Unificar entidades y operación finalizada en administración | T06, T07, T08, T11 |
+| T15 | 03 | Preparar lecturas y reducir lógica frontend | T04, T10, T14 |
+| T16 | 03 | Cerrar UX y mapa público | T13, T15 |
+| T17 | 05 | Medir y asegurar Redis y BullMQ | T13 |
+| T18 | 05 | Cachear lecturas con coherencia de publicación | T15, T17 |
+| T19 | 06 | Completar movimientos por responsabilidad | T09, T10, T13, T15 |
+| T20 | 04 | Validación integral y cierre adversarial | T12, T16, T18, T19 |
 
 Sesiones sugeridas: A T00–T01; B T02–T05; C T06–T09; D T10–T13; E T14–T16; F T17–T19; G T20. No comprometen duración ni obligan a ejecutar varios tickets si el gate falla.
 

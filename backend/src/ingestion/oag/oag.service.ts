@@ -34,6 +34,7 @@ import { PrismaService } from '../../infrastructure/postgres/prisma.service.js';
 import {
   CredencialOagRechazada,
   FalloTransitorioOag,
+  describirCausaOag,
   OAG_CLAVE_ENTORNO,
   OAG_ENDPOINT,
 } from '../../adapters/oag/flight-info.js';
@@ -384,6 +385,10 @@ export class OagService implements OnModuleInit {
       });
     } catch (error) {
       if (error instanceof FalloTransitorioOag) {
+        // El mensaje público es genérico: la causa solo queda en el log.
+        this.logger.warn(
+          `OAG ${id}, intento ${intento}: ${error.message} [${describirCausaOag(error) || 'sin causa'}]`,
+        );
         await trabajo.updateData({
           ...trabajo.data,
           reintentarDesde: error.reintentarDesde,

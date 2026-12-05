@@ -1,6 +1,9 @@
 import { jest } from '@jest/globals';
 import { demoraReintentoOag } from './cola-oag.js';
-import { paginasOag } from '../../adapters/oag/flight-info.js';
+import {
+  describirCausaOag,
+  paginasOag,
+} from '../../adapters/oag/flight-info.js';
 import { AdaptadorOag } from '../../adapters/oag/adaptador-oag.js';
 import { cuotaOag } from './cuota-oag.js';
 
@@ -149,6 +152,20 @@ describe('Reintentos del adaptador OAG', () => {
       throw new Error('Se esperaba un fallo de red');
     expect(demoraReintentoOag(1, 'oag', error)).toBe(2000);
     expect(demoraReintentoOag(2, 'oag', error)).toBe(4000);
+  });
+
+  it('conserva el tipo y código de la causa sin copiar su mensaje', async () => {
+    const causa = Object.assign(new Error('https://secreto'), {
+      code: 'ECONNRESET',
+    });
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('fetch', { cause: causa }));
+    const error = await paginasOag(consulta, 'fixture')
+      .next()
+      .catch((error: Error) => error);
+    if (!(error instanceof Error)) throw new Error('Se esperaba un fallo');
+    expect(describirCausaOag(error)).toBe('TypeError <- Error (ECONNRESET)');
   });
 
   it('respeta Retry-After de un error 503 en formato fecha HTTP', async () => {

@@ -5,7 +5,7 @@
 
 Esta guía es la única fuente de reglas para agentes y desarrolladores: flujo de trabajo, estándares de código, invariantes de arquitectura y la definición de terminado.
 
-Material de referencia: diagramas en [docs/diagrams](docs/diagrams), el [contrato de Prisma](backend/prisma/contract.prisma) y el [README](README.md). Las specs ([docs/specs](docs/specs)) y tickets ([docs/tickets](docs/tickets)) existentes son registro histórico de decisiones y procedimientos de actualización ya aplicados.
+Material de referencia: diagramas en [docs/diagrams](docs/diagrams), el [contrato de Prisma](backend/prisma/contract.prisma) y el [README](README.md). Las specs y tickets anteriores se retiraron del árbol y quedan en el historial de git.
 
 **Niveles de obligatoriedad:** **DEBE / NUNCA** indica un invariante que no se negocia; **DEBERÍA** indica la práctica por defecto, que puede romperse con una razón explícita (en el commit, el PR o un comentario).
 
@@ -15,7 +15,7 @@ Material de referencia: diagramas en [docs/diagrams](docs/diagrams), el [contrat
 
 ### 1.1 Plan e implementación en la misma sesión
 
-Una vez cerrados los tickets en curso, el trabajo nuevo no genera specs ni tickets: se planifica e implementa en la misma sesión.
+El trabajo no genera specs ni tickets: se planifica e implementa en la misma sesión.
 
 1. **Explorar:** leer el código que se va a tocar y seguir los patrones existentes antes de introducir uno nuevo.
 2. **Planificar:** para cambios de más de unos pocos archivos, o que afecten un contrato público (API, esquema, formato de job), presentar un plan breve en la sesión —objetivo, archivos afectados, riesgos y cómo se verificará— y acordarlo con el usuario antes de implementar. Los cambios pequeños y evidentes no necesitan plan.
@@ -78,7 +78,7 @@ Pedir confirmación explícita en el chat antes de:
 
 - Comentar el **porqué** (decisiones, restricciones, invariantes no obvios), no el qué.
 - Al cambiar un comportamiento documentado (README, diagramas, documentación de API), actualizarlo en el mismo cambio.
-- Los cambios de esquema documentan su procedimiento de actualización y vuelta atrás en el README (sección de instalación) o en un comentario al inicio del script de `prisma/changes/`. Los tickets T07–T14 sirven de ejemplo del nivel de detalle esperado.
+- Los cambios de esquema documentan su procedimiento de actualización y vuelta atrás en el README (sección de instalación) o en un comentario al inicio del script de `prisma/changes/`.
 
 ### 2.4 Seguridad
 
