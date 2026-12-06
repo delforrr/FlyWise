@@ -1,23 +1,28 @@
-import { MetricsModule } from './metrics/metrics.module.js';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { crearValidationPipe } from './common/validacion/validation-pipe.js';
+import { FiltroExcepcionesHttp } from './common/filtros/http-exception.filter.js';
+import { InterceptorTiempoRespuesta } from './common/interceptores/performance.interceptor.js';
+import { OtpModule } from './operaciones/otp/otp.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validate } from './config/env.validation.js';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
-import { PrismaModule } from './infrastructure/postgres/prisma.module.js';
-import { RedisModule } from './infrastructure/redis/redis.module.js';
-import { CacheModule } from './infrastructure/cache/cache.module.js';
-import { HealthModule } from './health/health.module.js';
-import { AuthModule } from './auth/auth.module.js';
-import { UsersModule } from './users/users.module.js';
-import { AirportsModule } from './airports/airports.module.js';
-import { CountriesModule } from './countries/countries.module.js';
-import { AirlinesModule } from './airlines/airlines.module.js';
-import { RoutesModule } from './routes/routes.module.js';
-import { EtlModule } from './etl/etl.module.js';
-import { VuelosModule } from './vuelos/vuelos.module.js';
-import { ActividadModule } from './actividad/actividad.module.js';
-import { IndicadoresModule } from './indicadores/indicadores.module.js';
+import { PrismaModule } from './infraestructura/postgres/prisma.module.js';
+import { RedisModule } from './infraestructura/redis/redis.module.js';
+import { CacheModule } from './infraestructura/cache/cache.module.js';
+import { SaludModule } from './infraestructura/salud/salud.module.js';
+import { AutenticacionModule } from './acceso/autenticacion/autenticacion.module.js';
+import { UsuariosModule } from './acceso/usuarios/usuarios.module.js';
+import { AeropuertosModule } from './catalogo/aeropuertos/aeropuertos.module.js';
+import { PaisesModule } from './catalogo/paises/paises.module.js';
+import { AerolineasModule } from './catalogo/aerolineas/aerolineas.module.js';
+import { RutasModule } from './catalogo/rutas/rutas.module.js';
+import { CatalogosModule } from './proveedores/catalogos/catalogos.module.js';
+import { OagModule } from './proveedores/oag/oag.module.js';
+import { BtsModule } from './proveedores/bts/bts.module.js';
+import { ProcesosModule } from './ingesta/procesos/procesos.module.js';
+import { VuelosModule } from './operaciones/vuelos/vuelos.module.js';
+import { AnacModule } from './proveedores/anac/anac.module.js';
+import { EurocontrolModule } from './proveedores/eurocontrol/eurocontrol.module.js';
 
 @Module({
   imports: [
@@ -28,20 +33,27 @@ import { IndicadoresModule } from './indicadores/indicadores.module.js';
     PrismaModule,
     RedisModule,
     CacheModule,
-    HealthModule,
-    AuthModule,
-    UsersModule,
-    AirportsModule,
-    CountriesModule,
-    AirlinesModule,
-    RoutesModule,
-    EtlModule,
+    SaludModule,
+    AutenticacionModule,
+    UsuariosModule,
+    AeropuertosModule,
+    PaisesModule,
+    AerolineasModule,
+    RutasModule,
+    ProcesosModule,
+    OagModule,
+    CatalogosModule,
+    BtsModule,
     VuelosModule,
-    MetricsModule,
-    ActividadModule,
-    IndicadoresModule,
+    OtpModule,
+    AnacModule,
+    EurocontrolModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  // Se registran aquí y no en main.ts para que también rijan en las e2e que levantan AppModule.
+  providers: [
+    { provide: APP_PIPE, useFactory: crearValidationPipe },
+    { provide: APP_FILTER, useClass: FiltroExcepcionesHttp },
+    { provide: APP_INTERCEPTOR, useClass: InterceptorTiempoRespuesta },
+  ],
 })
 export class AppModule {}

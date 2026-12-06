@@ -8,15 +8,17 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { Queue, Worker } from 'bullmq';
 import { getQueueToken } from '@nestjs/bullmq';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { EurocontrolProcessor } from '../src/indicadores/eurocontrol.processor.js';
-import { EurocontrolService } from '../src/indicadores/eurocontrol.service.js';
-import { IndicadoresStore } from '../src/indicadores/infrastructure/indicadores.store.js';
-import { IndicadoresController } from '../src/indicadores/indicadores.controller.js';
-import type { ProductoEurocontrol } from '../src/adapters/eurocontrol/eurocontrol-source.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { EurocontrolProcessor } from '../src/proveedores/eurocontrol/eurocontrol.processor.js';
+import { ColaEurocontrol } from '../src/proveedores/eurocontrol/cola-eurocontrol.service.js';
+import { EurocontrolService } from '../src/proveedores/eurocontrol/eurocontrol.service.js';
+import { IndicadoresRepository } from '../src/proveedores/eurocontrol/infraestructura/indicadores.repository.js';
+import { IndicadoresController } from '../src/proveedores/eurocontrol/indicadores.controller.js';
+import type { ProductoEurocontrol } from '../src/proveedores/eurocontrol/adaptador/fuente-eurocontrol.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
+import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
 
 // Dentro de la transacción de la prueba now() no avanza: las ejecuciones fixture
 // se fechan antes para que la encolada por HTTP sea la última, como en producción.
@@ -135,7 +137,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
           controllers: [IndicadoresController],
           providers: [
             EurocontrolService,
-            IndicadoresStore,
+            ColaEurocontrol,
+            IndicadoresRepository,
+            ...proveedoresEjecuciones,
             { provide: getQueueToken('eurocontrol-queue'), useValue: queue },
             {
               provide: PrismaService,
@@ -198,7 +202,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             intento: 1,
           });
           await fixture(path, 'stakeholder');
-          await service.importWorkbook('stakeholder', path, job.id);
+          await service.importarLibro('stakeholder', path, job.id);
           const result = await api
             .get('/administracion/indicadores/eurocontrol')
             .query({
@@ -263,7 +267,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
           });
           await fixture(path, 'network');
           await insertUnlistedWorksheet(path);
-          await service.importWorkbook('network', path, networkJob.id);
+          await service.importarLibro('network', path, networkJob.id);
           const network = await api
             .get('/administracion/indicadores/eurocontrol')
             .query({ producto: 'network', granularidad: 'DY', mes: '2026-08' })
@@ -298,7 +302,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             });
             await fixture(path, name);
             await expect(
-              service.importWorkbook(product, path, job.id),
+              service.importarLibro(product, path, job.id),
             ).rejects.toThrow(reason);
           }
           await fixture(path, 'invalid');
@@ -310,7 +314,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             intento: 1,
           });
           await expect(
-            service.importWorkbook('network', path, failed.id),
+            service.importarLibro('network', path, failed.id),
           ).rejects.toThrow();
           const after = await api
             .get('/administracion/indicadores/eurocontrol')
@@ -336,7 +340,7 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
             .patch('/administracion/indicadores/eurocontrol/fuentes/network')
             .send({ pausado: true })
             .expect(200);
-          expect(await service.enqueue('network', undefined, true)).toEqual({
+          expect(await service.encolar('network', undefined, true)).toEqual({
             pausado: true,
           });
           const queuedResponse = await api
@@ -349,12 +353,9 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
           queued.push(queuedId);
           const queuedJob = await queue.getJob(queuedId);
           expect(queuedJob).toBeDefined();
-          service.download = () =>
+          service.descargar = () =>
             Promise.resolve({ path, cleanup: () => Promise.resolve() });
-          const processor = new EurocontrolProcessor(
-            service,
-            module.get(IndicadoresStore),
-          );
+          const processor = new EurocontrolProcessor(service);
           await expect(processor.process(queuedJob!)).rejects.toThrow(
             'Fecha EUROCONTROL inválida',
           );

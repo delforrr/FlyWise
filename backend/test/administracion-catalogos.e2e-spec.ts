@@ -1,9 +1,9 @@
 import { paisFixture } from './helpers/esquema-fixture.js';
-import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
+import { RedisModule } from '../src/infraestructura/redis/redis.module.js';
 import type { Server } from 'node:http';
-import type { AirportsService } from '../src/airports/airports.service.js';
-import type { AirlinesService } from '../src/airlines/airlines.service.js';
-import type { RoutesService } from '../src/routes/routes.service.js';
+import type { AeropuertosService } from '../src/catalogo/aeropuertos/aeropuertos.service.js';
+import type { AerolineasService } from '../src/catalogo/aerolineas/aerolineas.service.js';
+import type { RutasService } from '../src/catalogo/rutas/rutas.service.js';
 import { Test } from '@nestjs/testing';
 import {
   ValidationPipe,
@@ -16,13 +16,13 @@ import { randomUUID } from 'node:crypto';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { PrismaModule } from '../src/infrastructure/postgres/prisma.module.js';
-import { AirportsModule } from '../src/airports/airports.module.js';
-import { AirlinesModule } from '../src/airlines/airlines.module.js';
-import { RoutesModule } from '../src/routes/routes.module.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { PrismaModule } from '../src/infraestructura/postgres/prisma.module.js';
+import { AeropuertosModule } from '../src/catalogo/aeropuertos/aeropuertos.module.js';
+import { AerolineasModule } from '../src/catalogo/aerolineas/aerolineas.module.js';
+import { RutasModule } from '../src/catalogo/rutas/rutas.module.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 
 describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
   const db = createDatabase();
@@ -39,9 +39,9 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
           imports: [
             RedisModule,
             PrismaModule,
-            AirportsModule,
-            AirlinesModule,
-            RoutesModule,
+            AeropuertosModule,
+            AerolineasModule,
+            RutasModule,
           ],
         })
           .overrideProvider(PrismaService)
@@ -142,13 +142,13 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .post('/administracion/aeropuertos')
         .send({ ...datos, idOpenflights: 1 })
         .expect(400);
-      const origen: Awaited<ReturnType<AirportsService['crearAdmin']>> = (
+      const origen: Awaited<ReturnType<AeropuertosService['crearAdmin']>> = (
         await api
           .post('/administracion/aeropuertos')
           .send({ ...datos, icao: 'TQXZ' })
           .expect(201)
       ).body;
-      const destino: Awaited<ReturnType<AirportsService['crearAdmin']>> = (
+      const destino: Awaited<ReturnType<AeropuertosService['crearAdmin']>> = (
         await api
           .post('/administracion/aeropuertos')
           .send({
@@ -197,7 +197,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
       expect(anteriores.body).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: origen.id })]),
       );
-      const listado: Awaited<ReturnType<AirportsService['listarAdmin']>> = (
+      const listado: Awaited<ReturnType<AeropuertosService['listarAdmin']>> = (
         await api
           .get('/administracion/aeropuertos')
           .query({ busqueda: prefijo, limite: 1 })
@@ -225,7 +225,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
             .expect(200)
         ).body,
       ).toMatchObject({ protegidoManualmente: false });
-      const aerolinea: Awaited<ReturnType<AirlinesService['crearAdmin']>> = (
+      const aerolinea: Awaited<ReturnType<AerolineasService['crearAdmin']>> = (
         await api
           .post('/administracion/aerolineas')
           .send({
@@ -245,7 +245,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .post('/administracion/rutas')
         .send({ ...tramo, destinoId: origen.id })
         .expect(400);
-      const ruta: Awaited<ReturnType<RoutesService['crearAdmin']>> = (
+      const ruta: Awaited<ReturnType<RutasService['crearAdmin']>> = (
         await api.post('/administracion/rutas').send(tramo).expect(201)
       ).body;
       // A savepoint lets this fixture continue after PostgreSQL rejects a duplicate.
@@ -262,7 +262,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         tx.raw.sql`RELEASE SAVEPOINT oferta_duplicada`.affectedCount().build(),
       );
       const urlOfertas = `/administracion/rutas/${ruta.id}/ofertas`;
-      const oferta: Awaited<ReturnType<RoutesService['crearOferta']>> = (
+      const oferta: Awaited<ReturnType<RutasService['crearOferta']>> = (
         await api
           .post(urlOfertas)
           .send({
@@ -272,7 +272,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
           })
           .expect(201)
       ).body;
-      const segunda: Awaited<ReturnType<RoutesService['crearOferta']>> = (
+      const segunda: Awaited<ReturnType<RutasService['crearOferta']>> = (
         await api
           .post(urlOfertas)
           .send({
@@ -301,7 +301,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         escalas: 2,
         protegidoManualmente: false,
       });
-      const otro: Awaited<ReturnType<AirportsService['crearAdmin']>> = (
+      const otro: Awaited<ReturnType<AeropuertosService['crearAdmin']>> = (
         await api
           .post('/administracion/aeropuertos')
           .send({ ...datos, nombre: prefijo + ' otro' })
@@ -311,7 +311,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .patch(`/administracion/rutas/${ruta.id}`)
         .send({ destinoId: otro.id })
         .expect(409);
-      const movida: Awaited<ReturnType<RoutesService['detalleAdmin']>> = (
+      const movida: Awaited<ReturnType<RutasService['detalleAdmin']>> = (
         await api.get(`/administracion/rutas/${ruta.id}`).expect(200)
       ).body;
       expect(movida.destinoId).toBe(destino.id);
@@ -324,7 +324,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
       expect(
         (await api.get('/aeropuertos/por-codigo/TQXZ').expect(200)).body,
       ).toMatchObject({ id: origen.id, cantidadRutas: 1 });
-      const vacia: Awaited<ReturnType<RoutesService['crearAdmin']>> = (
+      const vacia: Awaited<ReturnType<RutasService['crearAdmin']>> = (
         await api
           .post('/administracion/rutas')
           .send({ origenId: destino.id, destinoId: origen.id })
@@ -353,7 +353,7 @@ describe('Administración de catálogos (PostgreSQL y HTTP)', () => {
         .query({ ofertas: 'algunas' })
         .expect(400);
       await api.delete(`${urlOfertas}/${segunda.id}`).expect(204);
-      const detalle: Awaited<ReturnType<RoutesService['detalleAdmin']>> = (
+      const detalle: Awaited<ReturnType<RutasService['detalleAdmin']>> = (
         await api.get(`/administracion/rutas/${ruta.id}`).expect(200)
       ).body;
       expect(detalle.origen.id).toBe(origen.id);

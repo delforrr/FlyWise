@@ -1,0 +1,78 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
+import { RolesGuard } from '../../common/seguridad/roles.guard.js';
+import { Roles } from '../../common/seguridad/roles.decorator.js';
+import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
+import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
+import { BtsService } from './bts.service.js';
+import {
+  ConsultaBtsDto,
+  ConsultaDescartesBtsDto,
+  CorrespondenciaBtsDto,
+  EjecucionBtsParams,
+  EjecutarBtsDto,
+} from './dto/bts.dto.js';
+
+@ApiTags('BTS mensual')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
+@Controller('administracion/bts')
+export class BtsController {
+  constructor(private readonly bts: BtsService) {}
+  @ApiOperation({ summary: 'Importa un mes cerrado de BTS' })
+  @Post('ejecutar')
+  ejecutar(@UsuarioActual() usuario: UsuarioDto, @Body() dto: EjecutarBtsDto) {
+    return this.bts.ejecutar(
+      dto.periodo,
+      usuario.id,
+      dto.autorizarCambioFuente,
+    );
+  }
+  @ApiOperation({ summary: 'Informa la cobertura publicada por mes' })
+  @Get('cobertura')
+  cobertura() {
+    return this.bts.cobertura();
+  }
+  @ApiOperation({ summary: 'Lista las identidades BTS sin correspondencia' })
+  @Get('correspondencias')
+  pendientes(@Query() dto: ConsultaBtsDto) {
+    return this.bts.pendientes(dto);
+  }
+  @ApiOperation({ summary: 'Asocia una identidad BTS con el catálogo' })
+  @Patch('correspondencias')
+  resolver(@Body() dto: CorrespondenciaBtsDto) {
+    return this.bts.resolver(dto);
+  }
+  @ApiOperation({ summary: 'Lista las ejecuciones BTS recientes' })
+  @Get('ejecuciones')
+  ejecuciones() {
+    return this.bts.ejecuciones();
+  }
+  @ApiOperation({ summary: 'Muestra las filas descartadas de una ejecución' })
+  @Get('ejecuciones/:id/descartes')
+  descartes(
+    @Param() params: EjecucionBtsParams,
+    @Query() query: ConsultaDescartesBtsDto,
+  ) {
+    return this.bts.descartes(params.id, query.intento);
+  }
+  @ApiOperation({ summary: 'Reintenta una ejecución BTS fallida' })
+  @Post('ejecuciones/:id/reintentar')
+  reintentar(
+    @Param() params: EjecucionBtsParams,
+    @UsuarioActual() usuario: UsuarioDto,
+  ) {
+    return this.bts.reintentar(params.id, usuario.id);
+  }
+}

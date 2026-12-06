@@ -4,6 +4,10 @@ flowchart TB
   HTTP --> UC
   UC --> DOM["Dominio: operaciones inmutables por ejecución y política OTP"]
   UC --> PORT["Puertos propiedad del consumidor"]
+  UC --> CICLO["CicloEjecucion común: reservar intento, procesar, publicar, registrar fallo"]
+  UC --> REG["RegistroEjecutores: despacha por nombre de proveedor"]
+  OAG -. se registra en .-> REG
+  BTS -. se registra en .-> REG
   OAG["Adaptador OAG"] -. implementa .-> PORT
   BTS["Adaptador BTS"] -. implementa .-> PORT
   FILE["Adaptadores de archivos compatibles"] -. implementa .-> PORT

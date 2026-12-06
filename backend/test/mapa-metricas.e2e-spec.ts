@@ -3,15 +3,16 @@ import { Test } from '@nestjs/testing';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { RoutesController } from '../src/routes/routes.controller.js';
-import { RoutesService } from '../src/routes/routes.service.js';
-import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { OtpController } from '../src/operaciones/otp/otp.controller.js';
+import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { RutasController } from '../src/catalogo/rutas/rutas.controller.js';
+import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
+import { LecturaMapaService } from '../src/operaciones/otp/lectura-mapa.service.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
@@ -96,11 +97,12 @@ describe('Lectura pública del mapa por HTTP', () => {
           pendiente: true,
         });
         const module = await Test.createTestingModule({
-          controllers: [MetricsController, RoutesController],
+          controllers: [OtpController, RutasController],
           providers: [
-            MetricsService,
+            OtpService,
+            OtpRepository,
             ...proveedoresContextoRuta,
-            RoutesService,
+            ...proveedoresRutas,
             LecturaMapaService,
             {
               provide: PrismaService,

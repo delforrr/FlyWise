@@ -3,16 +3,19 @@ import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RedisService } from '../src/infrastructure/redis/redis.service.js';
-import { AirportsController } from '../src/airports/airports.controller.js';
-import { AirportsService } from '../src/airports/airports.service.js';
-import { RoutesController } from '../src/routes/routes.controller.js';
-import { RoutesService } from '../src/routes/routes.service.js';
-import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { AeropuertosController } from '../src/catalogo/aeropuertos/aeropuertos.controller.js';
+import { AeropuertosEscrituraRepository } from '../src/catalogo/aeropuertos/aeropuertos-escritura.repository.js';
+import { AeropuertosRepository } from '../src/catalogo/aeropuertos/aeropuertos.repository.js';
+import { AeropuertosService } from '../src/catalogo/aeropuertos/aeropuertos.service.js';
+import { RutasController } from '../src/catalogo/rutas/rutas.controller.js';
+import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
+import { LecturaMapaService } from '../src/operaciones/otp/lectura-mapa.service.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
@@ -56,12 +59,15 @@ describe('Country localization contracts (HTTP and PostgreSQL)', () => {
           codigoAerolinea: 'T1',
         });
         const module = await Test.createTestingModule({
-          controllers: [AirportsController, RoutesController],
+          controllers: [AeropuertosController, RutasController],
           providers: [
-            AirportsService,
-            RoutesService,
+            AeropuertosService,
+            AeropuertosRepository,
+            AeropuertosEscrituraRepository,
+            ...proveedoresRutas,
             LecturaMapaService,
-            MetricsService,
+            OtpService,
+            OtpRepository,
             {
               provide: PrismaService,
               useValue: { models: tx.orm.public, db: tx },

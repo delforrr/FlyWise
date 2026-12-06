@@ -79,6 +79,24 @@ classDiagram
   class IngestaOperaciones {
     +procesar(ejecucionId)
   }
+  class CicloEjecucion {
+    +ejecutar(inicio, pasos)
+  }
+  class RegistroEjecutores {
+    +registrarOperaciones(ejecutor)
+    +operaciones(proveedor) EjecutorOperaciones
+    +registrarCatalogo(ejecutor)
+    +registrarServicios(servicios)
+  }
+  class EjecutorOperaciones {
+    <<interface>>
+    +proveedor
+    +validar(config)
+    +admitir(config, solicitante, autorizadas, servicio)
+    +reintentar(ejecucionId, solicitante)
+  }
+  class EjecutorOag
+  class EjecutorBts
   class PuntualidadLlegada {
     +clasificar(operacion) Clasificacion
     +acumular(clasificacion, conteos)
@@ -113,6 +131,12 @@ classDiagram
   EjecucionIngesta "1" -- "*" MetricaRuta : respalda
   AdaptadorOperaciones <|.. AdaptadorOAG
   AdaptadorOperaciones <|.. AdaptadorBTS
+  EjecutorOperaciones <|.. EjecutorOag
+  EjecutorOperaciones <|.. EjecutorBts
+  EjecutorOag ..> RegistroEjecutores : se registra
+  EjecutorBts ..> RegistroEjecutores : se registra
+  RegistroEjecutores o-- EjecutorOperaciones
+  IngestaOperaciones ..> CicloEjecucion
   IngestaOperaciones ..> AdaptadorOperaciones
   IngestaOperaciones ..> EjecucionIngesta
   IngestaOperaciones ..> PublicacionMetricas

@@ -1,11 +1,10 @@
-import { PerformanceInterceptor } from '../src/common/interceptors/performance.interceptor.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 
-describe('AppController (e2e)', () => {
+describe('Aplicación completa (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
@@ -14,15 +13,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalInterceptors(new PerformanceInterceptor());
     await app.init();
-  });
-
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
   });
 
   it('/health (GET) sends the response without setting headers twice', async () => {
@@ -35,6 +26,18 @@ describe('AppController (e2e)', () => {
         services: { database: 'up', redis: 'up' },
       }),
     );
+  });
+
+  it('aplica el pipe y el filtro globales sin configurarlos en la prueba', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/aerolineas?ajeno=1')
+      .expect(400);
+    expect(response.body).toHaveProperty('errores.ajeno');
+  });
+
+  it('mide el tiempo de respuesta', async () => {
+    const response = await request(app.getHttpServer()).get('/aerolineas');
+    expect(response.headers).toHaveProperty('x-response-time');
   });
 
   afterAll(async () => {

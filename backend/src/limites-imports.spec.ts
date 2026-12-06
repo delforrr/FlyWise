@@ -6,72 +6,150 @@ import tseslint from 'typescript-eslint';
 const SRC = resolve(process.cwd(), 'src');
 
 async function lintear(archivo: string, codigo: string) {
-  const { limitesDeImports } = (await import('../eslint.config.mjs')) as {
-    limitesDeImports: unknown[];
-  };
+  const { limitesDeImports } = await import('../eslint.config.mjs');
   const eslint = new ESLint({
     overrideConfigFile: true,
     overrideConfig: [
       { languageOptions: { parser: tseslint.parser } },
-      ...(limitesDeImports as object[]),
-    ] as never,
+      ...limitesDeImports,
+    ],
   });
   const [resultado] = await eslint.lintText(codigo, {
     filePath: join(SRC, archivo),
   });
-  return resultado.messages.map((m) => m.ruleId);
+  // Un archivo que ninguna regla alcanza solo avisa que se ignora (ruleId null): no es una infracción.
+  return resultado.messages
+    .filter((m) => m.ruleId !== null || m.fatal)
+    .map((m) => m.ruleId);
 }
 
 describe('Límites de imports por capa', () => {
   it.each([
     [
-      'metrics/application/fixture.ts',
-      "import { db } from '../../infrastructure/postgres/db.js';",
+      'operaciones/otp/aplicacion/fixture.ts',
+      "import { db } from '../../../infraestructura/postgres/db.js';",
     ],
     [
-      'ingestion/application/fixture.ts',
+      'ingesta/aplicacion/fixture.ts',
       "import { Injectable } from '@nestjs/common';",
     ],
     [
-      'entities/vuelos/domain/fixture.ts',
-      "import { x } from '../../../adapters/anac/anac.js';",
+      'operaciones/dominio/fixture.ts',
+      "import { x } from '../../proveedores/anac/adaptador/anac.js';",
     ],
     [
-      'adapters/anac/fixture.ts',
-      "import { PrismaService } from '../../infrastructure/postgres/prisma.service.js';",
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';",
     ],
     [
-      'adapters/anac/fixture.ts',
-      "import { MetricsService } from '../../metrics/metrics.service.js';",
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { OtpService } from '../../../operaciones/otp/otp.service.js';",
     ],
     [
-      'adapters/oag/fixture.ts',
-      "import { x } from '../../vuelos/observaciones.store.js';",
+      'proveedores/oag/adaptador/fixture.ts',
+      "import { x } from '../../../operaciones/vuelos/infraestructura/observaciones.repository.js';",
     ],
     [
-      'metrics/application/fixture.ts',
-      "import { x } from '../metrics.service.js';",
+      'operaciones/otp/aplicacion/fixture.ts',
+      "import { x } from '../otp.service.js';",
     ],
     [
-      'adapters/anac/fixture.ts',
-      "import { x } from '../../ingestion/infrastructure/admision-operaciones.js';",
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { x } from '../../../ingesta/servicios/admision-operaciones.js';",
     ],
-    ['common/fixture.ts', "import { x } from '../adapters/anac/anac.js';"],
+    [
+      'ingesta/procesos/fixture.ts',
+      "import { x } from '../../proveedores/bts/bts.service.js';",
+    ],
+    [
+      'common/fixture.ts',
+      "import { x } from '../proveedores/anac/adaptador/anac.js';",
+    ],
+    [
+      'common/fixture.ts',
+      "import { x } from '../infraestructura/postgres/db.js';",
+    ],
   ])('%s rechaza una infracción conocida', async (archivo, codigo) => {
     expect(await lintear(archivo, codigo)).toContain('no-restricted-imports');
   });
 
   it.each([
     [
-      'adapters/anac/fixture.ts',
-      "import { x } from '../../entities/vuelos/domain/operacion.js';",
+      'catalogo/rutas/rutas.service.ts',
+      "import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
     ],
     [
-      'adapters/oag/fixture.ts',
-      "import { x } from '../../ingestion/application/adaptador-operaciones.js';",
+      'ingesta/procesos/fixture.controller.ts',
+      "import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
     ],
-    ['metrics/application/fixture.ts', "import { x } from '../domain/otp.js';"],
-    ['adapters/anac/fixture.ts', "import { x } from '../../restore.js';"],
+    [
+      'proveedores/oag/infraestructura/fixture.ts',
+      "import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';",
+    ],
+    [
+      'catalogo/compartido/fixture.ts',
+      "import type { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
+    ],
+  ])(
+    '%s no puede importar PrismaService fuera de un repository',
+    async (archivo, codigo) => {
+      expect(await lintear(archivo, codigo)).toContain(
+        '@typescript-eslint/no-restricted-imports',
+      );
+    },
+  );
+
+  it.each([
+    [
+      'catalogo/rutas/rutas.repository.ts',
+      "import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
+    ],
+    [
+      'catalogo/rutas/rutas.module.ts',
+      "import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
+    ],
+    [
+      'catalogo/rutas/rutas.service.spec.ts',
+      "import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';",
+    ],
+  ])('%s admite PrismaService', async (archivo, codigo) => {
+    expect(await lintear(archivo, codigo)).toEqual([]);
+  });
+
+  it('los adaptadores no leen process.env', async () => {
+    expect(
+      await lintear(
+        'proveedores/oag/adaptador/fixture.ts',
+        'export const clave = process.env.OAG_KEY;',
+      ),
+    ).toContain('no-restricted-syntax');
+  });
+
+  it.each([
+    [
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { x } from '../../../operaciones/dominio/operacion.js';",
+    ],
+    [
+      'proveedores/oag/adaptador/fixture.ts',
+      "import { x } from '../../../ingesta/aplicacion/adaptador-operaciones.js';",
+    ],
+    [
+      'operaciones/otp/aplicacion/fixture.ts',
+      "import { x } from '../dominio/otp.js';",
+    ],
+    [
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { x } from '../../comun/adaptador/fuente-http.js';",
+    ],
+    [
+      'proveedores/anac/adaptador/fixture.ts',
+      "import { x } from '../../../restore.js';",
+    ],
+    [
+      'ingesta/procesos/fixture.ts',
+      "import { x } from '../../proveedores/comun/adaptador/fuente-http.js';",
+    ],
   ])('%s admite dependencias hacia dentro', async (archivo, codigo) => {
     expect(await lintear(archivo, codigo)).toEqual([]);
   });
@@ -86,6 +164,22 @@ function archivosTs(dir: string): string[] {
         : [],
   );
 }
+
+describe('Acceso a PrismaService', () => {
+  it('todo archivo de producción que lo importa está en PRISMA_PERMITIDO', async () => {
+    const importaPrisma = /^import\s[^;]*prisma\.service\.js';$/m;
+    const infractores: string[] = [];
+    for (const archivo of archivosTs(SRC)) {
+      const texto = readFileSync(archivo, 'utf8');
+      const importacion = importaPrisma.exec(texto)?.[0];
+      if (!importacion) continue;
+      const relativo = archivo.slice(SRC.length + 1);
+      if ((await lintear(relativo, importacion)).length)
+        infractores.push(relativo);
+    }
+    expect(infractores).toEqual([]);
+  });
+});
 
 describe('Ciclos de imports', () => {
   it('no hay ciclos entre archivos de producción', () => {

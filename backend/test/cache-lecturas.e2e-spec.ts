@@ -1,15 +1,16 @@
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { RedisService } from '../src/infrastructure/redis/redis.service.js';
-import { LecturasCacheService } from '../src/infrastructure/cache/lecturas-cache.service.js';
-import { avisarCambio } from '../src/infrastructure/cache/cambios-publicados.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { LecturasCacheService } from '../src/infraestructura/cache/lecturas-cache.service.js';
+import { avisarCambio } from '../src/infraestructura/cache/cambios-publicados.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { LecturaMapaService } from '../src/operaciones/otp/lectura-mapa.service.js';
+import { RutasService } from '../src/catalogo/rutas/rutas.service.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 const config = {
@@ -221,7 +222,7 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
             query: tx.query.bind(tx),
           },
         } as unknown as PrismaService;
-        const metricas = new MetricsService(prisma, cache);
+        const metricas = new OtpService(new OtpRepository(prisma), cache);
         await limpiar();
 
         const antes = await metricas.opcionesMapa();
@@ -266,8 +267,8 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
           de: () => ({}),
         }),
       ),
-    } as unknown as MetricsService;
-    const rutas = { global: lecturas.globales } as unknown as RoutesService;
+    } as unknown as OtpService;
+    const rutas = { globales: lecturas.globales } as unknown as RutasService;
     const servicio = new LecturaMapaService(rutas, metricas, cache);
     await limpiar();
 

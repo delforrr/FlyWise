@@ -4,12 +4,12 @@ import { Redis } from 'ioredis';
 import type {
   CheckpointOag,
   VueloResuelto,
-} from '../src/ingestion/application/oag/alcance-oag.js';
+} from '../src/proveedores/oag/aplicacion/alcance-oag.js';
 import {
   RETENCION_OAG,
   RETENCION_PERIODICA,
   RETENCION_TRABAJO,
-} from '../src/infrastructure/redis/redis.config.js';
+} from '../src/infraestructura/redis/redis.config.js';
 
 const connection = {
   host: process.env.REDIS_HOST ?? 'localhost',

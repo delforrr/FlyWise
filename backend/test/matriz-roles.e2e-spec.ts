@@ -10,12 +10,13 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { crearValidationPipe } from '../src/common/validation/validation-pipe.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { UsersService } from '../src/users/users.service.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { ROLES_KEY, type Rol } from '../src/auth/auth.guard.js';
+import { crearValidationPipe } from '../src/common/validacion/validation-pipe.js';
+import { FiltroExcepcionesHttp } from '../src/common/filtros/http-exception.filter.js';
+import { UsuariosService } from '../src/acceso/usuarios/usuarios.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { ROLES_KEY } from '../src/common/seguridad/roles.decorator.js';
+import { type Rol } from '../src/common/seguridad/rol.js';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 type Paso = [Metodo, string, object?];
@@ -67,7 +68,7 @@ function rutasRegistradas(
 // Corre contra la base indicada en FLYWISE_TEST_DATABASE_URL y borra sus fixtures al terminar.
 describe('Matriz de permisos de administración (HTTP de punta a punta)', () => {
   let app: INestApplication<App>;
-  let usuarios: UsersService;
+  let usuarios: UsuariosService;
   let prisma: PrismaService;
   let rutas: Ruta[] = [];
   const marca = randomUUID().slice(0, 8);
@@ -110,14 +111,14 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     );
     app = module.createNestApplication();
     app.useGlobalPipes(crearValidationPipe());
-    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalFilters(new FiltroExcepcionesHttp());
     await app.init();
-    usuarios = module.get(UsersService);
+    usuarios = module.get(UsuariosService);
     prisma = module.get(PrismaService);
 
     for (const rol of ['ADMIN', 'OPERATOR'] as const) {
       const correo = `${rol.toLowerCase()}-${marca}@example.test`;
-      const creado = await usuarios.createUser({
+      const creado = await usuarios.crear({
         correo,
         password: clave,
         rol,
@@ -341,15 +342,17 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     for (const objetivo of [ids.admin, ids.operador])
       for (const [metodo, url, cuerpo] of gestionUsuarios(objetivo))
         await operador(metodo, url, cuerpo).expect(403);
-    expect(await usuarios.getUserById(ids.admin)).toMatchObject({
+    expect(await usuarios.buscarPorId(ids.admin)).toMatchObject({
       rol: 'ADMIN',
       correo: `admin-${marca}@example.test`,
     });
-    expect(await usuarios.getUserById(ids.operador)).toMatchObject({
+    expect(await usuarios.buscarPorId(ids.operador)).toMatchObject({
       rol: 'OPERATOR',
       correo: `operator-${marca}@example.test`,
     });
-    expect(await usuarios.findByEmail(`x-${marca}@example.test`)).toBeNull();
+    expect(
+      await usuarios.buscarPorCorreo(`x-${marca}@example.test`),
+    ).toBeNull();
   }, 30000);
 
   it('ADMIN: gestiona cuentas de ambos roles y no borra la propia', async () => {

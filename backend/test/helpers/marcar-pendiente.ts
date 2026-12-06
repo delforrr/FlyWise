@@ -1,5 +1,5 @@
-import type { Transaction } from '../../src/infrastructure/postgres/db.js';
-import type { Operacion } from '../../src/entities/vuelos/domain/operacion.js';
+import type { Transaction } from '../../src/infraestructura/postgres/db.js';
+import type { Operacion } from '../../src/operaciones/dominio/operacion.js';
 
 /** Marca pendiente una métrica mensual sin pasar por publicación (fixture de pruebas). */
 export async function marcarPendiente(

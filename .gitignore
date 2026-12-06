@@ -12,7 +12,7 @@ coverage/
 .env
 .env.*
 !.env.example
-backend/src/infrastructure/postgres/generated/
+backend/src/infraestructura/postgres/generated/
 **/__pycache__/
 
 # Logs y SO

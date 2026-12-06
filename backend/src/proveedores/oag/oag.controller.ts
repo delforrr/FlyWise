@@ -1,0 +1,52 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { EjecutarOagDto } from './dto/oag.dto.js';
+import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
+import { RolesGuard } from '../../common/seguridad/roles.guard.js';
+import { Roles } from '../../common/seguridad/roles.decorator.js';
+import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
+import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
+import { OagService } from './oag.service.js';
+
+@ApiTags('OAG mensual')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
+@Controller('administracion/oag')
+export class OagController {
+  // La configuración y la programación de OAG se editan desde Servicios.
+  constructor(private readonly oag: OagService) {}
+
+  @ApiOperation({
+    summary: 'Carga el último mes cerrado de los tramos configurados',
+  })
+  @Post('ejecutar')
+  ejecutar(@Body() dto: EjecutarOagDto, @UsuarioActual() user: UsuarioDto) {
+    return this.oag.ejecutar(user.id, {
+      autorizarCambioFuente: dto.autorizarCambioFuente,
+    });
+  }
+
+  @ApiOperation({ summary: 'Lista las ejecuciones OAG recientes' })
+  @Get('ejecuciones')
+  ejecuciones() {
+    return this.oag.ejecuciones();
+  }
+
+  @ApiOperation({ summary: 'Reintenta una ejecución OAG fallida' })
+  @Post('ejecuciones/:id/reintentar')
+  reintentar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioActual() user: UsuarioDto,
+  ) {
+    return this.oag.reintentar(id, user.id);
+  }
+}

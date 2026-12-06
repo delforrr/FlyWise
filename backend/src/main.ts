@@ -1,47 +1,26 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
-import { crearValidationPipe } from './common/validation/validation-pipe.js';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
-import { PerformanceInterceptor } from './common/interceptors/performance.interceptor.js';
 import { configurarRed } from './common/red/configurar-red.js';
+import { configurarSwagger } from './swagger.js';
 
 async function bootstrap() {
   configurarRed();
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
-  app.useGlobalPipes(crearValidationPipe());
-  app.useGlobalFilters(new HttpExceptionFilter());
-  app.useGlobalInterceptors(new PerformanceInterceptor());
-
+  const config = app.get(ConfigService);
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: config.get<string>('CORS_ORIGIN', 'http://localhost:3000'),
     credentials: true,
   });
   app.setGlobalPrefix('api');
+  configurarSwagger(app);
 
-  const config = new DocumentBuilder()
-    .setTitle('FlyWise API')
-    .setDescription('Referencia de consultas, usuarios y cargas de datos.')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description:
-          'Pegá únicamente el valor de accessToken obtenido en POST /api/autenticacion/iniciar-sesion, sin comillas ni el prefijo Bearer. Swagger agrega el prefijo automáticamente.',
-      },
-      'bearer',
-    )
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
-
-  const port = process.env.PORT ?? 3001;
-  await app.listen(port);
-  console.log(`Backend running on http://localhost:${port}/api`);
-  console.log(`Swagger docs available at http://localhost:${port}/api/docs`);
+  const puerto = config.get<number>('PORT', 3001);
+  await app.listen(puerto);
+  const logger = new Logger('Arranque');
+  logger.log(`API disponible en http://localhost:${puerto}/api`);
+  logger.log(`Swagger disponible en http://localhost:${puerto}/api/docs`);
 }
 void bootstrap();

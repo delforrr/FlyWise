@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { catalogFile } from './catalog-file.js';
-import type { CatalogImportService } from '../../src/etl/catalog-import.service.js';
-import type { PipelineConfiguration } from '../../src/adapters/pipeline-configuration.js';
+import type { ImportacionCatalogoService } from '../../src/proveedores/catalogos/importacion-catalogo.service.js';
+import type { PipelineConfiguration } from '../../src/ingesta/aplicacion/configuracion-proceso.js';
 
 /**
  * Catálogo sintético versionado (test/fixtures/catalogo): OurAirports para
@@ -37,28 +37,28 @@ export const configuracionOurAirports = (
 
 /** Importa los cuatro datasets en orden y devuelve el resultado de cada uno. */
 export async function importarCatalogoSintetico(
-  service: CatalogImportService,
+  service: ImportacionCatalogoService,
   ejecucionId?: string,
 ) {
   return {
-    paises: await service.importCatalog(
+    paises: await service.importar(
       'paises',
       catalogFile(archivoCatalogo('countries.csv')),
       ejecucionId,
-      configuracionOurAirports('countries.csv'),
+      { configuration: configuracionOurAirports('countries.csv') },
     ),
-    aeropuertos: await service.importCatalog(
+    aeropuertos: await service.importar(
       'aeropuertos',
       catalogFile(archivoCatalogo('airports.csv')),
       ejecucionId,
-      configuracionOurAirports('airports.csv'),
+      { configuration: configuracionOurAirports('airports.csv') },
     ),
-    aerolineas: await service.importCatalog(
+    aerolineas: await service.importar(
       'aerolineas',
       catalogFile(archivoCatalogo('airlines.dat')),
       ejecucionId,
     ),
-    rutas: await service.importCatalog(
+    rutas: await service.importar(
       'rutas',
       catalogFile(archivoCatalogo('routes.dat')),
       ejecucionId,

@@ -3,6 +3,7 @@ sequenceDiagram
   actor User as Usuario
   participant API as Controladores HTTP
   participant App as Ingesta y publicación
+  participant R as RegistroEjecutores
   participant DB as PostgreSQL
   participant Q as Cola y worker
   participant Cron as Planificador
@@ -13,6 +14,7 @@ sequenceDiagram
   alt Disparo manual
     Admin->>API: Solicitar carga por proveedor, mes y rutas
     API->>App: Validar solicitud y capturar autorización de cambio si corresponde
+    App->>R: Resolver el ejecutor del proveedor por nombre
   else Disparo programado
     Cron->>App: Solicitar carga programada
   end
@@ -25,6 +27,7 @@ sequenceDiagram
     DB-->>App: ID de la nueva ejecución
     App->>Q: Notificar trabajo
     Q->>App: Procesar ejecución
+    Note over App,DB: CicloEjecucion: reservar intento, procesar, publicar; si falla, registrar el fallo
     loop Páginas o lotes acotados
       App->>A: Leer siguiente lote
       A->>P: Consultar fuente

@@ -1,3 +1,4 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { catalogFile } from './helpers/catalog-file.js';
 import {
   archivoCatalogo,
@@ -11,16 +12,22 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { AdministracionAeropuertosController } from '../src/airports/administracion-aeropuertos.controller.js';
-import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
+import { AeropuertosAdminController } from '../src/catalogo/aeropuertos/aeropuertos-admin.controller.js';
+import { AeropuertosEscrituraRepository } from '../src/catalogo/aeropuertos/aeropuertos-escritura.repository.js';
+import { AeropuertosRepository } from '../src/catalogo/aeropuertos/aeropuertos.repository.js';
+import { AeropuertosService } from '../src/catalogo/aeropuertos/aeropuertos.service.js';
+import { RedisModule } from '../src/infraestructura/redis/redis.module.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { ValidationPipe } from '@nestjs/common';
-import { CatalogIdentitiesController } from '../src/etl/catalog-identities.controller.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { IdentidadesController } from '../src/proveedores/catalogos/identidades.controller.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { ImportacionCatalogoService } from '../src/proveedores/catalogos/importacion-catalogo.service.js';
+import {
+  proveedoresIdentidadesCatalogo,
+  proveedoresImportacionCatalogo,
+} from '../src/proveedores/catalogos/proveedores-catalogos.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('OurAirports: ingesta de catálogo', () => {
@@ -38,13 +45,14 @@ describe('OurAirports: ingesta de catálogo', () => {
       await db.transaction(async (tx) => {
         const module = await Test.createTestingModule({
           imports: [RedisModule],
-          controllers: [
-            AdministracionAeropuertosController,
-            CatalogIdentitiesController,
-          ],
+          controllers: [AeropuertosAdminController, IdentidadesController],
           providers: [
-            CatalogImportService,
-            AirportsService,
+            ...proveedoresEtl,
+            ...proveedoresImportacionCatalogo,
+            ...proveedoresIdentidadesCatalogo,
+            AeropuertosService,
+            AeropuertosRepository,
+            AeropuertosEscrituraRepository,
             { provide: getQueueToken('etl-queue'), useValue: {} },
             {
               provide: PrismaService,
@@ -88,12 +96,12 @@ describe('OurAirports: ingesta de catálogo', () => {
         await app.init();
         const api = request(app.getHttpServer() as Server);
         try {
-          const service = module.get(CatalogImportService);
-          await service.importCatalog(
+          const service = module.get(ImportacionCatalogoService);
+          await service.importar(
             'paises',
             catalogFile(archivoCatalogo('countries.csv')),
             undefined,
-            configuracionOurAirports('countries.csv'),
+            { configuration: configuracionOurAirports('countries.csv') },
           );
           const country = await tx.orm.public.Pais.firstOrThrow({
             codigoIso: 'PG',
@@ -113,11 +121,11 @@ describe('OurAirports: ingesta de catálogo', () => {
             `${encabezado}\n${sourceId},${airport.icao},large_airport,OurAirports fixture,-6,145,PG,Goroka,${airport.icao},\n`,
           );
           expect(
-            await service.importCatalog(
+            await service.importar(
               'aeropuertos',
               catalogFile(file),
               undefined,
-              configuration,
+              { configuration: configuration },
             ),
           ).toMatchObject({ processed: 1, discarded: 0, inserted: 0 });
           expect(
@@ -137,12 +145,9 @@ describe('OurAirports: ingesta de catálogo', () => {
             .patch(`/administracion/aeropuertos/${airport.id}`)
             .send({ nombre: 'Edición protegida' })
             .expect(200);
-          await service.importCatalog(
-            'aeropuertos',
-            catalogFile(file),
-            undefined,
-            configuration,
-          );
+          await service.importar('aeropuertos', catalogFile(file), undefined, {
+            configuration: configuration,
+          });
           expect(
             (
               await api
@@ -167,12 +172,9 @@ describe('OurAirports: ingesta de catálogo', () => {
             file,
             `${encabezado}\n${pendingId},${airport.icao},large_airport,Pendiente OurAirports,-6,145,PG,Goroka,${airport.icao},\n`,
           );
-          await service.importCatalog(
-            'aeropuertos',
-            catalogFile(file),
-            undefined,
-            configuration,
-          );
+          await service.importar('aeropuertos', catalogFile(file), undefined, {
+            configuration: configuration,
+          });
           const pending = await api
             .get('/administracion/fuentes/identidades')
             .query({ busqueda: pendingId })
@@ -208,12 +210,9 @@ describe('OurAirports: ingesta de catálogo', () => {
             `${encabezado}\n${sourceId}-xx,ZZZZ,large_airport,Sin país,1,1,XX,Nada,ZZZZ,\n`,
           );
           await expect(
-            service.importCatalog(
-              'aeropuertos',
-              catalogFile(file),
-              undefined,
-              configuration,
-            ),
+            service.importar('aeropuertos', catalogFile(file), undefined, {
+              configuration: configuration,
+            }),
           ).rejects.toThrow(/Importar países OurAirports/);
         } finally {
           await app.close();

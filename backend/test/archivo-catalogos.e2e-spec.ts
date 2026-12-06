@@ -1,15 +1,19 @@
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { Test } from '@nestjs/testing';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisService } from '../src/infrastructure/redis/redis.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
-import { CountriesService } from '../src/countries/countries.service.js';
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { AeropuertosEscrituraRepository } from '../src/catalogo/aeropuertos/aeropuertos-escritura.repository.js';
+import { AeropuertosRepository } from '../src/catalogo/aeropuertos/aeropuertos.repository.js';
+import { AeropuertosService } from '../src/catalogo/aeropuertos/aeropuertos.service.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
+import { RutasService } from '../src/catalogo/rutas/rutas.service.js';
+import { PaisesRepository } from '../src/catalogo/paises/paises.repository.js';
+import { PaisesService } from '../src/catalogo/paises/paises.service.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Archivo lógico de catálogos (PostgreSQL)', () => {
@@ -44,7 +48,9 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
         });
         const module = await Test.createTestingModule({
           providers: [
-            AirportsService,
+            AeropuertosService,
+            AeropuertosRepository,
+            AeropuertosEscrituraRepository,
             {
               provide: RedisService,
               useValue: {
@@ -52,8 +58,9 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
                 set: () => Promise.resolve(),
               },
             },
-            RoutesService,
-            CountriesService,
+            ...proveedoresRutas,
+            PaisesService,
+            PaisesRepository,
             {
               provide: PrismaService,
               useValue: { models: tx.orm.public, db: tx },
@@ -62,7 +69,7 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
         }).compile();
         try {
           expect(
-            (await module.get(CountriesService).findByName(pais.nombre))
+            (await module.get(PaisesService).buscarPorNombre(pais.nombre))
               .aeropuertos,
           ).toEqual(
             expect.arrayContaining([
@@ -77,19 +84,19 @@ describe('Archivo lógico de catálogos (PostgreSQL)', () => {
           );
           expect(
             await module
-              .get(AirportsService)
-              .search({ q: 'Archivo origen', limit: 20 }),
+              .get(AeropuertosService)
+              .buscar({ q: 'Archivo origen', limit: 20 }),
           ).toEqual([]);
           expect(
             await module
-              .get(RoutesService)
-              .explore({ origenId: origen.id, destinoId: destino.id }),
+              .get(RutasService)
+              .explorar({ origenId: origen.id, destinoId: destino.id }),
           ).toEqual([]);
           expect(
             await tx.orm.public.OfertaRuta.first({ id: ruta.id }),
           ).toBeDefined();
 
-          const rutas = module.get(RoutesService);
+          const rutas = module.get(RutasService);
           const consulta = { busqueda: 'Archivo', pagina: 1, limite: 20 };
           expect(
             await rutas.listarAdmin({ ...consulta, estado: 'vigentes' }),

@@ -5,7 +5,7 @@ describe('Startup validation (real backend process)', () => {
   it('rejects an invalid port before opening the HTTP server', async () => {
     const result: unknown = await promisify(execFile)(
       process.execPath,
-      ['dist/src/main.js'],
+      ['dist/main.js'],
       {
         env: { ...process.env, PORT: '0' },
         timeout: 10000,

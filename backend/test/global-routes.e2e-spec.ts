@@ -1,9 +1,9 @@
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { crearRutasService } from './helpers/rutas.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Global connections (PostgreSQL)', () => {
@@ -16,7 +16,7 @@ describe('Global connections (PostgreSQL)', () => {
     const rollback = new Error('rollback global map fixtures');
     try {
       await db.transaction(async (tx) => {
-        const service = new RoutesService({
+        const service = crearRutasService({
           models: tx.orm.public,
           db: {
             raw: tx.raw,
@@ -98,7 +98,7 @@ describe('Global connections (PostgreSQL)', () => {
           paisOrigenId: ar.id,
           paisDestinoId: es.id,
         };
-        const top = await service.global(filter);
+        const top = await service.globales(filter);
         expect(top).toHaveLength(10);
         expect(new Set(top.map((c) => c.id)).size).toBe(10);
         expect(
@@ -107,11 +107,11 @@ describe('Global connections (PostgreSQL)', () => {
         expect(top[0].destinoId).toBe(destinations[0].id);
         const empatados = top.slice(1).map((c) => c.destinoId);
         expect(empatados).toEqual([...empatados].sort());
-        expect((await service.global(filter)).map((c) => c.id)).toEqual(
+        expect((await service.globales(filter)).map((c) => c.id)).toEqual(
           top.map((c) => c.id),
         );
 
-        const all = await service.global({ ...filter, limit: 100 });
+        const all = await service.globales({ ...filter, limit: 100 });
         expect(all).toHaveLength(15);
         expect(
           all.find((c) => c.destinoId === destinations[0].id)?.vuelta,
@@ -124,7 +124,7 @@ describe('Global connections (PostgreSQL)', () => {
           ),
         ).toBe(false);
         expect(
-          await service.global({
+          await service.globales({
             ...filter,
             paisOrigenId: es.id,
             paisDestinoId: ar.id,
@@ -132,7 +132,7 @@ describe('Global connections (PostgreSQL)', () => {
           }),
         ).toHaveLength(2);
 
-        const domestic = await service.global({
+        const domestic = await service.globales({
           mode: 'domestic',
           limit: 10,
           paisOrigenId: ar.id,
@@ -140,13 +140,13 @@ describe('Global connections (PostgreSQL)', () => {
         expect(domestic).toHaveLength(1);
         expect(domestic[0].origenId).toBe(origen.id);
         expect(
-          await service.global({
+          await service.globales({
             mode: 'domestic',
             limit: 10,
             paisOrigenId: unknown.id,
           }),
         ).toEqual([]);
-        const continental = await service.global({
+        const continental = await service.globales({
           mode: 'continents',
           limit: 100,
           continenteOrigen: 'SA',
@@ -158,11 +158,11 @@ describe('Global connections (PostgreSQL)', () => {
         expect(continental.some((c) => c.origenId === unclassified.id)).toBe(
           false,
         );
-        const global = await service.global({ mode: 'global', limit: 50 });
-        expect(await service.global({ mode: 'global', limit: 3 })).toEqual(
+        const global = await service.globales({ mode: 'global', limit: 50 });
+        expect(await service.globales({ mode: 'global', limit: 3 })).toEqual(
           global.slice(0, 3),
         );
-        const directed = await service.explore({
+        const directed = await service.explorar({
           origenId: origen.id,
           destinoId: destinations[0].id,
           incluirRegreso: true,
@@ -171,7 +171,7 @@ describe('Global connections (PostgreSQL)', () => {
         expect(directed.filter((r) => r.origen.id === origen.id)).toHaveLength(
           2,
         );
-        const outbound = await service.explore({
+        const outbound = await service.explorar({
           origenId: origen.id,
           destinoId: destinations[0].id,
           limit: 1,

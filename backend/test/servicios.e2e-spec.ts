@@ -1,20 +1,25 @@
-import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
+import { ResolverAlcanceOag } from '../src/proveedores/oag/resolver-alcance-oag.js';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { OagService } from '../src/ingestion/oag/oag.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { BtsService } from '../src/bts/bts.service.js';
-import { ADAPTADOR_BTS } from '../src/adapters/bts/adaptador-bts.js';
-import { PipelineController } from '../src/etl/pipeline.controller.js';
-import { PipelinesService } from '../src/etl/pipelines.service.js';
-import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { VuelosService } from '../src/vuelos/vuelos.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { EjecutorOag } from '../src/proveedores/oag/ejecutor-oag.js';
+import { EjecutorBts } from '../src/proveedores/bts/ejecutor-bts.js';
+import { OagService } from '../src/proveedores/oag/oag.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { proveedoresBts } from '../src/proveedores/bts/bts.module.js';
+import { ADAPTADOR_BTS } from '../src/proveedores/bts/adaptador/adaptador-bts.js';
+import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
+import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
+import { CambiosMetricasRepository } from '../src/operaciones/otp/infraestructura/cambios-metricas.repository.js';
+import { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
+import { FiltroExcepcionesHttp } from '../src/common/filtros/http-exception.filter.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { VuelosRepository } from '../src/operaciones/vuelos/infraestructura/vuelos.repository.js';
+import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
@@ -34,12 +39,17 @@ describe('Servicios de operaciones', () => {
         const add = jest.fn();
         let rol = 'ADMIN';
         const modulo = await Test.createTestingModule({
-          controllers: [PipelineController],
+          controllers: [ProcesosController],
           providers: [
             ServiciosOperacionesService,
-            PipelinesService,
-            BtsService,
+            CambiosMetricasRepository,
+            ...proveedoresEtl,
+            ...proveedoresProcesos,
+            ...proveedoresBts,
+            EjecutorBts,
+            EjecutorOag,
             VuelosService,
+            VuelosRepository,
             { provide: OagService, useValue: {} },
             { provide: ResolverAlcanceOag, useValue: {} },
             { provide: ADAPTADOR_BTS, useValue: {} },
@@ -96,7 +106,7 @@ describe('Servicios de operaciones', () => {
             transform: true,
           }),
         );
-        app.useGlobalFilters(new HttpExceptionFilter());
+        app.useGlobalFilters(new FiltroExcepcionesHttp());
         try {
           await app.init();
           const api = request(app.getHttpServer() as Server);

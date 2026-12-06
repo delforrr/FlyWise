@@ -1,3 +1,4 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { catalogFile } from './helpers/catalog-file.js';
 import {
   archivoCatalogo,
@@ -13,12 +14,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { disposableDatabase } from './helpers/disposable-database.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { PrismaModule } from '../src/infrastructure/postgres/prisma.module.js';
-import { RedisModule } from '../src/infrastructure/redis/redis.module.js';
-import { AirportsModule } from '../src/airports/airports.module.js';
-import { JwtAuthGuard, RolesGuard } from '../src/auth/auth.guard.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { PrismaModule } from '../src/infraestructura/postgres/prisma.module.js';
+import { RedisModule } from '../src/infraestructura/redis/redis.module.js';
+import { AeropuertosModule } from '../src/catalogo/aeropuertos/aeropuertos.module.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { RolesGuard } from '../src/common/seguridad/roles.guard.js';
+import { ImportacionCatalogoService } from '../src/proveedores/catalogos/importacion-catalogo.service.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 
 describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
   const db = disposableDatabase();
@@ -32,9 +35,10 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
     let app: INestApplication<Server> | undefined;
     try {
       const module = await Test.createTestingModule({
-        imports: [PrismaModule, RedisModule, AirportsModule],
+        imports: [PrismaModule, RedisModule, AeropuertosModule],
         providers: [
-          CatalogImportService,
+          ...proveedoresEtl,
+          ...proveedoresImportacionCatalogo,
           { provide: getQueueToken('etl-queue'), useValue: {} },
         ],
       })
@@ -54,21 +58,18 @@ describe('Administración e ingesta concurrentes (HTTP y PostgreSQL)', () => {
         }),
       );
       await app.init();
-      const etl = module.get(CatalogImportService);
+      const etl = module.get(ImportacionCatalogoService);
       const api = request(app.getHttpServer());
-      await etl.importCatalog(
+      await etl.importar(
         'paises',
         catalogFile(archivoCatalogo('countries.csv')),
         undefined,
-        configuracionOurAirports('countries.csv'),
+        { configuration: configuracionOurAirports('countries.csv') },
       );
       const importar = () =>
-        etl.importCatalog(
-          'aeropuertos',
-          catalogFile(file),
-          undefined,
-          configuracion,
-        );
+        etl.importar('aeropuertos', catalogFile(file), undefined, {
+          configuration: configuracion,
+        });
       const source = (lat: number, lng: number) =>
         `id,type,name,latitude_deg,longitude_deg,iso_country,municipality,icao_code,iata_code\n${identificador},small_airport,Importado,${lat},${lng},AR,City,,\n`;
       await writeFile(file, source(90, 180));

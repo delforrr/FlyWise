@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { exigirIngestaDisponible } from '../src/ingestion/infrastructure/admision-operaciones.js';
-import { bloquear } from '../src/infrastructure/postgres/bloqueo-transaccional.js';
-import type { Transaction } from '../src/infrastructure/postgres/db.js';
+import { exigirIngestaDisponible } from '../src/ingesta/servicios/admision-operaciones.js';
+import { bloquear } from '../src/infraestructura/postgres/bloqueo-transaccional.js';
+import type { Transaction } from '../src/infraestructura/postgres/db.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
 

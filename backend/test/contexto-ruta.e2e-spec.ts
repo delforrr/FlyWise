@@ -2,12 +2,13 @@ import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { OtpController } from '../src/operaciones/otp/otp.controller.js';
+import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
 import {
   crearAeropuertoFixture,
   servicioFixture,
@@ -100,9 +101,10 @@ describe('Contexto público de una ruta', () => {
           valores: { ARR_PUN: 0.82 },
         });
         const module = await Test.createTestingModule({
-          controllers: [MetricsController],
+          controllers: [OtpController],
           providers: [
-            MetricsService,
+            OtpService,
+            OtpRepository,
             ...proveedoresContextoRuta,
             {
               provide: PrismaService,

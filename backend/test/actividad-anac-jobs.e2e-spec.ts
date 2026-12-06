@@ -4,39 +4,43 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
 let attempts = 0;
-jest.unstable_mockModule('../src/adapters/http-source.js', () => ({
-  validateSourceUrl: (input: string) => new URL(input),
-  openCsvSource: (config: { urlEndpoint: string }) => {
-    if (!config.urlEndpoint.endsWith('.csv'))
+jest.unstable_mockModule(
+  '../src/proveedores/comun/adaptador/fuente-http.js',
+  () => ({
+    validateSourceUrl: (input: string) => new URL(input),
+    openCsvSource: (config: { urlEndpoint: string }) => {
+      if (!config.urlEndpoint.endsWith('.csv'))
+        return Promise.resolve(
+          Readable.from([
+            '<a href="https://datos.transporte.gob.ar/dataset/anac/resource/7b6d0103-0a69-4c67-aed9-33cb58ae12f5/download/revision.csv">Descargar</a>',
+          ]),
+        );
+      attempts++;
       return Promise.resolve(
         Readable.from([
-          '<a href="https://datos.transporte.gob.ar/dataset/anac/resource/7b6d0103-0a69-4c67-aed9-33cb58ae12f5/download/revision.csv">Descargar</a>',
+          attempts === 1 ? fixture.replace(';0:01;', ';24:01;') : fixture,
         ]),
       );
-    attempts++;
-    return Promise.resolve(
-      Readable.from([
-        attempts === 1 ? fixture.replace(';0:01;', ';24:01;') : fixture,
-      ]),
-    );
-  },
-}));
+    },
+  }),
+);
 
 describe('ANAC: jobs y recuperación real', () => {
   const db = createDatabase();
   afterAll(() => db.close());
   it('reintenta una carga incompleta sin publicar duplicados y conserva el intento rechazado', async () => {
-    const { ActividadService } =
-      await import('../src/actividad/actividad.service.js');
-    const { ActividadStore } =
-      await import('../src/actividad/infrastructure/actividad.store.js');
-    const { ActividadProcessor } =
-      await import('../src/actividad/actividad.processor.js');
+    const { AnacService: AnacService } =
+      await import('../src/proveedores/anac/anac.service.js');
+    const { ActividadRepository } =
+      await import('../src/proveedores/anac/infraestructura/actividad.repository.js');
+    const { AnacProcessor: AnacProcessor } =
+      await import('../src/proveedores/anac/anac.processor.js');
     const name = `anac-jobs-${randomUUID()}`;
     const connection = {
       host: process.env.REDIS_HOST ?? 'localhost',
@@ -50,9 +54,10 @@ describe('ANAC: jobs y recuperación real', () => {
       await db.transaction(async (tx) => {
         const module = await Test.createTestingModule({
           providers: [
-            ActividadService,
-            ActividadStore,
-            ActividadProcessor,
+            AnacService,
+            ActividadRepository,
+            ...proveedoresEjecuciones,
+            AnacProcessor,
             { provide: getQueueToken('actividad-queue'), useValue: queue },
             {
               provide: PrismaService,
@@ -72,8 +77,8 @@ describe('ANAC: jobs y recuperación real', () => {
             },
           ],
         }).compile();
-        const service = module.get(ActividadService),
-          processor = module.get(ActividadProcessor);
+        const service = module.get(AnacService),
+          processor = module.get(AnacProcessor);
         worker = new Worker(
           name,
           (job: Job<{ ejecucionId: string }>) => processor.process(job),

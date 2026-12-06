@@ -1,3 +1,4 @@
+import { politicaFuentes } from './helpers/proveedores-etl.js';
 import { catalogFile } from './helpers/catalog-file.js';
 import {
   archivoCatalogo,
@@ -7,10 +8,11 @@ import {
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
+} from '../src/infraestructura/postgres/db.js';
+import { ImportacionCatalogoRepository } from '../src/proveedores/catalogos/infraestructura/importacion-catalogo.repository.js';
+import { ImportacionCatalogoService } from '../src/proveedores/catalogos/importacion-catalogo.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { crearRutasService } from './helpers/rutas.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
 
 // Importa el catálogo sintético versionado; el rollback deja la base como estaba.
@@ -37,7 +39,10 @@ describe('Catálogo completo: OurAirports + OpenFlights (PostgreSQL)', () => {
           models: tx.orm.public,
           db: database,
         } as unknown as PrismaService;
-        const service = new CatalogImportService(prisma);
+        const service = new ImportacionCatalogoService(
+          new ImportacionCatalogoRepository(prisma),
+          politicaFuentes,
+        );
         const job = await tx.orm.public.Ejecucion.create({
           servicioId: await servicioFixture(tx, 'rutas'),
           estado: 'running',
@@ -95,9 +100,12 @@ describe('Catálogo completo: OurAirports + OpenFlights (PostgreSQL)', () => {
         const antes = await tx.orm.public.OfertaRuta.aggregate((a) => ({
           count: a.count(),
         }));
-        const protegida = await tx.orm.public.OfertaRuta.orderBy((r) =>
-          r.id.asc(),
-        ).firstOrThrow();
+        // Se protege la oferta de Aerolíneas Argentinas: la de American (MIA-JFK) debe
+        // seguir directa para la exploración del final. Elegirla por id (UUID
+        // aleatorio) hacía fallar la prueba cuando tocaba MIA-JFK.
+        const protegida = await tx.orm.public.OfertaRuta.firstOrThrow({
+          codigoAerolinea: 'AR',
+        });
         await tx.orm.public.OfertaRuta.where({ id: protegida.id }).update({
           escalas: 9,
           protegidoManualmente: true,
@@ -110,18 +118,15 @@ describe('Catálogo completo: OurAirports + OpenFlights (PostgreSQL)', () => {
           archivadoEn: '2026-10-30 00:00:00',
         });
         await expect(
-          service.importCatalog(
-            'rutas',
-            catalogFile(archivoCatalogo('routes.dat')),
-          ),
+          service.importar('rutas', catalogFile(archivoCatalogo('routes.dat'))),
         ).resolves.toMatchObject({ processed: 4, inserted: 0, discarded: 3 });
-        await service.importCatalog(
+        await service.importar(
           'aeropuertos',
           catalogFile(archivoCatalogo('airports.csv')),
           undefined,
-          configuracionOurAirports('airports.csv'),
+          { configuration: configuracionOurAirports('airports.csv') },
         );
-        await service.importCatalog(
+        await service.importar(
           'aerolineas',
           catalogFile(archivoCatalogo('airlines.dat')),
         );
@@ -146,7 +151,7 @@ describe('Catálogo completo: OurAirports + OpenFlights (PostgreSQL)', () => {
             tx.orm.public.Aeropuerto.firstOrThrow({ iata }),
           ),
         );
-        const arcos = await new RoutesService(prisma).explore({
+        const arcos = await crearRutasService(prisma).explorar({
           origenId: miami.id,
           destinoId: jfk.id,
           limit: 10,

@@ -1,4 +1,4 @@
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
 
 describe('Completed job integrity (PostgreSQL)', () => {

@@ -1,3 +1,4 @@
+import { proveedoresEtl, cargasArchivo } from './helpers/proveedores-etl.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import {
@@ -11,14 +12,20 @@ import { readdir } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { disposableDatabase } from './helpers/disposable-database.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { PipelinesService } from '../src/etl/pipelines.service.js';
-import { PipelineController } from '../src/etl/pipeline.controller.js';
-import { EtlProcessor } from '../src/etl/etl.processor.js';
-import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
-import { DIRECTORIO_CARGAS } from '../src/etl/cargas-archivo.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
+import { ProcesosService } from '../src/ingesta/procesos/procesos.service.js';
+import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
+import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
+import { RegistroEjecutores } from '../src/ingesta/procesos/registro-ejecutores.js';
+import { ImportadorCatalogo } from '../src/proveedores/catalogos/importador-catalogo.service.js';
+import { EjecucionCatalogoService } from '../src/proveedores/catalogos/ejecucion-catalogo.service.js';
+import { ProcesosProcessor } from '../src/ingesta/procesos/procesos.processor.js';
+import { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
+import { opcionesMulter } from '../src/ingesta/procesos/cargas-archivo.js';
+import { MulterModule } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
 
 describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y PostgreSQL)', () => {
   it('sube un CSV, lo importa por stream, lo borra al completar y rechaza usos inválidos', async () => {
@@ -40,10 +47,14 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
     try {
       const prisma = { db, models: db.orm.public } as PrismaService;
       const module = await Test.createTestingModule({
-        controllers: [PipelineController],
+        imports: [MulterModule.register(opcionesMulter(new ConfigService()))],
+        controllers: [ProcesosController],
         providers: [
-          CatalogImportService,
-          PipelinesService,
+          ...proveedoresEtl,
+          ...proveedoresImportacionCatalogo,
+          ImportadorCatalogo,
+          EjecucionCatalogoService,
+          ...proveedoresProcesos,
           { provide: PrismaService, useValue: prisma },
           { provide: getQueueToken('etl-queue'), useValue: queue },
           // Los servicios de catálogo no son de operaciones: devuelven null y siguen al pipeline.
@@ -81,12 +92,11 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         }),
       );
       await app.init();
-      const pipelines = module.get(PipelinesService);
-      const processor = new EtlProcessor(
-        module.get(CatalogImportService),
-        prisma,
+      const pipelines = module.get(ProcesosService);
+      const processor = new ProcesosProcessor(
         pipelines,
         module.get(ServiciosOperacionesService),
+        module.get(RegistroEjecutores),
       );
       worker = new Worker(
         name,
@@ -162,7 +172,9 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         .attach('archivo', Buffer.from('MZ'), 'programa.exe')
         .expect(400);
 
-      const antes = new Set(await readdir(DIRECTORIO_CARGAS).catch(() => []));
+      const antes = new Set(
+        await readdir(cargasArchivo.directorio).catch(() => []),
+      );
       const { ejecucionId } = (
         await api
           .post(`/etl/procesos/${creado.id}/archivo`)
@@ -177,7 +189,7 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
       const job = await queue.getJob(ejecucionId);
       await job!.waitUntilFinished(events, 15000);
 
-      expect(await pipelines.job(ejecucionId)).toMatchObject({
+      expect(await pipelines.ejecucion(ejecucionId)).toMatchObject({
         estado: 'completed',
         filasProcesadas: 1,
         uriFuente: 'archivo:aerolineas.csv',
@@ -186,14 +198,15 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         await db.orm.public.Aerolinea.first({ nombre: aerolinea }),
       ).toBeTruthy();
       // El archivo se borró al completar: no quedan cargas nuevas en el directorio.
-      const despues = (await readdir(DIRECTORIO_CARGAS)).filter(
+      const despues = (await readdir(cargasArchivo.directorio)).filter(
         (archivo) => !antes.has(archivo),
       );
       expect(despues).toEqual([]);
       // La instantánea guarda el identificador, nunca la ruta del servidor.
-      const { instantaneaConfiguracion } = await pipelines.job(ejecucionId);
+      const { instantaneaConfiguracion } =
+        await pipelines.ejecucion(ejecucionId);
       expect(JSON.stringify(instantaneaConfiguracion)).not.toContain(
-        DIRECTORIO_CARGAS,
+        cargasArchivo.directorio,
       );
 
       // Un servicio HTTP no acepta archivos.
@@ -220,7 +233,7 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         .attach('archivo', Buffer.from('id,nombre\n1,X\n'), 'aerolineas.csv')
         .expect(400);
       expect(
-        (await readdir(DIRECTORIO_CARGAS)).filter(
+        (await readdir(cargasArchivo.directorio)).filter(
           (archivo) => !antes.has(archivo),
         ),
       ).toEqual([]);

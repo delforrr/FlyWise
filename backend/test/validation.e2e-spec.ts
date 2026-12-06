@@ -1,5 +1,6 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { catalogFile } from './helpers/catalog-file.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
@@ -8,14 +9,18 @@ import { tmpdir } from 'node:os';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { AirlinesService } from '../src/airlines/airlines.service.js';
-import { AirlinesController } from '../src/airlines/airlines.controller.js';
-import { AirportsService } from '../src/airports/airports.service.js';
-import { RedisService } from '../src/infrastructure/redis/redis.service.js';
-import { AirportsController } from '../src/airports/airports.controller.js';
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { ImportacionCatalogoService } from '../src/proveedores/catalogos/importacion-catalogo.service.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
+import { AerolineasRepository } from '../src/catalogo/aerolineas/aerolineas.repository.js';
+import { AerolineasService } from '../src/catalogo/aerolineas/aerolineas.service.js';
+import { AerolineasController } from '../src/catalogo/aerolineas/aerolineas.controller.js';
+import { AeropuertosEscrituraRepository } from '../src/catalogo/aeropuertos/aeropuertos-escritura.repository.js';
+import { AeropuertosRepository } from '../src/catalogo/aeropuertos/aeropuertos.repository.js';
+import { AeropuertosService } from '../src/catalogo/aeropuertos/aeropuertos.service.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { AeropuertosController } from '../src/catalogo/aeropuertos/aeropuertos.controller.js';
 import request from 'supertest';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
@@ -38,7 +43,8 @@ describe('Data validation regressions (PostgreSQL)', () => {
   async function importer(tx: Transaction) {
     const module = await Test.createTestingModule({
       providers: [
-        CatalogImportService,
+        ...proveedoresEtl,
+        ...proveedoresImportacionCatalogo,
         { provide: getQueueToken('etl-queue'), useValue: {} },
         {
           provide: PrismaService,
@@ -57,7 +63,7 @@ describe('Data validation regressions (PostgreSQL)', () => {
         },
       ],
     }).compile();
-    return module.get(CatalogImportService);
+    return module.get(ImportacionCatalogoService);
   }
   it('returns 409 over HTTP for ambiguous airport and aerolinea codes', async () => {
     await isolated(async (tx) => {
@@ -85,10 +91,13 @@ describe('Data validation regressions (PostgreSQL)', () => {
         },
       ]);
       const module = await Test.createTestingModule({
-        controllers: [AirlinesController, AirportsController],
+        controllers: [AerolineasController, AeropuertosController],
         providers: [
-          AirlinesService,
-          AirportsService,
+          AerolineasService,
+          AerolineasRepository,
+          AeropuertosService,
+          AeropuertosRepository,
+          AeropuertosEscrituraRepository,
           {
             provide: RedisService,
             useValue: {
@@ -132,12 +141,12 @@ describe('Data validation regressions (PostgreSQL)', () => {
             }),
           ).first();
         await writeFile(file, input('ZZ', 'ZZZ'));
-        await service.importCatalog('aerolineas', catalogFile(file));
+        await service.importar('aerolineas', catalogFile(file));
         await writeFile(file, input('INVALID', 'INVALID'));
-        await service.importCatalog('aerolineas', catalogFile(file));
+        await service.importar('aerolineas', catalogFile(file));
         expect(await stored()).toMatchObject({ iata: 'ZZ', icao: 'ZZZ' });
         await writeFile(file, input('\\N', '\\N'));
-        await service.importCatalog('aerolineas', catalogFile(file));
+        await service.importar('aerolineas', catalogFile(file));
         expect(await stored()).toMatchObject({ iata: null, icao: null });
       });
     } finally {
@@ -155,32 +164,34 @@ describe('Data validation regressions (PostgreSQL)', () => {
           servicioId: await servicioFixture(tx, 'aerolineas'),
           estado: 'running',
         });
-        const result = await service.importCatalog(
+        const result = await service.importar(
           'aerolineas',
           catalogFile(file),
           job.id,
           {
-            conexion: {
-              tipoFuente: 'http_stream',
-              metodoHttp: 'GET',
-              formatoDatos: 'csv',
-              csvConCabecera: true,
-              urlEndpoint: 'https://raw.githubusercontent.com/fixture',
-            },
-            mapeoEsquema: [
-              {
-                columnaOrigen: 'id',
-                campoDestino: 'idOpenflights',
-                transform: 'to_number',
+            configuration: {
+              conexion: {
+                tipoFuente: 'http_stream',
+                metodoHttp: 'GET',
+                formatoDatos: 'csv',
+                csvConCabecera: true,
+                urlEndpoint: 'https://raw.githubusercontent.com/fixture',
               },
-              { columnaOrigen: 'nombre', campoDestino: 'nombre' },
-              { columnaOrigen: 'iata', campoDestino: 'iata', required: true },
-            ],
-            configuracionProgramacion: {
-              expresionCron: '',
-              tamanoLote: 1000,
-              tiempoLimiteSegundos: 30,
-              maximoReintentos: 0,
+              mapeoEsquema: [
+                {
+                  columnaOrigen: 'id',
+                  campoDestino: 'idOpenflights',
+                  transform: 'to_number',
+                },
+                { columnaOrigen: 'nombre', campoDestino: 'nombre' },
+                { columnaOrigen: 'iata', campoDestino: 'iata', required: true },
+              ],
+              configuracionProgramacion: {
+                expresionCron: '',
+                tamanoLote: 1000,
+                tiempoLimiteSegundos: 30,
+                maximoReintentos: 0,
+              },
             },
           },
         );

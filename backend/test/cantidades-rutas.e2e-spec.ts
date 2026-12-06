@@ -1,9 +1,9 @@
 import {
   consultaCantidadesRutas,
   conCantidadesRutas,
-} from '../src/catalogos/cantidades-rutas.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+} from '../src/catalogo/compartido/cantidades-rutas.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 

@@ -4,21 +4,23 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { VuelosController } from '../src/vuelos/vuelos.controller.js';
-import { VuelosService } from '../src/vuelos/vuelos.service.js';
-import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
-import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { VuelosController } from '../src/operaciones/vuelos/vuelos.controller.js';
+import { VuelosRepository } from '../src/operaciones/vuelos/infraestructura/vuelos.repository.js';
+import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
+import { ConsultaOperacionesService } from '../src/operaciones/vuelos/consulta-operaciones.service.js';
+import { OtpController } from '../src/operaciones/otp/otp.controller.js';
+import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
 import { marcarPendiente } from './helpers/marcar-pendiente.js';
-import { publicarPoblacionesCandidatas } from '../src/metrics/infrastructure/poblaciones-candidatas.store.js';
-import { crearValidationPipe } from '../src/common/validation/validation-pipe.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { MetricsProcessor } from '../src/metrics/metrics.processor.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import type { Operacion } from '../src/entities/vuelos/domain/operacion.js';
+import { publicarPoblacionesCandidatas } from '../src/operaciones/otp/infraestructura/poblaciones-candidatas.repository.js';
+import { crearValidationPipe } from '../src/common/validacion/validation-pipe.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { OtpProcessor } from '../src/operaciones/otp/otp.processor.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import type { Operacion } from '../src/operaciones/dominio/operacion.js';
 import {
   crearAeropuertoFixture,
   servicioFixture,
@@ -62,11 +64,13 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
         };
         let rol: string | undefined = 'ADMIN';
         const module = await Test.createTestingModule({
-          controllers: [VuelosController, MetricsController],
+          controllers: [VuelosController, OtpController],
           providers: [
             VuelosService,
+            VuelosRepository,
             ConsultaOperacionesService,
-            MetricsService,
+            OtpService,
+            OtpRepository,
             ...proveedoresContextoRuta,
             {
               provide: PrismaService,
@@ -125,9 +129,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
         const publicar = (periodo: string) =>
           publicarPoblacionesCandidatas(
             tx,
-            periodo,
-            ingesta.id,
-            'BTS',
+            { periodo, ejecucionId: ingesta.id, fuente: 'BTS' },
             () => true,
           );
         const nombreCola = `metricas-test-${randomUUID()}`;
@@ -137,10 +139,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
         };
         const cola = new Queue(nombreCola, { connection });
         const eventos = new QueueEvents(nombreCola, { connection });
-        const processor = new MetricsProcessor(
-          module.get(MetricsService),
-          cola,
-        );
+        const processor = new OtpProcessor(module.get(OtpService), cola);
         const worker = new Worker(nombreCola, () => processor.process(), {
           connection,
         });
@@ -274,7 +273,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           });
           await sembrar({ ...marzo, numeroVuelo: 'FW4' });
           await module
-            .get(MetricsService)
+            .get(OtpService)
             .registrarError(new Error('Error de actualización fixture'));
           expect((await detalle(ultima.id)).metrica).toMatchObject({
             pendiente: true,

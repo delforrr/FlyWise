@@ -1,15 +1,18 @@
 import type { CreateInput } from '@prisma/orm-postgres/orm-client';
-import type { Contract } from '../../src/infrastructure/postgres/generated/contract.d.js';
+import type { Contract } from '../../src/infraestructura/postgres/generated/contract.d.js';
 import type {
   Database,
   Transaction,
-} from '../../src/infrastructure/postgres/db.js';
-import { SERVICIOS_SISTEMA } from '../../src/etl/servicios-sistema.js';
+} from '../../src/infraestructura/postgres/db.js';
+import { SERVICIOS_CATALOGO } from '../../src/proveedores/catalogos/servicios-catalogo.js';
+import { SERVICIO_OAG } from '../../src/proveedores/oag/servicio-oag.js';
+
+const SERVICIOS_SISTEMA = [...SERVICIOS_CATALOGO, SERVICIO_OAG];
 import {
   SERVICIO_ANAC_ID,
   SERVICIO_BTS_ID,
   SERVICIOS_EUROCONTROL,
-} from '../../src/infrastructure/postgres/servicios.js';
+} from '../../src/ingesta/servicios/servicios.constants.js';
 
 type Db = Database | Transaction;
 type ServicioFixture = CreateInput<Contract, 'Servicio', 'public'> & {

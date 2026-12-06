@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  Database,
+  Transaction,
+} from '../../../infraestructura/postgres/db.js';
+import type { CatalogDataset } from '../../../catalogo/dominio/dataset.js';
+import type { CatalogRecord } from '../adaptador/catalogo.js';
+
+type RepositoryDatabase = Database | Transaction;
+
+// All table and column names below are fixed SQL; only row values are parameters.
+// Países y aeropuertos llegan solo desde OurAirports (ourairports.repository); este
+// camino, con formato OpenFlights o mapeo propio, carga aerolíneas y rutas.
+export async function upsertCatalogBatch(
+  db: RepositoryDatabase,
+  dataset: CatalogDataset,
+  rows: CatalogRecord[],
+) {
+  if (dataset !== 'aerolineas' && dataset !== 'rutas')
+    throw new Error('Países y aeropuertos se importan desde OurAirports');
+  const ofertas = new Map<string, string>();
+  const identificadas = rows.map((row): CatalogRecord & { id: string } => {
+    const oferta = JSON.stringify([
+      row.origenId,
+      row.destinoId,
+      row.aerolineaId,
+      row.codigoAerolinea,
+      row.codigoCompartido,
+      row.escalas,
+    ]);
+    const id =
+      typeof row.id === 'string'
+        ? row.id
+        : dataset === 'rutas'
+          ? (ofertas.get(oferta) ?? randomUUID())
+          : randomUUID();
+    if (dataset === 'rutas') ofertas.set(oferta, id);
+    return { ...row, id };
+  });
+  const unique = new Map(
+    identificadas.map((row) => [
+      dataset === 'rutas' ? row.id : row.idOpenflights,
+      row,
+    ]),
+  );
+  const data = JSON.stringify([...unique.values()]);
+  const result = await guardarLote[dataset](db, data);
+  return {
+    insertadas: result.filter((row) => row.inserted).length,
+    omitidas: unique.size - result.length,
+  };
+}
+
+const guardarLote = {
+  aerolineas(db: RepositoryDatabase, data: string) {
+    // El país de OpenFlights es un nombre: se vincula solo si identifica un único país.
+    return db.query(
+      db.raw.sql`
+    WITH entrada AS (
+      SELECT x.*,COALESCE(i.aerolinea_id,x.id) AS entidad,p.id AS pais_id
+      FROM jsonb_to_recordset(${data}::jsonb) AS x(id text,"idOpenflights" int,nombre text,iata text,icao text,pais text,activa boolean,"iataInvalid" boolean,"icaoInvalid" boolean)
+      LEFT JOIN identidades_aerolinea i ON i.proveedor='OpenFlights' AND i.identificador=x."idOpenflights"::text
+      LEFT JOIN LATERAL (SELECT min(id) AS id FROM paises WHERE lower(btrim(nombre))=lower(btrim(x.pais)) HAVING count(*)=1) p ON true
+    ), cambios AS (
+      INSERT INTO aerolineas(id,nombre,iata,icao,pais_id,activa)
+      SELECT x.entidad,x.nombre,
+        CASE WHEN x."iataInvalid" THEN previous.iata ELSE x.iata END,
+        CASE WHEN x."icaoInvalid" THEN previous.icao ELSE x.icao END,x.pais_id,x.activa
+      FROM entrada x LEFT JOIN aerolineas previous ON previous.id=x.entidad
+      ON CONFLICT(id) DO UPDATE SET nombre=EXCLUDED.nombre,iata=EXCLUDED.iata,icao=EXCLUDED.icao,pais_id=EXCLUDED.pais_id,activa=EXCLUDED.activa
+      WHERE NOT aerolineas.protegido_manualmente AND aerolineas.archivado_en IS NULL
+      RETURNING id,(xmax=0) AS inserted
+    ), correspondencias AS (
+      INSERT INTO identidades_aerolinea(proveedor,identificador,aerolinea_id,observacion)
+      SELECT 'OpenFlights',x."idOpenflights"::text,x.entidad,to_jsonb(x)-ARRAY['id','entidad','pais_id']
+      FROM entrada x LEFT JOIN cambios c ON c.id=x.entidad
+      WHERE c.id IS NOT NULL OR EXISTS (SELECT 1 FROM aerolineas a WHERE a.id=x.entidad)
+      ON CONFLICT(proveedor,identificador) DO UPDATE SET observacion=EXCLUDED.observacion
+    )
+    SELECT inserted FROM cambios
+`
+        .returnsRow({ inserted: 'pg/bool@1' })
+        .build(),
+    );
+  },
+  rutas(db: RepositoryDatabase, data: string) {
+    return db.query(
+      db.raw.sql`
+    WITH entrada AS (
+      SELECT * FROM jsonb_to_recordset(${data}::jsonb) AS x(id text,"origenId" text,"destinoId" text,"aerolineaId" text,"codigoAerolinea" text,"codigoCompartido" boolean,escalas int,"claveImportacion" text)
+    ), nuevas_rutas AS (
+      INSERT INTO rutas (id,origen_id,destino_id)
+      SELECT gen_random_uuid()::text,x."origenId",x."destinoId" FROM entrada x
+      WHERE NOT EXISTS (SELECT 1 FROM ofertas_ruta o WHERE o.id=x.id)
+      GROUP BY x."origenId",x."destinoId"
+      ON CONFLICT(origen_id,destino_id) DO NOTHING
+      RETURNING id,origen_id,destino_id
+    ), conexiones AS (
+      SELECT id,origen_id,destino_id FROM nuevas_rutas
+      UNION ALL SELECT id,origen_id,destino_id FROM rutas
+    )
+    INSERT INTO ofertas_ruta (id,ruta_id,aerolinea_id,codigo_aerolinea,codigo_compartido,escalas,clave_importacion)
+    SELECT x.id,COALESCE(anterior.ruta_id,r.id),x."aerolineaId",x."codigoAerolinea",x."codigoCompartido",x.escalas,x."claveImportacion"
+    FROM entrada x LEFT JOIN ofertas_ruta anterior ON anterior.id=x.id
+    LEFT JOIN conexiones r ON r.origen_id=x."origenId" AND r.destino_id=x."destinoId"
+    ON CONFLICT (id) DO UPDATE SET aerolinea_id=EXCLUDED.aerolinea_id,codigo_aerolinea=EXCLUDED.codigo_aerolinea,codigo_compartido=EXCLUDED.codigo_compartido,escalas=EXCLUDED.escalas WHERE NOT ofertas_ruta.protegido_manualmente AND ofertas_ruta.archivado_en IS NULL
+    RETURNING (xmax=0) AS inserted
+  `
+        .returnsRow({ inserted: 'pg/bool@1' })
+        .build(),
+    );
+  },
+};
+
+export async function resolveRouteBatch(
+  db: RepositoryDatabase,
+  rows: CatalogRecord[],
+) {
+  const data = JSON.stringify(rows.map((row, index) => ({ ...row, index })));
+  return db.query(
+    db.raw.sql`
+    WITH input AS (
+      SELECT * FROM jsonb_to_recordset(${data}::jsonb) AS x(index int,"claveImportacion" text,"idOpenflightsOrigen" int,"idOpenflightsDestino" int,"idOpenflightsAerolinea" int,"codigoOrigen" text,"codigoDestino" text,"codigoAerolinea" text,"codigoCompartido" boolean,escalas int)
+    ), resueltas AS (
+      -- Los aeropuertos vienen de OurAirports: los extremos se resuelven por código IATA/ICAO inequívoco.
+      SELECT x.*, oc.id AS "origenId", dc.id AS "destinoId", COALESCE(a.id,ac.id) AS "aerolineaId"
+      FROM input x
+      LEFT JOIN identidades_aerolinea ai ON ai.proveedor='OpenFlights' AND ai.identificador=x."idOpenflightsAerolinea"::text
+      LEFT JOIN aerolineas a ON a.id=ai.aerolinea_id
+      LEFT JOIN LATERAL (SELECT min(id) id FROM aeropuertos WHERE iata=x."codigoOrigen" OR icao=x."codigoOrigen" HAVING count(*)=1) oc ON true
+      LEFT JOIN LATERAL (SELECT min(id) id FROM aeropuertos WHERE iata=x."codigoDestino" OR icao=x."codigoDestino" HAVING count(*)=1) dc ON true
+      LEFT JOIN LATERAL (SELECT min(id) id FROM aerolineas WHERE iata=x."codigoAerolinea" OR icao=x."codigoAerolinea" HAVING count(*)=1) ac ON a.id IS NULL
+    ), coincidencias AS (
+      SELECT x.index, o.id AS oferta_id, r.origen_id AS origen_guardado, r.destino_id AS destino_guardado
+      FROM resueltas x JOIN ofertas_ruta o ON o.clave_importacion=x."claveImportacion"
+      JOIN rutas r ON r.id=o.ruta_id
+    ), claves_ambiguas AS (
+      SELECT "claveImportacion",
+        CASE
+          WHEN count(DISTINCT ROW("origenId"))>1 THEN 'coincidencia ambigua: misma clave de importación con aeropuertos de origen distintos'
+          WHEN count(DISTINCT ROW("destinoId"))>1 THEN 'coincidencia ambigua: misma clave de importación con aeropuertos de destino distintos'
+          WHEN count(DISTINCT ROW("aerolineaId"))>1 THEN 'coincidencia ambigua: misma clave de importación con aerolíneas distintas'
+          ELSE 'coincidencia ambigua: misma clave de importación con códigos de aerolínea distintos'
+        END AS motivo
+      FROM resueltas GROUP BY "claveImportacion"
+      HAVING count(DISTINCT ROW("origenId","destinoId","aerolineaId","codigoAerolinea"))>1
+    ), contradicciones AS (
+      SELECT "origenId","destinoId","aerolineaId","codigoAerolinea","codigoCompartido",escalas,
+        count(DISTINCT "claveImportacion")>1 AS ambigua
+      FROM resueltas GROUP BY "origenId","destinoId","aerolineaId","codigoAerolinea","codigoCompartido",escalas
+    )
+    SELECT x.index, x."origenId", x."destinoId", x."aerolineaId", c.oferta_id AS "ofertaId",
+      CASE
+        WHEN k."claveImportacion" IS NOT NULL THEN k.motivo
+        WHEN c.origen_guardado<>x."origenId" THEN 'coincidencia ambigua: misma clave de importación con origen distinto a la oferta existente'
+        WHEN c.destino_guardado<>x."destinoId" THEN 'coincidencia ambigua: misma clave de importación con destino distinto a la oferta existente'
+        WHEN COALESCE(g.ambigua,false) THEN 'coincidencia ambigua: claves de importación distintas para una oferta equivalente en el lote'
+        WHEN EXISTS (
+        SELECT 1 FROM ofertas_ruta r
+        WHERE r.ruta_id=COALESCE(
+          (SELECT reconocida.ruta_id FROM ofertas_ruta reconocida WHERE reconocida.id=c.oferta_id),
+          (SELECT conexion.id FROM rutas conexion WHERE conexion.origen_id=x."origenId" AND conexion.destino_id=x."destinoId")
+        )
+          AND r.aerolinea_id IS NOT DISTINCT FROM x."aerolineaId" AND r.codigo_aerolinea IS NOT DISTINCT FROM x."codigoAerolinea"
+          AND r.codigo_compartido=x."codigoCompartido" AND r.escalas=x.escalas AND r.id IS DISTINCT FROM c.oferta_id
+      ) THEN 'coincidencia ambigua: ya existe otra oferta equivalente en la ruta'
+      END AS motivo
+    FROM resueltas x
+    LEFT JOIN coincidencias c ON c.index=x.index
+    LEFT JOIN claves_ambiguas k ON k."claveImportacion"=x."claveImportacion"
+    LEFT JOIN contradicciones g ON g."origenId" IS NOT DISTINCT FROM x."origenId" AND g."destinoId" IS NOT DISTINCT FROM x."destinoId"
+      AND g."aerolineaId" IS NOT DISTINCT FROM x."aerolineaId" AND g."codigoAerolinea" IS NOT DISTINCT FROM x."codigoAerolinea"
+      AND g."codigoCompartido"=x."codigoCompartido" AND g.escalas=x.escalas
+    ORDER BY x.index
+  `
+      .returnsRow({
+        index: 'pg/int4@1',
+        origenId: { codecId: 'pg/text@1', nullable: true },
+        destinoId: { codecId: 'pg/text@1', nullable: true },
+        aerolineaId: { codecId: 'pg/text@1', nullable: true },
+        ofertaId: { codecId: 'pg/text@1', nullable: true },
+        motivo: { codecId: 'pg/text@1', nullable: true },
+      })
+      .build(),
+  );
+}

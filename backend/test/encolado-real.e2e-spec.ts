@@ -1,17 +1,28 @@
+import { RegistroEjecutores } from '../src/ingesta/procesos/registro-ejecutores.js';
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { archivoCatalogo } from './helpers/catalogo-sintetico.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker, Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { disposableDatabase } from './helpers/disposable-database.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
-import type { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
+import type { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
 
 const openCsvSource = await mockCatalogHttp(archivoCatalogo('airlines.dat'));
-const { EtlProcessor } = await import('../src/etl/etl.processor.js');
-const { PipelinesService } = await import('../src/etl/pipelines.service.js');
+// Se carga después del mock para que use la fuente simulada.
+const { EjecucionCatalogoService } =
+  await import('../src/proveedores/catalogos/ejecucion-catalogo.service.js');
+const { ImportadorCatalogo } =
+  await import('../src/proveedores/catalogos/importador-catalogo.service.js');
+const { ProcesosProcessor: ProcesosProcessor } =
+  await import('../src/ingesta/procesos/procesos.processor.js');
+const { ProcesosService } =
+  await import('../src/ingesta/procesos/procesos.service.js');
+const { proveedoresProcesos } =
+  await import('../src/ingesta/procesos/proveedores-procesos.js');
 
 describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
   it('procesa un pipeline HTTP y conserva su historial al reintentar', async () => {
@@ -30,18 +41,20 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       const prisma = { db, models: db.orm.public } as PrismaService;
       const module = await Test.createTestingModule({
         providers: [
-          CatalogImportService,
-          PipelinesService,
+          ...proveedoresEtl,
+          ...proveedoresImportacionCatalogo,
+          ImportadorCatalogo,
+          EjecucionCatalogoService,
+          ...proveedoresProcesos,
           { provide: PrismaService, useValue: prisma },
           { provide: getQueueToken('etl-queue'), useValue: queue },
         ],
       }).compile();
-      const pipelines = module.get(PipelinesService);
-      const processor = new EtlProcessor(
-        module.get(CatalogImportService),
-        prisma,
+      const pipelines = module.get(ProcesosService);
+      const processor = new ProcesosProcessor(
         pipelines,
         {} as ServiciosOperacionesService,
+        module.get(RegistroEjecutores),
       );
       worker = new Worker(
         name,
@@ -51,19 +64,19 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       );
       await events.waitUntilReady();
       const snapshot = catalogSnapshot('aerolineas');
-      const proceso = await pipelines.create({
+      const proceso = await pipelines.crear({
         nombre: `Catálogo de prueba ${name}`,
         entidadDestino: 'aerolineas',
         ...snapshot,
       });
       procesoId = proceso.id;
-      await pipelines.update(procesoId, { pausado: false });
-      const first = (await pipelines.run(procesoId))!;
+      await pipelines.actualizar(procesoId, { pausado: false });
+      const first = (await pipelines.ejecutar(procesoId))!;
       ids.push(first.ejecucionId);
       const job = await queue.getJob(first.ejecucionId);
       expect(job).toBeDefined();
       await job!.waitUntilFinished(events, 15000);
-      expect(await pipelines.job(first.ejecucionId)).toMatchObject({
+      expect(await pipelines.ejecucion(first.ejecucionId)).toMatchObject({
         estado: 'completed',
         intento: 1,
         filasProcesadas: 3,
@@ -78,18 +91,18 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         hashContrasena: 'fixture',
       });
       try {
-        const retry = await pipelines.retry(first.ejecucionId, user.id);
+        const retry = await pipelines.reintentar(first.ejecucionId, user.id);
         ids.push(retry.ejecucionId);
         await (await queue.getJob(retry.ejecucionId))!.waitUntilFinished(
           events,
           15000,
         );
         expect(retry.ejecucionId).not.toBe(first.ejecucionId);
-        expect(await pipelines.job(retry.ejecucionId)).toMatchObject({
+        expect(await pipelines.ejecucion(retry.ejecucionId)).toMatchObject({
           estado: 'completed',
           solicitanteId: user.id,
         });
-        expect((await pipelines.job(first.ejecucionId)).estado).toBe(
+        expect((await pipelines.ejecucion(first.ejecucionId)).estado).toBe(
           'completed',
         );
       } finally {
@@ -110,7 +123,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
         snapshot.configuracionProgramacion.maximoReintentos,
       );
       await recuperada!.waitUntilFinished(events, 15000);
-      expect(await pipelines.job(huerfanaCatalogo.id)).toMatchObject({
+      expect(await pipelines.ejecucion(huerfanaCatalogo.id)).toMatchObject({
         estado: 'completed',
         intento: 2,
         filasProcesadas: 3,
@@ -127,7 +140,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       await pipelines.onModuleInit();
       expect(await queue.getJob(huerfanaCatalogo.id)).toBeUndefined();
       expect(await queue.getJob(agotada.id)).toBeUndefined();
-      expect(await pipelines.job(agotada.id)).toMatchObject({
+      expect(await pipelines.ejecucion(agotada.id)).toMatchObject({
         estado: 'failed',
         intento: agotada.intento,
       });

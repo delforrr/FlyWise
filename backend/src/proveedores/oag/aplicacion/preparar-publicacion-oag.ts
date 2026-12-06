@@ -1,0 +1,28 @@
+import {
+  validarOperacion,
+  type ObservacionVuelo,
+} from '../../../operaciones/dominio/operacion.js';
+import type { VueloResuelto } from './alcance-oag.js';
+
+export function prepararPublicacionOag(
+  candidatos: Iterable<VueloResuelto>,
+  alcance: { origenId: string; destinoId: string },
+) {
+  const observaciones: ObservacionVuelo[] = [];
+  for (const vuelo of candidatos) {
+    observaciones.push({
+      idRegistroFuente: JSON.stringify([vuelo.aerolineaId, vuelo.id]),
+      ...validarOperacion({
+        origenId: alcance.origenId,
+        destinoId: alcance.destinoId,
+        aerolineaId: vuelo.aerolineaId,
+        fechaVuelo: vuelo.fechaVuelo,
+        horarios: vuelo.horarios,
+        numeroVuelo: vuelo.numeroVuelo,
+        estado: vuelo.estado ?? 'UNKNOWN',
+        demoraLlegadaMinutos: vuelo.demoraLlegadaMinutos,
+      }),
+    });
+  }
+  return observaciones;
+}

@@ -1,17 +1,20 @@
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
-import { AirlinesService } from '../src/airlines/airlines.service.js';
-import { UsersService } from '../src/users/users.service.js';
+import { AerolineasRepository } from '../src/catalogo/aerolineas/aerolineas.repository.js';
+import { AerolineasService } from '../src/catalogo/aerolineas/aerolineas.service.js';
+import { UsuariosRepository } from '../src/acceso/usuarios/usuarios.repository.js';
+import { UsuariosService } from '../src/acceso/usuarios/usuarios.service.js';
 import 'dotenv/config';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
+} from '../src/infraestructura/postgres/db.js';
 import { randomUUID } from 'node:crypto';
-import type { PipelineConfiguration } from '../src/adapters/pipeline-configuration.js';
+import type { PipelineConfiguration } from '../src/ingesta/aplicacion/configuracion-proceso.js';
 import { Test } from '@nestjs/testing';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
+import { RutasService } from '../src/catalogo/rutas/rutas.service.js';
 import {
   crearAeropuertoFixture,
   paisFixture,
@@ -58,9 +61,11 @@ describe('Data model (PostgreSQL integration)', () => {
   async function services(tx: Transaction) {
     return Test.createTestingModule({
       providers: [
-        RoutesService,
-        AirlinesService,
-        UsersService,
+        ...proveedoresRutas,
+        AerolineasService,
+        AerolineasRepository,
+        UsuariosService,
+        UsuariosRepository,
         {
           provide: PrismaService,
           useValue: { models: tx.orm.public, db: comoBase(tx) },
@@ -122,7 +127,7 @@ describe('Data model (PostgreSQL integration)', () => {
       });
       const module = await Test.createTestingModule({
         providers: [
-          RoutesService,
+          ...proveedoresRutas,
           {
             provide: PrismaService,
             useValue: { models: tx.orm.public, db: tx },
@@ -131,8 +136,8 @@ describe('Data model (PostgreSQL integration)', () => {
       }).compile();
       try {
         const route = await module
-          .get(RoutesService)
-          .findDirect({ origen: 'qza', destino: 'qzb' });
+          .get(RutasService)
+          .buscarDirecta({ origen: 'qza', destino: 'qzb' });
         expect(route.origen.iata).toBe('QZA');
         expect(route.distanciaKm).toBeGreaterThan(7000);
         expect(route.distanciaKm).toBeLessThan(7200);
@@ -561,8 +566,8 @@ describe('Data model (PostgreSQL integration)', () => {
       const module = await services(tx);
       try {
         const found = await module
-          .get(RoutesService)
-          .explore({ origenId: aeropuertos[0].id, origen: 'qxa', aerolinea });
+          .get(RutasService)
+          .explorar({ origenId: aeropuertos[0].id, origen: 'qxa', aerolinea });
         expect(found.map((route) => route.id)).toEqual([rutas[0].id]);
       } finally {
         await module.close();
@@ -580,10 +585,10 @@ describe('Data model (PostgreSQL integration)', () => {
       ]);
       const module = await services(tx);
       try {
-        const service = module.get(AirlinesService);
-        const first = await service.findAll({ q: prefix, page: 1, limit: 1 });
-        const second = await service.findAll({ q: prefix, page: 2, limit: 1 });
-        const last = await service.findAll({ q: prefix, page: 3, limit: 1 });
+        const service = module.get(AerolineasService);
+        const first = await service.listar({ q: prefix, page: 1, limit: 1 });
+        const second = await service.listar({ q: prefix, page: 2, limit: 1 });
+        const last = await service.listar({ q: prefix, page: 3, limit: 1 });
         expect([
           first.datos[0].nombre,
           second.datos[0].nombre,
@@ -605,14 +610,14 @@ describe('Data model (PostgreSQL integration)', () => {
       });
       const module = await services(tx);
       try {
-        const service = module.get(UsersService);
-        const profile = await service.getUserById(user.id);
+        const service = module.get(UsuariosService);
+        const profile = await service.buscarPorId(user.id);
         expect(profile).not.toHaveProperty('hashContrasena');
         expect(profile).not.toHaveProperty('actualizadoEn');
         expect(profile.creadoEn).toBeInstanceOf(Date);
         expect(profile.rol).toBe('OPERATOR');
-        await service.updateUser(user.id, { rol: 'ADMIN' });
-        expect((await service.getUserById(user.id)).rol).toBe('ADMIN');
+        await service.actualizar(user.id, { rol: 'ADMIN' });
+        expect((await service.buscarPorId(user.id)).rol).toBe('ADMIN');
       } finally {
         await module.close();
       }

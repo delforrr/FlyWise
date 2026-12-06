@@ -10,7 +10,7 @@ import {
   validateSync,
 } from 'class-validator';
 
-export enum Environment {
+enum Environment {
   Development = 'development',
   Production = 'production',
   Test = 'test',
@@ -53,6 +53,27 @@ class EnvironmentVariables {
   @Max(60_000)
   @IsOptional()
   OAG_MIN_REQUEST_INTERVAL_MS: number = 6100;
+
+  @IsString()
+  @IsOptional()
+  OAG_SUBSCRIPTION_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  ETL_UPLOAD_DIR?: string;
+
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  ETL_UPLOAD_MAX_MB: number = 512;
+
+  @IsString()
+  @IsOptional()
+  ETL_ALLOWED_HOSTS?: string;
+
+  @IsString()
+  @IsOptional()
+  ETL_ALLOWED_CREDENTIAL_REFS?: string;
 
   @IsString()
   @Matches(/^\S{32,}$/)

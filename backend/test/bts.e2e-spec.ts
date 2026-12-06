@@ -1,37 +1,42 @@
-import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
-import { PublicacionOagStore } from '../src/ingestion/infrastructure/publicacion-oag.store.js';
-import { CargarOag } from '../src/ingestion/application/oag/cargar-oag.js';
+import { crearOag } from './helpers/oag.js';
+import { crearBts } from './helpers/bts.js';
+import type { TrabajoOag } from '../src/proveedores/oag/cola-oag.js';
+import { CatalogoOagRepository } from '../src/proveedores/oag/infraestructura/catalogo-oag.repository.js';
+import { ResolverAlcanceOag } from '../src/proveedores/oag/resolver-alcance-oag.js';
+import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
 import { jest } from '@jest/globals';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import { FiltroExcepcionesHttp } from '../src/common/filtros/http-exception.filter.js';
 import {
   ADAPTADOR_BTS,
   AdaptadorBts,
-} from '../src/adapters/bts/adaptador-bts.js';
+} from '../src/proveedores/bts/adaptador/adaptador-bts.js';
 import { Test } from '@nestjs/testing';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { BtsController } from '../src/bts/bts.controller.js';
-import { BtsService } from '../src/bts/bts.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
+import { BtsController } from '../src/proveedores/bts/bts.controller.js';
+import { proveedoresBts } from '../src/proveedores/bts/bts.module.js';
+import { BtsService } from '../src/proveedores/bts/bts.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
 import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { VuelosController } from '../src/vuelos/vuelos.controller.js';
-import { VuelosService } from '../src/vuelos/vuelos.service.js';
-import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
-import { CatalogIdentitiesController } from '../src/etl/catalog-identities.controller.js';
-import { OagService } from '../src/ingestion/oag/oag.service.js';
-import { AdaptadorOag } from '../src/adapters/oag/adaptador-oag.js';
-import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { VuelosController } from '../src/operaciones/vuelos/vuelos.controller.js';
+import { VuelosRepository } from '../src/operaciones/vuelos/infraestructura/vuelos.repository.js';
+import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
+import { ConsultaOperacionesService } from '../src/operaciones/vuelos/consulta-operaciones.service.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { OtpController } from '../src/operaciones/otp/otp.controller.js';
+import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
+import { proveedoresIdentidadesCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
+import { IdentidadesController } from '../src/proveedores/catalogos/identidades.controller.js';
+import { periodosCerradosMapa } from '../src/operaciones/dominio/periodos.js';
 import {
   crearAeropuertoFixture,
   servicioFixture,
@@ -50,26 +55,11 @@ describe('BTS mensual por HTTP y jobs', () => {
     const nombre = `bts-replicas-${randomUUID()}`;
     const cola = new Queue(nombre, { connection });
     const colaReplica = new Queue(nombre, { connection });
-    const colaOag: ConstructorParameters<typeof OagService>[1] = new Queue(
-      `oag-replicas-${randomUUID()}`,
-      { connection },
-    );
-    const bts = (prisma: PrismaService, queue: Queue) =>
-      new BtsService(
-        prisma,
-        queue,
-        new VuelosService(prisma),
-        new AdaptadorBts(),
-      );
-    const configOag = new ResolverAlcanceOag(segunda);
-    const repositorio = new PublicacionOagStore(segunda);
-    const oag = new OagService(
-      segunda,
-      colaOag,
-      configOag,
-      new CargarOag(new AdaptadorOag(), repositorio),
-      repositorio,
-    );
+    const colaOag = new Queue<TrabajoOag>(`oag-replicas-${randomUUID()}`, {
+      connection,
+    });
+    const bts = crearBts;
+    const oag = crearOag(segunda, colaOag);
     const periodo = periodosCerradosMapa()[0];
     const anterior = process.env.OAG_SUBSCRIPTION_KEY;
     process.env.OAG_SUBSCRIPTION_KEY = 'credencial-sintetica';
@@ -105,7 +95,9 @@ describe('BTS mensual por HTTP y jobs', () => {
         configuracion: {},
       });
       procesoId = proceso.id;
-      const alcance = await configOag.resolverAlcance({
+      const alcance = await new ResolverAlcanceOag(
+        new CatalogoOagRepository(segunda),
+      ).resolverAlcance({
         periodo,
         origenId: ids[0],
         destinoId: ids[1],
@@ -128,9 +120,12 @@ describe('BTS mensual por HTTP y jobs', () => {
       expect(await colaReplica.getJob(ejecucionId)).toBeUndefined();
       const [, conflicto] = await Promise.allSettled([
         bts(segunda, colaReplica).onModuleInit(),
-        oag.ejecutar(undefined, alcance, undefined, [], {
-          id: proceso.id,
-          actualizadoEn: proceso.actualizadoEn,
+        oag.ejecutar(undefined, {
+          alcance,
+          servicio: {
+            id: proceso.id,
+            actualizadoEn: proceso.actualizadoEn,
+          },
         }),
       ]).then(([replica, conflicto]) => {
         if (replica.status === 'rejected') throw replica.reason;
@@ -182,16 +177,20 @@ describe('BTS mensual por HTTP y jobs', () => {
         const module = await Test.createTestingModule({
           controllers: [
             BtsController,
-            MetricsController,
-            CatalogIdentitiesController,
+            OtpController,
+            IdentidadesController,
             VuelosController,
           ],
           providers: [
+            ...proveedoresIdentidadesCatalogo,
             { provide: ADAPTADOR_BTS, useClass: AdaptadorBts },
-            BtsService,
+            ...proveedoresBts,
+            ...proveedoresEjecuciones,
             VuelosService,
+            VuelosRepository,
             ConsultaOperacionesService,
-            MetricsService,
+            OtpService,
+            OtpRepository,
             ...proveedoresContextoRuta,
             {
               provide: getQueueToken('bts-queue'),
@@ -253,7 +252,7 @@ describe('BTS mensual por HTTP y jobs', () => {
             forbidNonWhitelisted: true,
           }),
         );
-        app.useGlobalFilters(new HttpExceptionFilter());
+        app.useGlobalFilters(new FiltroExcepcionesHttp());
         await app.init();
         const api = request(app.getHttpServer() as Server);
         try {
@@ -486,7 +485,7 @@ describe('BTS mensual por HTTP y jobs', () => {
               }),
             ]),
           });
-          await module.get(MetricsService).recalcularPendientes();
+          await module.get(OtpService).recalcularPendientes();
           const query = {
             periodo: '2026-08',
             origenId: origin.id,
@@ -598,7 +597,7 @@ describe('BTS mensual por HTTP y jobs', () => {
             }).all();
             expect(operaciones).toHaveLength(31);
           }
-          await module.get(MetricsService).recalcularPendientes();
+          await module.get(OtpService).recalcularPendientes();
           expect(
             (await api.get('/metricas/rutas').query(query).expect(200)).body,
           ).toMatchObject({

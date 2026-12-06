@@ -1,0 +1,37 @@
+# Entorno aislado para las pruebas e2e del backend.
+# Separado del entorno de desarrollo (otros puertos y otro proyecto de Compose): las e2e
+# confirman datos y encolan trabajos BullMQ, y nunca deben tocar flywise_db ni sus colas.
+# Los datos viven en tmpfs: se pierden al detener los contenedores, a propósito.
+# Uso habitual desde backend/: npm run test:e2e:entorno (ver scripts/entorno-pruebas.sh).
+name: flywise-pruebas
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: dev_user
+      POSTGRES_PASSWORD: dev_password
+      POSTGRES_DB: postgres
+    # Durabilidad desactivada: acelera las e2e y los datos son descartables.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "dev_user", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # Misma política de memoria que desarrollo: redis-operacion.e2e la verifica.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

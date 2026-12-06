@@ -6,12 +6,13 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { Queue } from 'bullmq';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { ActividadController } from '../src/actividad/actividad.controller.js';
-import { ActividadStore } from '../src/actividad/infrastructure/actividad.store.js';
-import { ActividadService } from '../src/actividad/actividad.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { AnacController } from '../src/proveedores/anac/anac.controller.js';
+import { ActividadRepository } from '../src/proveedores/anac/infraestructura/actividad.repository.js';
+import { AnacService } from '../src/proveedores/anac/anac.service.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
@@ -34,10 +35,11 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
     try {
       await db.transaction(async (tx) => {
         const module = await Test.createTestingModule({
-          controllers: [ActividadController],
+          controllers: [AnacController],
           providers: [
-            ActividadService,
-            ActividadStore,
+            AnacService,
+            ActividadRepository,
+            ...proveedoresEjecuciones,
             { provide: getQueueToken('actividad-queue'), useValue: queue },
             {
               provide: PrismaService,
@@ -77,7 +79,7 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
         await app.init();
         try {
           const api = request(app.getHttpServer() as Server);
-          const service = module.get(ActividadService);
+          const service = module.get(AnacService);
           const job = await tx.orm.public.Ejecucion.create({
             id: randomUUID(),
             servicioId: await servicioFixture(tx, 'ANAC'),

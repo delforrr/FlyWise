@@ -1,9 +1,10 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { catalogFile } from './helpers/catalog-file.js';
 import {
   archivoCatalogo,
   importarCatalogoSintetico,
 } from './helpers/catalogo-sintetico.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { createReadStream } from 'node:fs';
@@ -14,15 +15,16 @@ import { join } from 'node:path';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { ImportacionCatalogoService } from '../src/proveedores/catalogos/importacion-catalogo.service.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 import {
   OPENFLIGHTS_COLUMNS,
   normalizeCatalogRow,
   claveRutaFuente,
-} from '../src/adapters/catalog.js';
-import { resolveRouteBatch } from '../src/etl/catalog-store.js';
+} from '../src/proveedores/catalogos/adaptador/catalogo.js';
+import { resolveRouteBatch } from '../src/proveedores/catalogos/infraestructura/catalogo.repository.js';
 import {
   crearAeropuertoFixture,
   servicioFixture,
@@ -55,14 +57,18 @@ describe('Claves de importación de rutas OpenFlights', () => {
   });
 
   async function aislado(
-    trabajo: (tx: Transaction, service: CatalogImportService) => Promise<void>,
+    trabajo: (
+      tx: Transaction,
+      service: ImportacionCatalogoService,
+    ) => Promise<void>,
   ) {
     const rollback = new Error('rollback identidad');
     try {
       await db.transaction(async (tx) => {
         const module = await Test.createTestingModule({
           providers: [
-            CatalogImportService,
+            ...proveedoresEtl,
+            ...proveedoresImportacionCatalogo,
             { provide: getQueueToken('etl-queue'), useValue: {} },
             {
               provide: PrismaService,
@@ -82,7 +88,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
           ],
         }).compile();
         try {
-          const service = module.get(CatalogImportService);
+          const service = module.get(ImportacionCatalogoService);
           // Cada caso parte del catálogo sintético completo y lo revierte al terminar.
           await importarCatalogoSintetico(service);
           await trabajo(tx, service);
@@ -117,7 +123,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       });
       await writeFile(fichero, linea + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 0,
         discarded: 0,
@@ -141,13 +147,13 @@ describe('Claves de importación de rutas OpenFlights', () => {
       celdas[7] = '99';
       await writeFile(fichero, celdas.join(',') + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 1,
         discarded: 0,
       });
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 0,
         discarded: 0,
@@ -179,7 +185,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       celdas[3] = '2147483001';
       await writeFile(fichero, celdas.join(',') + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 1,
         discarded: 0,
@@ -191,7 +197,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
         await tx.orm.public.OfertaRuta.first({ rutaId: ruta.id }),
       ).not.toBeNull();
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 0,
         discarded: 0,
@@ -213,7 +219,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
         estado: 'running',
       });
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero), job.id),
+        await service.importar('rutas', catalogFile(fichero), job.id),
       ).toMatchObject({ processed: 0, inserted: 0, discarded: 1 });
       expect(
         await tx.orm.public.MuestraDescartada.first({ ejecucionId: job.id }),
@@ -236,7 +242,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       });
       await writeFile(fichero, linea + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         inserted: 0,
         discarded: 0,
@@ -255,7 +261,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       celdas[1] = String.raw`\N`;
       await writeFile(fichero, primera + '\n' + celdas.join(',') + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         processed: 0,
         inserted: 0,
@@ -271,7 +277,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       const registro = celdas.join(',') + '\n';
       await writeFile(fichero, registro + registro);
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         processed: 2,
         inserted: 1,
@@ -294,7 +300,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
           estado: 'running',
         });
         expect(
-          await service.importCatalog('rutas', catalogFile(fichero), job.id),
+          await service.importar('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, inserted: 0, discarded: 2 });
         const muestras = await tx.orm.public.MuestraDescartada.where({
           ejecucionId: job.id,
@@ -321,7 +327,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       celdas[2] = origen.icao!;
       await writeFile(fichero, linea + '\n' + celdas.join(',') + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         processed: 2,
         inserted: 0,
@@ -340,7 +346,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       celdas[5] = '1';
       await writeFile(fichero, primera + '\n' + celdas.join(',') + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         processed: 2,
         inserted: 2,
@@ -364,7 +370,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
         celdas[7] = '99';
         await writeFile(fichero, celdas.join(',') + '\n');
         expect(
-          await service.importCatalog('rutas', catalogFile(fichero)),
+          await service.importar('rutas', catalogFile(fichero)),
         ).toMatchObject({
           inserted: 1,
           discarded: 0,
@@ -376,7 +382,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
           estado: 'running',
         });
         expect(
-          await service.importCatalog('rutas', catalogFile(fichero), job.id),
+          await service.importar('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, discarded: 1 });
         expect(
           await tx.orm.public.MuestraDescartada.first({
@@ -412,7 +418,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
           estado: 'running',
         });
         expect(
-          await service.importCatalog('rutas', catalogFile(fichero), job.id),
+          await service.importar('rutas', catalogFile(fichero), job.id),
         ).toMatchObject({ processed: 0, inserted: 0, discarded: 2 });
         const muestras = await tx.orm.public.MuestraDescartada.where({
           ejecucionId: job.id,
@@ -442,7 +448,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
       });
       await writeFile(fichero, linea + '\n');
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero)),
+        await service.importar('rutas', catalogFile(fichero)),
       ).toMatchObject({
         discarded: 0,
       });
@@ -472,7 +478,7 @@ describe('Claves de importación de rutas OpenFlights', () => {
         estado: 'running',
       });
       expect(
-        await service.importCatalog('rutas', catalogFile(fichero), job.id),
+        await service.importar('rutas', catalogFile(fichero), job.id),
       ).toMatchObject({ processed: 0, discarded: 1 });
       expect(
         await tx.orm.public.MuestraDescartada.first({ ejecucionId: job.id }),

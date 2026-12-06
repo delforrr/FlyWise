@@ -1,3 +1,4 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { archivoCatalogo } from './helpers/catalogo-sintetico.js';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -6,16 +7,25 @@ import { randomUUID } from 'node:crypto';
 import {
   createDatabase,
   type Transaction,
-} from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 import { catalogSnapshot, mockCatalogHttp } from './helpers/catalog-http.js';
-import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
+import { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
 import { servicioFixture } from './helpers/esquema-fixture.js';
 
 await mockCatalogHttp(archivoCatalogo('airlines.dat'));
-const { EtlProcessor } = await import('../src/etl/etl.processor.js');
-const { PipelinesService } = await import('../src/etl/pipelines.service.js');
+// Se carga después del mock para que use la fuente simulada.
+const { EjecucionCatalogoService } =
+  await import('../src/proveedores/catalogos/ejecucion-catalogo.service.js');
+const { ImportadorCatalogo } =
+  await import('../src/proveedores/catalogos/importador-catalogo.service.js');
+const { ProcesosProcessor: ProcesosProcessor } =
+  await import('../src/ingesta/procesos/procesos.processor.js');
+const { ProcesosService } =
+  await import('../src/ingesta/procesos/procesos.service.js');
+const { proveedoresProcesos } =
+  await import('../src/ingesta/procesos/proveedores-procesos.js');
 
 describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
   const db = createDatabase();
@@ -43,9 +53,12 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
         await db.transaction(async (tx) => {
           const module = await Test.createTestingModule({
             providers: [
-              CatalogImportService,
-              EtlProcessor,
-              PipelinesService,
+              ...proveedoresEtl,
+              ...proveedoresImportacionCatalogo,
+              ImportadorCatalogo,
+              EjecucionCatalogoService,
+              ProcesosProcessor,
+              ...proveedoresProcesos,
               { provide: ServiciosOperacionesService, useValue: {} },
               { provide: getQueueToken('etl-queue'), useValue: queue },
               {
@@ -65,7 +78,7 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
               },
             ],
           }).compile();
-          const processor = module.get(EtlProcessor);
+          const processor = module.get(ProcesosProcessor);
           worker = new Worker<{ jobId: string; dataset: string }>(
             nombre,
             async (job) => {
@@ -100,16 +113,16 @@ describe('Attempt audit (real BullMQ and PostgreSQL)', () => {
             );
           }
           await job.waitUntilFinished(eventos, 60000);
-          const service = module.get(PipelinesService);
-          expect(await service.job(record.id)).toMatchObject({
+          const service = module.get(ProcesosService);
+          expect(await service.ejecucion(record.id)).toMatchObject({
             intento: 1,
             filasTotales: 4,
             filasDescartadas: 1,
           });
-          expect(await service.samples(record.id)).toEqual([
+          expect(await service.muestras(record.id)).toEqual([
             expect.objectContaining({ intento: 1 }),
           ]);
-          expect(await service.samples(record.id, 1)).toEqual([
+          expect(await service.muestras(record.id, 1)).toEqual([
             expect.objectContaining({ intento: 1 }),
           ]);
           expect(

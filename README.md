@@ -81,6 +81,16 @@ flowchart TD
     Services -.->|"Lectura de Caché"| Redis
 ```
 
+### Arquitectura de la ingesta
+
+`proveedores → ingesta → operaciones, catalogo → common, infraestructura`; las interfaces viven junto a su consumidor y `eslint.config.mjs` junto con `src/limites-imports.spec.ts` verifican los límites.
+
+- **Strategy por proveedor (`RegistroEjecutores`):** cada proveedor registra al crearse su ejecutor (`EjecutorOperaciones` para OAG y BTS, `EjecutorCatalogo` para los catálogos) y sus servicios de sistema. `ingesta` despacha por nombre de proveedor sin importarlos: **solo puede importar `proveedores/comun`** (regla explícita en ESLint). Agregar una fuente no modifica el despachador.
+- **Ciclo común (`CicloEjecucion`):** todas las fuentes (EUROCONTROL, ANAC, catálogos, OAG, BTS) comparten el ciclo reservar intento → procesar → publicar → registrar fallo (`ingesta/aplicacion/ciclo-ejecucion.ts`, puro). Cada fuente aporta solo sus pasos y cómo traduce un error en desenlace; las ejecuciones, su recuperación y el encolado viven en `ingesta/ejecuciones/`.
+- **Fachadas:** `ProcesosService`, `BtsService`, `OagService`, `RutasService` y `OtpService` solo delegan en piezas con una responsabilidad (programación, historial, recuperación, consultas, repositorios). Los controladores y las URLs, colas y trabajos no cambian.
+- **I/O en repositories:** controllers y services no importan `PrismaService`: coordinan y aplican reglas, y la persistencia vive en clases `*.repository.ts`, que además abren las transacciones de su agregado (cada método lo documenta). Las excepciones están en la lista `PRISMA_PERMITIDO` de `eslint.config.mjs`, que `src/limites-imports.spec.ts` verifica recorriendo el árbol.
+- **Complejidad acotada:** `eslint.config.mjs` exige `complexity` ≤ 10, `max-depth` ≤ 3, `max-params` ≤ 4, `max-lines-per-function` ≤ 60 y `max-lines` ≤ 400 en `src/**/*.ts` (sin specs); la deuda pendiente se lista en `DEUDA_COMPLEJIDAD`.
+
 ### Componentes Tecnológicos
 
 - **Frontend:**
@@ -155,15 +165,13 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 │   ├── prisma/
 │   │   └── contract.prisma    # Contrato Prisma 8 de PostgreSQL y PostGIS
 │   ├── src/
-│   │   ├── entities/          # Invariantes de dominio (catálogo, rutas, vuelos); sin ORM ni Nest
-│   │   ├── metrics/           # Política OTP, publicación y contexto de ruta (puerto LecturaContextoRuta)
-│   │   ├── ingestion/         # Casos de uso de ingesta (application), programación y OAG (infrastructure, oag)
-│   │   ├── adapters/          # Lectura y traducción de fuentes: OAG, BTS, ANAC, EUROCONTROL, OpenFlights, OurAirports
-│   │   ├── infrastructure/    # PostgreSQL (postgres/), Redis (redis/) y caché de lecturas (cache/)
-│   │   ├── common/            # Pipe de validación, filtro e interceptor globales
-│   │   ├── actividad/ bts/ indicadores/ etl/   # Módulos de servicio por fuente (coordinación + infrastructure/)
-│   │   ├── airports/ airlines/ countries/ routes/ vuelos/  # Consultas y administración de catálogos y operaciones
-│   │   ├── auth/ users/       # Autenticación JWT y usuarios
+│   │   ├── catalogo/          # Entidades sin movimiento: aerolíneas, aeropuertos, países, rutas y su dominio/
+│   │   ├── operaciones/       # Hechos con movimiento: vuelos y OTP (política, publicación, lectura del mapa) y su dominio/
+│   │   ├── ingesta/           # Mecánica genérica: CicloEjecucion, ejecuciones, RegistroEjecutores, procesos y servicios
+│   │   ├── proveedores/       # Una carpeta por fuente (oag, bts, anac, eurocontrol, catalogos) + comun/ (HTTP y política de fuentes)
+│   │   ├── acceso/            # Autenticación JWT y usuarios
+│   │   ├── infraestructura/   # PostgreSQL (postgres/), Redis (redis/), colas, caché de lecturas (cache/) y salud
+│   │   ├── common/            # Pipe de validación, filtros e interceptores globales
 │   │   ├── app.module.ts
 │   │   └── main.ts
 │   ├── package.json
@@ -187,7 +195,7 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 │   └── package.json
 ├── docker-compose.yml         # Configuración de contenedores PostgreSQL (PostGIS) y Redis
 ├── AGENTS.md                  # Guardrails técnicos, gobernanza Git y Quality Gate
-├── GEMINI.md                  # Contexto arquitectónico del sistema
+├── docs/diagrams/             # Diagramas Mermaid de capas, clases, dominio y carga/publicación
 └── README.md                  # Documentación principal del repositorio
 ```
 
@@ -228,7 +236,7 @@ cd backend
 npm install
 ```
 
-1. Crear el archivo de variables de entorno `.env` en la raíz de `backend/`:
+1. Crear el archivo de variables de entorno `.env` en la raíz de `backend/`. [`backend/.env.example`](backend/.env.example) lista todas las variables que se validan al arrancar; lo mínimo es:
 
 ```env
 DATABASE_URL="postgresql://dev_user:dev_password@localhost:5432/flywise_db?schema=public"
@@ -301,7 +309,20 @@ Para cargar el catálogo desde el panel de servicios, ejecutá en orden: OurAirp
 
 ### Pruebas E2E del backend
 
-Las e2e escriben y confirman datos, así que nunca corren contra la base de desarrollo: `test/setup-e2e.ts` exige `FLYWISE_TEST_DATABASE_URL` y la usa como `DATABASE_URL`. Crear una base descartable, instalarla y correr la suite (en serie, con PostgreSQL y Redis levantados):
+Las e2e escriben y confirman datos, así que nunca corren contra la base de desarrollo: `test/setup-e2e.ts` exige `FLYWISE_TEST_DATABASE_URL` y la usa como `DATABASE_URL`.
+
+La forma recomendada es el entorno aislado de `docker-compose.test.yml`. Levanta un PostgreSQL/PostGIS en el puerto 5433 y un Redis en el 6380, ambos en memoria, sin tocar `flywise_db` ni las colas de desarrollo. Desde `backend/`:
+
+```bash
+npm run test:e2e:entorno                      # prepara el entorno y corre toda la suite
+npm run test:e2e:entorno -- test/bts.e2e-spec.ts   # solo algunos archivos
+npm run test:entorno:levantar                 # solo prepara (para correr jest a mano)
+npm run test:entorno:detener                  # detiene y descarta el entorno
+```
+
+El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las SQL de `prisma/` o el instalador. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en alrededor de un segundo. Requiere `psql` en el host.
+
+Alternativa manual, con una base descartable en el PostgreSQL de desarrollo:
 
 ```bash
 createdb -h localhost -U dev_user flywise_test

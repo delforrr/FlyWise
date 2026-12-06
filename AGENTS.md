@@ -83,7 +83,7 @@ Pedir confirmación explícita en el chat antes de:
 ### 2.4 Seguridad
 
 - **NUNCA** interpolar entrada externa en SQL: usar el cliente tipado de Prisma o `prisma.$queryRaw` con plantillas parametrizadas. `$queryRawUnsafe` / `$executeRawUnsafe` solo con fragmentos constantes del código, nunca con datos de entrada.
-- Todo endpoint tipa `@Param`, `@Query` y `@Body` con DTOs de `class-validator`/`class-transformer`. El pipe global `crearValidationPipe()` (`src/common/validation`: `whitelist`, `forbidNonWhitelisted`, `transform` y errores por campo) permanece activo en `main.ts`.
+- Todo endpoint tipa `@Param`, `@Query` y `@Body` con DTOs de `class-validator`/`class-transformer`. El pipe global `crearValidationPipe()` (`src/common/validacion`: `whitelist`, `forbidNonWhitelisted`, `transform` y errores por campo) permanece activo en `main.ts`.
 - Endpoints administrativos protegidos con `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles(...)`. `RolesGuard` falla cerrado si la ruta no declara roles. ETL y cargas de archivos son solo `ADMIN`.
 - Secretos únicamente en variables de entorno; nunca en código, logs, fixtures ni mensajes de error.
 - No registrar datos personales ni tokens en logs.
@@ -96,7 +96,13 @@ Pedir confirmación explícita en el chat antes de:
 
 - Organización por módulo dueño; `common` solo para utilidades transversales con consumidores reales. Al mover archivos, comprobar imports, exports de los módulos Nest, fixtures y arranque.
 - Capas: controllers traducen HTTP, workers traducen jobs, casos de uso coordinan, adaptadores ejecutan I/O. El dominio depende de contratos propios; adaptadores e infraestructura los implementan y los módulos Nest los enlazan.
-- En módulos migrados, `entities` conserva invariantes, `metrics` define la política de métricas e `ingestion` coordina casos de uso. Las interfaces viven junto a sus consumidores. `adapters` no importa persistencia, transporte ni otros módulos; `infrastructure` (postgres, redis, cache) implementa los puertos y puede usar los tipos puros de `adapters`; `common` no depende de módulos de negocio. `eslint.config.mjs` y `src/limites-imports.spec.ts` verifican estos límites y la ausencia de ciclos.
+- Estructura de `src/` por naturaleza del dato:
+  - `catalogo/`: entidades sin movimiento (aerolíneas, aeropuertos, países, rutas) y su `dominio/`.
+  - `operaciones/`: hechos con movimiento que combinan fuentes (`vuelos/`, `otp/`) y su `dominio/`.
+  - `ingesta/`: mecánica genérica de ejecución (puertos en `aplicacion/`, `servicios/`, `procesos/`).
+  - `proveedores/<fuente>/`: una carpeta por fuente externa, con su `adaptador/` puro y su módulo Nest; un dato de una sola fuente (actividad ANAC, indicadores EUROCONTROL) lo consulta su proveedor.
+  - `acceso/` (autenticación y usuarios), `infraestructura/` (postgres, redis, cache, salud), `common/` y `config/`.
+- Dirección de dependencias: `proveedores → ingesta → operaciones, catalogo → common, infraestructura`. `ingesta` no conoce a los proveedores: estos se registran en `RegistroEjecutores` (Strategy) y `ingesta` solo importa `proveedores/comun`; todas las fuentes ejecutan su intento con el `CicloEjecucion` común. Las interfaces viven junto a sus consumidores. `dominio/` y `aplicacion/` no importan framework, infraestructura ni transporte; `proveedores/*/adaptador` no importa persistencia, transporte ni otros grupos (salvo `dominio/` e `ingesta/aplicacion`); `common` no depende de grupos de negocio ni de infraestructura. `eslint.config.mjs` y `src/limites-imports.spec.ts` verifican estos límites y la ausencia de ciclos; el mismo `eslint.config.mjs` acota la complejidad (`complexity`, `max-depth`, `max-params`, `max-lines-per-function`, `max-lines`) y no admite deuda nueva fuera de `DEUDA_COMPLEJIDAD`.
 - El dominio (elegibilidad, cálculo OTP-15, autoridad de publicación) vive en TypeScript. PostgreSQL aporta integridad estructural, transacciones y operaciones PostGIS. Usar Prisma tipado cuando pueda expresar la operación.
 - Las escrituras que deben confirmarse juntas van en una transacción (`prisma.$transaction`), y queda explícito qué adaptador la abre.
 - Errores HTTP con excepciones nativas de Nest (`NotFoundException`, `BadRequestException`, `ConflictException`, `UnauthorizedException`).
@@ -151,7 +157,7 @@ fs.createReadStream(filePath)
 - Probar el comportamiento observable a través del contrato público, no detalles de implementación.
 - Pruebas deterministas: sin dependencias de hora real, orden de ejecución ni red externa (usar fixtures en `backend/test/fixtures` y helpers de `backend/test/helpers`).
 - **Unitarias** (`npm test`): rápidas, sin infraestructura.
-- **E2E backend** (`npm run test:e2e`): requieren los contenedores (`docker compose up -d`). Las que modifican catálogos usan una base descartable vía `FLYWISE_TEST_DATABASE_URL`, nunca `flywise_db`.
+- **E2E backend**: correr con `npm run test:e2e:entorno` (en `backend/`), que usa el entorno aislado de `docker-compose.test.yml` (base y Redis propios, recreados en cada corrida). Nunca corren contra `flywise_db`; `npm run test:e2e` a secas exige `FLYWISE_TEST_DATABASE_URL` apuntando a una base descartable.
 - Para depurar se puede ejecutar un subconjunto (`npm test -- <patrón>`), pero la verificación final corre la suite completa.
 - No borrar, saltar (`.skip`) ni debilitar una prueba para que pase. Si una prueba es incorrecta, corregirla y explicar por qué en el commit.
 - Los cambios visibles en el frontend se verifican además en el navegador (consola sin errores ni advertencias de hidratación).
@@ -165,7 +171,7 @@ Antes de dar por terminada una tarea, ejecutar lo que corresponda a lo tocado:
 | Área | Comandos (desde la raíz) |
 | --- | --- |
 | Backend | `npm --prefix backend run build` · `npm --prefix backend run lint` (0 errores, 0 warnings) · `npm --prefix backend test` |
-| Backend (datos, ETL, endpoints) | además `npm --prefix backend run test:e2e` de los archivos afectados |
+| Backend (datos, ETL, endpoints) | además `npm --prefix backend run test:e2e:entorno` (acepta archivos como filtro) |
 | Frontend | `npm --prefix frontend run build` · `npm --prefix frontend run lint` (0 errores, 0 warnings) · `npm --prefix frontend run typecheck` · `npm --prefix frontend run check:arquitectura` · `npm --prefix frontend test` |
 | Solo documentación | revisar enlaces y formato |
 

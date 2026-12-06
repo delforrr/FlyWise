@@ -1,0 +1,14 @@
+import type { Transaction } from '../../../infraestructura/postgres/db.js';
+import type { ObservacionVuelo } from '../../dominio/operacion.js';
+
+export async function guardarObservaciones(
+  tx: Transaction,
+  observaciones: ObservacionVuelo[],
+  ejecucionId: string,
+) {
+  const insertadas = await tx.orm.public.Vuelo.createAndCount(
+    observaciones.map((vuelo) => ({ ...vuelo, ejecucionId: ejecucionId })),
+    { onConflict: 'skip' },
+  );
+  return { procesadas: observaciones.length, insertadas };
+}

@@ -1,16 +1,17 @@
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 import { Test } from '@nestjs/testing';
 import { ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RoutesService } from '../src/routes/routes.service.js';
-import { LecturaMapaService } from '../src/routes/lectura-mapa.service.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { RoutesController } from '../src/routes/routes.controller.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
+import { LecturaMapaService } from '../src/operaciones/otp/lectura-mapa.service.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { RutasController } from '../src/catalogo/rutas/rutas.controller.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
 
 describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
@@ -43,11 +44,12 @@ describe('Ruta identity validation (HTTP and PostgreSQL)', () => {
           destinoId: destino.id,
         });
         const module = await Test.createTestingModule({
-          controllers: [RoutesController],
+          controllers: [RutasController],
           providers: [
-            RoutesService,
+            ...proveedoresRutas,
             LecturaMapaService,
-            MetricsService,
+            OtpService,
+            OtpRepository,
             {
               provide: PrismaService,
               useValue: { models: tx.orm.public, db: tx },

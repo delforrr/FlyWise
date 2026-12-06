@@ -1,7 +1,7 @@
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { PipelinesService } from '../src/etl/pipelines.service.js';
-import { CreatePipelineDto } from '../src/etl/dto/pipeline.dto.js';
+import { crearProcesos } from './helpers/procesos.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { CrearProcesoDto } from '../src/ingesta/procesos/dto/proceso.dto.js';
 import type { Queue } from 'bullmq';
 import { servicioFixture } from './helpers/esquema-fixture.js';
 
@@ -23,17 +23,15 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           getJobScheduler: jest.fn().mockResolvedValue({}),
           getJob: jest.fn(),
         };
-        const service = new PipelinesService(
-          {
-            models: tx.orm.public,
-            db: {
-              orm: tx.orm,
-              transaction: (work: (inner: typeof tx) => unknown) => work(tx),
-            },
-          } as unknown as PrismaService,
-          queue as unknown as Queue,
-        );
-        const dto: CreatePipelineDto = {
+        const prisma = {
+          models: tx.orm.public,
+          db: {
+            orm: tx.orm,
+            transaction: (work: (inner: typeof tx) => unknown) => work(tx),
+          },
+        } as unknown as PrismaService;
+        const service = crearProcesos(prisma, queue as unknown as Queue);
+        const dto: CrearProcesoDto = {
           nombre: 'Pipeline fixture',
           entidadDestino: 'aerolineas',
           conexion: {
@@ -87,47 +85,49 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           },
         ]) {
           await expect(
-            service.create({ ...dto, ...changes } as CreatePipelineDto),
+            service.crear({ ...dto, ...changes } as CrearProcesoDto),
           ).rejects.toThrow();
         }
-        const proceso = await service.create(dto);
+        const proceso = await service.crear(dto);
         expect(proceso.pausado).toBe(true);
-        await service.update(proceso.id, { pausado: false });
+        await service.actualizar(proceso.id, { pausado: false });
         expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
           proceso.id,
           { pattern: '0 4 * * *', tz: 'UTC' },
           expect.objectContaining({ name: 'scheduled-pipeline' }),
         );
-        const execution = await service.run(proceso.id);
+        const execution = await service.ejecutar(proceso.id);
         expect(execution).not.toBeNull();
-        const job = await service.job(execution!.ejecucionId);
+        const job = await service.ejecucion(execution!.ejecucionId);
         expect(job.instantaneaConfiguracion).toMatchObject({
           mapeoEsquema: dto.mapeoEsquema,
         });
-        await service.update(proceso.id, {
+        await service.actualizar(proceso.id, {
           mapeoEsquema: [
             dto.mapeoEsquema[0],
             { columnaOrigen: '2', campoDestino: 'nombre' },
           ],
         });
-        expect((await service.job(job.id)).instantaneaConfiguracion).toEqual(
-          job.instantaneaConfiguracion,
-        );
-        await service.update(proceso.id, { pausado: true });
+        expect(
+          (await service.ejecucion(job.id)).instantaneaConfiguracion,
+        ).toEqual(job.instantaneaConfiguracion);
+        await service.actualizar(proceso.id, { pausado: true });
         expect(queue.removeJobScheduler).toHaveBeenCalledWith(proceso.id);
-        await expect(service.run(proceso.id)).rejects.toThrow(/pausado/);
-        await service.archive(proceso.id);
-        expect((await service.job(job.id)).servicioId).toBe(proceso.id);
-        await expect(service.run(proceso.id)).rejects.toThrow(/no encontrado/);
-        const another = await service.create({
+        await expect(service.ejecutar(proceso.id)).rejects.toThrow(/pausado/);
+        await service.archivar(proceso.id);
+        expect((await service.ejecucion(job.id)).servicioId).toBe(proceso.id);
+        await expect(service.ejecutar(proceso.id)).rejects.toThrow(
+          /no encontrado/,
+        );
+        const another = await service.crear({
           ...dto,
           nombre: 'Queue failure fixture',
         });
-        await service.update(another.id, { pausado: false });
+        await service.actualizar(another.id, { pausado: false });
         queue.add.mockRejectedValueOnce(
           new Error('internal Redis credentials'),
         );
-        await expect(service.run(another.id)).resolves.toMatchObject({
+        await expect(service.ejecutar(another.id)).resolves.toMatchObject({
           ejecucionId: expect.any(String),
         });
         const pendiente = await tx.orm.public.Ejecucion.where({
@@ -138,7 +138,9 @@ describe('Pipeline persistence and immutable execution configuration', () => {
         await tx.orm.public.Servicio.where({ id: another.id }).update({
           expresionCron: 'invalid',
         });
-        await expect(service.run(another.id)).rejects.toThrow(/Expresión cron/);
+        await expect(service.ejecutar(another.id)).rejects.toThrow(
+          /Expresión cron/,
+        );
         await tx.orm.public.Ejecucion.where({ id: job.id }).update({
           estado: 'running',
           iniciadoEn: '2026-11-09 14:44:05',
@@ -154,7 +156,7 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           ),
         );
         await expect(service.onModuleInit()).resolves.toBeUndefined();
-        expect(await service.job(job.id)).toMatchObject({
+        expect(await service.ejecucion(job.id)).toMatchObject({
           estado: 'failed',
           mensajeError:
             'La conexión con PostgreSQL se cerró durante la ingesta. Podés reintentar.',
@@ -170,7 +172,7 @@ describe('Pipeline persistence and immutable execution configuration', () => {
           motivo: 'Hora UTC inválida',
           muestraOriginal: '{"Matrícula":"LV-AAA","PAX":"120"}',
         });
-        expect(await service.samples(anac.id)).toMatchObject([
+        expect(await service.muestras(anac.id)).toMatchObject([
           { numeroFila: 2, motivo: 'Hora UTC inválida', muestraOriginal: '' },
         ]);
         throw rollback;

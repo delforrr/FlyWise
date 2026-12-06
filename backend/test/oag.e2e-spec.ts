@@ -1,19 +1,18 @@
-import type { CargasVuelos } from '../src/ingestion/application/carga-vuelos.js';
 import {
   CARGAS_VUELOS,
-  CargasVuelosController,
-} from '../src/etl/cargas-vuelos.controller.js';
-import { periodosCerradosMapa } from '../src/metrics/domain/periodos-mapa.js';
-import { PROCESO_OAG_ID } from '../src/ingestion/infrastructure/cron-operaciones.js';
-import { SERVICIOS_SISTEMA } from '../src/etl/servicios-sistema.js';
-import {
-  OagProcessor,
-  proveedoresOag,
-} from '../src/ingestion/oag/oag.module.js';
+  type CargasVuelos,
+} from '../src/ingesta/aplicacion/carga-vuelos.js';
+import { CargasVuelosController } from '../src/ingesta/procesos/cargas-vuelos.controller.js';
+import { periodosCerradosMapa } from '../src/operaciones/dominio/periodos.js';
+import { PROCESO_OAG_ID } from '../src/ingesta/servicios/servicios.constants.js';
+import { SERVICIO_OAG } from '../src/proveedores/oag/servicio-oag.js';
+import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
+import { proveedoresOag } from '../src/proveedores/oag/oag.module.js';
+import { OagProcessor } from '../src/proveedores/oag/oag.processor.js';
 import {
   demoraReintentoOag,
   type TrabajoOag,
-} from '../src/ingestion/oag/cola-oag.js';
+} from '../src/proveedores/oag/cola-oag.js';
 import { jest } from '@jest/globals';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
@@ -24,21 +23,23 @@ import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { VuelosController } from '../src/vuelos/vuelos.controller.js';
-import { VuelosService } from '../src/vuelos/vuelos.service.js';
-import { ConsultaOperacionesService } from '../src/vuelos/consulta-operaciones.service.js';
-import { OagController } from '../src/ingestion/oag/oag.controller.js';
-import { OagService } from '../src/ingestion/oag/oag.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { MetricsController } from '../src/metrics/metrics.controller.js';
-import { proveedoresContextoRuta } from '../src/metrics/metrics.module.js';
-import { MetricsService } from '../src/metrics/metrics.service.js';
-import { createDatabase } from '../src/infrastructure/postgres/db.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { RedisService } from '../src/infrastructure/redis/redis.service.js';
-import { ubicacionAeropuerto } from '../src/airports/ubicacion.js';
-import { cuotaOag } from '../src/ingestion/oag/cuota-oag.js';
-import { paginasOag } from '../src/adapters/oag/flight-info.js';
+import { VuelosController } from '../src/operaciones/vuelos/vuelos.controller.js';
+import { VuelosRepository } from '../src/operaciones/vuelos/infraestructura/vuelos.repository.js';
+import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
+import { ConsultaOperacionesService } from '../src/operaciones/vuelos/consulta-operaciones.service.js';
+import { OagController } from '../src/proveedores/oag/oag.controller.js';
+import { OagService } from '../src/proveedores/oag/oag.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { OtpController } from '../src/operaciones/otp/otp.controller.js';
+import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { createDatabase } from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
+import { cuotaOag } from '../src/proveedores/oag/cuota-oag.js';
+import { paginasOag } from '../src/proveedores/oag/adaptador/flight-info.js';
 import {
   crearAeropuertoFixture,
   servicioFixture,
@@ -71,7 +72,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
       const inicioPausa = Date.now();
       await cuotaOag(primero, clave, 0).pausar(inicioPausa + 1000);
       await expect(
-        paginasOag(consulta, clave, [], 0, undefined, {
+        paginasOag(consulta, clave, {
           cuota: cuotaOag(segundo, clave, 0),
         }).next(),
       ).resolves.toMatchObject({ value: { filas: [], cursor: null } });
@@ -117,7 +118,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
     try {
       await db.transaction(async (tx) => {
         // El servicio OAG del sistema se siembra al arrancar; la base descartable puede no tenerlo.
-        await tx.orm.public.Servicio.createAndCount(SERVICIOS_SISTEMA, {
+        await tx.orm.public.Servicio.createAndCount([SERVICIO_OAG], {
           onConflict: 'skip',
         });
         const servicioOag = await tx.orm.public.Servicio.where({
@@ -164,12 +165,13 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           imports: [ConfigModule],
           controllers: [
             OagController,
-            MetricsController,
+            OtpController,
             VuelosController,
             CargasVuelosController,
           ],
           providers: [
             ...proveedoresOag,
+            ...proveedoresEjecuciones,
             RedisService,
             {
               provide: CARGAS_VUELOS,
@@ -180,9 +182,11 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
                 tramo: (consulta, actor) => oag.ejecutarTramo(consulta, actor),
               }),
             },
-            MetricsService,
+            OtpService,
+            OtpRepository,
             ...proveedoresContextoRuta,
             VuelosService,
+            VuelosRepository,
             ConsultaOperacionesService,
             { provide: getQueueToken('oag-queue'), useValue: queue },
             {

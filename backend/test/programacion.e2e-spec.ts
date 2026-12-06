@@ -1,3 +1,4 @@
+import { proveedoresEtl } from './helpers/proveedores-etl.js';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Logger, ValidationPipe, type ExecutionContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -5,19 +6,26 @@ import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { ADAPTADOR_BTS } from '../src/adapters/bts/adaptador-bts.js';
-import { ResolverAlcanceOag } from '../src/ingestion/oag/resolver-alcance-oag.js';
-import { OagService } from '../src/ingestion/oag/oag.service.js';
-import { JwtAuthGuard } from '../src/auth/auth.guard.js';
-import { BtsService } from '../src/bts/bts.service.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { CatalogImportService } from '../src/etl/catalog-import.service.js';
-import { EtlProcessor } from '../src/etl/etl.processor.js';
-import { PipelineController } from '../src/etl/pipeline.controller.js';
-import { PipelinesService } from '../src/etl/pipelines.service.js';
-import { ServiciosOperacionesService } from '../src/etl/servicios-operaciones.service.js';
-import { PrismaService } from '../src/infrastructure/postgres/prisma.service.js';
-import { VuelosService } from '../src/vuelos/vuelos.service.js';
+import { ADAPTADOR_BTS } from '../src/proveedores/bts/adaptador/adaptador-bts.js';
+import { ResolverAlcanceOag } from '../src/proveedores/oag/resolver-alcance-oag.js';
+import { EjecutorOag } from '../src/proveedores/oag/ejecutor-oag.js';
+import { EjecutorBts } from '../src/proveedores/bts/ejecutor-bts.js';
+import { OagService } from '../src/proveedores/oag/oag.service.js';
+import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
+import { proveedoresBts } from '../src/proveedores/bts/bts.module.js';
+import { FiltroExcepcionesHttp } from '../src/common/filtros/http-exception.filter.js';
+import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
+import { ImportadorCatalogo } from '../src/proveedores/catalogos/importador-catalogo.service.js';
+import { EjecucionCatalogoService } from '../src/proveedores/catalogos/ejecucion-catalogo.service.js';
+import { ProcesosProcessor } from '../src/ingesta/procesos/procesos.processor.js';
+import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
+import { ProcesosService } from '../src/ingesta/procesos/procesos.service.js';
+import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
+import { CambiosMetricasRepository } from '../src/operaciones/otp/infraestructura/cambios-metricas.repository.js';
+import { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { VuelosRepository } from '../src/operaciones/vuelos/infraestructura/vuelos.repository.js';
+import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
 import { disposableDatabase } from './helpers/disposable-database.js';
 
 describe('Programación de servicios con PostgreSQL y Redis', () => {
@@ -38,13 +46,20 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
     });
     let rol = 'ADMIN';
     const modulo = await Test.createTestingModule({
-      controllers: [PipelineController],
+      controllers: [ProcesosController],
       providers: [
-        PipelinesService,
+        ...proveedoresProcesos,
         ServiciosOperacionesService,
-        CatalogImportService,
-        BtsService,
+        CambiosMetricasRepository,
+        ...proveedoresEtl,
+        ...proveedoresImportacionCatalogo,
+        ImportadorCatalogo,
+        EjecucionCatalogoService,
+        ...proveedoresBts,
+        EjecutorBts,
+        EjecutorOag,
         VuelosService,
+        VuelosRepository,
         { provide: OagService, useValue: {} },
         { provide: ResolverAlcanceOag, useValue: {} },
         { provide: ADAPTADOR_BTS, useValue: {} },
@@ -74,12 +89,11 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         forbidNonWhitelisted: true,
       }),
     );
-    app.useGlobalFilters(new HttpExceptionFilter());
-    const processor = new EtlProcessor(
-      modulo.get(CatalogImportService),
-      modulo.get(PrismaService),
-      modulo.get(PipelinesService),
+    app.useGlobalFilters(new FiltroExcepcionesHttp());
+    const processor = new ProcesosProcessor(
+      modulo.get(ProcesosService),
       modulo.get(ServiciosOperacionesService),
+      modulo.get(EjecucionCatalogoService),
     );
     const worker = new Worker(
       cola.name,
@@ -119,7 +133,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         .patch(`${base}/operaciones/${primero}`)
         .send({ ...datos, nombre: 'BTS editado', expresionCron: '30 9 16 * *' })
         .expect(200);
-      await modulo.get(PipelinesService).onModuleInit();
+      await modulo.get(ProcesosService).onModuleInit();
       expect(
         (await cola.getJobSchedulers()).filter((fila) => fila.key === primero),
       ).toHaveLength(1);
