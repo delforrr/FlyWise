@@ -38,6 +38,14 @@ const destinationAirport = computed(() => {
   return aeropuertos.value.find(a => a.id === selectedDestination.value) ?? null;
 });
 
+/** Ficha turística de la ciudad destino; `origen` destaca el par en «Llegar en avión». */
+const enlaceDestino = computed(() => {
+  const destino = destinationAirport.value?.codigoIata;
+  if (!destino) return null;
+  const origen = originAirport.value?.codigoIata;
+  return { path: `/destinos/${destino}`, query: origen ? { origen } : {} };
+});
+
 // Las escalas se ofrecen cuando no hay directo o el directo tiene puntualidad baja.
 const mostrarEscalas = computed(() => !selectedRouteData.value
   || selectedRouteData.value.puntualidad.resultado.nivel === "BAJA");
@@ -176,7 +184,17 @@ function handleBackToHub() {
             :origen-iata="originAirport?.iata"
             :destino-iata="destinationAirport?.iata"
           />
-          <PanelDestino v-if="destinationAirport?.iata" :iata="destinationAirport.iata" />
+          <UButton
+            v-if="enlaceDestino"
+            :to="enlaceDestino"
+            icon="i-lucide-compass"
+            trailing-icon="i-lucide-arrow-right"
+            variant="subtle"
+            color="primary"
+            size="sm"
+            block
+            :label="`Explorar destino · ${destinationAirport?.ciudad || destinationAirport?.codigoIata}`"
+          />
         </template>
 
         <!-- CASO B: Un solo aeropuerto seleccionado (Hub multiruta) -->

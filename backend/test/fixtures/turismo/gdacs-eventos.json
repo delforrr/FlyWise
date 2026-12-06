@@ -1,0 +1,615 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "bbox": [
+    158.6338,
+    52.2657,
+    158.6338,
+    52.2657
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     158.6338,
+     52.2657
+    ]
+   },
+   "properties": {
+    "eventtype": "EQ",
+    "eventid": 1581365,
+    "episodeid": 1751108,
+    "eventname": "",
+    "glide": "",
+    "name": "Earthquake in Russia",
+    "description": "Earthquake in Russia",
+    "htmldescription": "Green M 4.8 Earthquake in Russia at: 06 Dec 2026 19:50:08.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=EQ&eventid=1581365&episodeid=1751108",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1581365&episodeid=1751108&eventtype=EQ",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=EQ&eventid=1581365"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.0,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Russia",
+    "fromdate": "2026-12-06T19:50:08",
+    "todate": "2026-12-06T19:50:08",
+    "datemodified": "2026-12-06T20:32:10",
+    "iso3": "RUS",
+    "source": "NEIC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "RU",
+      "iso3": "RUS",
+      "countryname": "Russia"
+     }
+    ],
+    "severitydata": {
+     "severity": 4.8,
+     "severitytext": "Magnitude 4.8M, Depth:75.898km",
+     "severityunit": "M"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    90.6566,
+    43.2151,
+    90.6566,
+    43.2151
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     90.6566,
+     43.2151
+    ]
+   },
+   "properties": {
+    "eventtype": "EQ",
+    "eventid": 1581360,
+    "episodeid": 1751110,
+    "eventname": "",
+    "glide": "",
+    "name": "Earthquake in China",
+    "description": "Earthquake in China",
+    "htmldescription": "Green M 4.9 Earthquake in China at: 06 Dec 2026 19:26:31.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=EQ&eventid=1581360&episodeid=1751110",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1581360&episodeid=1751110&eventtype=EQ",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=EQ&eventid=1581360"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.0,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "China",
+    "fromdate": "2026-12-06T19:26:31",
+    "todate": "2026-12-06T19:26:31",
+    "datemodified": "2026-12-06T20:23:14",
+    "iso3": "CHN",
+    "source": "NEIC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "CN",
+      "iso3": "CHN",
+      "countryname": "China"
+     }
+    ],
+    "severitydata": {
+     "severity": 4.9,
+     "severitytext": "Magnitude 4.9M, Depth:10km",
+     "severityunit": "M"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    83.44,
+    -4.81,
+    83.44,
+    -4.81
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     83.44,
+     -4.81
+    ]
+   },
+   "properties": {
+    "eventtype": "TC",
+    "eventid": 1001353,
+    "episodeid": 18,
+    "eventname": "BERTRAND-27",
+    "glide": "",
+    "name": "Tropical Cyclone BERTRAND-27",
+    "description": "Tropical Cyclone BERTRAND-27",
+    "htmldescription": "Green Tropical Cyclone BERTRAND-27 off-shore from: 03 Dec 2026  to: 06 Dec 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001353&episodeid=18",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1001353&episodeid=18&eventtype=TC",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001353"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 1.0,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "",
+    "fromdate": "2026-12-03T06:00:00",
+    "todate": "2026-12-06T18:00:00",
+    "datemodified": "2026-12-06T20:07:11",
+    "iso3": "",
+    "source": "RSMC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "countryonland": "",
+    "affectedcountries": [],
+    "severitydata": {
+     "severity": 242.776224,
+     "severitytext": "Tropical Cyclone (maximum wind speed of 243 km/h)",
+     "severityunit": "km/h"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    -84.3898,
+    33.7545,
+    -84.3898,
+    33.7545
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -84.3898,
+     33.7545
+    ]
+   },
+   "properties": {
+    "eventtype": "FL",
+    "eventid": 1104290,
+    "episodeid": 8,
+    "eventname": "",
+    "glide": "",
+    "name": "Flood in United States",
+    "description": "Flood in United States",
+    "htmldescription": "Green Flood in United States from: 17 Nov 2026 01 to: 06 Dec 2026 01.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104290&episodeid=8",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1104290&episodeid=8&eventtype=FL",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1104290"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "United States",
+    "fromdate": "2026-11-17T01:00:00",
+    "todate": "2026-12-06T01:00:00",
+    "datemodified": "2026-12-06T08:13:58",
+    "iso3": "USA",
+    "source": "GLOFAS",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "US",
+      "iso3": "USA",
+      "countryname": "United States"
+     }
+    ],
+    "severitydata": {
+     "severity": 0.0,
+     "severitytext": "Magnitude 0 ",
+     "severityunit": ""
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    35.955,
+    36.2099,
+    35.955,
+    36.2099
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.955,
+     36.2099
+    ]
+   },
+   "properties": {
+    "eventtype": "FL",
+    "eventid": 1104292,
+    "episodeid": 4,
+    "eventname": "",
+    "glide": "",
+    "name": "Flood in Türkiye",
+    "description": "Flood in Türkiye",
+    "htmldescription": "Green Flood in Türkiye from: 16 Nov 2026 01 to: 05 Dec 2026 01.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104292&episodeid=4",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1104292&episodeid=4&eventtype=FL",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1104292"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Türkiye",
+    "fromdate": "2026-11-16T01:00:00",
+    "todate": "2026-12-05T01:00:00",
+    "datemodified": "2026-12-05T08:25:25",
+    "iso3": "TUR",
+    "source": "GLOFAS",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "TR",
+      "iso3": "TUR",
+      "countryname": "Türkiye"
+     }
+    ],
+    "severitydata": {
+     "severity": 0.0,
+     "severitytext": "Magnitude 0 ",
+     "severityunit": ""
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    169.0,
+    -11.0,
+    169.0,
+    -11.0
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     169.0,
+     -11.0
+    ]
+   },
+   "properties": {
+    "eventtype": "TC",
+    "eventid": 1001354,
+    "episodeid": 4,
+    "eventname": "XAVIER-26",
+    "glide": "",
+    "name": "Tropical Cyclone XAVIER-26",
+    "description": "Tropical Cyclone XAVIER-26",
+    "htmldescription": "Green Tropical Cyclone XAVIER-26 in Solomon Islands from: 03 Dec 2026  to: 05 Dec 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001354&episodeid=4",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1001354&episodeid=4&eventtype=TC",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001354"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 1.0,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Solomon Islands",
+    "fromdate": "2026-12-03T12:00:00",
+    "todate": "2026-12-05T00:00:00",
+    "datemodified": "2026-12-06T00:35:17",
+    "iso3": "SLB",
+    "source": "JTWC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "countryonland": "",
+    "affectedcountries": [],
+    "severitydata": {
+     "severity": 83.3328,
+     "severitytext": "Tropical Storm (maximum wind speed of 83 km/h)",
+     "severityunit": "km/h"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    -37.804,
+    -10.702,
+    -37.804,
+    -10.702
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -37.804,
+     -10.702
+    ]
+   },
+   "properties": {
+    "eventtype": "DR",
+    "eventid": 1015915,
+    "episodeid": 7,
+    "eventname": "Eastern Brazil-2026",
+    "glide": "",
+    "name": "Drought in Brazil",
+    "description": "Drought in Brazil",
+    "htmldescription": "Green Drought in Brazil from: 21 Sep 2022  to: 04 Dec 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/DR.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/DR.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=DR&eventid=1015915&episodeid=7",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1015915&episodeid=7&eventtype=DR",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=DR&eventid=1015915"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "false",
+    "country": "Brazil",
+    "fromdate": "2022-09-21T00:00:00",
+    "todate": "2026-12-04T00:00:00",
+    "datemodified": "2026-12-06T05:57:11",
+    "iso3": "BRA",
+    "source": "GDO",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "BR",
+      "iso3": "BRA",
+      "countryname": "Brazil"
+     }
+    ],
+    "severitydata": {
+     "severity": 45190.0,
+     "severitytext": "Minor impact for agricultural drought in 45190 km2",
+     "severityunit": "km2"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    -66.243,
+    7.036,
+    -66.243,
+    7.036
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -66.243,
+     7.036
+    ]
+   },
+   "properties": {
+    "eventtype": "DR",
+    "eventid": 1023877,
+    "episodeid": 15,
+    "eventname": "Northern South America, Panama Isthmus-2026",
+    "glide": "DR-2025-000172-SOM",
+    "name": "Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "description": "Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "htmldescription": "Orange Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela from: 21 Sep 2022  to: 04 Dec 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=DR&eventid=1023877&episodeid=15",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1023877&episodeid=15&eventtype=DR",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=DR&eventid=1023877"
+    },
+    "alertlevel": "Orange",
+    "alertscore": 2,
+    "episodealertlevel": "Orange",
+    "episodealertscore": 1.25,
+    "istemporary": "false",
+    "iscurrent": "false",
+    "country": "Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "fromdate": "2022-09-21T00:00:00",
+    "todate": "2026-12-04T00:00:00",
+    "datemodified": "2026-12-06T05:57:05",
+    "iso3": "ABW",
+    "source": "GDO",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "AW",
+      "iso3": "ABW",
+      "countryname": "Aruba"
+     },
+     {
+      "iso2": "BR",
+      "iso3": "BRA",
+      "countryname": "Brazil"
+     },
+     {
+      "iso2": "CO",
+      "iso3": "COL",
+      "countryname": "Colombia"
+     },
+     {
+      "iso2": "CR",
+      "iso3": "CRI",
+      "countryname": "Costa Rica"
+     },
+     {
+      "iso2": "GF",
+      "iso3": "GUF",
+      "countryname": "French Guiana"
+     },
+     {
+      "iso2": "GY",
+      "iso3": "GUY",
+      "countryname": "Guyana"
+     },
+     {
+      "iso2": "PA",
+      "iso3": "PAN",
+      "countryname": "Panama"
+     },
+     {
+      "iso2": "SR",
+      "iso3": "SUR",
+      "countryname": "Suriname"
+     },
+     {
+      "iso2": "VE",
+      "iso3": "VEN",
+      "countryname": "Venezuela"
+     }
+    ],
+    "severitydata": {
+     "severity": 1683760.0,
+     "severitytext": "Medium impact for agricultural drought in 1683760 km2",
+     "severityunit": "km2"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    -66.243,
+    7.036,
+    -66.243,
+    7.036
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -66.243,
+     7.036
+    ]
+   },
+   "properties": {
+    "eventtype": "DR",
+    "eventid": 1023877,
+    "episodeid": 15,
+    "eventname": "Northern South America, Panama Isthmus-2026",
+    "glide": "DR-2025-000172-SOM",
+    "name": "Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "description": "Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "htmldescription": "Orange Drought in Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela from: 21 Sep 2022  to: 04 Dec 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=DR&eventid=1023877&episodeid=15",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1023877&episodeid=15&eventtype=DR",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=DR&eventid=1023877"
+    },
+    "alertlevel": "Orange",
+    "alertscore": 2,
+    "episodealertlevel": "Orange",
+    "episodealertscore": 1.25,
+    "istemporary": "false",
+    "iscurrent": "false",
+    "country": "Aruba, , Brazil, Colombia, Costa Rica, , French Guiana, Guyana, Panama, Suriname, Venezuela",
+    "fromdate": "2022-09-21T00:00:00",
+    "todate": "2026-12-04T00:00:00",
+    "datemodified": "2026-12-06T05:57:05",
+    "iso3": "ABW",
+    "source": "GDO",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "AW",
+      "iso3": "ABW",
+      "countryname": "Aruba"
+     },
+     {
+      "iso2": "BR",
+      "iso3": "BRA",
+      "countryname": "Brazil"
+     },
+     {
+      "iso2": "CO",
+      "iso3": "COL",
+      "countryname": "Colombia"
+     },
+     {
+      "iso2": "CR",
+      "iso3": "CRI",
+      "countryname": "Costa Rica"
+     },
+     {
+      "iso2": "GF",
+      "iso3": "GUF",
+      "countryname": "French Guiana"
+     },
+     {
+      "iso2": "GY",
+      "iso3": "GUY",
+      "countryname": "Guyana"
+     },
+     {
+      "iso2": "PA",
+      "iso3": "PAN",
+      "countryname": "Panama"
+     },
+     {
+      "iso2": "SR",
+      "iso3": "SUR",
+      "countryname": "Suriname"
+     },
+     {
+      "iso2": "VE",
+      "iso3": "VEN",
+      "countryname": "Venezuela"
+     }
+    ],
+    "severitydata": {
+     "severity": 1683760.0,
+     "severitytext": "Medium impact for agricultural drought in 1683760 km2",
+     "severityunit": "km2"
+    }
+   }
+  }
+ ]
+}

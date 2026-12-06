@@ -82,8 +82,10 @@ export default defineNuxtConfig({
   },
 
   // PWA instalable: el service worker precachea el shell (JS, CSS, íconos, estilos del mapa)
-  // y las páginas visitadas, para abrir sin conexión con un aviso. La API nunca se cachea:
-  // el SRS asume conexión y los datos deben ser los publicados.
+  // y las páginas públicas visitadas, para abrir sin conexión con un aviso. La API nunca se
+  // cachea: el SRS asume conexión y los datos deben ser los publicados. /admin y /login
+  // tampoco: su HTML depende de la sesión y no debe quedar guardado en el dispositivo.
+  // /destinos no funciona sin conexión (sus fuentes externas son en vivo): tampoco se guarda.
   pwa: {
     registerType: "prompt",
     manifest: {
@@ -107,7 +109,9 @@ export default defineNuxtConfig({
       navigateFallback: null,
       runtimeCaching: [
         {
-          urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/api/"),
+          // Workbox serializa esta función en el service worker: no puede usar nada de afuera.
+          urlPattern: ({ request, url }) =>
+            request.mode === "navigate" && !/^\/(api|admin|login|destinos)(\/|$)/.test(url.pathname),
           handler: "NetworkFirst",
           options: { cacheName: "paginas", networkTimeoutSeconds: 4, expiration: { maxEntries: 20 } },
         },

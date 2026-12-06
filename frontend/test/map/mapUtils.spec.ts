@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  getOtpColor,
-  MAP_STYLES,
-} from "../../app/features/map/utils/mapUtils";
+import { getOtpColor } from "../../app/features/map/utils/mapUtils";
+import { MAP_STYLES } from "../../app/shared/utils/estiloMapa";
 
 describe("mapUtils — Utilidades de Mapa y Métrica OTP-15", () => {
   describe("getOtpColor() — color del nivel que clasificó el backend (RNF-02)", () => {

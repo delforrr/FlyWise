@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint';
 
 // Grupos de negocio bajo src/. Dirección permitida:
 // proveedores -> ingesta -> operaciones, catalogo -> common, infraestructura; acceso -> common.
-const GRUPOS = 'acceso|catalogo|operaciones|ingesta|proveedores';
+// turismo es la capa de presentación de destinos: lee catalogo y operaciones y nadie lo importa.
+const GRUPOS = 'acceso|catalogo|operaciones|ingesta|proveedores|turismo';
 const FRAMEWORK =
   '^@nestjs/|^@prisma/|^(bullmq|ioredis|express|fastify|class-validator|class-transformer)(/|$)';
 // Los adaptadores pueden lanzar las excepciones HTTP de @nestjs/common al validar fuentes (400 al administrador).
@@ -54,7 +55,7 @@ export const limitesDeImports = [
   {
     files: ['src/**/{dominio,aplicacion}/**/*.ts'],
     rules: sinImports(
-      String.raw`(${FRAMEWORK}|(^|/)(adaptador|infraestructura|prisma|redis|dto)(/|$)|^(\.\./)+proveedores/|${TRANSPORTE})`,
+      String.raw`(${FRAMEWORK}|(^|/)(adaptador|infraestructura|prisma|redis|dto)(/|$)|^(\.\./)+(proveedores|turismo)/|${TRANSPORTE})`,
       'Dominio y aplicación usan contratos propios, sin depender de infraestructura o transporte.',
     ),
   },
@@ -63,9 +64,43 @@ export const limitesDeImports = [
     files: ['src/proveedores/*/adaptador/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: sinImports(
-      String.raw`(${FRAMEWORK_SIN_EXCEPCIONES}|(^|/)(infraestructura|dto)(/|$)|^(\.\./)+(acceso|catalogo/(?!dominio/)|operaciones/(?!dominio/)|ingesta/(?!aplicacion/))|${TRANSPORTE})`,
+      String.raw`(${FRAMEWORK_SIN_EXCEPCIONES}|(^|/)(infraestructura|dto)(/|$)|^(\.\./)+(acceso|turismo|catalogo/(?!dominio/)|operaciones/(?!dominio/)|ingesta/(?!aplicacion/))|${TRANSPORTE})`,
       'Los adaptadores solo dependen de dominio, de los puertos de ingesta/aplicacion y de otros adaptadores.',
     ),
+  },
+  {
+    // Los adaptadores de turismo traducen fuentes públicas (Wikimedia, GDACS): solo su dominio.
+    files: ['src/turismo/adaptador/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: sinImports(
+      String.raw`(${FRAMEWORK}|(^|/)(infraestructura|dto)(/|$)|^(\.\./)+(acceso|catalogo|operaciones|ingesta|proveedores)/|${TRANSPORTE})`,
+      'Los adaptadores de turismo solo dependen de su dominio y de otros adaptadores.',
+    ),
+  },
+  {
+    // El resto de los grupos no conoce a turismo (las carpetas de arriba ya lo prohíben).
+    files: [
+      'src/{acceso,catalogo,operaciones,proveedores,infraestructura}/**/*.ts',
+    ],
+    ignores: [
+      '**/*.spec.ts',
+      'src/**/{dominio,aplicacion}/**',
+      'src/proveedores/*/adaptador/**',
+    ],
+    // Solo el límite de imports: estas carpetas sí leen process.env (CLI, conexión a la base).
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: String.raw`^(\.\./)+turismo/`,
+              message: 'Ningún grupo importa turismo: es la capa superior.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // ingesta orquesta y no conoce a los proveedores: estos se registran en ella.
@@ -73,7 +108,7 @@ export const limitesDeImports = [
     files: ['src/ingesta/**/*.ts'],
     ignores: ['**/*.spec.ts', 'src/ingesta/aplicacion/**'],
     rules: sinImports(
-      String.raw`^(\.\./)+proveedores/(?!comun/)`,
+      String.raw`^(\.\./)+(proveedores/(?!comun/)|turismo/)`,
       'ingesta no importa proveedores: se registran en RegistroEjecutores (solo proveedores/comun es compartido).',
     ),
   },

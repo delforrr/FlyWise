@@ -67,3 +67,15 @@ it('publica el borde inferior del encabezado aunque UHeader tenga varias raíces
   wrapper.unmount();
   expect(document.documentElement.style.getPropertyValue('--header-bottom')).toBe('');
 });
+
+it('ofrece el acceso a Destinos en el menú', () => {
+  vi.stubGlobal('useGlobalMap', () => ({ isOpen: ref(false) }));
+  const wrapper = shallowMount(AppHeader, {
+    global: { stubs: {
+      UHeader: { template: '<header><slot name="right" /></header>' },
+      UButton: { props: ['to', 'label'], template: '<a v-if="to" :href="to">{{ label }}</a><button v-else />' },
+      CommandPalette: true,
+    } },
+  });
+  expect(wrapper.get('a[href="/destinos"]').text()).toBe('Destinos');
+});

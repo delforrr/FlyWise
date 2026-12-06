@@ -1,0 +1,46 @@
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { DestinosService } from './destinos.service.js';
+import { CodigoIataDto } from './dto/codigo-iata.dto.js';
+import {
+  BuscarDestinosDto,
+  ConsultaDestinoDto,
+} from './dto/consulta-destinos.dto.js';
+
+@ApiTags('Destinos')
+@Controller('destinos')
+export class DestinosController {
+  constructor(private readonly destinos: DestinosService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Busca ciudades del catálogo por nombre o IATA (máximo 10)',
+  })
+  buscar(@Query() { q }: BuscarDestinosDto) {
+    return this.destinos.buscar(q);
+  }
+
+  // Declarada antes de :iata para que «destacados» no se lea como un código.
+  @Get('destacados')
+  @ApiOperation({ summary: 'Las ciudades más conectadas del catálogo' })
+  destacados() {
+    return this.destinos.destacados();
+  }
+
+  @Get(':iata')
+  @ApiOperation({
+    summary: 'Ficha turística de la ciudad del aeropuerto',
+    description:
+      'Agrupa los aeropuertos de la ciudad. Guía de Wikivoyage (CC BY-SA 4.0) con portada de ' +
+      'Wikimedia Commons (licencia del autor), datos prácticos de Wikidata (CC0), eventos de ' +
+      'GDACS de los últimos 30 días cerca de la ciudad y llegadas directas con OTP-15. Cada ' +
+      'bloque que no se pudo obtener queda en null y se nombra en `errores`.',
+  })
+  @ApiParam({ name: 'iata', example: 'EZE' })
+  consultar(
+    @Param() { iata }: CodigoIataDto,
+    @Query() { origen }: ConsultaDestinoDto,
+  ) {
+    return this.destinos.consultar(iata, origen);
+  }
+}

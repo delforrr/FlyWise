@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { reactive } from 'vue';
+import BloqueFicha from '../../app/features/turismo/components/BloqueFicha.vue';
+import DatosPracticosDestino from '../../app/features/turismo/components/DatosPracticosDestino.vue';
+import EventosDestino from '../../app/features/turismo/components/EventosDestino.vue';
+import IndiceFicha from '../../app/features/turismo/components/IndiceFicha.vue';
+import LlegadasDestino from '../../app/features/turismo/components/LlegadasDestino.vue';
+import PortadaDestino from '../../app/features/turismo/components/PortadaDestino.vue';
+import SeccionGuia from '../../app/features/turismo/components/SeccionGuia.vue';
+import TarjetaCiudad from '../../app/features/turismo/components/TarjetaCiudad.vue';
+import PaginaDestino from '../../app/pages/destinos/[iata].vue';
+import PaginaIndice from '../../app/pages/destinos/index.vue';
+import { ciudadIndice, fichaFixture } from './fixtures';
+import { stubsUi } from './stubs';
+
+const global = {
+  stubs: { ...stubsUi, MapaAtracciones: true },
+  components: { BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad },
+};
+const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
+
+function preparar(fetcher: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('$fetch', fetcher);
+  vi.stubGlobal('useRoute', () => ruta);
+  vi.stubGlobal('definePageMeta', vi.fn());
+  vi.stubGlobal('useSeoMeta', vi.fn());
+}
+
+enableAutoUnmount(afterEach);
+afterEach(() => {
+  ruta.params = { iata: 'eze' };
+  ruta.query = {};
+});
+
+describe('página de destino', () => {
+  it('arma la ficha con su índice y deja en error solo el bloque cuya fuente falló', async () => {
+    const fetcher = vi.fn().mockResolvedValue(fichaFixture({ eventos: null, errores: ['eventos'] }));
+    preparar(fetcher);
+    ruta.query = { origen: 'mia' };
+    const wrapper = mount(PaginaDestino, { global });
+    await flushPromises();
+    expect(fetcher).toHaveBeenCalledWith('/api/destinos/EZE', expect.objectContaining({ query: { origen: 'MIA' } }));
+    expect(wrapper.get('nav[aria-label="Secciones del destino"]').findAll('a').map(a => a.attributes('href'))).toEqual([
+      '#resumen', '#mapa', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
+    ]);
+    expect(wrapper.get('#eventos [role="alert"]').text()).toContain('La fuente no respondió');
+    expect(wrapper.get('#datos').text()).toContain('peso argentino (ARS)');
+    expect(wrapper.get('#seccion-ver').text()).toContain('Cabildo');
+    expect(wrapper.get('#seccion-ver footer').text()).toContain('CC BY-SA 4.0');
+    expect(wrapper.get('#llegar').text()).toContain('MIA → EZE');
+  });
+
+  it('un código inexistente muestra el motivo sin ofrecer reintentar', async () => {
+    preparar(vi.fn().mockRejectedValue({ statusCode: 404 }));
+    ruta.params = { iata: 'qqq' };
+    const wrapper = mount(PaginaDestino, { global });
+    await flushPromises();
+    expect(wrapper.get('h2').text()).toBe('No se pudo abrir QQQ');
+    expect(wrapper.text()).toContain('No encontramos un aeropuerto');
+    expect(wrapper.text()).not.toContain('Reintentar');
+    expect(wrapper.get('a[href="/destinos"]').text()).toBe('Ver destinos');
+  });
+
+  it('mientras carga cada bloque anuncia su carga', () => {
+    preparar(vi.fn().mockReturnValue(new Promise(() => {})));
+    const wrapper = mount(PaginaDestino, { global });
+    expect(wrapper.get('#datos').attributes('aria-busy')).toBe('true');
+    expect(wrapper.get('#llegar').attributes('aria-busy')).toBe('true');
+  });
+});
+
+describe('índice de destinos', () => {
+  it('lista las ciudades destacadas y busca por ciudad o IATA', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn((url: string) => Promise.resolve(url === '/api/destinos/destacados'
+      ? [ciudadIndice('EZE', 'Buenos Aires')]
+      : [ciudadIndice('MAD', 'Madrid')]));
+    preparar(fetcher);
+    const wrapper = mount(PaginaIndice, { global });
+    await flushPromises();
+    expect(wrapper.get('a[href="/destinos/EZE"]').text()).toContain('Buenos Aires');
+    await wrapper.get('input').setValue('mad');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(fetcher).toHaveBeenCalledWith('/api/destinos', expect.objectContaining({ query: { q: 'mad' } }));
+    expect(wrapper.get('a[href="/destinos/MAD"]').text()).toContain('Madrid');
+    vi.useRealTimers();
+  });
+});

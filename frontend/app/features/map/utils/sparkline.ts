@@ -2,7 +2,7 @@
 export interface GeometriaSparkline {
   /** Un trazo por tramo continuo: los meses sin dato cortan la línea en lugar de inventar valores. */
   trazos: string[]
-  /** Meses con dato aislados (sin vecinos), que se dibujan como punto. */
+  /** Meses con dato aislados (sin vecinos), que se dibujan como punto; el último ya lo marca `ultimo`. */
   puntosSueltos: { x: number; y: number }[]
   /** Altura de los umbrales de la leyenda (85 % y 60 %). */
   umbrales: { alto: number; medio: number }
@@ -29,7 +29,10 @@ export function geometriaSparkline(valores: (number | null)[], ancho: number, al
   const ultimoValor = ultimoIndice >= 0 ? valores[ultimoIndice] : null;
   return {
     trazos: tramos.filter((t) => t.length > 1).map((t) => t.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')),
-    puntosSueltos: tramos.filter((t) => t.length === 1).map((t) => t[0]!),
+    puntosSueltos: tramos
+      .filter((t) => t.length === 1)
+      .map((t) => t[0]!)
+      .filter((p) => p.x !== redondear(ultimoIndice * paso)),
     umbrales: { alto: y(85), medio: y(60) },
     ultimo: ultimoValor == null ? null : { x: redondear(ultimoIndice * paso), y: y(ultimoValor), valor: ultimoValor },
   };

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { UsuariosService } from '../src/acceso/usuarios/usuarios.service.js';
@@ -20,6 +21,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
   const tokens = { ADMIN: '', OPERATOR: '' };
   const ids: string[] = [];
   let usuarios: UsuariosService;
+  let jwt: JwtService;
   const publicados: { ejecucion: string; publicacion: string }[] = [];
 
   beforeAll(async () => {
@@ -34,6 +36,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
     url = `http://127.0.0.1:${port}`;
     usuarios = module.get(UsuariosService);
+    jwt = module.get(JwtService, { strict: false });
     for (const rol of ['ADMIN', 'OPERATOR'] as const) {
       const correo = `${rol.toLowerCase()}-mon-${marca}@example.test`;
       ids.push((await usuarios.crear({ correo, password: clave, rol })).id);
@@ -243,5 +246,25 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       'waiting',
     ]);
     expect(Array.isArray(instantanea.ejecuciones)).toBe(true);
+  }, 15000);
+
+  it('stream SSE: se cierra cuando vence el token de acceso', async () => {
+    // Mismo token del login, re-firmado para vencer en dos segundos.
+    const carga = jwt.decode<Record<string, unknown>>(tokens.ADMIN);
+    delete carga.exp;
+    delete carga.iat;
+    const corto = jwt.sign(carga, { expiresIn: 2 });
+    const inicio = Date.now();
+    const respuesta = await fetch(`${url}/etl/monitoreo/stream`, {
+      headers: {
+        Authorization: `Bearer ${corto}`,
+        Accept: 'text/event-stream',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    expect(respuesta.status).toBe(200);
+    const lector = respuesta.body!.getReader();
+    while (!(await lector.read()).done);
+    expect(Date.now() - inicio).toBeLessThan(5000);
   }, 15000);
 });

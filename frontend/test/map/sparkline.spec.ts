@@ -12,10 +12,20 @@ describe("geometriaSparkline", () => {
   });
 
   it("corta la línea en los meses sin dato y marca los aislados como punto", () => {
-    const g = geometriaSparkline([80, 90, null, 70, null], 40, 10);
+    const g = geometriaSparkline([80, 90, null, 70, null, 60], 50, 10);
     expect(g.trazos).toEqual(["M0 2 L10 1"]);
     expect(g.puntosSueltos).toEqual([{ x: 30, y: 3 }]);
-    expect(g.ultimo?.valor).toBe(70);
+    expect(g.ultimo?.valor).toBe(60);
+  });
+
+  it("no duplica el último mes cuando quedó aislado: lo dibuja solo el marcador final", () => {
+    const g = geometriaSparkline([80, 90, null, 70], 30, 10);
+    expect(g.puntosSueltos).toEqual([]);
+    expect(g.ultimo).toEqual({ x: 30, y: 3, valor: 70 });
+    const wrapper = mount(SparklineOtp, {
+      props: { puntos: [punto("2026-01", 80), punto("2026-02", 90), punto("2026-03", null), punto("2026-04", 70)] },
+    });
+    expect(wrapper.findAll("circle")).toHaveLength(1);
   });
 
   it("ubica los umbrales de la leyenda en 85 % y 60 %", () => {

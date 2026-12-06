@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+import { DistintoDe } from '../../dto/distinto-de.js';
 import { ExcluyenteCon } from '../../dto/excluyente-con.js';
 import { EsFechaIso } from '../../dto/es-fecha-iso.js';
 
@@ -65,6 +66,12 @@ export class FiltroPuntualidadDto {
 
 /** Conexiones con una escala de un par para el mes del mapa. */
 export class ConsultaEscalasDto extends ParRutaDto {
+  // A→X→A no es una alternativa: sin este control la consulta recorre los vuelos de ida y vuelta.
+  @ApiProperty()
+  @IsUUID()
+  @DistintoDe('origenId')
+  declare destinoId: string;
+
   @ApiPropertyOptional({
     example: '2026-08',
     description:

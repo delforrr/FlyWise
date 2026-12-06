@@ -1,57 +1,158 @@
+import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
-import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { createDatabase } from '../src/infraestructura/postgres/db.js';
-import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
-import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { crearValidationPipe } from '../src/common/validacion/validation-pipe.js';
 import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
-import { URL_AVISOS_CANADA } from '../src/proveedores/turismo/adaptador/avisos-canada.js';
-import { DestinosController } from '../src/proveedores/turismo/destinos.controller.js';
-import { DestinosRepository } from '../src/proveedores/turismo/destinos.repository.js';
-import { DestinosService } from '../src/proveedores/turismo/destinos.service.js';
+import {
+  createDatabase,
+  type Transaction,
+} from '../src/infraestructura/postgres/db.js';
+import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
+import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
+import { OtpService } from '../src/operaciones/otp/otp.service.js';
+import { crearPedirJson } from '../src/turismo/adaptador/pedir-json.js';
+import { DestinosController } from '../src/turismo/destinos.controller.js';
+import { DestinosRepository } from '../src/turismo/destinos.repository.js';
+import { DestinosService } from '../src/turismo/destinos.service.js';
+import {
+  FuentesTurismo,
+  PEDIR_JSON_TURISMO,
+} from '../src/turismo/fuentes-turismo.js';
 import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
+import { fixtureTurismo } from './helpers/fixtures-turismo.js';
+import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 
-describe('Información del destino por HTTP', () => {
+interface Ficha {
+  ciudad: { iata: string; nombre: string; aeropuertos: { iata: string }[] };
+  portada: { autor: string } | null;
+  guia: { idioma: string; secciones: { clave: string }[] } | null;
+  datosPracticos: { prefijo: string } | null;
+  eventos: { eventos: { id: string; distanciaKm: number }[] } | null;
+  llegadas: {
+    periodo: string;
+    llegadas: {
+      origenIata: string;
+      destacada: boolean;
+      otp15: number | null;
+    }[];
+  } | null;
+  errores: string[];
+}
+
+const feature = (eventid: number, lat: number, lon: number) => ({
+  geometry: { type: 'Point', coordinates: [lon, lat] },
+  properties: {
+    eventtype: 'FL',
+    eventid,
+    alertlevel: 'Orange',
+    name: `Inundación ${eventid}`,
+    fromdate: '2099-11-10T00:00:00',
+    todate: '2099-11-12T00:00:00',
+  },
+});
+
+/** fetch de prueba: responde las fuentes con fixtures reales, sin red. */
+function fetchFalso(pedidos: string[], wikivoyage429: { activo: boolean }) {
+  const json = (cuerpo: unknown, status = 200) =>
+    Promise.resolve(new Response(JSON.stringify(cuerpo), { status }));
+  return (entrada: string) => {
+    const url = new URL(entrada);
+    pedidos.push(url.hostname);
+    if (url.hostname === 'query.wikidata.org')
+      return json(fixtureTurismo('wikidata-ciudades'));
+    if (url.hostname === 'commons.wikimedia.org')
+      return json(fixtureTurismo('commons-portada'));
+    if (url.hostname === 'www.gdacs.org')
+      // Una inundación a ~12 km del centro de Buenos Aires y otra a miles de km.
+      return json({ features: [feature(1, -34.5, -58.4), feature(2, 40, 0)] });
+    if (wikivoyage429.activo) return json({}, 429);
+    return json(fixtureTurismo('wikivoyage-madrid-es'));
+  };
+}
+
+async function sembrar(tx: Transaction) {
+  const pais = await tx.orm.public.Pais.create({
+    nombre: 'País QZ',
+    codigoIso: 'AR',
+  });
+  const aeropuerto = (
+    iata: string,
+    ciudad: string | null,
+    archivadoEn: string | null = null,
+  ) =>
+    crearAeropuertoFixture(tx, {
+      nombre: `Aeropuerto ${iata}`,
+      ciudad,
+      iata,
+      paisId: pais.id,
+      latitud: -34.7,
+      longitud: -58.4,
+      ubicacion: ubicacionAeropuerto(-34.7, -58.4),
+      archivadoEn,
+    });
+  const norte = await aeropuerto('QZA', 'Ciudad Qzñ');
+  const sur = await aeropuerto('QZB', 'Ciudad QZÑ (Sur)');
+  await aeropuerto('QZX', 'Ciudad Qzñ', '2099-01-01 00:00:00');
+  const origen = await aeropuerto('QZO', 'Otra Qz');
+  const otro = await aeropuerto('QZP', 'Otra Qz');
+  for (const [o, d] of [
+    [origen, norte],
+    [otro, sur],
+    [norte, origen],
+  ])
+    await crearOfertaFixture(tx, {
+      origenId: o.id,
+      destinoId: d.id,
+      codigoAerolinea: 'QZ',
+    });
+  const aerolinea = await tx.orm.public.Aerolinea.create({
+    nombre: 'Turismo QZ',
+    iata: 'Q9',
+  });
+  await tx.orm.public.MetricaRuta.create({
+    origenId: origen.id,
+    destinoId: norte.id,
+    periodo: '2099-10-01',
+    aerolineaId: aerolinea.id,
+    vuelosTotales: 100,
+    vuelosPuntuales: 88,
+    fuentes: ['BTS'],
+    actualizadoEn: '2099-11-01 00:00:00',
+  });
+}
+
+describe('Módulo turístico por HTTP', () => {
   const db = createDatabase();
   afterAll(() => db.close());
+  afterEach(() => jest.restoreAllMocks());
 
-  it('resuelve el aeropuerto por IATA y combina guía y aviso de su país', async () => {
+  it('arma la ficha de la ciudad, degrada por fuente y busca destinos', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-11-15T12:00:00Z'));
     const rollback = new Error('rollback destinos');
     let app: INestApplication | undefined;
+    const pedidos: string[] = [];
+    const wikivoyage429 = { activo: false };
     try {
       await db.transaction(async (tx) => {
-        const pais = await tx.orm.public.Pais.create({
-          nombre: 'País destino',
-          codigoIso: 'QZ',
-        });
-        const aeropuerto = (iata: string, archivadoEn: string | null = null) =>
-          crearAeropuertoFixture(tx, {
-            nombre: `Aeropuerto ${iata}`,
-            ciudad: 'Ciudad destino',
-            iata,
-            paisId: pais.id,
-            latitud: 0,
-            longitud: 0,
-            ubicacion: ubicacionAeropuerto(0, 0),
-            archivadoEn,
-          });
-        await aeropuerto('QZA');
-        await aeropuerto('QZB', '2099-01-01 00:00:00');
-
-        const pedidos: string[] = [];
+        await sembrar(tx);
         const module = await Test.createTestingModule({
           controllers: [DestinosController],
           providers: [
             DestinosService,
             DestinosRepository,
-            // Sin caché compartida: cada prueba arranca vacía.
+            FuentesTurismo,
+            OtpService,
+            OtpRepository,
             {
-              provide: RedisService,
-              useValue: {
-                get: () => Promise.resolve(null),
-                set: () => Promise.resolve(),
-              },
+              provide: PEDIR_JSON_TURISMO,
+              useValue: crearPedirJson({
+                fetch: fetchFalso(
+                  pedidos,
+                  wikivoyage429,
+                ) as unknown as typeof fetch,
+              }),
             },
             {
               provide: PrismaService,
@@ -61,58 +162,82 @@ describe('Información del destino por HTTP', () => {
                   sql: tx.sql,
                   raw: tx.raw,
                   orm: tx.orm,
+                  toSql: tx.toSql.bind(tx),
                   query: tx.query.bind(tx),
                 },
               },
             },
           ],
         }).compile();
-        module.get(DestinosService).pedir = (url) => {
-          pedidos.push(url);
-          return Promise.resolve(
-            url === URL_AVISOS_CANADA
-              ? {
-                  data: {
-                    QZ: {
-                      'country-iso': 'QZ',
-                      'country-eng': 'Destination country',
-                      'advisory-state': 2,
-                      eng: { 'url-slug': 'destination' },
-                    },
-                  },
-                }
-              : {
-                  parse: {
-                    title: 'Ciudad destino',
-                    wikitext: '== Hacer ==\n* {{hacer|nombre=Caminar}}',
-                  },
-                },
-          );
-        };
         app = module.createNestApplication();
-        app.useGlobalPipes(
-          new ValidationPipe({ transform: true, whitelist: true }),
-        );
+        app.useGlobalPipes(crearValidationPipe());
         await app.init();
         const api = request(app.getHttpServer() as Server);
 
-        const { body } = await api.get('/destinos/qza').expect(200);
-        expect(body).toMatchObject({
-          aeropuerto: {
-            iata: 'QZA',
-            ciudad: 'Ciudad destino',
-            pais: 'País destino',
-          },
-          aviso: { nivel: 2, resumen: 'Evitar los viajes no esenciales' },
-          guia: { titulo: 'Ciudad destino', hacer: [{ nombre: 'Caminar' }] },
-          errores: [],
-        });
-        expect(new URL(pedidos[1]).searchParams.get('page')).toBe(
-          'Ciudad destino (País destino)',
-        );
+        const { body: ficha } = (await api
+          .get('/destinos/qzb')
+          .query({ origen: 'qzo' })
+          .expect(200)) as { body: Ficha };
+        // QZB y QZA son la misma ciudad (tildes, mayúsculas y paréntesis aparte); QZX está archivado.
+        expect(ficha.ciudad.iata).toBe('QZB');
+        expect(ficha.ciudad.aeropuertos.map((a) => a.iata)).toEqual([
+          'QZB',
+          'QZA',
+        ]);
+        expect(ficha.ciudad.nombre).toBe('Buenos Aires');
+        expect(ficha.portada?.autor).toMatch(/Pablo Dodda/);
+        expect(ficha.guia?.idioma).toBe('es');
+        expect(ficha.datosPracticos?.prefijo).toBe('+54');
+        expect(ficha.eventos?.eventos.map((e) => e.id)).toEqual(['FL-1']);
+        expect(ficha.eventos?.eventos[0].distanciaKm).toBeLessThan(20);
+        expect(ficha.llegadas?.periodo).toBe('2099-10');
+        expect(
+          ficha.llegadas?.llegadas.map((l) => [
+            l.origenIata,
+            l.destacada,
+            l.otp15,
+          ]),
+        ).toEqual([
+          ['QZO', true, 88],
+          ['QZP', false, null],
+        ]);
+        expect(ficha.errores).toEqual([]);
 
-        await api.get('/destinos/QZB').expect(404);
+        // Un 429 de Wikivoyage deja la guía en null y el resto de la ficha sigue.
+        wikivoyage429.activo = true;
+        const { body: degradada } = (await api
+          .get('/destinos/QZO')
+          .expect(200)) as { body: Ficha };
+        expect(degradada.errores).toEqual(['guia']);
+        expect(degradada.guia).toBeNull();
+        expect(degradada.datosPracticos).not.toBeNull();
+        expect(degradada.llegadas?.llegadas.map((l) => l.origenIata)).toEqual([
+          'QZA',
+        ]);
+
+        const { body: encontrados } = (await api
+          .get('/destinos')
+          .query({ q: 'ciudad qzn' })
+          .expect(200)) as { body: { iata: string; aeropuertos: unknown[] }[] };
+        expect(encontrados).toEqual([
+          expect.objectContaining({
+            iata: 'QZA',
+            aeropuertos: expect.any(Array),
+          }),
+        ]);
+        expect(encontrados[0].aeropuertos).toHaveLength(2);
+        const { body: porIata } = (await api
+          .get('/destinos')
+          .query({ q: 'qzp' })
+          .expect(200)) as { body: { iata: string; ciudad: string }[] };
+        expect(porIata[0]).toMatchObject({ ciudad: 'Otra Qz' });
+        await api.get('/destinos/destacados').expect(200);
+
+        await api.get('/destinos/QZX').expect(404);
         await api.get('/destinos/QZAA').expect(400);
+        await api.get('/destinos/QZA').query({ origen: 'xx' }).expect(400);
+        await api.get('/destinos').query({ q: 'q' }).expect(400);
+        expect(pedidos).not.toContain('travel.gc.ca');
         throw rollback;
       });
     } catch (error) {
@@ -120,5 +245,5 @@ describe('Información del destino por HTTP', () => {
     } finally {
       await app?.close();
     }
-  });
+  }, 30000);
 });

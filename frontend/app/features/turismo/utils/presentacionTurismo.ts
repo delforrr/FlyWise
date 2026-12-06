@@ -1,0 +1,115 @@
+import { estadoHttp } from '~/shared/services/http';
+import { formatearFecha } from '~/shared/utils/formato';
+import type {
+  BloqueDestino,
+  ClaveSeccion,
+  EventoCercano,
+  FichaDestino,
+  GuiaDestino,
+  NivelAlerta,
+} from '../types/turismo';
+
+/** Listados que se ven antes de «Ver todos»; el backend envía hasta 40 por sección. */
+export const LISTADOS_VISIBLES = 8;
+
+export const SECCIONES_GUIA: Record<ClaveSeccion, { titulo: string; icono: string }> = {
+  ver: { titulo: 'Ver', icono: 'i-lucide-landmark' },
+  hacer: { titulo: 'Hacer', icono: 'i-lucide-ticket' },
+  comer: { titulo: 'Comer', icono: 'i-lucide-utensils' },
+  salir: { titulo: 'Salir', icono: 'i-lucide-wine' },
+  comprar: { titulo: 'Comprar', icono: 'i-lucide-shopping-bag' },
+  seguridad: { titulo: 'Seguridad y salud', icono: 'i-lucide-shield-plus' },
+};
+
+export const PRESENTACION_ALERTA: Record<NivelAlerta, { etiqueta: string; color: 'success' | 'warning' | 'error' }> = {
+  verde: { etiqueta: 'Alerta verde', color: 'success' },
+  naranja: { etiqueta: 'Alerta naranja', color: 'warning' },
+  rojo: { etiqueta: 'Alerta roja', color: 'error' },
+};
+
+const TIPOS_EVENTO: Record<string, { nombre: string; icono: string }> = {
+  EQ: { nombre: 'Sismo', icono: 'i-lucide-activity' },
+  TC: { nombre: 'Ciclón tropical', icono: 'i-lucide-tornado' },
+  FL: { nombre: 'Inundación', icono: 'i-lucide-waves' },
+  VO: { nombre: 'Erupción volcánica', icono: 'i-lucide-mountain' },
+  DR: { nombre: 'Sequía', icono: 'i-lucide-sun' },
+  WF: { nombre: 'Incendio forestal', icono: 'i-lucide-flame' },
+};
+
+export function tipoEvento(tipo: string) {
+  return TIPOS_EVENTO[tipo] ?? { nombre: 'Evento', icono: 'i-lucide-triangle-alert' };
+}
+
+/** «3 nov 2026 – 5 nov 2026», o una sola fecha si coinciden; las inválidas se muestran como «—». */
+export function periodoEvento({ desde, hasta }: Pick<EventoCercano, 'desde' | 'hasta'>): string {
+  const inicio = formatearFecha(desde);
+  const fin = formatearFecha(hasta);
+  return fin === '—' || fin === inicio ? inicio : `${inicio} – ${fin}`;
+}
+
+/** «2026-10» → «octubre de 2026»; null si no hay período publicado. */
+export function periodoLlegadas(periodo: string | null): string | null {
+  const [anio, mes] = (periodo ?? '').split('-').map(Number);
+  if (!anio || !mes || mes > 12) return null;
+  return new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(anio, mes - 1, 1)));
+}
+
+export interface EntradaIndice {
+  id: string;
+  titulo: string;
+  icono: string;
+}
+
+export interface PuntoAtraccion {
+  nombre: string;
+  descripcion: string | null;
+  seccion: string;
+  lat: number;
+  lon: number;
+}
+
+/** Listados de la guía con coordenadas, para el mapa de atracciones. */
+export function puntosAtracciones(guia: GuiaDestino | null): PuntoAtraccion[] {
+  return (guia?.secciones ?? []).flatMap(({ clave, listados }) =>
+    listados.flatMap(({ nombre, descripcion, lat, lon }) =>
+      lat === null || lon === null ? [] : [{ nombre, descripcion, seccion: SECCIONES_GUIA[clave].titulo, lat, lon }]));
+}
+
+/** Índice lateral de la ficha: los bloques fijos y las secciones que trae la guía. */
+export function indiceFicha(ficha: FichaDestino | null): EntradaIndice[] {
+  const secciones = ficha?.guia?.secciones.map(({ clave }) => ({ id: `seccion-${clave}`, ...SECCIONES_GUIA[clave] }));
+  return [
+    { id: 'resumen', titulo: 'Resumen', icono: 'i-lucide-info' },
+    ...(puntosAtracciones(ficha?.guia ?? null).length ? [{ id: 'mapa', titulo: 'Mapa', icono: 'i-lucide-map-pin' }] : []),
+    ...(secciones ?? [{ id: 'guia', titulo: 'Guía', icono: 'i-lucide-book-open' }]),
+    { id: 'datos', titulo: 'Datos prácticos', icono: 'i-lucide-clipboard-list' },
+    { id: 'eventos', titulo: 'Eventos', icono: 'i-lucide-siren' },
+    { id: 'llegar', titulo: 'Llegar en avión', icono: 'i-lucide-plane-landing' },
+  ];
+}
+
+export type EstadoBloque = 'cargando' | 'error' | 'vacio' | 'listo';
+
+/** Estado de un bloque: la ficha llega entera y cada fuente puede fallar o venir vacía. */
+export function estadoBloque(ficha: FichaDestino | null, bloque: BloqueDestino, vacio: boolean): EstadoBloque {
+  if (!ficha) return 'cargando';
+  if (ficha.errores.includes(bloque)) return 'error';
+  return vacio ? 'vacio' : 'listo';
+}
+
+/** Mensaje de una ficha que no se pudo abrir, según la respuesta del backend. */
+export function mensajeErrorFicha(error: unknown): string {
+  switch (estadoHttp(error)) {
+    case 404: return 'No encontramos un aeropuerto con ese código IATA.';
+    case 409: return 'Ese código IATA corresponde a más de un aeropuerto del catálogo.';
+    case 400: return 'El código debe tener 3 letras o números (por ejemplo, EZE).';
+    default: return 'No se pudo cargar el destino. Probá de nuevo en unos minutos.';
+  }
+}
+
+/** Código IATA de la URL normalizado, o null si no tiene forma de código. */
+export function normalizarIata(valor: unknown): string | null {
+  const texto = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  return /^[A-Z0-9]{3}$/.test(texto) ? texto : null;
+}

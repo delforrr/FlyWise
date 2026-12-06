@@ -69,7 +69,7 @@ describe('paleta de comandos', () => {
     expect(groups().map(group => [group.id, group.items.map(entry => entry.id)])).toEqual([
       ['global-map', ['filter-global-map']],
       ['map-actions', ['action-toggle-3d', 'action-reset-north', 'action-fit-route', 'action-clear-selection']],
-      ['navigation', ['nav-explorar', 'nav-admin', 'nav-login', 'nav-home']],
+      ['navigation', ['nav-destinos', 'nav-explorar', 'nav-admin', 'nav-login', 'nav-home']],
       ['cabin', ['action-toggle-theme']],
       ['manual', ['action-shortcuts']],
     ]);
@@ -169,6 +169,18 @@ describe('paleta de comandos', () => {
       expect(catalogo.rememberAirport).toHaveBeenCalledWith(eze);
       expect(flightSelection.setOrigin).toHaveBeenCalledWith(eze);
       expect(navigate).toHaveBeenCalledWith('/explorar');
+    });
+
+    it('ofrece explorar el destino de cada aeropuerto con código IATA', async () => {
+      busqueda.resultados.value = [eze, { ...eze, id: 'ap-sin', codigoIata: null }];
+      const { wrapper, groups, item } = montar();
+      await buscar(wrapper, 'EZE');
+      expect(groups().find(g => g.id === 'destinations')).toMatchObject({
+        ignoreFilter: true,
+        items: [{ id: 'destino-ap-eze', label: 'Explorar destino · Buenos Aires', suffix: 'EZE' }],
+      });
+      await item('destino-ap-eze').onSelect!();
+      expect(navigate).toHaveBeenCalledWith('/destinos/EZE');
     });
 
     it('no alterna el origen si el aeropuerto ya era el origen', async () => {

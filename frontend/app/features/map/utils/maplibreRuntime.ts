@@ -1,7 +1,7 @@
 import { Map, setWorkerUrl, type MapOptions } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { CAMARA_INICIAL } from "./camaraMapa";
-import { getBaseMapStyle } from "./mapUtils";
+import { getBaseMapStyle } from "~/shared/utils/estiloMapa";
 
 export interface MapRenderProfile {
   allow3D: boolean;

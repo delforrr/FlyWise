@@ -45,6 +45,7 @@ export interface GrupoPaleta {
 }
 
 const SECCIONES: { ruta: string; id: string; label: string; descripcion: string; icon: string }[] = [
+  { ruta: '/destinos', id: 'nav-destinos', label: 'Destinos', descripcion: 'Guías de viaje, datos prácticos, alertas y vuelos directos por ciudad', icon: 'i-lucide-compass' },
   { ruta: '/explorar', id: 'nav-explorar', label: 'Explorador de Rutas y Puntualidad', descripcion: 'Visualizador geoespacial interactivo y auditoría OTP-15', icon: 'i-lucide-map' },
   { ruta: '/admin', id: 'nav-admin', label: 'Consola de Monitoreo ETL', descripcion: 'Estado de pipelines, métricas de ingesta y auditoría de descartes', icon: 'i-lucide-activity' },
   { ruta: '/login', id: 'nav-login', label: 'Iniciar Sesión Administrativa', descripcion: 'Panel de acceso y credenciales para operadores', icon: 'i-lucide-lock' },
@@ -75,11 +76,29 @@ function crearGrupoAeropuertos(acciones: AccionesPaleta, busqueda: BusquedaAerop
   return { id: 'airports', label: 'Aeropuertos', icon: 'i-lucide-plane', ignoreFilter: true, items };
 }
 
+/** Por cada aeropuerto encontrado, un acceso a la ficha turística de su ciudad. */
+function crearGrupoDestinos(acciones: AccionesPaleta, busqueda: BusquedaAeropuertosPaleta): GrupoPaleta | null {
+  if (busqueda.termino.trim().length < MINIMO_BUSQUEDA) return null;
+  const items: ItemPaleta[] = busqueda.resultados.flatMap(({ id, codigoIata, ciudad, nombre }) => codigoIata
+    ? [{
+        id: `destino-${id}`,
+        label: `Explorar destino · ${ciudad || nombre}`,
+        descripcion: `Guía, datos prácticos y vuelos directos a ${codigoIata}`,
+        icon: 'i-lucide-compass',
+        suffix: codigoIata,
+        onSelect: () => acciones.navegar(`/destinos/${codigoIata}`),
+      }]
+    : []);
+  return items.length ? { id: 'destinations', label: 'Destinos', icon: 'i-lucide-compass', ignoreFilter: true, items } : null;
+}
+
 /** Grupos de la paleta de comandos, en el orden en que se muestran. */
 export function crearGruposPaleta(acciones: AccionesPaleta, busqueda?: BusquedaAeropuertosPaleta): GrupoPaleta[] {
   const aeropuertos = busqueda ? crearGrupoAeropuertos(acciones, busqueda) : null;
+  const destinos = busqueda ? crearGrupoDestinos(acciones, busqueda) : null;
   return [
     ...(aeropuertos ? [aeropuertos] : []),
+    ...(destinos ? [destinos] : []),
     {
       id: 'global-map', label: 'Mapa global', items: [
         { id: 'filter-global-map', label: 'Filtrar mapa', icon: 'i-lucide-list-filter', onSelect: acciones.filtrarMapa },

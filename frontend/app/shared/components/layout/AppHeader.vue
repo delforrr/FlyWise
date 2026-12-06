@@ -101,6 +101,16 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         <span class="hidden 2xl:inline">Filtrar mapa</span>
       </UButton>
       <UButton
+        icon="i-lucide-compass"
+        to="/destinos"
+        variant="ghost"
+        color="neutral"
+        class="shrink-0 rounded-xl text-xs font-semibold text-text-main hover:text-primary hover:bg-surface-accent"
+        aria-label="Destinos"
+        label="Destinos"
+        :ui="{ label: 'hidden sm:inline' }"
+      />
+      <UButton
         icon="i-lucide-command"
         variant="ghost"
         color="neutral"

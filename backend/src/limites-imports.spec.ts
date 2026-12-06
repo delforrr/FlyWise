@@ -69,6 +69,31 @@ describe('Límites de imports por capa', () => {
       'common/fixture.ts',
       "import { x } from '../infraestructura/postgres/db.js';",
     ],
+    [
+      'turismo/adaptador/fixture.ts',
+      "import { x } from '../../catalogo/rutas/rutas.service.js';",
+    ],
+    [
+      'turismo/adaptador/fixture.ts',
+      "import { Injectable } from '@nestjs/common';",
+    ],
+    [
+      'turismo/dominio/fixture.ts',
+      "import { x } from '../adaptador/gdacs.js';",
+    ],
+    [
+      'catalogo/rutas/fixture.service.ts',
+      "import { x } from '../../turismo/destinos.service.js';",
+    ],
+    [
+      'operaciones/otp/dominio/fixture.ts',
+      "import { x } from '../../../turismo/dominio/eventos.js';",
+    ],
+    [
+      'ingesta/procesos/fixture.ts',
+      "import { x } from '../../turismo/dominio/eventos.js';",
+    ],
+    ['common/fixture.ts', "import { x } from '../turismo/dominio/eventos.js';"],
   ])('%s rechaza una infracción conocida', async (archivo, codigo) => {
     expect(await lintear(archivo, codigo)).toContain('no-restricted-imports');
   });
@@ -149,6 +174,18 @@ describe('Límites de imports por capa', () => {
     [
       'ingesta/procesos/fixture.ts',
       "import { x } from '../../proveedores/comun/adaptador/fuente-http.js';",
+    ],
+    [
+      'turismo/adaptador/fixture.ts',
+      "import { x } from '../dominio/eventos.js';",
+    ],
+    [
+      'turismo/dominio/fixture.ts',
+      "import { x } from '../../operaciones/otp/dominio/otp.js';",
+    ],
+    [
+      'turismo/fixture.service.ts',
+      "import { x } from '../operaciones/otp/otp.service.js';",
     ],
   ])('%s admite dependencias hacia dentro', async (archivo, codigo) => {
     expect(await lintear(archivo, codigo)).toEqual([]);

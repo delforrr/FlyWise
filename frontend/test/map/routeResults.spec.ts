@@ -47,8 +47,9 @@ function mountExplorer(fetchRoutes: () => Promise<LecturaMapa>) {
         UBadge: { template: '<span><slot /></span>' },
         GlobalMapFilters: true, HudWrapper: true, SelectorAeropuerto: true,
         USeparator: true, UPopover: true, UCalendar: true,
-        ClientOnly: true, FlightMap: true, MapTooltip: true, UButton: true, UIcon: true, RouteDirectCard: true,
-        RouteHubConnections: true, ConexionesConEscala: true, PanelDestino: true,
+        ClientOnly: true, FlightMap: true, MapTooltip: true, UIcon: true, RouteDirectCard: true,
+        UButton: { props: ['to', 'label'], template: '<a :data-to="to && JSON.stringify(to)">{{ label }}</a>' },
+        RouteHubConnections: true, ConexionesConEscala: true,
       },
     },
   });
@@ -121,4 +122,12 @@ it('solo anuncia conteos de rutas cuando hay una respuesta válida', async () =>
   response.resolve(vacia);
   await flushPromises();
   expect(wrapper.findAll('[aria-label="0 rutas disponibles"]')).toHaveLength(1);
+});
+
+it('el par seleccionado ofrece explorar la ciudad destino destacando el origen', async () => {
+  const { wrapper } = mountExplorer(() => Promise.resolve(ida));
+  await flushPromises();
+  const boton = wrapper.findAll('a').find(a => a.text().startsWith('Explorar destino'));
+  expect(boton?.text()).toBe('Explorar destino · Nueva York');
+  expect(JSON.parse(boton!.attributes('data-to')!)).toEqual({ path: '/destinos/JFK', query: { origen: 'EZE' } });
 });

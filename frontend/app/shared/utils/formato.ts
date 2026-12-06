@@ -6,9 +6,11 @@ const ZONA_ARGENTINA = 'America/Argentina/Buenos_Aires';
 
 const fechaMedia = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeZone: ZONA_ARGENTINA });
 
-/** Fecha en hora de Argentina (p. ej. «1 oct 2026»); «—» si no hay fecha. */
+/** Fecha en hora de Argentina (p. ej. «1 oct 2026»); «—» si no hay fecha o no es válida. */
 export function formatearFecha(iso?: string | null): string {
-  return iso ? fechaMedia.format(new Date(iso)) : '—';
+  const fecha = iso ? new Date(iso) : null;
+  // Intl lanza RangeError con una fecha inválida: un dato externo mal formado no rompe la página.
+  return fecha && !Number.isNaN(fecha.getTime()) ? fechaMedia.format(fecha) : '—';
 }
 
 const numero = new Intl.NumberFormat(LOCALE);

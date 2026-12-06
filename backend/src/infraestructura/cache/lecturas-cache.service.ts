@@ -19,14 +19,20 @@ const DEFAULT_PAUSA_TRAS_INVALIDACION_MS = 120_000;
 /** Redis es compartido con BullMQ y sesiones (noeviction): una entrada no puede ser grande. */
 const MAX_BYTES_ENTRADA = 256 * 1024;
 
-interface OpcionesLecturaCacheada {
-  /** Dominios cuyo cambio invalida la lectura; sus generaciones viajan junto al valor. */
+export interface OpcionesLecturaCacheada<T = unknown> {
+  /**
+   * Dominios cuyo cambio invalida la lectura; sus generaciones viajan junto al valor.
+   * Vacío para datos externos que ningún escritor propio cambia: rige solo el TTL.
+   */
   dominios: DominioCache[];
   recurso: string;
   /** Solo parámetros ya normalizados y de cardinalidad acotada por quien llama. */
   parametros: unknown;
-  /** Techo de antigüedad si falla un aviso de invalidación; no sustituye al aviso. */
-  ttlSegundos: number;
+  /**
+   * Techo de antigüedad si falla un aviso de invalidación; no sustituye al aviso. Sin
+   * dominios es la vigencia del valor, y puede depender de él (p. ej. un fallo vive menos).
+   */
+  ttlSegundos: number | ((valor: T) => number);
 }
 
 interface EstadisticasCache {
@@ -113,7 +119,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
   }
 
   async leer<T>(
-    opciones: OpcionesLecturaCacheada,
+    opciones: OpcionesLecturaCacheada<T>,
     cargar: () => Promise<T>,
   ): Promise<T> {
     if (Date.now() < this.pausadaHasta) {
@@ -127,7 +133,12 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
       this.registrarFallo(error);
       return cargar();
     }
-    this.ttlMaximoMs = Math.max(this.ttlMaximoMs, opciones.ttlSegundos * 1000);
+    // Solo las lecturas invalidables por un aviso cuentan para la pausa tras un INCR perdido.
+    if (opciones.dominios.length && typeof opciones.ttlSegundos === 'number')
+      this.ttlMaximoMs = Math.max(
+        this.ttlMaximoMs,
+        opciones.ttlSegundos * 1000,
+      );
     const clave = this.clave(opciones);
     // Un solo lector por clave y generación rellena a la vez: evita avalanchas sobre la base.
     const lectura = `${clave}@${generaciones.join('.')}`;
@@ -167,7 +178,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async resolver<T>(
-    opciones: OpcionesLecturaCacheada,
+    opciones: OpcionesLecturaCacheada<T>,
     clave: string,
     generaciones: string[],
     cargar: () => Promise<T>,
@@ -190,13 +201,18 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
     return valor;
   }
 
-  private async guardar(
-    opciones: OpcionesLecturaCacheada,
+  private async guardar<T>(
+    opciones: OpcionesLecturaCacheada<T>,
     clave: string,
     leidas: string[],
-    valor: unknown,
+    valor: T,
   ) {
     if (valor === undefined) return;
+    const ttl =
+      typeof opciones.ttlSegundos === 'function'
+        ? opciones.ttlSegundos(valor)
+        : opciones.ttlSegundos;
+    if (!(ttl > 0)) return;
     const texto = JSON.stringify({ g: leidas.join('.'), v: valor });
     if (Buffer.byteLength(texto) > MAX_BYTES_ENTRADA) return;
     try {
@@ -205,7 +221,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
       const actuales = await this.leerGeneraciones(opciones.dominios);
       if (actuales.join('.') !== leidas.join('.')) return;
       await this.conLimite(
-        this.redis.getClient().set(clave, texto, 'EX', opciones.ttlSegundos),
+        this.redis.getClient().set(clave, texto, 'EX', Math.ceil(ttl)),
       );
     } catch (error) {
       this.registrarFallo(error);
@@ -213,13 +229,16 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async leerGeneraciones(dominios: DominioCache[]) {
+    if (!dominios.length) return [];
     const valores = await this.conLimite(
       this.redis.getClient().mget(dominios.map(claveGeneracion)),
     );
     return valores.map((valor) => valor ?? '0');
   }
 
-  private clave(opciones: OpcionesLecturaCacheada) {
+  private clave(
+    opciones: Pick<OpcionesLecturaCacheada, 'recurso' | 'parametros'>,
+  ) {
     const huella = createHash('sha256')
       .update(JSON.stringify(canonico(opciones.parametros)))
       .digest('hex')

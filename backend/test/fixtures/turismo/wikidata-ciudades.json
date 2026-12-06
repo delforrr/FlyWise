@@ -1,0 +1,153 @@
+{
+ "head": {
+  "vars": [
+   "ciudad",
+   "nombre",
+   "iso3",
+   "prefijo",
+   "iatas",
+   "coordenada",
+   "portada",
+   "foto",
+   "articuloEs",
+   "articuloEn",
+   "husos",
+   "husosPais",
+   "monedas",
+   "idiomas",
+   "enchufes"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1486"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Buenos Aires"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "ARG"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+54"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "AEP|EZE"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-58.381944444 -34.599722222)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Buenos%20Aires%20banner.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Vista%20a%C3%A9rea%20de%20la%20Plaza%20del%20Congreso%2010.jpg"
+    },
+    "articuloEs": {
+     "type": "uri",
+     "value": "https://es.wikivoyage.org/wiki/Buenos_Aires"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/Buenos_Aires"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "UTC−3"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "peso argentino convertible~ARS"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "español"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "enchufe europeo|AS/NZS 3112"
+    }
+   },
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q84"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Londres"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "GBR"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+44"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "LGW|LHR"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-0.1275 51.507222222)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/London%20Thames%20Sunset%20panorama%20-%20Feb%202008%20banner.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/London%20Skyline%20%28125508655%29.jpeg"
+    },
+    "articuloEs": {
+     "type": "uri",
+     "value": "https://es.wikivoyage.org/wiki/Londres"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/London"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "Europe/London"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "libra esterlina~GBP"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "inglés"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "BS 1363"
+    }
+   }
+  ]
+ }
+}

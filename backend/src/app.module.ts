@@ -24,7 +24,7 @@ import { ProcesosModule } from './ingesta/procesos/procesos.module.js';
 import { VuelosModule } from './operaciones/vuelos/vuelos.module.js';
 import { AnacModule } from './proveedores/anac/anac.module.js';
 import { EurocontrolModule } from './proveedores/eurocontrol/eurocontrol.module.js';
-import { TurismoModule } from './proveedores/turismo/turismo.module.js';
+import { TurismoModule } from './turismo/turismo.module.js';
 
 @Module({
   imports: [

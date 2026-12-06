@@ -42,11 +42,7 @@ Parámetros de `GET /api/rutas/explorar` y `GET /api/rutas/globales`:
 
 `GET /api/metricas/escalas?origenId&destinoId[&periodo][&limite=5]` lista alternativas A→X→B con vuelo directo vigente en cada tramo (ofertas con `escalas = 0`), descarta desvíos de más de 1,6 veces la distancia directa y ordena por `otp15Combinado`. El combinado es el **producto** de los OTP-15 de cada tramo: una aproximación que supone tramos independientes y no modela el tiempo de conexión. El panel las ofrece cuando el par no tiene vuelo directo o su OTP es de nivel bajo.
 
-`GET /api/destinos/:iata` (RF-04) devuelve información del destino desde dos fuentes públicas, sin claves:
-- **Qué ver y qué hacer:** artículo de Wikivoyage de la ciudad del aeropuerto (CC BY-SA 4.0; se muestra la atribución con enlace). Se busca en español, primero desambiguado por país («Córdoba (Argentina)») y después la ciudad sola, y si no hay guía útil se prueba en inglés. Se leen los listados de las secciones Ver/Hacer (See/Do), hasta 8 por sección.
-- **Aviso de viaje:** índice público del Gobierno de Canadá (travel.gc.ca, Licencia de Gobierno Abierto) con un nivel 0–3 por país, traducido a una escala propia en español y con el enlace al aviso oficial.
-
-La guía se cachea en Redis 7 días (1 día si no se encontró) y el índice de avisos 6 h. Si una fuente falla, la respuesta la informa en `errores` y muestra la otra. El panel «Destino» del par se consulta recién al abrirlo. Precios y mejor temporada quedan fuera del alcance del MVP.
+El módulo turístico (RF-04, `/api/destinos`) se describe en la sección 4.5.
 
 ### Codificación Semántica de Rutas
 
@@ -76,6 +72,7 @@ Las consultas analíticas de rendimiento operan sobre la tupla:
 - **OAG** (API de pago, opcional): Métricas mensuales de operaciones por ruta y aerolínea; requiere `OAG_SUBSCRIPTION_KEY` y respeta la cuota del plan contratado. Sin clave, el resto del sistema funciona con las demás fuentes.
 - **ANAC:** Movimientos de aeropuertos (despegues y aterrizajes con fecha UTC, operador, clase y clasificación del vuelo), como actividad por aeropuerto; no alimenta la puntualidad por ruta.
 - **EUROCONTROL:** Indicadores de puntualidad y operación por aeropuerto y por red europea (libros Excel publicados), consultados como indicadores externos; no alimentan el OTP-15 por ruta.
+- **Wikivoyage, Wikimedia Commons, Wikidata y GDACS:** Consultados en vivo, con caché, por el módulo turístico (sección 4.5); no se guardan en la base.
 
 ## 3. Arquitectura del Sistema
 
@@ -190,6 +187,34 @@ flowchart LR
 
 Todas las rutas `/admin/**` requieren una sesión, incluida la navegación directa y SSR. “Recordar sesión” mantiene el acceso durante un máximo de 7 días, sin marcarlo, la sesión tiene un máximo de 24 horas. El botón “Salir” revoca la sesión en el backend.
 
+
+### 4.5 Módulo turístico (destinos por ciudad)
+
+Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa, la paleta de comandos (⌘K) y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
+
+- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas.
+- `GET /api/destinos/:iata[?origen=IATA]` arma la ficha:
+  - Introducción, portada con atribución y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones.
+  - Datos prácticos: moneda, idiomas, huso horario, enchufes y prefijo telefónico.
+  - Eventos naturales cercanos.
+  - «Llegar en avión»: las llegadas directas con el OTP-15 del último mes publicado. `origen` destaca el par que se venía mirando en el mapa.
+- Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `eventos`, `llegadas`), y el resto se muestra.
+
+| Fuente | Uso | Licencia |
+|---|---|---|
+| [Wikivoyage](https://es.wikivoyage.org) | Introducción y secciones. Primero en español; si no hay guía útil, en inglés, con el aviso visible. Hasta 40 listados por sección (se ven 8 y «Ver todos»). | CC BY-SA 4.0, con atribución y enlace al artículo |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Portada (banner de Wikivoyage o imagen de la ciudad). | La del archivo; se muestran autor, licencia y enlace |
+| [Wikidata](https://www.wikidata.org) | Ciudad de cada aeropuerto (P931), coordenadas, enlaces a los artículos y datos prácticos, en una sola consulta SPARQL. | CC0 1.0 |
+| [GDACS](https://www.gdacs.org) | Sismos, ciclones, inundaciones, volcanes, sequías e incendios de los últimos 30 días o activos. Radio según severidad: 150 km (verde), 300 km (naranja), 1000 km (roja y ciclones naranjas o rojos). Las sequías cuentan por país afectado. No se muestran en el mapa. | Uso público con cita de la fuente |
+
+**Caché (Redis, `LecturasCacheService`):**
+- La guía, Wikidata y la portada se guardan 7 días, y los eventos 1 hora. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
+- «Sin guía» o «sin ciudad» solo se guarda si la fuente lo confirmó, y por 1 día.
+- Un fallo (caída, 5xx, 429) nunca se guarda como ausencia. Se recuerda entre 1 y 15 minutos (Retry-After si la fuente lo envía) para no insistir.
+- El cliente HTTP no reintenta: un 429 pausa ese host hasta que vence la espera.
+
+La página no funciona sin conexión: la PWA no guarda `/destinos`, y la API nunca se cachea en el dispositivo.
+
 ## 5. Estructura del Repositorio
 
 ```text
@@ -202,6 +227,7 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 │   │   ├── operaciones/       # Hechos con movimiento: vuelos y OTP (política, publicación, lectura del mapa) y su dominio/
 │   │   ├── ingesta/           # Mecánica genérica: CicloEjecucion, ejecuciones, RegistroEjecutores, procesos y servicios
 │   │   ├── proveedores/       # Una carpeta por fuente (oag, bts, anac, eurocontrol, catalogos) + comun/ (HTTP y política de fuentes)
+│   │   ├── turismo/           # Módulo turístico: adaptadores de Wikimedia y GDACS, dominio y /destinos
 │   │   ├── acceso/            # Autenticación JWT y usuarios
 │   │   ├── infraestructura/   # PostgreSQL (postgres/), Redis (redis/), colas, caché de lecturas (cache/) y salud
 │   │   ├── common/            # Pipe de validación, filtros e interceptores globales

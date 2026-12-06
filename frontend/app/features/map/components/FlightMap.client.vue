@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { useResizeObserver } from "@vueuse/core";
 import { useMapPerformance } from "../composables/useMapPerformance";
 import { CAMARA_INICIAL } from "../utils/camaraMapa";
-import { MAP_STYLES } from "../utils/mapUtils";
+import { MAP_STYLES } from "~/shared/utils/estiloMapa";
 import MapLoadingRadar from "./MapLoadingRadar.vue";
 
 const mapContainer = ref<HTMLDivElement | null>(null);

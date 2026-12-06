@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import FlightMap from '../../app/features/map/components/FlightMap.client.vue';
-import { MAP_STYLES } from '../../app/features/map/utils/mapUtils';
+import { MAP_STYLES } from '../../app/shared/utils/estiloMapa';
 
 // Caracteriza cómo el componente traduce selección, filtros y tema en órdenes de cámara y capas.
 const flyTo = vi.fn();

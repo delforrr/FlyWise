@@ -221,4 +221,49 @@ describe('LecturasCacheService', () => {
     expect(await cache.leer(opciones(), cargar)).toBe('nueva');
     reloj.mockRestore();
   });
+
+  describe('sin dominios (datos externos)', () => {
+    const externa = (ttlSegundos: number | ((v: string) => number)) => ({
+      dominios: [],
+      recurso: 'prueba-externa',
+      parametros: { iata: 'EZE' },
+      ttlSegundos,
+    });
+
+    it('guarda solo con TTL y no consulta generaciones', async () => {
+      const mget = jest.spyOn(redis, 'mget');
+      const cargar = jest.fn(() => Promise.resolve('guía'));
+      expect(await cache.leer(externa(3600), cargar)).toBe('guía');
+      expect(await cache.leer(externa(3600), cargar)).toBe('guía');
+      expect(cargar).toHaveBeenCalledTimes(1);
+      expect(mget).not.toHaveBeenCalled();
+      expect([...redis.ttl.values()]).toEqual([3600]);
+    });
+
+    it('el TTL puede depender del valor y cero no guarda', async () => {
+      const ttl = (v: string) => (v === 'fallo' ? 60 : v === 'nada' ? 0 : 900);
+      await cache.leer(externa(ttl), () => Promise.resolve('fallo'));
+      expect([...redis.ttl.values()]).toEqual([60]);
+      redis.datos.clear();
+      redis.ttl.clear();
+      await cache.leer(externa(ttl), () => Promise.resolve('nada'));
+      expect(redis.ttl.size).toBe(0);
+    });
+
+    it('un TTL largo sin dominios no alarga la pausa tras un INCR perdido', async () => {
+      await cache.leer(externa(7 * 24 * 3600), () => Promise.resolve('x'));
+      expect(await cache.leer(opciones(), () => Promise.resolve('a'))).toBe(
+        'a',
+      );
+      redis.incrCaido = true;
+      await avisarCambio('metricas');
+      redis.incrCaido = false;
+      const reloj = jest.spyOn(Date, 'now');
+      reloj.mockReturnValue(Date.now() + 121_000);
+      const cargar = jest.fn(() => Promise.resolve('b'));
+      expect(await cache.leer(opciones(), cargar)).toBe('b');
+      expect(cache.estadisticas().omitidas).toBe(0);
+      reloj.mockRestore();
+    });
+  });
 });

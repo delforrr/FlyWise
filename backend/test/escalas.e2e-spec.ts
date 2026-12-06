@@ -128,6 +128,10 @@ describe('Conexiones con una escala por HTTP', () => {
           .get('/metricas/escalas')
           .query({ origenId: a.id, destinoId: b.id, limite: 50 })
           .expect(400);
+        await api
+          .get('/metricas/escalas')
+          .query({ origenId: a.id, destinoId: a.id })
+          .expect(400);
 
         const respuesta = await api
           .get('/metricas/escalas')

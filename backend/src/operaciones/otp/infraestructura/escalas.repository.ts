@@ -28,6 +28,11 @@ const FILA = {
  * SQL parametrizado de las candidatas: aeropuertos X con vuelo directo vigente A→X y
  * X→B (ofertas sin escalas ni archivar), sin desvíos excesivos, con la distancia de
  * cada tramo y los contadores OTP publicados del mes (un período vacío no mide nada).
+ *
+ * Los tramos se filtran por A y por B dentro de cada CTE: una sola CTE `directas` usada
+ * dos veces se materializaba entera (todas las rutas del catálogo, con derrame a disco).
+ * EXPLAIN ANALYZE en la base de desarrollo (36 562 rutas, EZE→X→MAD): ~200–270 ms en
+ * frío y ~170 ms en caliente antes; ~70 ms en frío y ~30 ms en caliente después.
  */
 function consultaCandidatas(
   prisma: PrismaService,
@@ -35,11 +40,23 @@ function consultaCandidatas(
   periodo: string,
 ) {
   return prisma.db.raw.sql`
-    WITH directas AS (
-      SELECT DISTINCT r.origen_id, r.destino_id
+    WITH salidas AS (
+      SELECT r.origen_id, r.destino_id
       FROM rutas r
-      JOIN ofertas_ruta o ON o.ruta_id = r.id
-      WHERE r.archivado_en IS NULL AND o.archivado_en IS NULL AND o.escalas = 0
+      WHERE r.origen_id = ${par.origenId} AND r.destino_id <> ${par.destinoId}
+        AND r.archivado_en IS NULL AND EXISTS (
+          SELECT 1 FROM ofertas_ruta o
+          WHERE o.ruta_id = r.id AND o.archivado_en IS NULL AND o.escalas = 0
+        )
+    ),
+    llegadas AS (
+      SELECT r.origen_id, r.destino_id
+      FROM rutas r
+      WHERE r.destino_id = ${par.destinoId}
+        AND r.archivado_en IS NULL AND EXISTS (
+          SELECT 1 FROM ofertas_ruta o
+          WHERE o.ruta_id = r.id AND o.archivado_en IS NULL AND o.escalas = 0
+        )
     ),
     medidas AS (
       SELECT origen_id, destino_id,
@@ -57,17 +74,15 @@ function consultaCandidatas(
       ST_DistanceSphere(x.ubicacion::geometry, b.ubicacion::geometry) / 1000 AS distancia2,
       m1.puntuales AS puntuales1, m1.elegibles AS elegibles1, m1.vuelos AS vuelos1,
       m2.puntuales AS puntuales2, m2.elegibles AS elegibles2, m2.vuelos AS vuelos2
-    FROM directas d1
-    JOIN directas d2 ON d2.origen_id = d1.destino_id AND d2.destino_id = ${par.destinoId}
+    FROM salidas d1
+    JOIN llegadas d2 ON d2.origen_id = d1.destino_id
     JOIN aeropuertos a ON a.id = d1.origen_id
     JOIN aeropuertos x ON x.id = d1.destino_id AND x.archivado_en IS NULL
     JOIN aeropuertos b ON b.id = d2.destino_id
     JOIN paises p ON p.id = x.pais_id
     LEFT JOIN medidas m1 ON m1.origen_id = d1.origen_id AND m1.destino_id = d1.destino_id
     LEFT JOIN medidas m2 ON m2.origen_id = d2.origen_id AND m2.destino_id = d2.destino_id
-    WHERE d1.origen_id = ${par.origenId}
-      AND d1.destino_id <> ${par.destinoId}
-      AND ST_DistanceSphere(a.ubicacion::geometry, x.ubicacion::geometry)
+    WHERE ST_DistanceSphere(a.ubicacion::geometry, x.ubicacion::geometry)
         + ST_DistanceSphere(x.ubicacion::geometry, b.ubicacion::geometry)
         <= ${DESVIO_MAXIMO} * ST_DistanceSphere(a.ubicacion::geometry, b.ubicacion::geometry)
     ) c

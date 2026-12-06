@@ -1,0 +1,273 @@
+{
+ "head": {
+  "vars": [
+   "ciudad",
+   "nombre",
+   "iso3",
+   "prefijo",
+   "iatas",
+   "coordenada",
+   "portada",
+   "foto",
+   "articuloEs",
+   "articuloEn",
+   "husos",
+   "husosPais",
+   "monedas",
+   "idiomas",
+   "enchufes"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q466786"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Aeropuerto Internacional Libertad de Newark"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "USA"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+1"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "EWR"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-74.1686 40.6925)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/WV%20banner%20Newark%20Airport%20at%20night.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Newark%20Liberty%20International%20Airport%20from%20the%20Air.jpg"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/Newark_Liberty_International_Airport"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "huso horario de Samoa|Huso horario chamorro|Tiempo de Alaska|Tiempo de la montaña|Hora estándar del centro|Tiempo del Atlántico|UTC+12|UTC+10|UTC−4|UTC–05:00|UTC−6|UTC−7|UTC−8|UTC–9|UTC−11|UTC−12"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "dólar estadounidense~USD"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "español|carolinio|hawaiano|samoano|idioma chamorro"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "Tipo A|NEMA 5-15"
+    }
+   },
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q683705"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Área metropolitana de Nueva York"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "USA"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+1"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "EWR"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-74.020277777 40.808611111)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/NYC%20Bridges%20Banner.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/A%20view%20of%20New%20York%20City%20with%20the%20Empire%20State%20Building%20and%20One%20World%20Trade%20Center%20from%20the%20Rockefeller%20Center.jpg"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/Metro_New_York"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "huso horario de Samoa|Huso horario chamorro|Tiempo de Alaska|Tiempo de la montaña|Hora estándar del centro|Tiempo del Atlántico|UTC+12|UTC+10|UTC−4|UTC–05:00|UTC−6|UTC−7|UTC−8|UTC–9|UTC−11|UTC−12"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "dólar estadounidense~USD"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "español|carolinio|hawaiano|samoano|idioma chamorro"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "Tipo A|NEMA 5-15"
+    }
+   },
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q25395"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Newark"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "USA"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+1"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "EWR"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-74.172222222 40.735555555)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Newark%20banner%20buses%20and%20taxis.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/2021-09-25%2010%2050%2038%20View%20of%20downtown%20Newark%20from%20the%20intersection%20of%20Essex%20County%20Route%20510%20%28Market%20Street%29%20and%20Mulberry%20Street%20in%20Newark%2C%20Essex%20County%2C%20New%20Jersey.jpg"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/Newark"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "huso horario de Samoa|Huso horario chamorro|Tiempo de Alaska|Tiempo de la montaña|Hora estándar del centro|Tiempo del Atlántico|UTC+12|UTC+10|UTC−4|UTC–05:00|UTC−6|UTC−7|UTC−8|UTC–9|UTC−11|UTC−12"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "dólar estadounidense~USD"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "español|carolinio|hawaiano|samoano|idioma chamorro"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "Tipo A|NEMA 5-15"
+    },
+    "articuloEs": {
+     "type": "uri",
+     "value": "https://es.wikivoyage.org/wiki/Newark"
+    }
+   },
+   {
+    "ciudad": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q60"
+    },
+    "nombre": {
+     "xml:lang": "es",
+     "type": "literal",
+     "value": "Nueva York"
+    },
+    "iso3": {
+     "type": "literal",
+     "value": "USA"
+    },
+    "prefijo": {
+     "type": "literal",
+     "value": "+1"
+    },
+    "iatas": {
+     "type": "literal",
+     "value": "EWR"
+    },
+    "coordenada": {
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "type": "literal",
+     "value": "Point(-74.006111111 40.712777777)"
+    },
+    "portada": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Manhattan%20Wikivoyage%20Banner.jpg"
+    },
+    "foto": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/NYC%20Downtown%20Manhattan%20Skyline%20seen%20from%20Paulus%20Hook%202019-12-20%20IMG%207347%20FRD%20%28cropped%29.jpg"
+    },
+    "articuloEn": {
+     "type": "uri",
+     "value": "https://en.wikivoyage.org/wiki/New_York_City"
+    },
+    "husos": {
+     "type": "literal",
+     "value": ""
+    },
+    "husosPais": {
+     "type": "literal",
+     "value": "huso horario de Samoa|Huso horario chamorro|Tiempo de Alaska|Tiempo de la montaña|Hora estándar del centro|Tiempo del Atlántico|UTC+12|UTC+10|UTC−4|UTC–05:00|UTC−6|UTC−7|UTC−8|UTC–9|UTC−11|UTC−12"
+    },
+    "monedas": {
+     "type": "literal",
+     "value": "dólar estadounidense~USD"
+    },
+    "idiomas": {
+     "type": "literal",
+     "value": "español|carolinio|hawaiano|samoano|idioma chamorro"
+    },
+    "enchufes": {
+     "type": "literal",
+     "value": "Tipo A|NEMA 5-15"
+    },
+    "articuloEs": {
+     "type": "uri",
+     "value": "https://es.wikivoyage.org/wiki/Nueva_York"
+    }
+   }
+  ]
+ }
+}
