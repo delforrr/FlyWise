@@ -1,3 +1,4 @@
+import { ejecutaWorker } from '../../config/rol.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { PoblacionBtsDto } from '../../operaciones/otp/dto/poblacion-bts.dto.js';
 import { ConsultasBts } from './consultas-bts.service.js';
@@ -18,6 +19,8 @@ export class BtsService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     return this.recuperacion.iniciar();
   }
 

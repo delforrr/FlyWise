@@ -1,3 +1,4 @@
+import { ejecutaWorker } from '../../config/rol.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import type { TrabajoOag } from './cola-oag.js';
@@ -20,6 +21,8 @@ export class OagService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     return this.recuperacion.iniciar();
   }
 

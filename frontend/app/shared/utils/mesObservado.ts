@@ -14,3 +14,9 @@ export function nombreMes(periodo: Periodo) {
 export function nombreMesCorto(periodo: Periodo) {
   return mesCorto.format(fecha(periodo)).replace('.', '');
 }
+
+/** "2027-03-15" → "15/03/2027". */
+export function fechaDiaMesAnio(fechaIso: string) {
+  const [anio, mes, dia] = fechaIso.split('-');
+  return `${dia}/${mes}/${anio}`;
+}

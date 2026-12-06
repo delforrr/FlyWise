@@ -1,10 +1,12 @@
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import { opcionesJwt } from './opciones-jwt.js';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
+import { limiteAutenticacion } from './limite-autenticacion.js';
 import { AutenticacionController } from './autenticacion.controller.js';
 import { AutenticacionService } from './autenticacion.service.js';
 import { SesionesRefrescoService } from './sesiones-refresco.service.js';
@@ -30,7 +32,14 @@ describe('sesión HTTP completa', () => {
   beforeAll(async () => {
     const hashContrasena = await bcrypt.hash('Password123!', 10);
     const module = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: 'test-only-http-secret' })],
+      imports: [
+        limiteAutenticacion(),
+        JwtModule.register(
+          opcionesJwt(
+            new ConfigService({ JWT_SECRET: 'test-only-http-secret' }),
+          ),
+        ),
+      ],
       controllers: [AutenticacionController],
       providers: [
         AutenticacionService,

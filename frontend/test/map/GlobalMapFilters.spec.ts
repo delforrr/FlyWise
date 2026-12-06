@@ -3,14 +3,16 @@ import { mount } from '@vue/test-utils';
 import { nextTick, defineComponent } from 'vue';
 import GlobalMapFilters from '../../app/features/map/components/GlobalMapFilters.vue';
 import { useGlobalMap } from '../../app/features/map/composables/useGlobalMap';
+import { useFiltroPuntualidad } from '../../app/features/map/composables/useFiltroPuntualidad';
 
 const modal = defineComponent({ props: ['open'], template: '<div v-if="open"><slot name="body"/><slot name="footer"/></div>' });
 const button = defineComponent({ props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' });
 const menu = defineComponent({ name: 'CountryPicker', props: ['modelValue', 'items'], emits: ['update:modelValue'], template: '<div />' });
+const slider = defineComponent({ name: 'RiesgoSlider', props: ['modelValue', 'step', 'min', 'max'], emits: ['update:modelValue'], template: '<div />' });
 const campo = defineComponent({ template: '<div><slot /></div>' });
 function render() {
   vi.stubGlobal('useGlobalMap', useGlobalMap);
-  return mount(GlobalMapFilters, { global: { stubs: { UModal: modal, UFormField: campo, USelectMenu: menu, UButton: button, UIcon: true } } });
+  return mount(GlobalMapFilters, { global: { stubs: { UModal: modal, USlider: slider, UFormField: campo, USelectMenu: menu, UButton: button, UIcon: true } } });
 }
 
 describe('Global map filter draft', () => {
@@ -66,6 +68,21 @@ describe('Global map filter draft', () => {
     pickers[1]!.vm.$emit('update:modelValue', 'EU'); await nextTick();
     await apply.trigger('click');
     expect(wrapper.emitted('apply')?.[0]).toEqual([{ mode: 'continents', limit: 50, continenteOrigen: 'SA', continenteDestino: 'EU' }]);
+    wrapper.unmount();
+  });
+  it('ofrece el riesgo en pasos de 5, desactivado por defecto, y lo aplica al filtro de puntualidad', async () => {
+    const state = useGlobalMap(); state.isOpen.value = true;
+    const { filtro } = useFiltroPuntualidad();
+    const wrapper = render();
+    const control = wrapper.getComponent(slider);
+    expect(control.props()).toMatchObject({ modelValue: 100, step: 5, min: 0, max: 100 });
+    expect(wrapper.text()).toContain('Sin límite de riesgo');
+    control.vm.$emit('update:modelValue', 30); await nextTick();
+    expect(wrapper.text()).toContain('Riesgo de retraso menor a 30%');
+    expect(filtro.value.riesgoMaximo).toBe(100);
+    await wrapper.findAll('button').find(b => b.text() === 'Aplicar filtros')!.trigger('click');
+    expect(filtro.value.riesgoMaximo).toBe(30);
+    filtro.value.riesgoMaximo = 100;
     wrapper.unmount();
   });
 });

@@ -1,7 +1,7 @@
 import type { BackendRequest, OpcionesSolicitud } from '~/shared/services/http';
 import type { PaisRef } from '~/shared/types/pais';
 import type { LecturaMapa } from '~/shared/types/route';
-import type { ContextoRuta, OpcionesPuntualidad } from '../types/map';
+import type { ConexionesEscala, ContextoRuta, OpcionesPuntualidad, TendenciaRuta } from '../types/map';
 
 type Consulta = OpcionesSolicitud['query'];
 
@@ -16,5 +16,11 @@ export function createMapaService(request: BackendRequest) {
     opcionesPuntualidad: () => request<OpcionesPuntualidad>('/metricas/mapa/opciones'),
     contexto: (query: { origenId: string; destinoId: string; periodo: string }, signal?: AbortSignal) =>
       request<ContextoRuta>('/metricas/mapa/contexto', { query, signal }),
+    /** Evolución mensual de la puntualidad del par en los últimos doce meses cerrados. */
+    tendencia: (query: { origenId: string; destinoId: string }, signal?: AbortSignal) =>
+      request<TendenciaRuta>('/metricas/tendencia', { query, signal }),
+    /** Alternativas con una escala, ordenadas por OTP-15 combinado. */
+    escalas: (query: { origenId: string; destinoId: string; periodo?: string }, signal?: AbortSignal) =>
+      request<ConexionesEscala>('/metricas/escalas', { query, signal }),
   };
 }

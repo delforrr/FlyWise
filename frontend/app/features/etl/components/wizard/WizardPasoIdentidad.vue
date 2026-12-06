@@ -14,7 +14,7 @@ defineProps<{ errores: { nombre: string } }>();
         <UInput
           id="etl-nombre"
           v-model="form.nombre"
-          placeholder="Ej. OpenSky Live Vectors"
+          placeholder="Ej. Movimientos ANAC mensuales"
           size="sm"
           :color="errores.nombre ? 'error' : undefined"
           class="w-full text-xs"

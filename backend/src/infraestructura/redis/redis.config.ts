@@ -1,11 +1,20 @@
 import type { ConfigService } from '@nestjs/config';
 import type { KeepJobs } from 'bullmq';
 
-/** Destino Redis compartido por BullMQ y por el cliente directo. */
+/**
+ * Destino Redis compartido por BullMQ y por el cliente directo. Usuario y contraseña son
+ * opcionales (el Redis local no los usa; el gestionado en Railway sí). `family: 0` deja que
+ * la resolución DNS elija IPv4 o IPv6: la red privada de Railway solo ofrece IPv6.
+ */
 export function destinoRedis(config: Pick<ConfigService, 'get'>) {
+  const username = config.get<string>('REDIS_USERNAME');
+  const password = config.get<string>('REDIS_PASSWORD');
   return {
     host: config.get<string>('REDIS_HOST', 'localhost'),
     port: Number(config.get<number>('REDIS_PORT', 6379)),
+    family: 0,
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
   };
 }
 

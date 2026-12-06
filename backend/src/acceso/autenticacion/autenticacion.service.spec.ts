@@ -141,10 +141,11 @@ describe('AutenticacionService', () => {
         },
         expect.objectContaining({
           audience: 'access',
-          expiresIn: '15m',
           jwtid: expect.any(String),
         }),
       );
+      // Sin vencimiento propio: rige el de JwtModule, configurado con JWT_EXPIRES_IN.
+      expect(jwtService.sign.mock.calls[0][1]).not.toHaveProperty('expiresIn');
       expect(result).toEqual({
         access_token: 'mocked.jwt.token',
         accessToken: 'mocked.jwt.token',

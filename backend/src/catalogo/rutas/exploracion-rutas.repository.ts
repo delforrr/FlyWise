@@ -16,6 +16,11 @@ import { ofertaVigente } from '../compartido/ofertas-visibles.js';
 import { COUNTRY_CONTINENTS } from '../dominio/continentes.js';
 import type { ExplorarRutasDto } from './dto/explorar-rutas.dto.js';
 import type { RutasGlobalesDto } from './dto/rutas-globales.dto.js';
+import {
+  paresDentroDeRiesgo,
+  parametrosRiesgo,
+  type FiltroRiesgo,
+} from './riesgo-rutas.repository.js';
 
 /** Ofertas visibles al público: la base común de todas las lecturas de enlaces. */
 function ofertasVisibles(prisma: PrismaService) {
@@ -67,6 +72,15 @@ function codigosDePaises(dto: RutasGlobalesDto, continente?: string) {
       )
       .map(([iso]) => iso),
   );
+}
+
+function parametrosConexiones(dto: RutasGlobalesDto) {
+  return {
+    originCodes: codigosDePaises(dto, dto.continenteOrigen),
+    destinationCodes: codigosDePaises(dto, dto.continenteDestino),
+    symmetric: dto.mode === 'global' || dto.mode === 'domestic',
+    limit: dto.limit ?? 50,
+  };
 }
 
 type OfertaFiltrable = ModelAccessor<Contract, 'OfertaRuta'>;
@@ -127,15 +141,18 @@ export class ExploracionRutasRepository {
 
   // The global query ranks pairs in PostgreSQL before loading their offers.
   // Keep its visibility predicates aligned with includeRouteDetails; integration tests cover both.
-  async seleccionarConexiones(dto: RutasGlobalesDto) {
+  async seleccionarConexiones(dto: RutasGlobalesDto, riesgo?: FiltroRiesgo) {
     const { prisma } = this;
-    const originCodes = codigosDePaises(dto, dto.continenteOrigen);
-    const destinationCodes = codigosDePaises(dto, dto.continenteDestino);
-    const symmetric = dto.mode === 'global' || dto.mode === 'domestic';
-    const limit = dto.limit ?? 50;
+    const filtro = parametrosRiesgo(riesgo);
+    const { originCodes, destinationCodes, symmetric, limit } =
+      parametrosConexiones(dto);
     return await prisma.db.query(
       prisma.db.raw.sql`
-        WITH cantidades AS MATERIALIZED (${consultaCantidadesRutas(prisma.db)}), candidates AS (
+        WITH cantidades AS MATERIALIZED (${consultaCantidadesRutas(prisma.db)}), riesgo_ok AS (
+          SELECT m.origen_id, m.destino_id FROM metricas_ruta m
+          WHERE ${filtro.activo} AND m.periodo = ${filtro.fecha}::date AND m.actualizado_en IS NOT NULL AND m.vuelos_totales > 0
+          GROUP BY m.origen_id, m.destino_id HAVING SUM(m.vuelos_totales - m.vuelos_cancelados - m.vuelos_sin_evidencia) > 0 AND 100 * SUM(m.vuelos_puntuales) >= (100 - ${filtro.maximo}::int) * SUM(m.vuelos_totales - m.vuelos_cancelados - m.vuelos_sin_evidencia)
+        ), candidates AS (
           SELECT
             CASE WHEN ${symmetric} AND (COALESCE(o.iata, o.icao, o.nombre), o.id) > (COALESCE(d.iata, d.icao, d.nombre), d.id) THEN d.id ELSE o.id END AS "origenId",
             CASE WHEN ${symmetric} AND (COALESCE(o.iata, o.icao, o.nombre), o.id) > (COALESCE(d.iata, d.icao, d.nombre), d.id) THEN o.id ELSE d.id END AS "destinoId",
@@ -153,7 +170,7 @@ export class ExploracionRutasRepository {
               LEFT JOIN aerolineas a ON a.id = r.aerolinea_id
               WHERE r.ruta_id = conexion.id AND r.archivado_en IS NULL AND r.escalas = 0
                 AND (r.aerolinea_id IS NULL OR (a.id IS NOT NULL AND a.archivado_en IS NULL))
-            ) AND (
+            ) AND (NOT ${filtro.activo} OR (conexion.origen_id, conexion.destino_id) IN (SELECT origen_id, destino_id FROM riesgo_ok)) AND (
             ${dto.mode === 'global'} OR (
               UPPER(TRIM(oc.codigo_iso)) IN (SELECT jsonb_array_elements_text(${originCodes}::jsonb))
               AND UPPER(TRIM(dc.codigo_iso)) IN (SELECT jsonb_array_elements_text(${destinationCodes}::jsonb))
@@ -176,6 +193,7 @@ export class ExploracionRutasRepository {
         SELECT r.id, p."origenId", p."destinoId"
         FROM directions p
         JOIN rutas conexion ON conexion.origen_id = p.origin AND conexion.destino_id = p.destination
+          AND (NOT ${filtro.activo} OR (conexion.origen_id, conexion.destino_id) IN (SELECT origen_id, destino_id FROM riesgo_ok))
         JOIN ofertas_ruta r ON r.ruta_id = conexion.id AND r.escalas = 0
         ORDER BY p.score DESC, p."origenId", p."destinoId", r.id
       `
@@ -259,12 +277,26 @@ export class ExploracionRutasRepository {
   }
 
   /** Ofertas visibles que cumplen los filtros de exploración, con el origen de su ruta. */
-  async candidatas(dto: ExplorarRutasDto, rutas: { id: string }[] | undefined) {
-    return await ofertasVisibles(this.prisma)
+  async candidatas(
+    dto: ExplorarRutasDto,
+    rutas: { id: string }[] | undefined,
+    riesgo?: FiltroRiesgo,
+  ) {
+    const candidatas = await ofertasVisibles(this.prisma)
       .where((route) => and(...condicionesDeExploracion(route, dto, rutas)))
-      .include('ruta', (ruta) => ruta.select('origenId'))
+      .include('ruta', (ruta) => ruta.select('origenId', 'destinoId'))
       .select('id')
       .all();
+    if (!riesgo) return candidatas;
+    // Se filtra antes del orden y el límite, para que estos operen sobre rutas con métrica.
+    const dentro = await paresDentroDeRiesgo(
+      this.prisma,
+      candidatas.flatMap(({ ruta }) => (ruta ? [ruta] : [])),
+      riesgo,
+    );
+    return candidatas.filter(
+      ({ ruta }) => ruta && dentro.has(`${ruta.origenId}/${ruta.destinoId}`),
+    );
   }
 
   /** Cantidad de rutas vigentes de cada aeropuerto indicado. */

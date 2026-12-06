@@ -1,5 +1,6 @@
 import { ResolverAlcanceOag } from './resolver-alcance-oag.js';
 import { ADAPTADOR_OAG, AdaptadorOag } from './adaptador/adaptador-oag.js';
+import { soloWorker } from '../../config/rol.js';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import type { AdaptadorOperaciones } from '../../ingesta/aplicacion/adaptador-operaciones.js';
@@ -27,6 +28,7 @@ import { ServiciosOagRepository } from './infraestructura/servicios-oag.reposito
 import { SolicitudesOagRepository } from './infraestructura/solicitudes-oag.repository.js';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../infraestructura/redis/redis.service.js';
+import { EstadoOagService } from './estado-oag.service.js';
 import { cuotaOag } from './cuota-oag.js';
 import {
   OAG_CLAVE_ENTORNO,
@@ -64,6 +66,7 @@ export const proveedoresOag = [
   },
   ColaOag,
   ListadoOag,
+  EstadoOagService,
   SolicitudesOag,
   RecuperacionOag,
   ProcesarOag,
@@ -78,6 +81,6 @@ export const proveedoresOag = [
   ],
   exports: [OagService, ResolverAlcanceOag],
   controllers: [OagController],
-  providers: [...proveedoresOag, EjecutorOag, OagProcessor],
+  providers: [...proveedoresOag, EjecutorOag, ...soloWorker(OagProcessor)],
 })
 export class OagModule {}

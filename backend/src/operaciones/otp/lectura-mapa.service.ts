@@ -5,6 +5,7 @@ import { SIN_PUNTUALIDAD_AEROLINEA } from './dominio/puntualidad-ruta.js';
 import { OtpService } from './otp.service.js';
 import type { FiltroPuntualidadDto } from './dto/consulta-mapa.dto.js';
 import { RutasService } from '../../catalogo/rutas/rutas.service.js';
+import type { FiltroRiesgo } from '../../catalogo/rutas/rutas.service.js';
 import type { ExplorarRutasDto } from '../../catalogo/rutas/dto/explorar-rutas.dto.js';
 import type { RutasGlobalesDto } from '../../catalogo/rutas/dto/rutas-globales.dto.js';
 import {
@@ -17,6 +18,24 @@ import {
 const porOtp = (a: AerolineaDeRuta, b: AerolineaDeRuta) =>
   (b.puntualidad.otp15 ?? -1) - (a.puntualidad.otp15 ?? -1) ||
   a.nombre.localeCompare(b.nombre);
+
+/**
+ * Solo la vista global sin filtros: ~52 variantes (límite × mes). El resto de los
+ * modos y filtros, y la fecha de viaje (una clave por día), multiplicarían las
+ * claves sobre un Redis compartido sin expulsión.
+ */
+function esCacheable(dto: RutasGlobalesDto) {
+  return (
+    dto.mode === 'global' &&
+    !dto.fecha &&
+    dto.riesgoMaximo === undefined &&
+    !dto.aerolineaId &&
+    !dto.paisOrigenId &&
+    !dto.paisDestinoId &&
+    !dto.continenteOrigen &&
+    !dto.continenteDestino
+  );
+}
 
 const parDe = ({ origen, destino }: RutaAgrupada) => ({
   origenId: origen.id,
@@ -34,24 +53,17 @@ export class LecturaMapaService {
   ) {}
 
   async explorar(dto: ExplorarRutasDto): Promise<LecturaMapa> {
+    const riesgo = await this.filtroRiesgo(dto);
+    if (riesgo === null) return this.conPuntualidad(dto, []);
     return this.conPuntualidad(
       dto,
-      agruparOfertas(await this.routes.explorar(dto)),
+      agruparOfertas(await this.routes.explorar(dto, riesgo)),
     );
   }
 
   /** Una ruta por conexión: la ida si existe y, si no, la vuelta. */
   globales(dto: RutasGlobalesDto): Promise<LecturaMapa> {
-    // Solo la vista global sin filtros: ~52 variantes (límite × mes). El resto de los
-    // modos y filtros multiplicaría las claves sobre un Redis compartido sin expulsión.
-    const cacheable =
-      dto.mode === 'global' &&
-      !dto.aerolineaId &&
-      !dto.paisOrigenId &&
-      !dto.paisDestinoId &&
-      !dto.continenteOrigen &&
-      !dto.continenteDestino;
-    if (!this.cache || !cacheable) return this.leerGlobales(dto);
+    if (!this.cache || !esCacheable(dto)) return this.leerGlobales(dto);
     return this.cache.leer(
       {
         dominios: ['metricas', 'catalogo'],
@@ -68,8 +80,22 @@ export class LecturaMapaService {
     );
   }
 
+  /**
+   * Con riesgoMaximo, el filtro del catálogo sobre el período efectivo; sin él,
+   * undefined. Si no hay período publicado no puede haber rutas con métrica: null.
+   */
+  private async filtroRiesgo(
+    dto: FiltroPuntualidadDto,
+  ): Promise<FiltroRiesgo | undefined | null> {
+    if (dto.riesgoMaximo === undefined) return undefined;
+    const periodo = await this.metrics.resolverPeriodo(dto);
+    return periodo ? { periodo, riesgoMaximo: dto.riesgoMaximo } : null;
+  }
+
   private async leerGlobales(dto: RutasGlobalesDto): Promise<LecturaMapa> {
-    const conexiones = await this.routes.globales(dto);
+    const riesgo = await this.filtroRiesgo(dto);
+    if (riesgo === null) return this.conPuntualidad(dto, []);
+    const conexiones = await this.routes.globales(dto, riesgo);
     return this.conPuntualidad(
       dto,
       conexiones.flatMap(({ ida, vuelta }) =>

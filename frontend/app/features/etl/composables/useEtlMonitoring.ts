@@ -1,11 +1,19 @@
 import { computed, getCurrentInstance, onMounted, onUnmounted } from 'vue';
 import { useSondeo } from '~/shared/composables/useSondeo';
 import { useEtlData } from './useEtlData';
+import { useMonitoreoEnVivo } from './useMonitoreoEnVivo';
+import { aplicarAvanceVivo } from '../utils/mapeoProcesos';
 import type { EtlGlobalMetrics, TriggerSyncOptions } from '../types/etl';
 
 export function useEtlMonitoring() {
   const data = useEtlData();
   const { pipelines, ejecuciones, logs, servicio, refresh } = data;
+  /** Colas y avance real llegan por SSE; el historial sigue por sondeo porque trae eventos y descartes. */
+  const enVivo = useMonitoreoEnVivo();
+  const pipelinesVivos = computed(() => {
+    const activas = enVivo.instantanea.value?.ejecuciones ?? [];
+    return activas.length ? pipelines.value.map(p => aplicarAvanceVivo(p, activas)) : pipelines.value;
+  });
   const refreshInterval = useState('etl_refresh_interval', () => 5000);
   let mounted = false;
   /** La primera lectura ocurre siempre; después, con la pestaña oculta no se consulta y al volver se actualiza. */
@@ -41,12 +49,23 @@ export function useEtlMonitoring() {
       mounted = true;
       document.addEventListener('visibilitychange', alCambiarVisibilidad);
       void sondeo.ejecutar();
+      enVivo.iniciar();
     });
     onUnmounted(() => {
       mounted = false;
       sondeo.detener();
+      enVivo.detener();
       document.removeEventListener('visibilitychange', alCambiarVisibilidad);
     });
   }
-  return { ...data, globalMetrics, refreshInterval, triggerSync, clearLogs: () => { logs.value = []; } };
+  return {
+    ...data,
+    pipelines: pipelinesVivos,
+    colas: computed(() => enVivo.instantanea.value?.colas ?? []),
+    enVivo: computed(() => enVivo.conectado.value),
+    errorEnVivo: enVivo.error,
+    globalMetrics, refreshInterval,
+    triggerSync,
+    clearLogs: () => { logs.value = []; },
+  };
 }

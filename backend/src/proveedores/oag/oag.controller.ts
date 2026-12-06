@@ -15,6 +15,7 @@ import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { OagService } from './oag.service.js';
+import { EstadoOagService } from './estado-oag.service.js';
 
 @ApiTags('OAG mensual')
 @ApiBearerAuth()
@@ -23,7 +24,10 @@ import { OagService } from './oag.service.js';
 @Controller('administracion/oag')
 export class OagController {
   // La configuración y la programación de OAG se editan desde Servicios.
-  constructor(private readonly oag: OagService) {}
+  constructor(
+    private readonly oag: OagService,
+    private readonly estado: EstadoOagService,
+  ) {}
 
   @ApiOperation({
     summary: 'Carga el último mes cerrado de los tramos configurados',
@@ -33,6 +37,14 @@ export class OagController {
     return this.oag.ejecutar(user.id, {
       autorizarCambioFuente: dto.autorizarCambioFuente,
     });
+  }
+
+  @ApiOperation({
+    summary: 'Estado de OAG: credencial, pausa del servicio y espera de cuota',
+  })
+  @Get('estado')
+  obtenerEstado() {
+    return this.estado.estado();
   }
 
   @ApiOperation({ summary: 'Lista las ejecuciones OAG recientes' })

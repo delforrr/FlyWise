@@ -1,3 +1,5 @@
+import { MINIMO_BUSQUEDA } from '../services/aeropuertos';
+import type { Aeropuerto } from '../types/airport';
 import { ATAJOS_MAPA, TECLA_MANUAL } from './atajos';
 
 /** Acciones que ejecuta la paleta de comandos; la paleta decide cómo cerrar y adónde navegar. */
@@ -10,6 +12,15 @@ export interface AccionesPaleta {
   navegar: (ruta: string) => unknown;
   alternarTema: () => unknown;
   verAtajos: () => unknown;
+  seleccionarAeropuerto: (aeropuerto: Aeropuerto) => unknown;
+}
+
+/** Estado de la búsqueda remota de aeropuertos que alimenta el grupo de resultados. */
+export interface BusquedaAeropuertosPaleta {
+  termino: string;
+  resultados: Aeropuerto[];
+  buscando: boolean;
+  fallo: boolean;
 }
 
 export interface ItemPaleta {
@@ -19,13 +30,17 @@ export interface ItemPaleta {
   icon?: string;
   suffix?: string;
   kbds?: string[];
-  onSelect: () => unknown;
+  disabled?: boolean;
+  loading?: boolean;
+  onSelect?: () => unknown;
 }
 
 export interface GrupoPaleta {
   id: string;
   label: string;
   icon?: string;
+  /** Los resultados remotos ya vienen filtrados por el backend: Fuse no debe volver a filtrarlos. */
+  ignoreFilter?: boolean;
   items: ItemPaleta[];
 }
 
@@ -36,9 +51,35 @@ const SECCIONES: { ruta: string; id: string; label: string; descripcion: string;
   { ruta: '/', id: 'nav-home', label: 'Inicio / Portada', descripcion: 'Pantalla principal del sistema FlyWise', icon: 'i-lucide-home' },
 ];
 
+function itemEstado(id: string, label: string, icon: string, loading = false): ItemPaleta {
+  return { id, label, icon, disabled: true, loading };
+}
+
+/** Grupo de aeropuertos: aparece desde `MINIMO_BUSQUEDA` caracteres y cubre carga, error y vacío. */
+function crearGrupoAeropuertos(acciones: AccionesPaleta, busqueda: BusquedaAeropuertosPaleta): GrupoPaleta | null {
+  const termino = busqueda.termino.trim();
+  if (termino.length < MINIMO_BUSQUEDA) return null;
+  const items: ItemPaleta[] = busqueda.resultados.map(aeropuerto => ({
+    id: `airport-${aeropuerto.id}`,
+    label: `${aeropuerto.iata} · ${aeropuerto.nombre}`,
+    descripcion: [aeropuerto.ciudad, aeropuerto.pais].filter(Boolean).join(', '),
+    icon: 'i-lucide-plane',
+    suffix: aeropuerto.icao,
+    onSelect: () => acciones.seleccionarAeropuerto(aeropuerto),
+  }));
+  if (!items.length) {
+    if (busqueda.fallo) items.push(itemEstado('airports-error', 'No se pudo buscar aeropuertos', 'i-lucide-circle-alert'));
+    else if (busqueda.buscando) items.push(itemEstado('airports-loading', 'Buscando aeropuertos…', 'i-lucide-loader-circle', true));
+    else items.push(itemEstado('airports-empty', `Sin aeropuertos para «${termino}»`, 'i-lucide-search-x'));
+  }
+  return { id: 'airports', label: 'Aeropuertos', icon: 'i-lucide-plane', ignoreFilter: true, items };
+}
+
 /** Grupos de la paleta de comandos, en el orden en que se muestran. */
-export function crearGruposPaleta(acciones: AccionesPaleta): GrupoPaleta[] {
+export function crearGruposPaleta(acciones: AccionesPaleta, busqueda?: BusquedaAeropuertosPaleta): GrupoPaleta[] {
+  const aeropuertos = busqueda ? crearGrupoAeropuertos(acciones, busqueda) : null;
   return [
+    ...(aeropuertos ? [aeropuertos] : []),
     {
       id: 'global-map', label: 'Mapa global', items: [
         { id: 'filter-global-map', label: 'Filtrar mapa', icon: 'i-lucide-list-filter', onSelect: acciones.filtrarMapa },

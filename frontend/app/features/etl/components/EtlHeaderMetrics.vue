@@ -13,7 +13,7 @@ defineProps<{ metricas: EtlGlobalMetrics }>();
       </UButton>
     </header>
     <UCard variant="subtle" :ui="{ body: 'p-0 sm:p-0' }">
-      <dl class="grid grid-cols-2 lg:grid-cols-4">
+      <dl class="grid grid-cols-2 lg:grid-cols-5">
         <div class="p-4 border-b border-r border-border-subtle lg:border-b-0">
           <dt class="text-sm text-text-muted">Estado de ingestas</dt>
           <dd class="mt-1 font-semibold">{{ metricas.systemHealth === "optimal" ? "Al día" : metricas.systemHealth === "syncing" ? "En ejecución" : "Requiere atención" }}</dd>
@@ -26,9 +26,13 @@ defineProps<{ metricas: EtlGlobalMetrics }>();
           <dt class="text-sm text-text-muted">Filas procesadas</dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">{{ metricas.totalAeroRecords.toLocaleString("es-AR") }}</dd>
         </div>
-        <div class="p-4">
+        <div class="p-4 border-r border-border-subtle">
           <dt class="text-sm text-text-muted">Filas descartadas</dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">{{ metricas.totalDiscardedCount.toLocaleString("es-AR") }}</dd>
+        </div>
+        <div class="p-4">
+          <dt class="text-sm text-text-muted">Tasa de éxito</dt>
+          <dd class="mt-1 text-xl font-semibold tabular-nums">{{ metricas.successRatePercent.toLocaleString("es-AR", { maximumFractionDigits: 1 }) }}%</dd>
         </div>
       </dl>
     </UCard>

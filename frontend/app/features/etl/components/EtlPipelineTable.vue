@@ -95,11 +95,11 @@ const columns: TableColumn<ProcesoEtl>[] = [
           <div class="flex items-center justify-between text-2xs font-mono">
             <span class="text-text-muted">Lotes</span>
             <span class="font-bold text-text-main tabular-nums">
-              {{ row.original.estado === 'running' ? "Total pendiente" : `${row.original.progressPercent}%` }}
+              {{ row.original.progressPercent === null ? "Total pendiente" : `${row.original.progressPercent}%` }}
             </span>
           </div>
           <UProgress
-            :model-value="row.original.estado === 'running' ? null : row.original.progressPercent"
+            :model-value="row.original.progressPercent"
             size="xs"
             color="primary"
             class="h-1 rounded-full"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActividadAnac from "~/features/indicators/components/ActividadAnac.vue";
+import OagPanel from "~/features/oag/components/OagPanel.vue";
 import EurocontrolPanel from "~/features/indicators/components/EurocontrolPanel.vue";
 
 definePageMeta({ layout: "admin" });
@@ -25,7 +26,7 @@ const fuentes = [
     nombre: "OAG — Puntualidad por tramo",
     descripcion: "Operaciones programadas y cumplimiento por origen, destino y mes.",
     icono: "i-lucide-calendar-clock",
-    disponible: false,
+    disponible: true,
   },
 ] as const;
 </script>
@@ -88,6 +89,7 @@ const fuentes = [
           <div class="border-t border-border-subtle px-4 pb-6 pt-5 sm:px-5">
             <ActividadAnac v-if="fuente.id === 'anac'" />
             <EurocontrolPanel v-else-if="fuente.id === 'eurocontrol'" embedded />
+            <OagPanel v-else-if="fuente.id === 'oag'" />
           </div>
         </template>
       </UCollapsible>

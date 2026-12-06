@@ -54,6 +54,34 @@ export function elegiblesOtp(
   return vuelosTotales - vuelosCancelados - vuelosSinEvidencia;
 }
 
+/**
+ * Tasa de cancelación (%): cancelados sobre los vuelos con estado conocido
+ * (operados + cancelados). Los vuelos sin estado no entran: no se sabe si
+ * volaron, y contarlos como operados diluiría la tasa. Sin base, null.
+ */
+export function tasaCancelacion(
+  vuelosTotales: number,
+  vuelosCancelados: number,
+  vuelosSinEstado: number,
+) {
+  const conEstado = vuelosTotales - vuelosSinEstado;
+  return conEstado <= 0 ? null : (100 * vuelosCancelados) / conEstado;
+}
+
+/**
+ * Demora promedio de llegada (minutos) sobre los vuelos que aportaron demora:
+ * los elegibles de OTP-15 menos los desviados, que no registran demora de
+ * llegada. Un valor negativo es adelanto. Sin base, null.
+ */
+export function demoraPromedioMin(
+  demoraTotalMinutos: number,
+  elegibles: number,
+  vuelosDesviados: number,
+) {
+  const conDemora = elegibles - vuelosDesviados;
+  return conDemora <= 0 ? null : demoraTotalMinutos / conDemora;
+}
+
 const UMBRAL_OTP_ALTO = 85;
 const UMBRAL_OTP_MEDIO = 60;
 

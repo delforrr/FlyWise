@@ -18,6 +18,7 @@ import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/pro
 import { ImportadorCatalogo } from '../src/proveedores/catalogos/importador-catalogo.service.js';
 import { EjecucionCatalogoService } from '../src/proveedores/catalogos/ejecucion-catalogo.service.js';
 import { ProcesosProcessor } from '../src/ingesta/procesos/procesos.processor.js';
+import { ProximasEjecuciones } from '../src/ingesta/procesos/proximas-ejecuciones.js';
 import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
 import { ProcesosService } from '../src/ingesta/procesos/procesos.service.js';
 import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
@@ -48,6 +49,12 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
     const modulo = await Test.createTestingModule({
       controllers: [ProcesosController],
       providers: [
+        {
+          provide: ProximasEjecuciones,
+          useValue: {
+            anotar: (servicios: object[]) => Promise.resolve(servicios),
+          },
+        },
         ...proveedoresProcesos,
         ServiciosOperacionesService,
         CambiosMetricasRepository,

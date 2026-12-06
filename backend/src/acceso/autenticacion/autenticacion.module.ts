@@ -7,20 +7,18 @@ import { PassportModule } from '@nestjs/passport';
 import { LocalStrategy } from './estrategias/local.strategy.js';
 import { JwtStrategy } from './estrategias/jwt.strategy.js';
 import { JwtModule } from '@nestjs/jwt';
+import { limiteAutenticacion } from './limite-autenticacion.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { opcionesJwt } from './opciones-jwt.js';
 
 @Module({
   imports: [
     UsuariosModule,
     PassportModule,
+    limiteAutenticacion(),
     JwtModule.registerAsync({
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: {
-          expiresIn: configService.get('JWT_EXPIRES_IN') ?? '1h',
-        },
-      }),
+      useFactory: (configService: ConfigService) => opcionesJwt(configService),
       inject: [ConfigService],
     }),
   ],

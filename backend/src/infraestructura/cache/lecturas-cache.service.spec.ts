@@ -79,6 +79,33 @@ describe('LecturasCacheService', () => {
     expect(cache.estadisticas()).toMatchObject({ aciertos: 1, fallos: 1 });
   });
 
+  it('avisa a los oyentes de invalidación con la generación nueva, tras el INCR', async () => {
+    const avisos: Array<[string, number]> = [];
+    const baja = cache.alInvalidar((dominio, generacion) => {
+      avisos.push([dominio, generacion]);
+      return Promise.resolve();
+    });
+    await avisarCambio('metricas');
+    await avisarCambio('metricas');
+    expect(avisos).toEqual([
+      ['metricas', 1],
+      ['metricas', 2],
+    ]);
+    expect(await cache.generacion('metricas')).toBe(2);
+    baja();
+    await avisarCambio('metricas');
+    expect(avisos).toHaveLength(2);
+  });
+
+  it('un oyente de invalidación que falla no impide invalidar', async () => {
+    cache.alInvalidar(() => Promise.reject(new Error('cola caída')));
+    const cargar = jest.fn(() => Promise.resolve('x'));
+    await cache.leer(opciones(), cargar);
+    await avisarCambio('metricas');
+    await cache.leer(opciones(), cargar);
+    expect(cargar).toHaveBeenCalledTimes(2);
+  });
+
   it('normaliza parámetros: el orden de claves no cambia la entrada', async () => {
     const cargar = jest.fn(() => Promise.resolve('x'));
     await cache.leer(opciones({ a: 1, b: 2, c: undefined }), cargar);

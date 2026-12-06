@@ -48,6 +48,11 @@ function canonico(valor: unknown): unknown {
   return valor;
 }
 
+type OyenteInvalidacion = (
+  dominio: DominioCache,
+  generacion: number,
+) => Promise<void>;
+
 const claveGeneracion = (dominio: DominioCache) => `cache:gen:${dominio}`;
 
 /**
@@ -68,6 +73,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
   /** Mayor TTL pedido hasta ahora: cuánto puede vivir un valor guardado antes de un fallo. */
   private ttlMaximoMs = 0;
   private darDeBaja?: () => void;
+  private readonly trasInvalidar = new Set<OyenteInvalidacion>();
   private readonly contadores: EstadisticasCache = {
     aciertos: 0,
     fallos: 0,
@@ -83,6 +89,23 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy() {
     this.darDeBaja?.();
+  }
+
+  /**
+   * Avisa tras subir la generación de un dominio (con el valor nuevo). Es el gancho del
+   * calentamiento: debe correr después del INCR para que lo precalculado ya use la nueva.
+   */
+  alInvalidar(oyente: OyenteInvalidacion): () => void {
+    this.trasInvalidar.add(oyente);
+    return () => {
+      this.trasInvalidar.delete(oyente);
+    };
+  }
+
+  /** Generación vigente del dominio (0 si nunca se invalidó). */
+  async generacion(dominio: DominioCache): Promise<number> {
+    const [valor] = await this.leerGeneraciones([dominio]);
+    return Number(valor);
   }
 
   estadisticas(): EstadisticasCache {
@@ -122,8 +145,9 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
 
   /** Sube la generación del dominio: lo guardado con la anterior deja de servirse. */
   private async invalidar(dominio: DominioCache): Promise<void> {
+    let generacion: number;
     try {
-      await this.conLimite(
+      generacion = await this.conLimite(
         this.redis.getClient().incr(claveGeneracion(dominio)),
       );
     } catch (error) {
@@ -134,7 +158,12 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
         error,
         this.ttlMaximoMs || DEFAULT_PAUSA_TRAS_INVALIDACION_MS,
       );
+      return;
     }
+    // Un calentador caído no rompe la invalidación ya hecha: el primer lector rellena.
+    await Promise.allSettled(
+      [...this.trasInvalidar].map((oyente) => oyente(dominio, generacion)),
+    );
   }
 
   private async resolver<T>(

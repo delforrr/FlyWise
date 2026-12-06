@@ -2,6 +2,7 @@
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { countryName } from '~/shared/utils/countryNames';
 import { MAP_CONTINENTS, type GlobalMapFilter } from '../composables/useGlobalMap';
+import { RIESGO_SIN_FILTRO, useFiltroPuntualidad } from '../composables/useFiltroPuntualidad';
 
 const emit = defineEmits<{ apply: [filter: GlobalMapFilter] }>();
 const { filter, isOpen, paises, countriesLoading, countriesError, loadCountries } = useGlobalMap();
@@ -12,6 +13,10 @@ const countryOptions = computed(() => paises.value.map(pais => ({
   searchNames: [pais.nombre, countryName(pais.nombre, pais.codigoIso, 'es'), countryName(pais.nombre, pais.codigoIso, 'en')].join(' '),
 })).sort((a, b) => a.nombre.localeCompare(b.nombre, locale.value)));
 const draft = ref<GlobalMapFilter>({ ...filter.value });
+// El riesgo tolerado es parte del filtro de puntualidad: aplica también a la vista de hub y tramo.
+const { filtro: filtroPuntualidad } = useFiltroPuntualidad();
+const riesgo = ref(filtroPuntualidad.value.riesgoMaximo);
+const textoRiesgo = computed(() => riesgo.value >= RIESGO_SIN_FILTRO ? 'Sin límite de riesgo' : `Riesgo de retraso menor a ${riesgo.value}%`);
 const modes = [
   { value: 'global', label: 'Todo el mundo', descripcion: 'Explora la red global.', icon: 'i-lucide-globe-2' },
   { value: 'domestic', label: 'Dentro de un país', descripcion: 'Conexiones nacionales.', icon: 'i-lucide-map-pin' },
@@ -29,11 +34,13 @@ const valid = computed(() => {
 watch(isOpen, (open) => {
   if (!open) return;
   draft.value = { ...filter.value };
+  riesgo.value = filtroPuntualidad.value.riesgoMaximo;
   void loadCountries();
 }, { immediate: true });
 
 function apply() {
   if (!valid.value) return;
+  filtroPuntualidad.value.riesgoMaximo = riesgo.value;
   const { mode, limit, paisOrigenId, paisDestinoId, continenteOrigen, continenteDestino } = draft.value;
   emit('apply', {
     mode, limit,
@@ -105,6 +112,12 @@ function apply() {
           </label>
         </div>
         <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por conectividad de sus aeropuertos, no por cantidad de vuelos. Solo verás los aeropuertos de esas conexiones.</p>
+      </fieldset>
+      <fieldset aria-describedby="map-riesgo-help" class="border-t border-border-subtle pt-5">
+        <legend class="pr-3 text-sm font-semibold">Riesgo de retraso</legend>
+        <p class="mb-3 text-sm font-medium tabular-nums" aria-live="polite">{{ textoRiesgo }}</p>
+        <USlider v-model="riesgo" :min="0" :max="100" :step="5" aria-label="Riesgo de retraso máximo en porcentaje" />
+        <p id="map-riesgo-help" class="mt-3 text-xs leading-relaxed text-text-muted">El riesgo es 100 − la puntualidad OTP-15 del mes. Con un límite activo se ocultan las conexiones sin puntualidad publicada.</p>
       </fieldset>
       <output v-if="!valid" class="block text-sm text-text-muted">{{ draft.mode === 'domestic' ? 'Selecciona un país para explorar sus conexiones nacionales.' : 'Completa el origen y el destino con ubicaciones diferentes para aplicar los filtros.' }}</output>
     </template>

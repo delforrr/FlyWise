@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useCatalog } from "~/features/map/composables/useCatalog";
+import { useFiltroPuntualidad } from "~/features/map/composables/useFiltroPuntualidad";
+import ConexionesConEscala from "./ConexionesConEscala.vue";
 const { aeropuertos } = useCatalog();
+const { periodoVigente } = useFiltroPuntualidad();
 
 const {
   selectedOrigin,
@@ -34,6 +37,11 @@ const destinationAirport = computed(() => {
   if (!selectedDestination.value) return null;
   return aeropuertos.value.find(a => a.id === selectedDestination.value) ?? null;
 });
+
+// Las escalas se ofrecen cuando no hay directo o el directo tiene puntualidad baja.
+const mostrarEscalas = computed(() => !selectedRouteData.value
+  || selectedRouteData.value.puntualidad.resultado.nivel === "BAJA");
+const periodoEscalas = computed(() => selectedRouteData.value?.puntualidad.periodo ?? periodoVigente.value);
 
 function handleBackToHub() {
   if (selectedOrigin.value) {
@@ -160,6 +168,15 @@ function handleBackToHub() {
               </template>
             </UEmpty>
           </template>
+          <ConexionesConEscala
+            v-if="mostrarEscalas"
+            :origen-id="selectedOrigin"
+            :destino-id="selectedDestination"
+            :periodo="periodoEscalas"
+            :origen-iata="originAirport?.iata"
+            :destino-iata="destinationAirport?.iata"
+          />
+          <PanelDestino v-if="destinationAirport?.iata" :iata="destinationAirport.iata" />
         </template>
 
         <!-- CASO B: Un solo aeropuerto seleccionado (Hub multiruta) -->

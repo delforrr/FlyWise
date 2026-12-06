@@ -8,6 +8,7 @@ import {
   recalcularMetricasPendientes,
   registrarErrorMetricas,
 } from './metricas-pendientes.repository.js';
+import { leerResumenPeriodo } from './resumen-metricas.repository.js';
 import { leerPuntualidadPorAerolinea } from './puntualidad-aerolinea.repository.js';
 
 /** Acceso a las métricas OTP; agrupa los módulos de consulta y cálculo bajo una sola dependencia. */
@@ -35,6 +36,11 @@ export class OtpRepository {
   /** Resultado publicado por aerolínea de cada par: clave del par → IATA → OTP-15. */
   puntualidadPorAerolinea(periodo: string, pares: ParRutaDto[]) {
     return leerPuntualidadPorAerolinea(this.prisma, periodo, pares);
+  }
+
+  /** Totales publicados de un mes, para el resumen público. */
+  resumenPeriodo(periodo: string) {
+    return leerResumenPeriodo(this.prisma, periodo);
   }
 
   buscarAerolinea(id: string) {

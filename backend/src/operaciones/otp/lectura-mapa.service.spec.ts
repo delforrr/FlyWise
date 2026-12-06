@@ -54,10 +54,11 @@ describe('agruparOfertas', () => {
 
 describe('LecturaMapaService', () => {
   const leerPuntualidad = jest.fn();
+  const resolverPeriodo = jest.fn();
   const routes = { explorar: jest.fn(), globales: jest.fn() };
   const service = new LecturaMapaService(
     routes as unknown as RutasService,
-    { leerPuntualidad } as unknown as OtpService,
+    { leerPuntualidad, resolverPeriodo } as unknown as OtpService,
   );
 
   beforeEach(() => {
@@ -68,8 +69,24 @@ describe('LecturaMapaService', () => {
         aerolinea: null,
         deAerolineas: () =>
           new Map([
-            ['Un', { otp15: 40, nivel: 'BAJA' }],
-            ['Do', { otp15: 90, nivel: 'ALTA' }],
+            [
+              'Un',
+              {
+                otp15: 40,
+                nivel: 'BAJA',
+                tasaCancelacion: 12,
+                demoraPromedioMin: 30,
+              },
+            ],
+            [
+              'Do',
+              {
+                otp15: 90,
+                nivel: 'ALTA',
+                tasaCancelacion: 1,
+                demoraPromedioMin: 4,
+              },
+            ],
           ]),
         de: (par?: { origenId: string }) =>
           puntualidadRuta(
@@ -79,6 +96,8 @@ describe('LecturaMapaService', () => {
               ? {
                   vuelosTotales: 4,
                   otp15: 0,
+                  tasaCancelacion: 25,
+                  demoraPromedioMin: 42.5,
                 }
               : undefined,
           ),
@@ -104,13 +123,28 @@ describe('LecturaMapaService', () => {
     expect(lectura.rutas.map((r) => r.puntualidad)).toEqual([
       expect.objectContaining({
         periodo: '2026-08',
-        resultado: { otp15: 0, nivel: 'BAJA' },
+        resultado: {
+          otp15: 0,
+          nivel: 'BAJA',
+          tasaCancelacion: 25,
+          demoraPromedioMin: 42.5,
+        },
       }),
       expect.objectContaining({
-        resultado: { otp15: null, nivel: 'SIN_DATOS' },
+        resultado: {
+          otp15: null,
+          nivel: 'SIN_DATOS',
+          tasaCancelacion: null,
+          demoraPromedioMin: null,
+        },
       }),
       expect.objectContaining({
-        resultado: { otp15: null, nivel: 'SIN_DATOS' },
+        resultado: {
+          otp15: null,
+          nivel: 'SIN_DATOS',
+          tasaCancelacion: null,
+          demoraPromedioMin: null,
+        },
       }),
     ]);
   });
@@ -151,5 +185,37 @@ describe('LecturaMapaService', () => {
     routes.globales.mockResolvedValue(conexiones);
     const lectura = await service.globales({ mode: 'global', limit: 50 });
     expect(lectura.rutas.map((r) => r.id)).toEqual(['a/b/0', 'd/c/0']);
+  });
+
+  it('pasa al catálogo el período resuelto junto con el riesgo máximo', async () => {
+    resolverPeriodo.mockResolvedValue('2026-08');
+    routes.explorar.mockResolvedValue([oferta('1', 'a', 'b')]);
+    await service.explorar({
+      origenId: 'a',
+      riesgoMaximo: 30,
+      fecha: '2027-08-01',
+    });
+    expect(routes.explorar).toHaveBeenCalledWith(
+      expect.objectContaining({ riesgoMaximo: 30 }),
+      { periodo: '2026-08', riesgoMaximo: 30 },
+    );
+  });
+
+  it('sin filtro de riesgo no resuelve el período aparte', async () => {
+    routes.globales.mockResolvedValue([]);
+    await service.globales({ mode: 'global', limit: 50 });
+    expect(resolverPeriodo).not.toHaveBeenCalled();
+    expect(routes.globales).toHaveBeenCalledWith(expect.anything(), undefined);
+  });
+
+  it('con riesgo y sin período publicado no hay rutas con métrica', async () => {
+    resolverPeriodo.mockResolvedValue(null);
+    const lectura = await service.globales({
+      mode: 'global',
+      limit: 50,
+      riesgoMaximo: 10,
+    });
+    expect(routes.globales).not.toHaveBeenCalled();
+    expect(lectura.rutas).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { COLA_ANAC } from './anac.constants.js';
+import { soloWorker } from '../../config/rol.js';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { AnacController } from './anac.controller.js';
@@ -10,6 +11,6 @@ import { EjecucionesModule } from '../../ingesta/ejecuciones/ejecuciones.module.
 @Module({
   imports: [EjecucionesModule, BullModule.registerQueue({ name: COLA_ANAC })],
   controllers: [AnacController],
-  providers: [AnacService, ActividadRepository, AnacProcessor],
+  providers: [AnacService, ActividadRepository, ...soloWorker(AnacProcessor)],
 })
 export class AnacModule {}

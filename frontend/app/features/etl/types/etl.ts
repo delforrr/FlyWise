@@ -121,7 +121,8 @@ export interface ProcesoEtl {
   descripcion: string;
   icon: string;
   estado: PipelineStatus;
-  progressPercent: number;
+  /** Avance real en %; null si el total de filas aún no se conoce. */
+  progressPercent: number | null;
   filasProcesadas: number;
   totalEstimatedRows: number;
   filasDescartadas: number;
@@ -178,4 +179,8 @@ export interface TriggerSyncOptions {
 export type EjecucionHistorial = EjecucionEtl & { durationMs: number | null };
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
 export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
-export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & { pausado: boolean };
+export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {
+  pausado: boolean;
+  /** Próxima ejecución real del cron (ISO 8601); null si no está programado. */
+  proximaEjecucion?: string | null;
+};

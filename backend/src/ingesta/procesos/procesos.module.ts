@@ -14,7 +14,10 @@ import { ServiciosOperacionesService } from './servicios-operaciones.service.js'
 import { OtpModule } from '../../operaciones/otp/otp.module.js';
 import { EjecucionesModule } from '../ejecuciones/ejecuciones.module.js';
 import { PoliticaFuentes } from '../../proveedores/comun/adaptador/politica-fuentes.js';
+import { soloWorker } from '../../config/rol.js';
 import { Module } from '@nestjs/common';
+import { MonitoreoModule } from '../monitoreo/monitoreo.module.js';
+import { ProximasEjecuciones } from './proximas-ejecuciones.js';
 import { BullModule } from '@nestjs/bullmq';
 import { ProcesosProcessor } from './procesos.processor.js';
 import { ProcesosService } from './procesos.service.js';
@@ -27,6 +30,7 @@ import { HistorialController } from './historial.controller.js';
     EjecucionesModule,
     OtpModule,
     EjecutoresModule,
+    MonitoreoModule,
     BullModule.registerQueue({
       name: COLA_PROCESOS,
     }),
@@ -44,7 +48,8 @@ import { HistorialController } from './historial.controller.js';
   providers: [
     proveedorPoliticaFuentes,
     CargasArchivo,
-    ProcesosProcessor,
+    ProximasEjecuciones,
+    ...soloWorker(ProcesosProcessor),
     ...proveedoresProcesos,
     ServiciosOperacionesService,
     {

@@ -1,4 +1,5 @@
 import { COLA_EUROCONTROL } from './eurocontrol.constants.js';
+import { soloWorker } from '../../config/rol.js';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ColaEurocontrol } from './cola-eurocontrol.service.js';
@@ -16,7 +17,7 @@ import { EjecucionesModule } from '../../ingesta/ejecuciones/ejecuciones.module.
   providers: [
     EurocontrolService,
     ColaEurocontrol,
-    EurocontrolProcessor,
+    ...soloWorker(EurocontrolProcessor),
     IndicadoresRepository,
   ],
 })

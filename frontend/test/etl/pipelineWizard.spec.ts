@@ -5,6 +5,11 @@ import Wizard from '~/features/etl/components/EtlPipelineWizardModal.vue';
 import type { ProcesoEtl } from '~/features/etl/types/etl';
 
 const request = vi.hoisted(() => vi.fn());
+// La página de servicios monta el monitoreo en vivo: se evita abrir un SSE de red real.
+vi.mock('~/features/etl/services/monitoreoService', async (original) => ({
+  ...(await original<object>()),
+  conectarFlujoMonitoreo: vi.fn(() => new Promise<void>(() => {})),
+}));
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => request }));
 
 const pipeline = (id: string, nombre: string) => ({

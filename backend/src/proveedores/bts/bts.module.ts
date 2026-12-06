@@ -1,5 +1,6 @@
 import { COLA_BTS } from './bts.constants.js';
 import { ADAPTADOR_BTS, AdaptadorBts } from './adaptador/adaptador-bts.js';
+import { soloWorker } from '../../config/rol.js';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { BtsController } from './bts.controller.js';
@@ -46,7 +47,7 @@ export const proveedoresBts = [
     { provide: ADAPTADOR_BTS, useClass: AdaptadorBts },
     ...proveedoresBts,
     EjecutorBts,
-    BtsProcessor,
+    ...soloWorker(BtsProcessor),
   ],
 })
 export class BtsModule {}

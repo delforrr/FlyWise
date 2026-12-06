@@ -10,9 +10,11 @@ import type { ConsultaRutaDirectaDto } from './dto/consulta-ruta-directa.dto.js'
 import type { ExplorarRutasDto } from './dto/explorar-rutas.dto.js';
 import type { RutasGlobalesDto } from './dto/rutas-globales.dto.js';
 import { ExploracionRutas } from './exploracion-rutas.js';
+import type { FiltroRiesgo } from './riesgo-rutas.repository.js';
 import { RutasAdminRepository } from './rutas-admin.repository.js';
 
 export type { DeckGlArcRoute, GlobalConnection } from './exploracion-rutas.js';
+export type { FiltroRiesgo } from './riesgo-rutas.repository.js';
 
 /** Punto de entrada de las rutas: lectura pública (exploración) y administración del catálogo. */
 @Injectable()
@@ -22,12 +24,12 @@ export class RutasService {
     private readonly admin: RutasAdminRepository,
   ) {}
 
-  globales(dto: RutasGlobalesDto) {
-    return this.exploracion.globales(dto);
+  globales(dto: RutasGlobalesDto, riesgo?: FiltroRiesgo) {
+    return this.exploracion.globales(dto, riesgo);
   }
 
-  explorar(dto: ExplorarRutasDto) {
-    return this.exploracion.explorar(dto);
+  explorar(dto: ExplorarRutasDto, riesgo?: FiltroRiesgo) {
+    return this.exploracion.explorar(dto, riesgo);
   }
 
   buscarDirecta(dto: ConsultaRutaDirectaDto) {

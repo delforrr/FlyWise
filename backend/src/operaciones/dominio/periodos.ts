@@ -39,3 +39,18 @@ export function mesCalendarioAnterior(zonaHoraria: string, ahora = new Date()) {
 export function periodosCerradosMapa() {
   return mesesCerrados(ZONA_MAPA, 12, new Date(Date.now()));
 }
+
+/**
+ * Período (`AAAA-MM`) que representa a una fecha de viaje, que puede ser futura:
+ * el mismo mes del año más reciente que tenga datos publicados. La estacionalidad
+ * se conserva y el año se descarta. Sin datos de ese mes, null.
+ */
+export function periodoParaFecha(fecha: string, periodosDisponibles: string[]) {
+  const mes = fecha.slice(5, 7);
+  return (
+    periodosDisponibles
+      .filter((periodo) => periodo.slice(5, 7) === mes)
+      .sort()
+      .at(-1) ?? null
+  );
+}

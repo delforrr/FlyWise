@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
+
 interface Props {
   compact?: boolean;
   class?: string;
@@ -8,6 +10,10 @@ const props = withDefaults(defineProps<Props>(), {
   compact: false,
   class: "",
 });
+
+const { resumen, cargando, error, sinDatos, cargar } = useResumenRed();
+onMounted(() => { void cargar(); });
+const periodo = computed(() => (resumen.value?.periodo ? nombreMes(resumen.value.periodo).toLowerCase() : null));
 </script>
 
 <template>
@@ -23,9 +29,9 @@ const props = withDefaults(defineProps<Props>(), {
         <h1
           class="text-3xl sm:text-5xl lg:text-[3.25rem] font-display font-extrabold tracking-[-0.035em] text-text-main leading-[1.08] text-balance"
         >
-          Telemetría de Vuelos y
+          Puntualidad de Vuelos y
           <span class="text-primary block sm:inline">
-            Confiabilidad en Tiempo Real</span
+            Confiabilidad Histórica Mensual</span
           >
         </h1>
 
@@ -33,7 +39,7 @@ const props = withDefaults(defineProps<Props>(), {
           class="text-sm sm:text-base text-text-muted max-w-2xl leading-relaxed mt-1"
         >
           Auditoría de demoras y puntualidad histórica por aerolínea y ruta.
-          Conocé la probabilidad de que tu próximo vuelo se retrase.
+          Conocé la puntualidad histórica de la ruta que vas a volar.
         </p>
       </div>
 
@@ -91,12 +97,29 @@ const props = withDefaults(defineProps<Props>(), {
                 </h3>
               </div>
             </div>
-            <div class="flex items-baseline gap-2">
-              <span
-                class="text-2xl font-display font-extrabold text-text-main tracking-tight"
-                >88.4%</span
-              >
-              <span class="text-xs text-text-muted">Promedio Red Global</span>
+            <div class="flex flex-col gap-0.5" :aria-busy="cargando" aria-live="polite">
+              <p v-if="cargando || (!resumen && !error)" class="text-xs text-text-muted">
+                Cargando el promedio de la red…
+              </p>
+              <p v-else-if="error" class="text-xs text-text-muted">
+                El promedio de la red no está disponible por ahora.
+              </p>
+              <p v-else-if="sinDatos" class="text-xs text-text-muted">
+                Todavía no hay puntualidad publicada.
+              </p>
+              <template v-else-if="resumen">
+                <div class="flex items-baseline gap-2">
+                  <span
+                    class="text-2xl font-display font-extrabold text-text-main tracking-tight tabular-nums"
+                    data-testid="otp-red"
+                    >{{ resumen.otp15?.toFixed(1) }}%</span
+                  >
+                  <span class="text-xs text-text-muted">Promedio de la red · {{ periodo }}</span>
+                </div>
+                <span class="text-xs text-text-muted" data-testid="cobertura-red">
+                  {{ resumen.rutasConMetrica }} rutas · {{ resumen.aerolineasConMetrica }} aerolíneas con datos
+                </span>
+              </template>
             </div>
           </div>
         </div>

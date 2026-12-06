@@ -1,12 +1,14 @@
 import { InterceptorTiempoRespuesta } from './performance.interceptor.js';
-import { ExecutionContext, CallHandler } from '@nestjs/common';
-import { of } from 'rxjs';
+import { ExecutionContext, CallHandler, Logger } from '@nestjs/common';
+import { lastValueFrom, of } from 'rxjs';
 
 describe('InterceptorTiempoRespuesta', () => {
   let interceptor: InterceptorTiempoRespuesta;
+  const registrar = jest.fn();
 
   beforeEach(() => {
-    interceptor = new InterceptorTiempoRespuesta();
+    registrar.mockReset();
+    interceptor = new InterceptorTiempoRespuesta({ registrar });
   });
 
   it('does not set headers after a controller has sent the response', (done) => {
@@ -55,5 +57,74 @@ describe('InterceptorTiempoRespuesta', () => {
         done();
       },
     });
+  });
+
+  const contextoCon = (request: object) =>
+    ({
+      switchToHttp: () => ({
+        getResponse: () => ({ setHeader: jest.fn() }),
+        getRequest: () => ({
+          method: 'GET',
+          url: '/api/x',
+          headers: {},
+          ...request,
+        }),
+      }),
+    }) as unknown as ExecutionContext;
+
+  it('registra la latencia con la ruta plantilla y no con la URL con ids', async () => {
+    const contexto = contextoCon({
+      url: '/api/rutas/123?pagina=2',
+      route: { path: '/api/rutas/:id' },
+    });
+    await lastValueFrom(
+      interceptor.intercept(contexto, { handle: () => of(1) }),
+    );
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(registrar).toHaveBeenCalledWith(
+      'GET /api/rutas/:id',
+      expect.any(Number),
+    );
+  });
+
+  it('registra una sola muestra aunque el handler emita varias veces', async () => {
+    const contexto = contextoCon({ route: { path: '/api/x' } });
+    await lastValueFrom(
+      interceptor.intercept(contexto, { handle: () => of(1, 2, 3) }),
+    );
+    expect(registrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('no registra rutas sin plantilla ni flujos SSE', async () => {
+    await lastValueFrom(
+      interceptor.intercept(contextoCon({}), { handle: () => of(1) }),
+    );
+    await lastValueFrom(
+      interceptor.intercept(
+        contextoCon({
+          route: { path: '/api/etl/monitoreo/stream' },
+          headers: { accept: 'text/event-stream' },
+        }),
+        { handle: () => of(1) },
+      ),
+    );
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('no mide ni advierte la duración de un flujo SSE en cada evento', async () => {
+    const advertencia = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const ahora = jest.spyOn(performance, 'now');
+    ahora.mockReturnValueOnce(0).mockReturnValue(5000);
+    await lastValueFrom(
+      interceptor.intercept(
+        contextoCon({ headers: { accept: 'text/event-stream' } }),
+        { handle: () => of(1, 2, 3) },
+      ),
+    );
+    expect(advertencia).not.toHaveBeenCalled();
+    ahora.mockRestore();
+    advertencia.mockRestore();
   });
 });

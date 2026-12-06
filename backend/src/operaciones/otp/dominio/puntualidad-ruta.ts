@@ -5,27 +5,36 @@ interface AerolineaFiltrada {
   nombre: string;
 }
 
+/** Resultado de una ruta y mes: OTP-15 con su nivel, cancelación (%) y demora media (min). */
+export interface ResultadoPuntualidad {
+  otp15: number | null;
+  nivel: NivelOtp;
+  tasaCancelacion: number | null;
+  demoraPromedioMin: number | null;
+}
+
 /** Puntualidad publicada de una ruta dirigida: período, aerolínea filtrada y resultado. */
 export interface PuntualidadRuta {
   periodo: string | null;
   aerolinea: AerolineaFiltrada | null;
-  resultado: { otp15: number | null; nivel: NivelOtp };
+  resultado: ResultadoPuntualidad;
 }
 
-/** Resultado OTP-15 de una aerolínea en una ruta y mes; sin métrica, nivel SIN_DATOS. */
-export interface PuntualidadAerolinea {
-  otp15: number | null;
-  nivel: NivelOtp;
-}
+/** Resultado de una aerolínea en una ruta y mes; sin métrica, nivel SIN_DATOS. */
+export type PuntualidadAerolinea = ResultadoPuntualidad;
 
 export const SIN_PUNTUALIDAD_AEROLINEA: PuntualidadAerolinea = {
   otp15: null,
   nivel: 'SIN_DATOS',
+  tasaCancelacion: null,
+  demoraPromedioMin: null,
 };
 
 export interface MetricaPublicada {
   vuelosTotales: number;
   otp15: number | null;
+  tasaCancelacion: number | null;
+  demoraPromedioMin: number | null;
 }
 
 export function puntualidadRuta(
@@ -38,7 +47,12 @@ export function puntualidadRuta(
   return {
     periodo,
     aerolinea,
-    resultado: { otp15, nivel: clasificarOtp(otp15, observados) },
+    resultado: {
+      otp15,
+      nivel: clasificarOtp(otp15, observados),
+      tasaCancelacion: metrica?.tasaCancelacion ?? null,
+      demoraPromedioMin: metrica?.demoraPromedioMin ?? null,
+    },
   };
 }
 

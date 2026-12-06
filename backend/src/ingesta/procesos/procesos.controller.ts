@@ -40,6 +40,7 @@ import {
   ActualizarProcesoDto,
 } from './dto/proceso.dto.js';
 import { ProcesosService } from './procesos.service.js';
+import { ProximasEjecuciones } from './proximas-ejecuciones.js';
 import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
 import { filtrarExtension, type ArchivoSubido } from './cargas-archivo.js';
 
@@ -53,15 +54,20 @@ export class ProcesosController {
   constructor(
     private readonly service: ProcesosService,
     private readonly operaciones: ServiciosOperacionesService,
+    private readonly proximas: ProximasEjecuciones,
   ) {}
   @Get('procesos')
-  @ApiOperation({ summary: 'Lista configuraciones sin archivar' })
+  @ApiOperation({
+    summary: 'Lista configuraciones sin archivar',
+    description:
+      '`proximaEjecucion` (ISO 8601) es la próxima ejecución real del cron en BullMQ; null si no está programado.',
+  })
   async listar() {
     const [catalogos, operaciones] = await Promise.all([
       this.service.listar(),
       this.operaciones.listar(),
     ]);
-    return [...operaciones, ...catalogos];
+    return this.proximas.anotar([...operaciones, ...catalogos]);
   }
   @Post('procesos/operaciones')
   crearOperacion(@Body() dto: CrearServicioOperacionesDto) {

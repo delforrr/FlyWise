@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { FlightRoute } from "~/shared/types/route";
 import { textoOtp } from "~/shared/utils/nivelOtp";
+import { textoCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
 import { destinoConectado } from "../../utils/conexionesHub";
 
 const props = defineProps<{
@@ -18,7 +19,7 @@ const destino = computed(() => destinoConectado(props.ruta, props.hubId));
 const etiqueta = computed(() => {
   const { ruta } = props;
   const otpText = textoOtp(ruta.puntualidad.resultado);
-  return `Ruta hacia ${destino.value.ciudad} (${destino.value.iata}), operada por ${ruta.primaryAirline}. Distancia ${ruta.distanciaKm.toLocaleString()} kilómetros. Puntualidad ${otpText}. Presione para aislar y seleccionar como destino.`;
+  return `Ruta hacia ${destino.value.ciudad} (${destino.value.iata}), operada por ${ruta.primaryAirline}. Distancia ${ruta.distanciaKm.toLocaleString()} kilómetros. Puntualidad ${otpText}. Cancelación ${textoCancelacion(ruta.puntualidad.resultado.tasaCancelacion)}. Demora promedio ${textoDemora(ruta.puntualidad.resultado.demoraPromedioMin)}. Presione para aislar y seleccionar como destino.`;
 });
 </script>
 
@@ -67,6 +68,18 @@ const etiqueta = computed(() => {
         {{ destino.nombre }}
       </span>
     </div>
+
+    <!-- Fila 2b: Cancelación y demora promedio del mes -->
+    <dl class="flex items-center gap-4 text-2xs font-mono text-text-muted" data-testid="metricas-conexion">
+      <div class="flex items-center gap-1">
+        <dt class="text-text-dim">Cancelación</dt>
+        <dd class="font-semibold tabular-nums text-text-main">{{ textoCancelacion(ruta.puntualidad.resultado.tasaCancelacion) }}</dd>
+      </div>
+      <div class="flex items-center gap-1">
+        <dt class="text-text-dim">Demora prom.</dt>
+        <dd class="font-semibold tabular-nums text-text-main">{{ textoDemora(ruta.puntualidad.resultado.demoraPromedioMin) }}</dd>
+      </div>
+    </dl>
 
     <!-- Fila 3: Datos Operacionales (Tramo + Aerolínea Completa + Distancia) -->
     <div

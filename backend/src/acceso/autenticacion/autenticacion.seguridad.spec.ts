@@ -5,6 +5,10 @@ import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import {
+  LIMITE_INTENTOS,
+  limiteAutenticacion,
+} from './limite-autenticacion.js';
 import { AutenticacionController } from './autenticacion.controller.js';
 import { SesionesRefrescoService } from './sesiones-refresco.service.js';
 import { AutenticacionService } from './autenticacion.service.js';
@@ -41,6 +45,7 @@ describe('Authentication and user permissions (HTTP)', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
+        limiteAutenticacion(),
         PassportModule,
         JwtModule.register({ secret: 'test-only-secret' }),
       ],
@@ -159,5 +164,18 @@ describe('Authentication and user permissions (HTTP)', () => {
     } finally {
       validate.mockRestore();
     }
+  });
+
+  // Va última: agota el cupo de la ruta para el resto de las pruebas de esta app.
+  it('responde 429 cuando se superan los intentos de inicio de sesión', async () => {
+    const intento = () =>
+      request(app.getHttpServer())
+        .post('/autenticacion/iniciar-sesion')
+        .send({ correo: 'nadie@example.test', password: 'incorrecta' });
+    const restantes = LIMITE_INTENTOS - 3; // los tres intentos de la prueba anterior
+    // Hasta el límite la petición llega a la validación (sea cual sea su resultado).
+    for (let i = 0; i < restantes; i++)
+      expect((await intento()).status).not.toBe(429);
+    await intento().expect(429);
   });
 });

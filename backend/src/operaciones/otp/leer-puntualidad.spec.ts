@@ -11,6 +11,8 @@ const metrica = (origenId: string, destinoId: string, otp15: number) => ({
   periodo: '',
   aerolineaId: null,
   otp15,
+  tasaCancelacion: 5,
+  demoraPromedioMin: 8,
   vuelosTotales: 10,
   vuelosElegiblesOtp: 10,
   fuentes: ['BTS'],
@@ -24,7 +26,11 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
       Aerolinea: { where: () => ({ select: () => ({ first }) }) },
     },
   } as unknown as PrismaService;
-  const service = new OtpService(new OtpRepository(prisma));
+  const repository = new OtpRepository(prisma);
+  const publicados = jest
+    .spyOn(repository, 'periodosPublicados')
+    .mockResolvedValue([]);
+  const service = new OtpService(repository);
   // La lectura por aerolínea consulta la tabla directamente; aquí se controla su resultado.
   const porAerolinea = jest
     .spyOn(
@@ -37,7 +43,20 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
     )
     .mockResolvedValue(
       new Map([
-        ['a/b', new Map([['AR', { otp15: 70, nivel: 'MEDIA' as const }]])],
+        [
+          'a/b',
+          new Map([
+            [
+              'AR',
+              {
+                otp15: 70,
+                nivel: 'MEDIA' as const,
+                tasaCancelacion: 2,
+                demoraPromedioMin: 11,
+              },
+            ],
+          ]),
+        ],
       ]),
     );
   const consultar = jest
@@ -52,7 +71,7 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
         limite: 100,
       } as unknown as Awaited<ReturnType<OtpService['consultar']>>),
     );
-  return { service, consultar, porAerolinea };
+  return { service, consultar, porAerolinea, publicados };
 }
 
 describe('OtpService.leerPuntualidad', () => {
@@ -72,6 +91,8 @@ describe('OtpService.leerPuntualidad', () => {
     expect(lectura.de(pares[100]).resultado).toEqual({
       otp15: 90,
       nivel: 'ALTA',
+      tasaCancelacion: 5,
+      demoraPromedioMin: 8,
     });
     expect(lectura.de({ origenId: 'x', destinoId: 'y' }).resultado.nivel).toBe(
       'SIN_DATOS',
@@ -85,7 +106,12 @@ describe('OtpService.leerPuntualidad', () => {
     ]);
     expect(
       lectura.deAerolineas({ origenId: 'a', destinoId: 'b' }).get('AR'),
-    ).toEqual({ otp15: 70, nivel: 'MEDIA' });
+    ).toEqual({
+      otp15: 70,
+      nivel: 'MEDIA',
+      tasaCancelacion: 2,
+      demoraPromedioMin: 11,
+    });
     expect(lectura.deAerolineas({ origenId: 'x', destinoId: 'y' }).size).toBe(
       0,
     );
@@ -98,6 +124,25 @@ describe('OtpService.leerPuntualidad', () => {
     ]);
     expect(lectura.periodo).toBe(anterior);
     expect(consultar.mock.calls[0]?.[0].periodo).toBe(anterior);
+  });
+
+  it('resuelve la fecha de viaje al mismo mes del último año publicado', async () => {
+    const { service, consultar, publicados } = servicio();
+    const mes = ultimo.slice(5, 7);
+    publicados.mockResolvedValue([ultimo, anterior]);
+    const lectura = await service.leerPuntualidad({ fecha: `2031-${mes}-10` }, [
+      { origenId: 'a', destinoId: 'b' },
+    ]);
+    expect(lectura.periodo).toBe(ultimo);
+    expect(consultar.mock.calls[0]?.[0].periodo).toBe(ultimo);
+  });
+
+  it('sin datos publicados para el mes de la fecha, no hay período', async () => {
+    const { service } = servicio();
+    const lectura = await service.leerPuntualidad({ fecha: '2031-07-10' }, [
+      { origenId: 'a', destinoId: 'b' },
+    ]);
+    expect(lectura.periodo).toBeNull();
   });
 
   it('rechaza un mes fuera de la ventana y una aerolínea inexistente', async () => {

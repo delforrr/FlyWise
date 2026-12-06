@@ -33,6 +33,8 @@ const maxDistanceKm = computed(() => {
 
 const sortOptions = [
   { label: "Mayor Puntualidad", value: "otp-desc" },
+  { label: "Menor Cancelación", value: "cancel-asc" },
+  { label: "Menor Demora", value: "demora-asc" },
   { label: "Mayor Distancia", value: "dist-desc" },
   { label: "Menor Distancia", value: "dist-asc" },
   { label: "Destino A-Z", value: "ciudad-asc" },
@@ -163,7 +165,7 @@ function resetFilters() {
             :items="sortOptions"
             value-key="value"
             size="xs"
-            class="w-36 font-mono text-xs"
+            class="w-44 font-mono text-xs"
             aria-label="Criterio de ordenamiento"
           />
         </div>

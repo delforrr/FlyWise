@@ -5,8 +5,15 @@ import type { AerolineaRef } from './aerolinea'
 /** Nivel OTP-15 que clasifica el backend; el cliente solo lo presenta. */
 export type NivelOtp = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_OTP' | 'SIN_DATOS'
 
-/** Resultado OTP-15 publicado por el backend; otp15 es null cuando no hay métrica. */
-export interface ResultadoOtp { otp15: number | null; nivel: NivelOtp }
+/** Resultado publicado por el backend; otp15 y los demás indicadores son null cuando no hay métrica. */
+export interface ResultadoOtp {
+  otp15: number | null
+  nivel: NivelOtp
+  /** Cancelados sobre vuelos con estado conocido (%); null sin base. */
+  tasaCancelacion: number | null
+  /** Demora media de llegada en minutos (negativa: adelanto); null sin base. */
+  demoraPromedioMin: number | null
+}
 
 /** Puntualidad publicada de una ruta dirigida tal como la devuelve la API. */
 export interface PuntualidadRuta {

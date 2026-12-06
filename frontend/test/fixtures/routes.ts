@@ -10,7 +10,7 @@ export const aeropuertoFixture = (datos: Pick<Aeropuerto, "iata" | "coordenadas"
 export const puntualidadFixture = (otp15: number | null, nivel: NivelOtp): PuntualidadRuta => ({
   periodo: "2026-08",
   aerolinea: null,
-  resultado: { otp15, nivel },
+  resultado: { otp15, nivel, tasaCancelacion: null, demoraPromedioMin: null },
 });
 
 export const SEED_ROUTES: FlightRoute[] = [

@@ -24,13 +24,13 @@ describe('Lectura de rutas del catálogo', () => {
   it('envía el filtro de puntualidad y registra los aeropuertos y el período devueltos', async () => {
     const fetcher = vi.fn().mockResolvedValue(lecturaFixture([ruta], '2026-07'));
     vi.stubGlobal('$fetch', fetcher);
-    useFiltroPuntualidad().filtro.value = { periodo: '2026-07', aerolineaId: 'ar' };
+    useFiltroPuntualidad().filtro.value = { fecha: '2026-07-10', aerolineaId: 'ar', riesgoMaximo: 40 };
     const catalog = useCatalog();
     await catalog.loadRoutes('uuid-a', 'uuid-b');
     expect(fetcher).toHaveBeenCalledExactlyOnceWith('/api/rutas/explorar', expect.objectContaining({
-      query: { origenId: 'uuid-a', destinoId: 'uuid-b', periodo: '2026-07', aerolineaId: 'ar', limit: 100, incluirRegreso: 'true' },
+      query: { origenId: 'uuid-a', destinoId: 'uuid-b', fecha: '2026-07-10', aerolineaId: 'ar', riesgoMaximo: 40, limit: 100, incluirRegreso: 'true' },
     }));
-    expect(catalog.rutas.value[0]?.puntualidad.resultado).toEqual({ otp15: 0, nivel: 'BAJA' });
+    expect(catalog.rutas.value[0]?.puntualidad.resultado).toEqual({ otp15: 0, nivel: 'BAJA', tasaCancelacion: null, demoraPromedioMin: null });
     expect(catalog.aeropuertos.value.map(a => a.id)).toEqual(['uuid-a', 'uuid-b']);
     expect(useFiltroPuntualidad().periodoVigente.value).toBe('2026-07');
   });
@@ -40,7 +40,7 @@ describe('Lectura de rutas del catálogo', () => {
     const catalog = useCatalog();
     await catalog.loadRoutes('uuid-a'); await catalog.loadRoutes('uuid-a');
     expect(fetcher).toHaveBeenCalledTimes(1);
-    useFiltroPuntualidad().filtro.value.periodo = '2026-06';
+    useFiltroPuntualidad().filtro.value.fecha = '2026-06-15';
     await catalog.loadRoutes('uuid-a');
     expect(fetcher).toHaveBeenCalledTimes(2);
   });

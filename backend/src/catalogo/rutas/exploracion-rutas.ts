@@ -8,6 +8,7 @@ import { extremosDistintos } from '../dominio/ruta.js';
 import type { ConsultaRutaDirectaDto } from './dto/consulta-ruta-directa.dto.js';
 import type { ExplorarRutasDto } from './dto/explorar-rutas.dto.js';
 import type { RutasGlobalesDto } from './dto/rutas-globales.dto.js';
+import type { FiltroRiesgo } from './riesgo-rutas.repository.js';
 import {
   ExploracionRutasRepository,
   type RouteWithRelations,
@@ -152,9 +153,12 @@ export class ExploracionRutas {
     });
   }
 
-  async globales(dto: RutasGlobalesDto): Promise<GlobalConnection[]> {
+  async globales(
+    dto: RutasGlobalesDto,
+    riesgo?: FiltroRiesgo,
+  ): Promise<GlobalConnection[]> {
     exigirLugaresDistintos(dto);
-    const selected = await this.repository.seleccionarConexiones(dto);
+    const selected = await this.repository.seleccionarConexiones(dto, riesgo);
     if (!selected.length) return [];
     const rows = await this.repository.ofertasConDetalle(
       selected.map(({ id }) => id),
@@ -205,11 +209,14 @@ export class ExploracionRutas {
       .map(({ id }) => id);
   }
 
-  async explorar(dto: ExplorarRutasDto): Promise<DeckGlArcRoute[]> {
+  async explorar(
+    dto: ExplorarRutasDto,
+    riesgo?: FiltroRiesgo,
+  ): Promise<DeckGlArcRoute[]> {
     exigirParametrosCoherentes(dto);
     const rutas = await this.repository.rutasDelPar(dto);
     if (rutas?.length === 0) return [];
-    const candidatas = await this.repository.candidatas(dto, rutas);
+    const candidatas = await this.repository.candidatas(dto, rutas, riesgo);
     const ordenadas = await this.ofertasOrdenadas(candidatas, dto);
     if (!ordenadas.length) return [];
     const posicion = new Map(ordenadas.map((id, indice) => [id, indice]));

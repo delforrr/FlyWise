@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAtajosAbiertos, usePaletaComandosAbierta } from "~/shared/composables/useEstadoUi";
 import { crearGruposPaleta } from "~/shared/utils/gruposPaleta";
+import type { Aeropuerto } from "~/shared/types/airport";
 
 const isPaletteOpen = usePaletaComandosAbierta();
 const atajosAbiertos = useAtajosAbiertos();
@@ -11,6 +12,8 @@ const colorMode = useColorMode();
 const flightMap = useFlightMap();
 const flightSelection = useFlightSelection();
 const globalMap = useGlobalMap();
+const catalogo = useCatalog();
+const { resultados, buscando, fallo } = useBusquedaAeropuertos(() => searchTerm.value);
 
 function cerrar() {
   isPaletteOpen.value = false;
@@ -26,7 +29,17 @@ const enMapa = (accion: () => void) => async () => {
   accion();
 };
 
+/** Elegir un aeropuerto lo fija como origen: /explorar centra la cámara en él. */
+async function irAAeropuerto(aeropuerto: Aeropuerto) {
+  cerrar();
+  catalogo.rememberAirport(aeropuerto);
+  // setOrigin alterna: si ya es el origen, no se vuelve a llamar para no limpiarlo.
+  if (flightSelection.selectedOrigin.value !== aeropuerto.id) flightSelection.setOrigin(aeropuerto);
+  await irA("/explorar");
+}
+
 const groups = computed(() => crearGruposPaleta({
+  seleccionarAeropuerto: irAAeropuerto,
   filtrarMapa: enMapa(() => { globalMap.isOpen.value = true; }),
   alternar3D: enMapa(() => flightMap.toggle3D()),
   orientarNorte: enMapa(() => flightMap.resetNorth()),
@@ -44,6 +57,11 @@ const groups = computed(() => crearGruposPaleta({
     cerrar();
     colorMode.preference = colorMode.value === "dark" ? "light" : "dark";
   },
+}, {
+  termino: searchTerm.value,
+  resultados: resultados.value,
+  buscando: buscando.value,
+  fallo: fallo.value,
 }));
 
 defineShortcuts({
@@ -61,7 +79,7 @@ defineShortcuts({
 <template>
   <UModal
     v-model:open="isPaletteOpen"
-    title="Atajos de Teclado"
+    title="Paleta de comandos"
     description="Acceso rápido a aeropuertos, controles de mapa y navegación de vuelo"
     :ui="{
       overlay: 'bg-black/60 backdrop-blur-sm',
@@ -81,7 +99,7 @@ defineShortcuts({
         >
           <UIcon name="i-lucide-command" class="size-3.5" />
         </div>
-        <span>Atajos de Teclado</span>
+        <span>Paleta de comandos</span>
       </div>
     </template>
 

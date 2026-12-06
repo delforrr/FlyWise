@@ -27,6 +27,7 @@ import {
   ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { LocalAuthGuard } from './local-auth.guard.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { AutenticacionService } from './autenticacion.service.js';
@@ -88,7 +89,8 @@ export class AutenticacionController {
     return session.response;
   }
 
-  @UseGuards(LocalAuthGuard)
+  // El límite va antes de validar credenciales: los intentos fallidos también cuentan.
+  @UseGuards(ThrottlerGuard, LocalAuthGuard)
   @Post('/iniciar-sesion')
   @ApiOperation({
     summary: 'Autentica a un usuario y genera un token de acceso JWT',
@@ -146,6 +148,7 @@ export class AutenticacionController {
     required: true,
     schema: { default: '1' },
   })
+  @UseGuards(ThrottlerGuard)
   @Post('/renovar')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Renueva la sesión y el token de acceso' })

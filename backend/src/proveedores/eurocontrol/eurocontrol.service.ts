@@ -1,3 +1,4 @@
+import { ejecutaWorker } from '../../config/rol.js';
 import type { ProductoEurocontrol } from './adaptador/fuente-eurocontrol.js';
 import {
   BadRequestException,
@@ -37,6 +38,8 @@ export class EurocontrolService implements OnModuleInit {
     private readonly cola: ColaEurocontrol,
   ) {}
   async onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     await this.cola.iniciar();
   }
 

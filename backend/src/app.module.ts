@@ -19,10 +19,12 @@ import { RutasModule } from './catalogo/rutas/rutas.module.js';
 import { CatalogosModule } from './proveedores/catalogos/catalogos.module.js';
 import { OagModule } from './proveedores/oag/oag.module.js';
 import { BtsModule } from './proveedores/bts/bts.module.js';
+import { MonitoreoModule } from './ingesta/monitoreo/monitoreo.module.js';
 import { ProcesosModule } from './ingesta/procesos/procesos.module.js';
 import { VuelosModule } from './operaciones/vuelos/vuelos.module.js';
 import { AnacModule } from './proveedores/anac/anac.module.js';
 import { EurocontrolModule } from './proveedores/eurocontrol/eurocontrol.module.js';
+import { TurismoModule } from './proveedores/turismo/turismo.module.js';
 
 @Module({
   imports: [
@@ -41,6 +43,7 @@ import { EurocontrolModule } from './proveedores/eurocontrol/eurocontrol.module.
     AerolineasModule,
     RutasModule,
     ProcesosModule,
+    MonitoreoModule,
     OagModule,
     CatalogosModule,
     BtsModule,
@@ -48,6 +51,7 @@ import { EurocontrolModule } from './proveedores/eurocontrol/eurocontrol.module.
     OtpModule,
     AnacModule,
     EurocontrolModule,
+    TurismoModule,
   ],
   // Se registran aquí y no en main.ts para que también rijan en las e2e que levantan AppModule.
   providers: [

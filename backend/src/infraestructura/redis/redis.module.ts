@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { destinoRedis } from './redis.config.js';
 import { RedisService } from './redis.service.js';
+import { LatenciasRedis } from './latencias-redis.js';
+import { REGISTRO_LATENCIAS } from '../../common/metricas/registro-latencias.js';
 
 @Global()
 @Module({
@@ -16,7 +18,11 @@ import { RedisService } from './redis.service.js';
       inject: [ConfigService],
     }),
   ],
-  providers: [RedisService],
-  exports: [RedisService, BullModule],
+  providers: [
+    RedisService,
+    LatenciasRedis,
+    { provide: REGISTRO_LATENCIAS, useExisting: LatenciasRedis },
+  ],
+  exports: [RedisService, LatenciasRedis, REGISTRO_LATENCIAS, BullModule],
 })
 export class RedisModule {}

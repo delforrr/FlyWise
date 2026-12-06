@@ -3,13 +3,23 @@ import { setTimeout } from 'node:timers/promises';
 import type { Redis } from 'ioredis';
 import type { CuotaOag } from './adaptador/flight-info.js';
 
+const llaveDe = (clave: string) =>
+  `flywise:oag:cuota:${createHash('sha256').update(clave).digest('hex')}`;
+
+/** Milisegundos que faltan para poder volver a llamar a OAG con esa clave (0 si ya se puede). */
+export async function esperaCuotaOag(
+  redis: Pick<Redis, 'pttl'>,
+  clave: string,
+): Promise<number> {
+  return Math.max(0, await redis.pttl(llaveDe(clave)));
+}
+
 export function cuotaOag(
   redis: Pick<Redis, 'eval'>,
   clave: string,
   intervaloMs: number,
 ): CuotaOag {
-  const hash = createHash('sha256').update(clave).digest('hex');
-  const llave = `flywise:oag:cuota:${hash}`;
+  const llave = llaveDe(clave);
   return {
     async reservar() {
       for (;;) {

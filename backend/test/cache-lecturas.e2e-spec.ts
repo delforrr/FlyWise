@@ -225,6 +225,7 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
         const metricas = new OtpService(new OtpRepository(prisma), cache);
         await limpiar();
 
+        const resumenAntes = await metricas.resumen();
         const antes = await metricas.opcionesMapa();
         expect(antes.aerolineas.map((a) => a.nombre)).not.toContain(
           'Aerolínea caché',
@@ -245,10 +246,16 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
           (await metricas.opcionesMapa()).aerolineas.map((a) => a.nombre),
         ).not.toContain('Aerolínea caché');
 
+        expect(await metricas.resumen()).toEqual(resumenAntes);
+
         await avisarCambio('metricas');
         expect(
           (await metricas.opcionesMapa()).aerolineas.map((a) => a.nombre),
         ).toContain('Aerolínea caché');
+        expect(await metricas.resumen()).toMatchObject({
+          periodo: mes.slice(0, 7),
+          otp15: 100,
+        });
         throw rollback;
       }),
     ).rejects.toBe(rollback);
@@ -259,6 +266,7 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
       globales: jest.fn(() => Promise.resolve([])),
     };
     const metricas = {
+      resolverPeriodo: jest.fn(() => Promise.resolve('2026-01')),
       leerPuntualidad: jest.fn(() =>
         Promise.resolve({
           periodo: null,
@@ -283,6 +291,14 @@ describe('Caché de lecturas con Redis y PostgreSQL reales', () => {
     await servicio.globales(filtrado);
     await servicio.globales(filtrado);
     expect(lecturas.globales).toHaveBeenCalledTimes(3);
+
+    // El filtro de riesgo y la fecha de viaje tampoco se cachean.
+    for (const variante of [{ riesgoMaximo: 20 }, { fecha: '2027-03-15' }]) {
+      const conVariante = { ...dto, ...variante } as typeof dto;
+      await servicio.globales(conVariante);
+      await servicio.globales(conVariante);
+    }
+    expect(lecturas.globales).toHaveBeenCalledTimes(7);
     expect(
       await redis.getClient().keys('cache:v1:rutas-globales:*'),
     ).toHaveLength(1);

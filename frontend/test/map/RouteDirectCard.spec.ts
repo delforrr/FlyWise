@@ -22,12 +22,16 @@ const Tabs = defineComponent({
 
 const puntualidad = {
   periodo: '2026-08', aerolinea: null,
-  resultado: { otp15: 76, nivel: 'MEDIA' as const },
+  resultado: { otp15: 76, nivel: 'MEDIA' as const, tasaCancelacion: 4.25, demoraPromedioMin: 18.4 },
 };
 const route: FlightRoute = { ...SEED_ROUTES[0]!, puntualidad };
 
-function mountCard(fetch: ReturnType<typeof vi.fn>, selectedRoute: FlightRoute = route) {
-  vi.stubGlobal('$fetch', fetch);
+const SIN_TENDENCIA = { periodos: [], series: [{ aerolinea: null, puntos: [] }] };
+
+/** `fetch` atiende el contexto del tramo; la tendencia tiene su propia respuesta. */
+function mountCard(fetch: ReturnType<typeof vi.fn>, selectedRoute: FlightRoute = route, tendencia: unknown = SIN_TENDENCIA) {
+  vi.stubGlobal('$fetch', (url: string, opciones: unknown) =>
+    url === '/api/metricas/tendencia' ? Promise.resolve(tendencia) : fetch(url, opciones));
   const wrapper = mount(RouteDirectCard, {
     props: { route: selectedRoute },
     global: { stubs: { UTabs: Tabs, UIcon: true, OtpBadge: true, UProgress: true, RouteAirlineRow: true } },
@@ -67,7 +71,7 @@ it('muestra el aeropuerto y el período EUROCONTROL aunque el tramo no tenga OTP
   });
   const { wrapper } = mountCard(fetch, {
     ...route,
-    puntualidad: { ...puntualidad, resultado: { otp15: null, nivel: 'SIN_DATOS' } },
+    puntualidad: { ...puntualidad, resultado: { otp15: null, nivel: 'SIN_DATOS', tasaCancelacion: null, demoraPromedioMin: null } },
   });
   await flushPromises();
 
@@ -90,7 +94,7 @@ it('distingue un tramo con operaciones y sin OTP de un tramo sin datos', () => {
   const fetch = vi.fn().mockResolvedValue({ actividad: null, indicadores: [] });
   const { wrapper } = mountCard(fetch, {
     ...route,
-    puntualidad: { ...puntualidad, resultado: { otp15: null, nivel: 'SIN_OTP' } },
+    puntualidad: { ...puntualidad, resultado: { otp15: null, nivel: 'SIN_OTP', tasaCancelacion: null, demoraPromedioMin: null } },
   });
   expect(wrapper.text()).toContain('Sin datos de OTP');
 });
@@ -123,4 +127,34 @@ it('al cambiar el período publicado vuelve a OTP-15 y descarta las respuestas e
 
   expect(wrapper.findAll('button').map(button => button.text())).toEqual(['Puntualidad OTP-15']);
   expect(wrapper.text()).toContain('Todas las aerolíneas');
+});
+
+it('muestra la cancelación y la demora promedio del tramo', async () => {
+  const { wrapper } = mountCard(vi.fn().mockResolvedValue({ actividad: null, indicadores: [] }));
+  await flushPromises();
+  const metricas = wrapper.get('[data-testid="metricas-tramo"]').text();
+  expect(metricas).toContain('Cancelación');
+  expect(metricas).toContain('4,3 %');
+  expect(metricas).toContain('18 min');
+});
+
+it('muestra la tendencia de doce meses del par cuando hay OTP publicado', async () => {
+  const puntos = ['2026-07', '2026-08'].map((periodo, i) => ({
+    periodo, vuelos: 100, otp15: 70 + i * 10, tasaCancelacion: null, demoraPromedioMin: null,
+  }));
+  const { wrapper } = mountCard(
+    vi.fn().mockResolvedValue({ actividad: null, indicadores: [] }),
+    route,
+    { periodos: ['2026-07', '2026-08'], series: [{ aerolinea: null, puntos }] },
+  );
+  await flushPromises();
+  const tendencia = wrapper.get('[data-testid="tendencia-tramo"]');
+  expect(tendencia.text()).toContain('Tendencia 12 meses');
+  expect(tendencia.get('svg').attributes('aria-label')).toContain('80.0% en 2026-08');
+});
+
+it('sin meses publicados no muestra la tendencia', async () => {
+  const { wrapper } = mountCard(vi.fn().mockResolvedValue({ actividad: null, indicadores: [] }));
+  await flushPromises();
+  expect(wrapper.find('[data-testid="tendencia-tramo"]').exists()).toBe(false);
 });

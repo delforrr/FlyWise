@@ -24,6 +24,30 @@ La métrica se expresa mediante la siguiente relación:
 OTP-15 (%) = (Arribos con demora <= 15 minutos / Total de vuelos operados) * 100
 ```
 
+### Indicadores por tramo y consultas del mapa
+
+Junto al OTP-15, cada ruta y aerolínea publica dos indicadores del mes:
+
+- **Tasa de cancelación (%)** = cancelados / (vuelos totales − vuelos sin estado conocido). Los vuelos sin estado no cuentan como operados.
+- **Demora promedio de llegada (min)** = demora total / (vuelos elegibles de OTP-15 − desviados). Un valor negativo es adelanto. Ambos son `null` sin base.
+
+Parámetros de `GET /api/rutas/explorar` y `GET /api/rutas/globales`:
+
+- `periodo` (`AAAA-MM`, últimos 12 meses cerrados) o `fecha` (`AAAA-MM-DD`, puede ser futura): excluyentes. La fecha se lleva al mismo mes del año más reciente con datos publicados; la respuesta informa el `periodo` usado (`null` si ese mes no tiene datos).
+- `riesgoMaximo` (0–100): riesgo de retraso = 100 − OTP-15 combinado de las aerolíneas del par. Excluye las rutas sin métrica; ausente, no filtra. Con `fecha` o `riesgoMaximo` la vista global no se cachea.
+
+`GET /api/metricas/resumen` (público, cacheado) devuelve `periodo`, `otp15` (ponderado por vuelos), `rutasConMetrica` y `aerolineasConMetrica` del último período publicado.
+
+`GET /api/metricas/tendencia?origenId&destinoId` devuelve los doce meses cerrados (`periodos`) y una serie por aerolínea más la del par (`aerolinea: null`, que suma contadores en lugar de promediar porcentajes). Cada punto trae `vuelos`, `otp15`, `tasaCancelacion` y `demoraPromedioMin`, con `null` en los meses sin métrica publicada. La tarjeta del tramo lo muestra como sparkline.
+
+`GET /api/metricas/escalas?origenId&destinoId[&periodo][&limite=5]` lista alternativas A→X→B con vuelo directo vigente en cada tramo (ofertas con `escalas = 0`), descarta desvíos de más de 1,6 veces la distancia directa y ordena por `otp15Combinado`. El combinado es el **producto** de los OTP-15 de cada tramo: una aproximación que supone tramos independientes y no modela el tiempo de conexión. El panel las ofrece cuando el par no tiene vuelo directo o su OTP es de nivel bajo.
+
+`GET /api/destinos/:iata` (RF-04) devuelve información del destino desde dos fuentes públicas, sin claves:
+- **Qué ver y qué hacer:** artículo de Wikivoyage de la ciudad del aeropuerto (CC BY-SA 4.0; se muestra la atribución con enlace). Se busca en español, primero desambiguado por país («Córdoba (Argentina)») y después la ciudad sola, y si no hay guía útil se prueba en inglés. Se leen los listados de las secciones Ver/Hacer (See/Do), hasta 8 por sección.
+- **Aviso de viaje:** índice público del Gobierno de Canadá (travel.gc.ca, Licencia de Gobierno Abierto) con un nivel 0–3 por país, traducido a una escala propia en español y con el enlace al aviso oficial.
+
+La guía se cachea en Redis 7 días (1 día si no se encontró) y el índice de avisos 6 h. Si una fuente falla, la respuesta la informa en `errores` y muestra la otra. El panel «Destino» del par se consulta recién al abrirlo. Precios y mejor temporada quedan fuera del alcance del MVP.
+
 ### Codificación Semántica de Rutas
 
 La representación visual de los arcos de vuelo refleja el desempeño histórico del tramo:
@@ -36,7 +60,7 @@ La representación visual de los arcos de vuelo refleja el desempeño histórico
 
 El [contrato de Prisma](backend/prisma/contract.prisma) describe entidades y restricciones; el [diagrama de dominio](docs/diagrams/02-dominio.mermaid) muestra su estructura. La documentación interactiva de la API está disponible en `/api/docs`.
 
-Las cuentas ADMIN pueden administrar aeropuertos, aerolíneas y rutas desde `/admin/aeropuertos`, `/admin/aerolineas` y `/admin/rutas`. Las operaciones y sus métricas son de solo lectura: los metadatos de edición manual se retiraron en T14.
+Las cuentas ADMIN pueden administrar aeropuertos, aerolíneas y rutas desde `/admin/aeropuertos`, `/admin/aerolineas` y `/admin/rutas`. Las operaciones y sus métricas son de solo lectura: los metadatos de edición manual se retiraron.
 
 Las consultas analíticas de rendimiento operan sobre la tupla:
 
@@ -48,7 +72,10 @@ Las consultas analíticas de rendimiento operan sobre la tupla:
 
 - **OurAirports:** Catálogo geoespacial de aeropuertos, códigos IATA e ICAO, coordenadas geográficas bajo estándar WGS 84 (SRID 4326), elevación y país.
 - **OpenFlights:** Mapeo de rutas globales, pares de conexión y aerolíneas activas.
-- **BTS TranStats** (Bureau of Transportation Statistics) **y ANAC:** Registros operativos de vuelos, causas de demoras y métricas de cancelación.
+- **BTS TranStats** (Bureau of Transportation Statistics): Métricas mensuales de operaciones por ruta y aerolínea (vuelos, demoras y cancelaciones) con las que se publica la puntualidad OTP-15.
+- **OAG** (API de pago, opcional): Métricas mensuales de operaciones por ruta y aerolínea; requiere `OAG_SUBSCRIPTION_KEY` y respeta la cuota del plan contratado. Sin clave, el resto del sistema funciona con las demás fuentes.
+- **ANAC:** Movimientos de aeropuertos (despegues y aterrizajes con fecha UTC, operador, clase y clasificación del vuelo), como actividad por aeropuerto; no alimenta la puntualidad por ruta.
+- **EUROCONTROL:** Indicadores de puntualidad y operación por aeropuerto y por red europea (libros Excel publicados), consultados como indicadores externos; no alimentan el OTP-15 por ruta.
 
 ## 3. Arquitectura del Sistema
 
@@ -125,7 +152,10 @@ flowchart LR
     subgraph Fuentes["Fuentes de Datos Abiertas"]
         OA["OurAirports (Aeropuertos)"]
         OF["OpenFlights (Rutas)"]
-        BTS["BTS / ANAC (Telemetría)"]
+        BTS["BTS (Métricas mensuales)"]
+        OAG["OAG (API de pago, opcional)"]
+        ANAC["ANAC (Movimientos por aeropuerto)"]
+        EURO["EUROCONTROL (Indicadores por aeropuerto y red)"]
     end
 
     subgraph Procesamiento["Pipeline de Ingesta (Backend)"]
@@ -142,13 +172,16 @@ flowchart LR
     OA --> Stream
     OF --> Stream
     BTS --> Stream
+    OAG --> Stream
+    ANAC --> Stream
+    EURO --> Stream
     Stream --> Batch
     Batch --> Workers
     Workers -->|"Inserción Transaccional"| DB
     Workers -->|"Precálculo de Rutas Frecuentes"| Cache
 ```
 
-- **Supervisión de Pipelines:** Monitoreo del estado de sincronización de cada fuente de datos configurada (OurAirports, OpenFlights, BTS TranStats, ANAC).
+- **Supervisión de Pipelines:** Monitoreo del estado de sincronización de cada fuente de datos configurada (OurAirports, OpenFlights, BTS TranStats, OAG, ANAC, EUROCONTROL).
 - **Registro de Auditoría en Tiempo Real:** Consola de eventos con métricas de lotes procesados, tiempos de ejecución y registro de excepciones.
 - **Gestión de Descarte de Registros:** Inspección de muestras de datos inconsistentes descartadas durante la ingestión y herramientas de reintento selectivo.
 - **Controles de Flujo:** Disparo manual de sincronizaciones, pausa de colas y reintento de tareas fallidas.
@@ -180,12 +213,12 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 │   ├── app/
 │   │   ├── assets/            # Hojas de estilo y tokens de diseño Tailwind v4
 │   │   ├── features/          # Un directorio por feature: components/, composables/, services/, utils/
-│   │   │   ├── autenticacion/ # Sesión y formulario de acceso administrativo
-│   │   │   ├── mapa-vuelos/   # Canvas WebGL (MapLibre + Deck.gl), HUD y atajos
-│   │   │   ├── rutas/         # Búsqueda, selección y paneles de rutas y puntualidad
+│   │   │   ├── auth/          # Sesión y formulario de acceso administrativo
+│   │   │   ├── catalog/       # Administración de aeropuertos, aerolíneas y rutas
 │   │   │   ├── etl/           # Servicios ETL, asistente y supervisión de colas
-│   │   │   ├── usuarios/      # Administración de usuarios
-│   │   │   └── …              # actividad, bts, catalogos, indicadores, paises, vuelos
+│   │   │   ├── indicators/    # Indicadores externos de EUROCONTROL
+│   │   │   ├── map/           # Canvas WebGL (MapLibre + Deck.gl), HUD, búsqueda y paneles de rutas
+│   │   │   └── otp/           # Puntualidad OTP-15 y su lectura
 │   │   ├── layouts/           # Plantillas de diseño (hero-split, admin)
 │   │   ├── pages/             # Rutas de la aplicación (/, /explorar, /admin, /login)
 │   │   ├── shared/            # Componentes reutilizables, modales y utilidades
@@ -266,11 +299,13 @@ npm run db:instalar
 
 El script (`scripts/instalar-db.sh`) instala PostGIS (`prisma/extensiones.sql`), emite el contrato, crea las tablas con `prisma db init`, agrega lo que el contrato no expresa (`prisma/restricciones.sql`: unicidades `NULLS NOT DISTINCT` de ofertas y publicaciones) y verifica la firma con `prisma db verify`. No siembra datos: los servicios de sistema se crean al arrancar el backend.
 
-El esquema genérico (servicios, ejecuciones y publicaciones comunes a todos los proveedores; dominio normalizado de países, aeropuertos, aerolíneas y rutas) es una línea base nueva: no hay ruta de actualización desde el esquema anterior. Para pasar una base existente, exportar los usuarios (`\copy usuarios TO 'usuarios.csv' CSV HEADER`), recrear la base vacía (`DROP DATABASE` / `CREATE DATABASE`), ejecutar `npm run db:instalar`, reimportar los usuarios (`\copy usuarios FROM 'usuarios.csv' CSV HEADER`), vaciar las colas de Redis y volver a ingerir desde el panel. La vuelta atrás es la operación inversa con la versión anterior del código y un respaldo previo (`pg_dump`) de la base. Los cambios de esquema posteriores se aplican con scripts incrementales en `prisma/changes/`.
+El esquema genérico (servicios, ejecuciones y publicaciones comunes a todos los proveedores; dominio normalizado de países, aeropuertos, aerolíneas y rutas) es una línea base nueva: no hay ruta de actualización desde el esquema anterior. Para pasar una base existente, exportar los usuarios (`\copy usuarios TO 'usuarios.csv' CSV HEADER`), recrear la base vacía (`DROP DATABASE` / `CREATE DATABASE`), ejecutar `npm run db:instalar`, reimportar los usuarios (`\copy usuarios FROM 'usuarios.csv' CSV HEADER`), vaciar las colas de Redis y volver a ingerir desde el panel. La vuelta atrás es la operación inversa con la versión anterior del código y un respaldo previo (`pg_dump`) de la base. Los cambios de esquema posteriores se aplicarán con scripts incrementales en `backend/prisma/changes/` (`AAAAMMDD_<nombre>.sql`, transaccionales); la carpeta se crea con el primero, porque hoy no hay ninguno.
 
 Prisma 8 está fijado a las versiones RC del lockfile. Se parte del contrato actual, sin historial de migraciones. El arranque requiere `psql`.
 
 El ETL importa países y aeropuertos desde OurAirports, y aerolíneas y rutas desde OpenFlights, por HTTPS con streams y upsert; las rutas resuelven sus extremos contra los aeropuertos de OurAirports por IATA/ICAO. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
+
+**Monitoreo y métricas (solo ADMIN).** `GET /api/etl/monitoreo/stream` es un stream SSE que emite cada 2 s un evento `instantanea` con los conteos de trabajos por cola (en espera, activos, completados, fallidos y demorados, más si la cola está pausada) y las ejecuciones en curso con su avance real; las colas se leen de Redis, sin depender de dónde corran los workers. Como `EventSource` no envía `Authorization`, el cliente lo consume con `fetch` y el JWT va por encabezado (`curl -N -H "Authorization: Bearer <jwt>" -H "Accept: text/event-stream" …`). `GET /api/administracion/estadisticas` devuelve los totales del sistema, el aporte por fuente y la latencia p50/p95 por endpoint (últimas 500 respuestas correctas de cada ruta plantilla, guardadas en Redis con vigencia de 7 días). `GET /api/administracion/oag/estado` informa si OAG tiene credencial, si está pausado y la espera de cuota. `GET /api/etl/procesos` agrega `proximaEjecucion` y `GET /api/etl/historial`, `progresoPercent`.
 
 1. Iniciar el servidor de desarrollo:
 
@@ -279,6 +314,43 @@ npm run start:dev
 ```
 
 La API estará disponible en `http://localhost:3001/api`.
+
+#### API y worker en procesos separados (RNF-04)
+
+Por defecto (`FLYWISE_ROL=todo`) un solo proceso atiende HTTP y ejecuta los procesadores de BullMQ; es lo que usan el desarrollo local y las e2e. En producción conviene separarlos para que una carga masiva no compita con las lecturas públicas:
+
+```bash
+# Terminal 1: API (HTTP y encolado; no registra procesadores)
+FLYWISE_ROL=api npm run start:prod       # desarrollo: FLYWISE_ROL=api npm run start:dev
+# Terminal 2: worker (contexto Nest sin HTTP)
+npm run start:worker                      # desarrollo: npm run start:worker:dev
+```
+
+El rol se lee de `FLYWISE_ROL` (`api`, `worker` o `todo`) exportada en el entorno o definida en `.env`; `main-worker.ts` fija `worker` por sí mismo. Ambos procesos comparten `DATABASE_URL`, Redis y `ETL_UPLOAD_DIR`. El worker es el único dueño de lo que debe ejecutarse una sola vez: procesadores de las colas (catálogos, BTS, OAG, ANAC, EUROCONTROL, OTP y `calentar-cache`), `upsertJobScheduler` de los crons y del barrido OTP (cada 5 s), siembra de servicios de sistema y recuperación de ejecuciones al arrancar. La API solo registra las colas para encolar; reprogramar un servicio desde el panel sigue llamando `upsertJobScheduler` desde la API (es un upsert idempotente). Arrancar el worker al menos una vez en una base nueva: sin él no se siembran los servicios de sistema. Se pueden levantar varios workers: las colas procesan con concurrencia global 1.
+
+#### Calentamiento de la caché de lecturas
+
+Cada publicación (métricas o catálogo) sube la generación de la caché y, después del `INCR`, encola un job `calentar-cache` (jobId `calentar-<dominio>-<generación>`, espera de 1 s para agrupar ráfagas, 3 intentos con backoff exponencial). El worker lo ejecuta, salvo que una invalidación posterior lo haya sustituido, y precalcula `/rutas/globales` (`mode=global` sin filtros, Top 10/20/50/100), `/metricas/mapa/opciones` y `/metricas/resumen`, registrando claves, filas y duración. Para sumar una lectura, agregarla a `CalentadorLecturasMapa.lecturas()` (`backend/src/catalogo/rutas/calentador-lecturas-mapa.ts`) o registrar otra en `RegistroCalentadores`. El TTL de 120 s sigue acotando la antigüedad si se pierde un aviso; el calentamiento no se repite al vencer el TTL.
+
+#### Rendimiento de lecturas públicas (RNF-01)
+
+Umbral: **p95 < 500 ms** en las lecturas públicas del mapa. `InterceptorTiempoRespuesta` avisa en el log las que superan 150 ms. Para medirlo, con la API en marcha:
+
+```bash
+npm run bench:lecturas -- http://localhost:3001/api 40   # URL base y repeticiones
+```
+
+Solo hace GET; reporta la primera petición ("frío": caché vacía) y p50/p95 en caliente, secuencial y con 20 concurrentes, para `/metricas/mapa/opciones`, `/metricas/resumen` y `/rutas/globales` (Top 50 y 100).
+
+Resultados (API con `FLYWISE_ROL=api` sobre una copia del catálogo de desarrollo: 36 562 rutas y 48 085 aeropuertos, sin métricas OTP publicadas; PostgreSQL y Redis locales en Docker; 40 repeticiones):
+
+| Lectura | Sin calentar: frío | p95 secuencial | p95 con 20 concurrentes | Calentada: primera petición |
+| --- | --- | --- | --- | --- |
+| `/metricas/mapa/opciones` | 158 ms | 4,2 ms | 19,6 ms | 42,7 ms |
+| `/rutas/globales` Top 50 | 1 277 ms | 5,0 ms | 22,2 ms | 5,9 ms |
+| `/rutas/globales` Top 100 | 1 010 ms | 7,3 ms | 31,3 ms | 5,1 ms |
+
+Con la caché caliente todas cumplen holgadamente. Una lectura **sin caché** de `/rutas/globales` supera 500 ms con ese volumen (≈1 s): es lo que el calentamiento evita tras una publicación (el trabajo de calentar las cinco claves tardó 2,9 s en el worker, fuera de la ruta de las peticiones), pero la primera lectura tras vencer el TTL de 120 s sin publicaciones, o con Redis caído, sigue pagándola. Con solo los fixtures de pruebas (4 rutas) la latencia es de milisegundos y no es representativa; los números dependen del volumen y del hardware.
 
 ### 7.3 Configuración y Ejecución del Frontend
 
@@ -304,7 +376,19 @@ La aplicación web estará disponible en `http://localhost:3000`.
 
 Verificación del cliente: `npm run lint` (ESLint de `@nuxt/eslint`, sin warnings), `npm run typecheck` (`vue-tsc`; TypeScript queda fijado en 6.0 porque la 7 no es compatible con `vue-tsc` ni `typescript-eslint`), `npm run check:arquitectura` (reglas de capas y tamaño de archivos) y `npm test`.
 
-Para cargar el catálogo desde el panel de servicios, ejecutá en orden: OurAirports países, OurAirports aeropuertos, OpenFlights aerolíneas y OpenFlights rutas. Las cuentas existentes se conservan. En una instalación nueva, registrá una cuenta y asignale el rol `ADMIN` mediante una operación administrativa controlada en PostgreSQL antes de acceder a la administración.
+PWA: `@vite-pwa/nuxt` genera en el build el manifiesto (`/manifest.webmanifest`, íconos en `public/pwa-*.png`) y el service worker (`/sw.js`), que precachea el shell (JS, CSS, fuentes, íconos y estilos del mapa) y guarda las páginas visitadas con NetworkFirst. La API (`/api/**`) nunca se cachea. Sin conexión se muestra un aviso, y cuando hay una versión nueva se ofrece actualizar. En desarrollo (`npm run dev`) el service worker está desactivado; para probarlo, `npm run build` y `node .output/server/index.mjs`. Requiere HTTPS (o `localhost`).
+
+Para cargar el catálogo desde el panel de servicios, ejecutá en orden: OurAirports países, OurAirports aeropuertos, OpenFlights aerolíneas y OpenFlights rutas. Las cuentas existentes se conservan.
+
+No hay registro público de cuentas: `POST /usuarios` exige un usuario `ADMIN`, así que el primer administrador se crea con un script (desde `backend/`, después de `npm run build`):
+
+```bash
+npm run db:admin -- --correo admin@ejemplo.com
+```
+
+La contraseña se pide por consola sin mostrarse, o se toma de `FLYWISE_ADMIN_CONTRASENA` (útil en despliegues); nunca se pasa como argumento. Aplica las mismas reglas que `POST /usuarios` (correo válido y normalizado, contraseña de 8 caracteres a 72 bytes, hash bcrypt) y falla si el correo ya existe. Usa la `DATABASE_URL` del `.env`.
+
+Sesión: el token de acceso vence según `JWT_EXPIRES_IN` (15 min por defecto) y se renueva con el refresco rotativo en cookie httpOnly. `iniciar-sesion` y `renovar` admiten 10 intentos por minuto por IP y ruta; al superarlos responden 429.
 
 
 ### Pruebas E2E del backend
@@ -332,3 +416,47 @@ npm run test:e2e
 ```
 
 Las suites de catálogo usan un catálogo sintético versionado en `test/fixtures/catalogo/` (países y aeropuertos con forma OurAirports, aerolíneas y rutas con forma OpenFlights); no requieren descargar datos reales.
+
+## 8. Despliegue en Railway (HTTPS)
+
+Railway termina TLS en su borde y publica cada servicio con un dominio HTTPS, lo que cubre RNF-03. El proyecto se despliega como cinco servicios en un mismo proyecto de Railway:
+
+| Servicio | Origen | Configuración |
+| --- | --- | --- |
+| `postgres` | Plantilla **PostGIS** de Railway | — |
+| `redis` | Plantilla **Redis** de Railway | — |
+| `api` | Este repositorio, directorio raíz `backend/` | `backend/railway.json` (healthcheck `/api/salud`) |
+| `worker` | Este repositorio, directorio raíz `backend/` | Ruta de config `backend/railway.worker.json`, `FLYWISE_ROL=worker` |
+| `web` | Este repositorio, directorio raíz `frontend/` | `frontend/railway.json`; dominio público |
+
+La API y el worker usan la misma imagen (`backend/Dockerfile`); `FLYWISE_ROL` elige el proceso. Solo `web` necesita dominio público: el navegador habla con Nuxt, que reenvía `/api/**` a la API por la red privada.
+
+Variables (en `api` y `worker`, con referencias de Railway a los otros servicios):
+
+```bash
+NODE_ENV=production
+FLYWISE_ROL=api                  # worker en el servicio worker
+DATABASE_URL=${{postgres.DATABASE_URL}}
+REDIS_HOST=${{redis.RAILWAY_PRIVATE_DOMAIN}}
+REDIS_PORT=${{redis.REDISPORT}}
+REDIS_USERNAME=default
+REDIS_PASSWORD=${{redis.REDISPASSWORD}}
+JWT_SECRET=<al menos 32 caracteres aleatorios>
+CORS_ORIGIN=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
+TRUST_PROXY=1                    # solo api: IP real del cliente para el límite de intentos
+PORT=3001                        # solo api
+```
+
+En `web`: `FLYWISE_API_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:3001`. Se lee al construir la imagen (la regla de proxy se fija en el build), así que un cambio requiere redeploy.
+
+Primera puesta en marcha, con la base vacía:
+
+1. Desplegar `postgres` y `redis`, luego `api` y `worker`. La API falla el healthcheck hasta que exista el esquema.
+2. Instalar el esquema desde la shell del servicio `api` (`railway ssh --service api`): `npm run db:instalar`.
+3. Crear el primer administrador en la misma shell: `npm run db:admin -- --correo <correo>`.
+4. Reiniciar `worker`, que siembra los servicios de ingesta y sus schedulers, y desplegar `web`.
+5. Desde `/admin/servicios`, ejecutar los catálogos (OurAirports países y aeropuertos, OpenFlights aerolíneas y rutas) y luego BTS.
+
+Vuelta atrás: Railway conserva los despliegues anteriores de cada servicio y permite reactivarlos desde su historial. Los cambios de esquema siguen el procedimiento de la sección 7.2.
+
+Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.

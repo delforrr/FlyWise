@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   Min,
   Max,
@@ -42,6 +43,22 @@ class EnvironmentVariables {
   @IsOptional()
   REDIS_PORT: number = 6379;
 
+  @IsString()
+  @IsOptional()
+  REDIS_USERNAME?: string;
+
+  @IsString()
+  @IsOptional()
+  REDIS_PASSWORD?: string;
+
+  // Saltos de proxy confiables para leer la IP real (X-Forwarded-For): 0 sin proxy,
+  // 1 detrás del borde de Railway. Lo usa el límite de intentos de inicio de sesión.
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  @IsOptional()
+  TRUST_PROXY: number = 0;
+
   @IsInt()
   @Min(1)
   @Max(1000)
@@ -81,7 +98,11 @@ class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  JWT_EXPIRES_IN: string = '24h';
+  JWT_EXPIRES_IN: string = '15m';
+
+  @IsIn(['api', 'worker', 'todo'])
+  @IsOptional()
+  FLYWISE_ROL: string = 'todo';
 
   @IsString()
   @IsOptional()

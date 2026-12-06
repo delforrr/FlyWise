@@ -1,7 +1,12 @@
 import { desplazamiento } from '../../../common/utilidades/paginacion.js';
 import { funcionSql } from '../../../infraestructura/postgres/funciones-sql.js';
 import type { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
-import { elegiblesOtp, porcentajeOtp } from '../dominio/otp.js';
+import {
+  demoraPromedioMin,
+  elegiblesOtp,
+  porcentajeOtp,
+  tasaCancelacion,
+} from '../dominio/otp.js';
 import type { ParRutaDto } from '../dto/consulta-mapa.dto.js';
 import type { ConsultaMetricasDto } from '../dto/consulta-metricas.dto.js';
 
@@ -121,20 +126,39 @@ interface ContextoFila {
   administrativo: boolean;
 }
 
-function aMetrica(row: FilaAgregada, contexto: ContextoFila) {
+/** Indicadores derivados de los contadores agregados de un par. */
+function indicadores(row: FilaAgregada) {
   const vuelosTotales = row.vuelosTotales ?? 0;
   const vuelosCancelados = row.vuelosCancelados ?? 0;
-  const vuelosSinEvidencia = row.vuelosSinEvidencia ?? 0;
+  const vuelosSinEstado = row.vuelosSinEstado ?? 0;
   const vuelosElegiblesOtp = elegiblesOtp(
     vuelosTotales,
     vuelosCancelados,
-    vuelosSinEvidencia,
+    row.vuelosSinEvidencia ?? 0,
   );
+  return {
+    vuelosOperados: vuelosTotales - vuelosCancelados - vuelosSinEstado,
+    vuelosElegiblesOtp,
+    otp15: porcentajeOtp(row.vuelosPuntuales ?? 0, vuelosElegiblesOtp),
+    tasaCancelacion: tasaCancelacion(
+      vuelosTotales,
+      vuelosCancelados,
+      vuelosSinEstado,
+    ),
+    demoraPromedioMin: demoraPromedioMin(
+      Number(row.demoraLlegadaTotalMinutos),
+      vuelosElegiblesOtp,
+      row.vuelosDesviados ?? 0,
+    ),
+  };
+}
+
+function aMetrica(row: FilaAgregada, contexto: ContextoFila) {
   return {
     origenId: row.origenId,
     destinoId: row.destinoId,
-    vuelosTotales,
-    vuelosCancelados,
+    vuelosTotales: row.vuelosTotales ?? 0,
+    vuelosCancelados: row.vuelosCancelados ?? 0,
     vuelosDesviados: row.vuelosDesviados ?? 0,
     vuelosPuntuales: row.vuelosPuntuales ?? 0,
     demoraLlegadaTotalMinutos: Number(row.demoraLlegadaTotalMinutos),
@@ -145,11 +169,8 @@ function aMetrica(row: FilaAgregada, contexto: ContextoFila) {
     actualizadoEn: row.actualizadoEn,
     periodo: contexto.periodo,
     aerolineaId: contexto.aerolineaId ?? null,
-    vuelosOperados:
-      vuelosTotales - vuelosCancelados - (row.vuelosSinEstado ?? 0),
-    vuelosSinEvidencia,
-    vuelosElegiblesOtp,
-    otp15: porcentajeOtp(row.vuelosPuntuales ?? 0, vuelosElegiblesOtp),
+    vuelosSinEvidencia: row.vuelosSinEvidencia ?? 0,
+    ...indicadores(row),
     fuentes: [...new Set((row.fuentes as string[][]).flat())].sort(),
   };
 }

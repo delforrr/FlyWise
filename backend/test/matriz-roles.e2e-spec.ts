@@ -259,6 +259,7 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
   it('anónimo: ve el mapa público y recibe 401 en toda la API administrativa', async () => {
     const anonimo = api();
     await anonimo('get', '/metricas/mapa/opciones').expect(200);
+    await anonimo('get', '/metricas/resumen').expect(200);
     await anonimo(
       'get',
       `/rutas/explorar?origenId=${ids.origen}&destinoId=${ids.destino}`,

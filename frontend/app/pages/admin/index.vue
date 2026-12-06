@@ -2,6 +2,7 @@
 import type { ProcesoEtl } from "~/features/etl/types/etl";
 import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
+import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistema";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
 import EtlPipelineDetailModal from "~/features/etl/components/EtlPipelineDetailModal.vue";
 
@@ -15,7 +16,9 @@ useSeoMeta({
   description: "Estado de las fuentes de datos, incidencias y actividad reciente de las cargas.",
 });
 
-const { pipelines, error, logs, globalMetrics, clearLogs, loadSamples, isRefreshing } = useEtlMonitoring();
+const { pipelines, error, logs, globalMetrics, clearLogs, loadSamples, isRefreshing, colas, enVivo, errorEnVivo } = useEtlMonitoring();
+const metricas = useMetricasSistema();
+onMounted(() => { void metricas.cargar(); });
 const route = useRoute();
 const actividad = useTemplateRef<HTMLElement>("actividad");
 onMounted(() => {
@@ -51,6 +54,8 @@ async function verDescartes(proceso: ProcesoEtl) {
     <UAlert v-if="error" color="error" variant="subtle" title="No se pudo actualizar el monitoreo" :description="error" />
     <EtlHeaderMetrics :metricas="globalMetrics" />
 
+    <EtlColasMonitoreo :colas="colas" :en-vivo="enVivo" :error="errorEnVivo" />
+
     <section id="actividad-reciente" ref="actividad" tabindex="-1" aria-label="Actividad reciente" class="scroll-mt-32">
       <EtlLiveLogFeed :logs="logs" @clear-logs="clearLogs" />
     </section>
@@ -76,6 +81,15 @@ async function verDescartes(proceso: ProcesoEtl) {
         @view-detail="detalleId = $event.id"
       />
     </section>
+
+    <div class="space-y-3">
+      <div class="flex justify-end">
+        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :loading="metricas.cargando.value" @click="metricas.cargar()">
+          Actualizar métricas
+        </UButton>
+      </div>
+      <EtlMetricasSistema :estadisticas="metricas.estadisticas.value" :cargando="metricas.cargando.value" :error="metricas.error.value" />
+    </div>
 
     <EtlPipelineDetailModal
       :is-open="!!procesoDetalle"

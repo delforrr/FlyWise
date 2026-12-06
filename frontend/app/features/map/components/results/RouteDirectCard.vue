@@ -2,8 +2,11 @@
 import { computed, ref, watch } from "vue";
 import type { TabsItem } from "@nuxt/ui";
 import { useRouteContext } from "../../composables/useRouteContext";
+import { useTendenciaRuta } from "../../composables/useTendenciaRuta";
+import SparklineOtp from "./SparklineOtp.vue";
 import type { FlightRoute } from "~/shared/types/route";
 import RouteMetricDetails from "./RouteMetricDetails.vue";
+import { textoCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
 import { PRESENTACION_NIVEL } from "~/shared/utils/nivelOtp";
 import { useFiltroPuntualidad } from "~/features/map/composables/useFiltroPuntualidad";
 
@@ -12,6 +15,8 @@ const props = defineProps<{
 }>();
 
 const context = useRouteContext(() => props.route);
+const { delPar, serie } = useTendenciaRuta(() => props.route);
+const hayTendencia = computed(() => delPar.value.some((p) => p.otp15 !== null));
 const selectedTab = ref<string | number>("otp");
 const numero = new Intl.NumberFormat("es-AR");
 const tabs = computed<TabsItem[]>(() => {
@@ -117,6 +122,16 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
             :color="estiloOtp.color"
             class="w-full"
           />
+          <dl v-if="resultado.otp15 !== null || resultado.tasaCancelacion !== null" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-text-muted" data-testid="metricas-tramo">
+            <dt>Cancelación</dt>
+            <dd class="text-right text-text-main tabular-nums">{{ textoCancelacion(resultado.tasaCancelacion) }}</dd>
+            <dt>Demora promedio</dt>
+            <dd class="text-right text-text-main tabular-nums">{{ textoDemora(resultado.demoraPromedioMin) }}</dd>
+          </dl>
+          <div v-if="hayTendencia" class="flex items-center justify-between gap-2 pt-1" data-testid="tendencia-tramo">
+            <span class="text-2xs font-mono text-text-dim">Tendencia 12 meses</span>
+            <SparklineOtp :puntos="delPar" />
+          </div>
           <RouteMetricDetails v-if="route.puntualidad.periodo" :puntualidad="route.puntualidad" />
         </div>
       </template>
@@ -156,6 +171,7 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
         :aerolinea="aerolinea"
         :seleccionable="idPorIata.has(aerolinea.codigoAerolinea)"
         :seleccionada="idPorIata.get(aerolinea.codigoAerolinea) === filtro.aerolineaId"
+        :tendencia="serie(aerolinea.codigoAerolinea)"
         @elegir="elegirAerolinea(aerolinea.codigoAerolinea)"
       />
       <UButton

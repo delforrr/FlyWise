@@ -12,7 +12,7 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
 
-  modules: ["@nuxt/ui", "@nuxt/eslint"],
+  modules: ["@nuxt/ui", "@nuxt/eslint", "@vite-pwa/nuxt"],
 
   // Todos los componentes de cada feature se registran por nombre; los nombres son únicos en el proyecto.
   components: [
@@ -81,6 +81,42 @@ export default defineNuxtConfig({
     },
   },
 
+  // PWA instalable: el service worker precachea el shell (JS, CSS, íconos, estilos del mapa)
+  // y las páginas visitadas, para abrir sin conexión con un aviso. La API nunca se cachea:
+  // el SRS asume conexión y los datos deben ser los publicados.
+  pwa: {
+    registerType: "prompt",
+    manifest: {
+      name: "FlyWise — Inteligencia de vuelos",
+      short_name: "FlyWise",
+      description: "Puntualidad histórica (OTP-15) de rutas aéreas comerciales.",
+      lang: "es",
+      theme_color: "#0b1220",
+      background_color: "#0b1220",
+      display: "standalone",
+      start_url: "/",
+      icons: [
+        { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
+        { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
+        { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ],
+    },
+    generateSW: {
+      globPatterns: ["**/*.{js,css,svg,png,woff2,json}"],
+      // El HTML se renderiza en el servidor: no hay una página de respaldo única que precachear.
+      navigateFallback: null,
+      runtimeCaching: [
+        {
+          urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/api/"),
+          handler: "NetworkFirst",
+          options: { cacheName: "paginas", networkTimeoutSeconds: 4, expiration: { maxEntries: 20 } },
+        },
+      ],
+    },
+    client: { periodicSyncForUpdates: 3600 },
+    devOptions: { enabled: false },
+  },
+
   ui: {
     theme: {
       colors: [
@@ -101,6 +137,7 @@ export default defineNuxtConfig({
       meta: [
         { charset: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "theme-color", content: "#0b1220" },
         {
           name: "description",
           content:
@@ -109,6 +146,7 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
         {
           rel: "preconnect",

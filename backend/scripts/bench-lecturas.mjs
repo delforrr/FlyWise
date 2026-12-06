@@ -7,6 +7,7 @@ const base = process.argv[2] ?? 'http://localhost:3001/api';
 const n = Number(process.argv[3] ?? 40);
 const rutas = [
   '/metricas/mapa/opciones',
+  '/metricas/resumen',
   '/rutas/globales?mode=global&limit=50',
   '/rutas/globales?mode=global&limit=100',
 ];

@@ -122,9 +122,9 @@ const destinationAirport = computed(() => {
       </div>
     </div>
 
-    <!-- Período de la puntualidad -->
+    <!-- Fecha de viaje -->
     <div class="mt-4 sm:mt-5">
-      <SelectorMes variante="hero" />
+      <SelectorFecha variante="hero" />
     </div>
 
     <!-- Botón principal -->

@@ -49,7 +49,7 @@ export function useCatalog() {
   }
   async function loadRoutes(origenId?: string, destinoId?: string) {
     const filtro = consulta.value;
-    const clave = [origenId, destinoId, filtro.periodo, filtro.aerolineaId, recarga.value].join('/');
+    const clave = [origenId, destinoId, filtro.fecha, filtro.aerolineaId, filtro.riesgoMaximo, recarga.value].join('/');
     const current = routeSearch.value;
     if (current?.clave === clave && current.status !== 'error') return;
     // Si solo cambia el filtro de puntualidad, el par sigue a la vista hasta la respuesta.

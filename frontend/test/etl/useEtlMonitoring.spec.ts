@@ -4,6 +4,12 @@ import { toRaw } from 'vue';
 import EtlServiceHistoryModal from '../../app/features/etl/components/EtlServiceHistoryModal.vue';
 import { useEtlMonitoring } from '../../app/features/etl/composables/useEtlMonitoring';
 
+// El SSE en vivo no se prueba aquí: se evita que la página abra una conexión de red real.
+vi.mock('../../app/features/etl/services/monitoreoService', async (original) => ({
+  ...(await original<object>()),
+  conectarFlujoMonitoreo: vi.fn(() => new Promise<void>(() => {})),
+}));
+
 const fetcher = vi.fn();
 const proceso = { id: 'p1', nombre: 'Routes', descripcion: '', entidadDestino: 'rutas', pausado: false, configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, maximoReintentos: 2, tiempoLimiteSegundos: 300 } };
 const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'completed', filasTotales: 10, filasProcesadas: 8, filasInsertadas: 2, filasDescartadas: 2, iniciadoEn: '2026-10-24T00:00:00Z', finalizadoEn: '2026-10-24T00:00:02Z', durationMs: 2000, mensajeError: null };
@@ -33,7 +39,7 @@ describe('Real ETL monitoring', () => {
           : { ...job, proveedor: 'OAG', estado: 'running', filasProcesadas: 0, filasTotales: 0, filasDescartadas: 0, finalizadoEn: null }]
         : []);
     const wrapper = mount(Monitoring, { global: {
-      components: { UModal: modal, UBadge: badge, UButton: button, UIcon: badge, UProgress: badge, UAlert: badge, EtlHeaderMetrics: badge, EtlLiveLogFeed: badge, EtlTriggerModal: badge, EtlDiscardedModal: badge },
+      components: { UModal: modal, UBadge: badge, UButton: button, UIcon: badge, UProgress: badge, UAlert: badge, EtlHeaderMetrics: badge, EtlMetricasSistema: badge, EtlColasMonitoreo: badge, EtlLiveLogFeed: badge, EtlTriggerModal: badge, EtlDiscardedModal: badge },
       stubs: { EtlPipelineList: {
         props: ['pipelines'],
         template: '<button data-test="detalle" @click="$emit(\'view-detail\', pipelines[0])">Detalle</button>',
@@ -100,9 +106,9 @@ describe('Real ETL monitoring', () => {
     expect(monitor.pipelines.value[0]).toMatchObject({ progressPercent: 100, averageSpeedRowsPerSec: 4, latestJobId: 'j1' });
   });
   it('reports unknown totals while running and preserves pausado scheduling', async () => {
-    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [{ ...proceso, pausado: true }] : url === '/api/etl/historial' ? [{ ...job, estado: 'running', finalizadoEn: null, durationMs: null }] : []);
+    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [{ ...proceso, pausado: true }] : url === '/api/etl/historial' ? [{ ...job, estado: 'running', finalizadoEn: null, durationMs: null, filasTotales: 0, filasProcesadas: 0, filasDescartadas: 0 }] : []);
     const monitor = useEtlMonitoring(); await monitor.refresh();
-    expect(monitor.pipelines.value[0]).toMatchObject({ estado: 'running', progressPercent: 0 });
+    expect(monitor.pipelines.value[0]).toMatchObject({ estado: 'running', progressPercent: null });
     expect(monitor.globalMetrics.value.systemHealth).toBe('syncing');
   });
   it('dispara una ejecución completa del servicio', async () => {

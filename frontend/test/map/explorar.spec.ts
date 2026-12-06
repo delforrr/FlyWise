@@ -110,12 +110,12 @@ describe('Global map entry', () => {
     const anterior = Promise.withResolvers<LecturaMapa>();
     const aviso = vi.fn();
     vi.stubGlobal('useToast', () => ({ add: aviso }));
-    const fetch = vi.fn((path: string, options?: { query?: { periodo?: string; aerolineaId?: string } }) => {
+    const fetch = vi.fn((path: string, options?: { query?: { fecha?: string; aerolineaId?: string } }) => {
       if (path === '/api/metricas/mapa/opciones') return Promise.resolve({
         periodoInicial: '2026-08', periodos: ['2026-08', '2026-07'], publicados: ['2026-08'],
         aerolineas: [{ id: 'ar', nombre: 'Operador', iata: 'AR' }],
       });
-      if (options?.query?.periodo === '2026-07') return anterior.promise;
+      if (options?.query?.fecha === '2026-07-10') return anterior.promise;
       if (options?.query?.aerolineaId) return Promise.resolve(lecturaFixture([ruta(85, 'MEDIA')], '2026-08'));
       return Promise.resolve(lecturaFixture([ruta(0, 'BAJA')], '2026-08'));
     });
@@ -126,12 +126,12 @@ describe('Global map entry', () => {
       const mapa = useGlobalMap();
       const { filtro, periodoVigente, cargarOpciones } = useFiltroPuntualidad();
       await cargarOpciones();
-      expect(filtro.value.periodo).toBe('');
+      expect(filtro.value.fecha).toBe('');
       expect(periodoVigente.value).toBe('2026-08');
       expect(mapa.visibleRoutes.value[0]?.puntualidad.resultado.nivel).toBe('BAJA');
-      filtro.value = { ...filtro.value, periodo: '2026-07' };
+      filtro.value = { ...filtro.value, fecha: '2026-07-10' };
       await nextTick();
-      filtro.value = { ...filtro.value, periodo: '2026-08' };
+      filtro.value = { ...filtro.value, fecha: '2026-08-10' };
       await nextTick();
       filtro.value = { ...filtro.value, aerolineaId: 'ar' };
       await nextTick();
@@ -139,7 +139,7 @@ describe('Global map entry', () => {
       else anterior.resolve(lecturaFixture([ruta(45, 'BAJA')], '2026-07'));
       await flushPromises();
       const rutas = mapa.visibleRoutes.value;
-      expect(rutas[0]?.puntualidad.resultado).toEqual({ otp15: 85, nivel: 'MEDIA' });
+      expect(rutas[0]?.puntualidad.resultado).toEqual({ otp15: 85, nivel: 'MEDIA', tasaCancelacion: null, demoraPromedioMin: null });
       const [arcos] = buildFlightMapLayers({ isLight: true, matchingRoutes: rutas });
       if (!(arcos instanceof ArcLayer) || typeof arcos.props.getSourceColor !== 'function')
         throw new Error('Falta el color del arco');
@@ -148,7 +148,7 @@ describe('Global map entry', () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(aviso).not.toHaveBeenCalled();
       expect(fetch).toHaveBeenCalledWith('/api/rutas/globales', expect.objectContaining({
-        query: expect.objectContaining({ periodo: '2026-08', aerolineaId: 'ar' }),
+        query: expect.objectContaining({ fecha: '2026-08-10', aerolineaId: 'ar' }),
       }));
       expect(fetch.mock.calls.some(([path]) => path === '/api/metricas/mapa')).toBe(false);
     } finally {
@@ -167,10 +167,10 @@ describe('Global map entry', () => {
       await flushPromises();
       const { filtro, cargarOpciones, actualizar } = useFiltroPuntualidad();
       await cargarOpciones();
-      filtro.value = { periodo: '2026-09', aerolineaId: 'ar' };
+      filtro.value = { fecha: '2026-09-10', aerolineaId: 'ar', riesgoMaximo: 100 };
       await actualizar();
       await flushPromises();
-      expect(filtro.value).toEqual({ periodo: '', aerolineaId: '' });
+      expect(filtro.value).toEqual({ fecha: '2026-09-10', aerolineaId: '', riesgoMaximo: 100 });
     } finally {
       wrapper.unmount();
     }

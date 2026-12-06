@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useFiltroPuntualidad } from "../composables/useFiltroPuntualidad";
+import { RIESGO_SIN_FILTRO, useFiltroPuntualidad } from "../composables/useFiltroPuntualidad";
 import { GRUPOS_NIVEL, PRESENTACION_NIVEL, resumirNiveles, type GrupoNivel } from "~/shared/utils/nivelOtp";
-import { nombreMes } from "~/shared/utils/mesObservado";
+import { fechaDiaMesAnio, nombreMes } from "~/shared/utils/mesObservado";
 import type { FlightRoute } from "~/shared/types/route";
 
 /**
@@ -35,16 +35,16 @@ const titulo = computed(() => {
   if (mes.value) return nombreMes(mes.value);
   return esperando.value && !total.value ? "Puntualidad del mes" : "Sin puntualidad publicada";
 });
-const mesElegido = computed(() => filtro.value.periodo);
+const fechaElegida = computed(() => filtro.value.fecha);
 const ultimoPublicado = computed(() => opciones.value?.periodoInicial ?? null);
 /** La lectura a la vista corresponde a lo pedido; si no, sigue llegando o falló. */
 const alDia = computed(() =>
-  mesElegido.value ? mesElegido.value === mes.value : !opciones.value || mes.value === ultimoPublicado.value,
+  fechaElegida.value ? !props.cargando && !props.error : !opciones.value || mes.value === ultimoPublicado.value,
 );
-const pedido = computed(() => (mesElegido.value ? nombreMes(mesElegido.value) : "el último mes publicado"));
+const pedido = computed(() => (fechaElegida.value ? `los datos para el ${fechaDiaMesAnio(fechaElegida.value)}` : "el último mes publicado"));
 const subtitulo = computed(() => {
   if (!alDia.value) return props.error ? `No se pudo cargar ${pedido.value}` : `Cargando ${pedido.value}…`;
-  if (mesElegido.value) return "Mes elegido";
+  if (fechaElegida.value) return `Para el viaje del ${fechaDiaMesAnio(fechaElegida.value)}`;
   if (mes.value) return "Último mes publicado";
   return esperando.value && !total.value ? "" : "Últimos doce meses cerrados";
 });
@@ -55,12 +55,13 @@ const aviso = computed(() => {
   if (!mes.value) return "Todavía no hay puntualidad publicada. Las conexiones se ven en gris.";
   return `${titulo.value} no tiene puntualidad publicada para estas conexiones. Se ven en gris.`;
 });
-const ofrecerUltimo = computed(() => !!mesElegido.value && !!ultimoPublicado.value && ultimoPublicado.value !== mesElegido.value);
+const ofrecerUltimo = computed(() => !!fechaElegida.value && !!ultimoPublicado.value && ultimoPublicado.value !== mes.value);
+const riesgoActivo = computed(() => filtro.value.riesgoMaximo < RIESGO_SIN_FILTRO);
 
 const etiquetas: Record<GrupoNivel, string> = { ALTA: "Alta", MEDIA: "Media", BAJA: "Baja", SIN_DATOS: "Sin datos" };
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 function verUltimoPublicado() {
-  filtro.value.periodo = "";
+  filtro.value.fecha = "";
 }
 </script>
 
@@ -73,6 +74,7 @@ function verUltimoPublicado() {
       <div class="min-w-0" aria-live="polite" aria-atomic="true">
         <h2 id="resumen-puntualidad-titulo" class="font-display text-lg font-semibold leading-tight">{{ titulo }}</h2>
         <p v-if="subtitulo" class="mt-0.5 text-xs text-text-muted">{{ subtitulo }}</p>
+        <p v-if="riesgoActivo" class="mt-0.5 text-xs text-text-muted">Riesgo de retraso menor a {{ filtro.riesgoMaximo }} %</p>
       </div>
       <UButton
         v-if="total"

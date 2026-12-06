@@ -5,6 +5,7 @@ const route = useRoute();
 
 <template>
   <UApp :locale="es">
+    <NuxtPwaManifest />
     <!-- Capa fija de filtro grain -->
     <div
       v-if="!route.path.startsWith('/admin/usuarios')"
@@ -15,5 +16,8 @@ const route = useRoute();
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>
+    <ClientOnly>
+      <AvisosPwa />
+    </ClientOnly>
   </UApp>
 </template>

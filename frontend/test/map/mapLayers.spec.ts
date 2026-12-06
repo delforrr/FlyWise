@@ -23,7 +23,7 @@ const origen = { id: 'airport-a', iata: 'EZE', icao: 'SAEZ', nombre: 'Ministro P
 const destino = { id: 'airport-b', iata: null, icao: 'LEMD', nombre: 'Barajas', ciudad: 'Madrid', pais: 'España', coordenadas: [-3.5676, 40.4983] as [number, number] };
 const waypointRuta: RutaMapaApi = {
   id: 'route-a', origen, destino, distanciaKm: 10000, distanciaNm: 5400, escalas: 0,
-  aerolineas: [{ iata: 'AR', nombre: 'Aerolíneas Argentinas', puntualidad: { otp15: null, nivel: 'SIN_DATOS' } }],
+  aerolineas: [{ iata: 'AR', nombre: 'Aerolíneas Argentinas', puntualidad: { otp15: null, nivel: 'SIN_DATOS', tasaCancelacion: null, demoraPromedioMin: null } }],
   puntualidad: puntualidadFixture(null, 'SIN_DATOS'),
 };
 const lecturaDe = (rutas: RutaMapaApi[]): LecturaMapa => ({ periodo: '2026-08', aerolinea: null, rutas });

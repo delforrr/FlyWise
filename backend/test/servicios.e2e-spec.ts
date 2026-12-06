@@ -11,6 +11,7 @@ import { OagService } from '../src/proveedores/oag/oag.service.js';
 import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { proveedoresBts } from '../src/proveedores/bts/bts.module.js';
 import { ADAPTADOR_BTS } from '../src/proveedores/bts/adaptador/adaptador-bts.js';
+import { ProximasEjecuciones } from '../src/ingesta/procesos/proximas-ejecuciones.js';
 import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
 import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
 import { CambiosMetricasRepository } from '../src/operaciones/otp/infraestructura/cambios-metricas.repository.js';
@@ -41,6 +42,12 @@ describe('Servicios de operaciones', () => {
         const modulo = await Test.createTestingModule({
           controllers: [ProcesosController],
           providers: [
+            {
+              provide: ProximasEjecuciones,
+              useValue: {
+                anotar: (servicios: object[]) => Promise.resolve(servicios),
+              },
+            },
             ServiciosOperacionesService,
             CambiosMetricasRepository,
             ...proveedoresEtl,

@@ -1,4 +1,9 @@
-import { diasDelMes, esPeriodo, mesesCerrados } from './periodos.js';
+import {
+  diasDelMes,
+  esPeriodo,
+  mesesCerrados,
+  periodoParaFecha,
+} from './periodos.js';
 import { esFechaIso } from './fechas.js';
 
 describe('Periodos y fechas', () => {
@@ -21,5 +26,25 @@ describe('Periodos y fechas', () => {
   it('rechaza fechas inexistentes', () => {
     expect(esFechaIso('2026-02-29')).toBe(false);
     expect(esFechaIso('2024-02-29')).toBe(true);
+  });
+});
+
+describe('periodoParaFecha', () => {
+  const disponibles = ['2025-03', '2026-03', '2026-02', '2025-12'];
+
+  it('lleva una fecha futura al mismo mes del año más reciente con datos', () => {
+    expect(periodoParaFecha('2027-03-15', disponibles)).toBe('2026-03');
+    expect(periodoParaFecha('2030-12-31', disponibles)).toBe('2025-12');
+  });
+
+  it('no depende del orden de los períodos disponibles', () => {
+    expect(periodoParaFecha('2026-03-01', [...disponibles].reverse())).toBe(
+      '2026-03',
+    );
+  });
+
+  it('devuelve null si ese mes no tiene datos publicados', () => {
+    expect(periodoParaFecha('2026-07-04', disponibles)).toBeNull();
+    expect(periodoParaFecha('2026-07-04', [])).toBeNull();
   });
 });

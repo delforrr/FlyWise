@@ -15,6 +15,8 @@ export interface EjecucionEtl {
   filasProcesadas: number;
   filasInsertadas: number;
   filasDescartadas: number;
+  /** Avance calculado por el backend; null si el total se desconoce. */
+  progresoPercent?: number | null;
   iniciadoEn: string | null;
   finalizadoEn: string | null;
   mensajeError: string | null;

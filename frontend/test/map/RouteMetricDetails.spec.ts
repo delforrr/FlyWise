@@ -12,7 +12,7 @@ describe('Detalle de puntualidad de un arco', () => {
           ...route,
           puntualidad: {
             periodo: '2026-08', aerolinea: { id: 'ar', nombre: 'Operador filtrado' },
-            resultado: { otp15: 0, nivel: 'BAJA' },
+            resultado: { otp15: 0, nivel: 'BAJA', tasaCancelacion: null, demoraPromedioMin: null },
           },
         },
       },

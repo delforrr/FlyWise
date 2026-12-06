@@ -48,7 +48,7 @@ function mountExplorer(fetchRoutes: () => Promise<LecturaMapa>) {
         GlobalMapFilters: true, HudWrapper: true, SelectorAeropuerto: true,
         USeparator: true, UPopover: true, UCalendar: true,
         ClientOnly: true, FlightMap: true, MapTooltip: true, UButton: true, UIcon: true, RouteDirectCard: true,
-        RouteHubConnections: true,
+        RouteHubConnections: true, ConexionesConEscala: true, PanelDestino: true,
       },
     },
   });
@@ -99,6 +99,8 @@ it('mantiene la búsqueda más reciente pendiente y solo muestra vacío al compl
   await flushPromises();
   expect(wrapper.text()).toContain('Sin rutas disponibles');
   expect(wrapper.text()).not.toContain('Cargando rutas');
+  // Sin directo se ofrecen las alternativas con una escala.
+  expect(wrapper.find('conexiones-con-escala-stub').exists()).toBe(true);
 });
 
 it('muestra un error en lugar de un resultado vacío cuando falla la búsqueda', async () => {

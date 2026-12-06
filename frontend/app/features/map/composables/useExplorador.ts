@@ -17,7 +17,7 @@ export function useExplorador() {
   /** Aplicar filtros globales limpia la selección: ese vaciado no debe disparar otra lectura. */
   let applying = false;
 
-  watch([() => filtro.value.periodo, () => filtro.value.aerolineaId, recarga], () => {
+  watch([() => filtro.value.fecha, () => filtro.value.aerolineaId, () => filtro.value.riesgoMaximo, recarga], () => {
     if (hasSelection.value) void loadRoutes(selectedOrigin.value, selectedDestination.value);
     else void globalMap.reload();
   });

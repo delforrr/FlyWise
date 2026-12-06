@@ -1,7 +1,13 @@
 import { enLotes } from '../../../common/utilidades/lotes.js';
 import type { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
 import { MAX_PARES_MAPA, type ParRutaDto } from '../dto/consulta-mapa.dto.js';
-import { clasificarOtp, elegiblesOtp, porcentajeOtp } from '../dominio/otp.js';
+import {
+  clasificarOtp,
+  demoraPromedioMin,
+  elegiblesOtp,
+  porcentajeOtp,
+  tasaCancelacion,
+} from '../dominio/otp.js';
 import {
   clavePar,
   type PuntualidadAerolinea,
@@ -39,12 +45,15 @@ function filasDelLote(
         vuelosCancelados: m.vuelos_cancelados,
         vuelosPuntuales: m.vuelos_puntuales,
         vuelosSinEvidencia: m.vuelos_sin_evidencia,
+        vuelosSinEstado: m.vuelos_sin_estado,
+        vuelosDesviados: m.vuelos_desviados,
+        demoraLlegadaTotalMinutos: m.demora_llegada_total_minutos,
       }))
       .build(),
   );
 }
 
-/** Resultado publicado por aerolínea de cada par: clave del par → IATA → OTP-15. */
+/** Resultado publicado por aerolínea de cada par: clave del par → IATA → resultado. */
 export async function leerPuntualidadPorAerolinea(
   prisma: PrismaService,
   periodo: string,
@@ -82,6 +91,16 @@ export async function leerPuntualidadPorAerolinea(
     mapa.set(iata, {
       otp15,
       nivel: clasificarOtp(otp15, fila.vuelosTotales),
+      tasaCancelacion: tasaCancelacion(
+        fila.vuelosTotales,
+        fila.vuelosCancelados,
+        fila.vuelosSinEstado,
+      ),
+      demoraPromedioMin: demoraPromedioMin(
+        Number(fila.demoraLlegadaTotalMinutos),
+        elegibles,
+        fila.vuelosDesviados,
+      ),
     });
     resultado.set(clave, mapa);
   }

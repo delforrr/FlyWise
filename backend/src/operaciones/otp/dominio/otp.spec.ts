@@ -1,4 +1,9 @@
-import { clasificarOtp, resumirPuntualidad } from './otp.js';
+import {
+  clasificarOtp,
+  demoraPromedioMin,
+  resumirPuntualidad,
+  tasaCancelacion,
+} from './otp.js';
 
 describe('OTP FlyWise v1', () => {
   it('pondera los resultados elegibles y separa la evidencia insuficiente', () => {
@@ -39,5 +44,31 @@ describe('clasificarOtp', () => {
   it('distingue operaciones sin muestra elegible de la ausencia de datos', () => {
     expect(clasificarOtp(null, 3)).toBe('SIN_OTP');
     expect(clasificarOtp(null, 0)).toBe('SIN_DATOS');
+  });
+});
+
+describe('tasaCancelacion', () => {
+  it('divide los cancelados entre los vuelos con estado conocido', () => {
+    expect(tasaCancelacion(100, 10, 0)).toBe(10);
+    // 20 sin estado no se cuentan como operados: 10 / (100 - 20).
+    expect(tasaCancelacion(100, 10, 20)).toBe(12.5);
+  });
+
+  it('distingue cero cancelaciones de la ausencia de base', () => {
+    expect(tasaCancelacion(50, 0, 0)).toBe(0);
+    expect(tasaCancelacion(0, 0, 0)).toBeNull();
+    expect(tasaCancelacion(5, 0, 5)).toBeNull();
+  });
+});
+
+describe('demoraPromedioMin', () => {
+  it('promedia sobre los elegibles que no se desviaron', () => {
+    expect(demoraPromedioMin(300, 12, 2)).toBe(30);
+  });
+
+  it('admite adelantos (promedio negativo) y devuelve null sin base', () => {
+    expect(demoraPromedioMin(-20, 4, 0)).toBe(-5);
+    expect(demoraPromedioMin(0, 3, 3)).toBeNull();
+    expect(demoraPromedioMin(0, 0, 0)).toBeNull();
   });
 });

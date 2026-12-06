@@ -40,9 +40,10 @@ describe('Lectura pública del mapa por HTTP', () => {
           ),
         );
         const [operador, otro] = await Promise.all(
-          ['Operador mapa', 'Otro operador mapa'].map((nombre) =>
-            tx.orm.public.Aerolinea.create({ nombre }),
-          ),
+          [
+            { nombre: 'Operador mapa', iata: 'ID' },
+            { nombre: 'Otro operador mapa' },
+          ].map((datos) => tx.orm.public.Aerolinea.create(datos)),
         );
         const ida = { origenId: origen.id, destinoId: destino.id };
         const vuelta = { origenId: destino.id, destinoId: origen.id };
@@ -156,22 +157,49 @@ describe('Lectura pública del mapa por HTTP', () => {
         expect(JSON.stringify(combinadas.body)).not.toContain('pendiente');
         const combinada = porPar(combinadas.body);
         expect(combinada(ida)).toMatchObject({
-          aerolineas: [{ iata: 'ID' }],
+          // La aerolínea con IATA expone sus propios indicadores (1 de 11 cancelado).
+          aerolineas: [
+            {
+              iata: 'ID',
+              puntualidad: {
+                otp15: 90,
+                nivel: 'ALTA',
+                tasaCancelacion: expect.closeTo(100 / 11, 5) as number,
+                demoraPromedioMin: 0,
+              },
+            },
+          ],
+          // Combinadas: 1 de 13 cancelado y 9 puntuales de 12 elegibles.
           puntualidad: {
             periodo: '2099-08',
             aerolinea: null,
-            resultado: { otp15: 75, nivel: 'MEDIA' },
+            resultado: {
+              otp15: 75,
+              nivel: 'MEDIA',
+              tasaCancelacion: expect.closeTo(100 / 13, 5) as number,
+              demoraPromedioMin: 0,
+            },
           },
         });
         expect(combinada(vuelta)?.puntualidad).toEqual({
           periodo: '2099-08',
           aerolinea: null,
-          resultado: { otp15: null, nivel: 'SIN_OTP' },
+          resultado: {
+            otp15: null,
+            nivel: 'SIN_OTP',
+            tasaCancelacion: 100,
+            demoraPromedioMin: null,
+          },
         });
         expect(combinada(ausente)?.puntualidad).toEqual({
           periodo: '2099-08',
           aerolinea: null,
-          resultado: { otp15: null, nivel: 'SIN_DATOS' },
+          resultado: {
+            otp15: null,
+            nivel: 'SIN_DATOS',
+            tasaCancelacion: null,
+            demoraPromedioMin: null,
+          },
         });
         const filtradas = await explorar({
           periodo: '2099-08',
@@ -182,7 +210,12 @@ describe('Lectura pública del mapa por HTTP', () => {
         });
         expect(porPar(filtradas.body)(ida)?.puntualidad).toMatchObject({
           aerolinea: { id: otro.id, nombre: 'Otro operador mapa' },
-          resultado: { otp15: 0, nivel: 'BAJA' },
+          resultado: {
+            otp15: 0,
+            nivel: 'BAJA',
+            tasaCancelacion: 0,
+            demoraPromedioMin: 0,
+          },
         });
         const rutas = await api
           .get('/metricas/rutas')
@@ -216,6 +249,14 @@ describe('Lectura pública del mapa por HTTP', () => {
             }),
           ]),
         });
+        // Resumen público: 9 puntuales de 12 elegibles, dos pares y dos aerolíneas.
+        const resumen = await api.get('/metricas/resumen').expect(200);
+        expect(resumen.body).toEqual({
+          periodo: '2099-08',
+          otp15: 75,
+          rutasConMetrica: 2,
+          aerolineasConMetrica: 2,
+        });
         await explorar({}).expect(200, combinadas.body);
         await explorar({ periodo: '' }).expect(200, combinadas.body);
         for (const explicito of ['2099-09', '2098-10']) {
@@ -226,6 +267,48 @@ describe('Lectura pública del mapa por HTTP', () => {
             resultado: { otp15: null, nivel: 'SIN_DATOS' },
           });
         }
+        // Una fecha futura se lleva al mismo mes del último año publicado (2099-08).
+        const porFecha = await explorar({ fecha: '2130-08-20' }).expect(200);
+        expect(porFecha.body).toMatchObject({ periodo: '2099-08' });
+        expect(porPar(porFecha.body)(ida)?.puntualidad.resultado).toMatchObject(
+          {
+            otp15: 75,
+          },
+        );
+        // Un mes sin datos publicados no inventa período.
+        const sinMes = await explorar({ fecha: '2130-03-20' }).expect(200);
+        expect(sinMes.body).toMatchObject({ periodo: null });
+        await explorar({ fecha: '2130-08-20', periodo: '2099-08' }).expect(400);
+        // Riesgo = 100 − OTP-15: la ida (75 %) tiene 25 %; la vuelta no tiene elegibles.
+        const idsDe = (body: unknown) =>
+          (body as { rutas: { id: string }[] }).rutas.map(({ id }) => id);
+        const conRiesgo = await explorar({ riesgoMaximo: '25' }).expect(200);
+        expect(idsDe(conRiesgo.body)).toEqual([
+          `${ida.origenId}/${ida.destinoId}/0`,
+        ]);
+        const estricto = await explorar({ riesgoMaximo: '24' }).expect(200);
+        expect(idsDe(estricto.body)).toEqual([]);
+        expect(estricto.body).toMatchObject({ periodo: '2099-08' });
+        const globales = await api
+          .get('/rutas/globales')
+          .query({ limit: '100', riesgoMaximo: '25' })
+          .expect(200);
+        expect(idsDe(globales.body)).toContain(
+          `${ida.origenId}/${ida.destinoId}/0`,
+        );
+        expect(idsDe(globales.body)).not.toContain(
+          `${ausente.origenId}/${ausente.destinoId}/0`,
+        );
+        const globalesEstricto = await api
+          .get('/rutas/globales')
+          .query({ limit: '100', riesgoMaximo: '0' })
+          .expect(200);
+        expect(idsDe(globalesEstricto.body)).not.toContain(
+          `${ida.origenId}/${ida.destinoId}/0`,
+        );
+        await explorar({ riesgoMaximo: '101' }).expect(400);
+        await explorar({ riesgoMaximo: 'alto' }).expect(400);
+        await explorar({ fecha: '2130-02-30' }).expect(400);
         for (const fueraDeVentana of ['2099-10', '2098-09'])
           await explorar({ periodo: fueraDeVentana }).expect(400);
         throw rollback;

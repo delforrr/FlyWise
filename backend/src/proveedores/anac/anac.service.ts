@@ -1,3 +1,4 @@
+import { ejecutaWorker } from '../../config/rol.js';
 import { soloHosts } from '../comun/adaptador/politica-fuentes.js';
 import { opcionesTrabajo } from '../../infraestructura/colas/opciones-trabajo.js';
 import { diasDelMes } from '../../operaciones/dominio/periodos.js';
@@ -70,6 +71,8 @@ export class AnacService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     await this.programar(await this.configuracion());
   }
 

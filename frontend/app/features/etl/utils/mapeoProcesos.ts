@@ -1,6 +1,7 @@
 import type { EstadoEjecucion } from '~/shared/types/ejecucion';
 import type { EventoEjecucion } from '../services/etlService';
 import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
+import type { EjecucionActiva } from '../types/monitoreo';
 import { describirProgramacion } from './programacion';
 
 const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
@@ -15,6 +16,35 @@ function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefin
   if (ejecucion?.estado === 'failed') return 'error';
   if (ejecucion?.estado === 'completed') return 'success';
   return 'idle';
+}
+
+/** Avance en porcentaje de una ejecución; null mientras el total de filas se desconoce. */
+export function progresoDe(ejecucion: EjecucionHistorial | undefined): number | null {
+  if (!ejecucion) return 0;
+  if (ejecucion.estado === 'completed') return 100;
+  if (ejecucion.progresoPercent !== undefined) return ejecucion.progresoPercent;
+  const { filasProcesadas, filasDescartadas, filasTotales } = ejecucion;
+  return filasTotales > 0 ? Math.min(100, Math.round(1000 * (filasProcesadas + filasDescartadas) / filasTotales) / 10) : null;
+}
+
+/** Próxima ejecución real del cron en la zona del navegador; sin cron, la descripción de la programación. */
+export function describirProximaEjecucion(proxima: string | null | undefined, programacion: string) {
+  if (!proxima) return programacion;
+  const fecha = new Date(proxima);
+  return Number.isNaN(fecha.getTime()) ? programacion : fecha.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** Sobrescribe el avance de un servicio con el de su ejecución activa que llega por el stream. */
+export function aplicarAvanceVivo(proceso: ProcesoEtl, activas: readonly EjecucionActiva[]): ProcesoEtl {
+  const viva = activas.find(e => e.servicioId === proceso.id && e.id === proceso.latestJobId);
+  if (!viva) return proceso;
+  return {
+    ...proceso,
+    estado: 'running',
+    filasProcesadas: viva.filasProcesadas,
+    totalEstimatedRows: viva.filasTotales,
+    progressPercent: viva.progresoPercent,
+  };
 }
 
 /** Combina la configuración de un servicio con su última ejecución (el historial llega del más reciente al más antiguo). */
@@ -32,9 +62,9 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     filasProcesadas: ejecucion?.filasProcesadas ?? 0,
     filasDescartadas: ejecucion?.filasDescartadas ?? 0,
     totalEstimatedRows: ejecucion?.filasTotales ?? 0,
-    progressPercent: ejecucion?.estado === 'completed' ? 100 : 0,
+    progressPercent: progresoDe(ejecucion),
     lastSyncAt: ejecucion?.finalizadoEn ?? null,
-    nextScheduledSync: programacion,
+    nextScheduledSync: describirProximaEjecucion(guardado.proximaEjecucion, programacion),
     scheduleDescription: programacion,
     averageSpeedRowsPerSec: ejecucion?.durationMs ? Math.round(ejecucion.filasProcesadas * 1000 / ejecucion.durationMs) : 0,
     currentStepMessage: ejecucion?.mensajeError ?? (ejecucion && MENSAJE_PASO[ejecucion.estado]) ?? 'Listo para ejecutar.',

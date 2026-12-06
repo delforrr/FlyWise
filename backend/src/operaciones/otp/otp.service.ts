@@ -4,7 +4,8 @@ import { OtpRepository } from './infraestructura/otp.repository.js';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { avisarCambio } from '../../infraestructura/cache/cambios-publicados.js';
 import { LecturasCacheService } from '../../infraestructura/cache/lecturas-cache.service.js';
-import { periodosCerradosMapa } from '../dominio/periodos.js';
+import { periodoParaFecha, periodosCerradosMapa } from '../dominio/periodos.js';
+import { porcentajeOtp } from './dominio/otp.js';
 import type { ConsultaMetricasDto } from './dto/consulta-metricas.dto.js';
 import {
   MAX_PARES_MAPA,
@@ -42,14 +43,26 @@ export class OtpService {
   }
 
   /**
-   * Puntualidad publicada de cada par dirigido para el mes pedido o, si viene
-   * vacío, para el último publicado de la ventana. Un mes explícito no se sustituye.
+   * Período que usa una lectura del mapa: el mes explícito, el que corresponde a
+   * la fecha de viaje o, sin ninguno, el último publicado de la ventana.
    */
-  async leerPuntualidad(
-    { periodo, aerolineaId }: FiltroPuntualidadDto,
-    pares: ParRutaDto[],
-  ) {
-    const seleccionado = await this.periodoDelMapa(periodo);
+  async resolverPeriodo({ periodo, fecha }: FiltroPuntualidadDto) {
+    if (!fecha) return this.periodoDelMapa(periodo);
+    // Un mes aparece una sola vez en la ventana de doce: es su año más reciente.
+    return periodoParaFecha(
+      fecha,
+      await this.repository.periodosPublicados(periodosCerradosMapa()),
+    );
+  }
+
+  /**
+   * Puntualidad publicada de cada par dirigido para el mes pedido, el de la fecha
+   * de viaje o, si viene vacío, para el último publicado de la ventana. Un mes
+   * explícito no se sustituye.
+   */
+  async leerPuntualidad(filtro: FiltroPuntualidadDto, pares: ParRutaDto[]) {
+    const { aerolineaId } = filtro;
+    const seleccionado = await this.resolverPeriodo(filtro);
     const [aerolinea, metricas, porAerolinea] = await Promise.all([
       aerolineaId ? this.aerolineaFiltrada(aerolineaId) : null,
       seleccionado
@@ -120,6 +133,45 @@ export class OtpService {
 
   private async periodoInicialMapa(periodos: string[]) {
     return (await this.repository.periodosPublicados(periodos))[0] ?? null;
+  }
+
+  /**
+   * Resumen de la red para la portada: OTP-15 ponderado por vuelos del último período
+   * publicado de la ventana, ese período y cuántas rutas y aerolíneas tienen métrica.
+   */
+  resumen() {
+    const periodos = periodosCerradosMapa();
+    const leer = () => this.leerResumen(periodos);
+    return this.cache
+      ? this.cache.leer(
+          {
+            dominios: ['metricas'],
+            recurso: 'metricas-resumen',
+            // La ventana de meses cerrados cambia con el calendario, no con una escritura.
+            parametros: { ventana: periodos[0] },
+            ttlSegundos: 120,
+          },
+          leer,
+        )
+      : leer();
+  }
+
+  private async leerResumen(periodos: string[]) {
+    const periodo = await this.periodoInicialMapa(periodos);
+    if (!periodo)
+      return {
+        periodo: null,
+        otp15: null,
+        rutasConMetrica: 0,
+        aerolineasConMetrica: 0,
+      };
+    const totales = await this.repository.resumenPeriodo(periodo);
+    return {
+      periodo,
+      otp15: porcentajeOtp(totales.puntuales, totales.elegibles),
+      rutasConMetrica: totales.rutas,
+      aerolineasConMetrica: totales.aerolineas,
+    };
   }
 
   opcionesMapa() {

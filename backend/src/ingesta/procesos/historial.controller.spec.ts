@@ -11,6 +11,7 @@ import { HistorialController } from './historial.controller.js';
 import { ProcesosController } from './procesos.controller.js';
 import { HistorialProcesos } from './historial-procesos.service.js';
 import { ProcesosService } from './procesos.service.js';
+import { ProximasEjecuciones } from './proximas-ejecuciones.js';
 import type { ServiciosRepository } from './servicios.repository.js';
 
 describe('API de historial ETL', () => {
@@ -23,17 +24,29 @@ describe('API de historial ETL', () => {
       {
         id: 'completed',
         mensajeError: 'error interno',
+        filasProcesadas: 50,
+        filasDescartadas: 0,
+        filasTotales: 200,
         iniciadoEn: '2026-09-01 00:00:00',
         finalizadoEn: '2026-09-01 00:00:02',
         servicio: { proveedor: 'OurAirports' },
       },
-      { id: 'pending', iniciadoEn: null, finalizadoEn: null, servicio: null },
+      {
+        id: 'pending',
+        filasProcesadas: 0,
+        filasDescartadas: 0,
+        filasTotales: 0,
+        iniciadoEn: null,
+        finalizadoEn: null,
+        servicio: null,
+      },
     ]);
     const module = await Test.createTestingModule({
       controllers: [HistorialController, ProcesosController],
       providers: [
         { provide: ServiciosOperacionesService, useValue: {} },
         { provide: ProcesosService, useValue: {} },
+        { provide: ProximasEjecuciones, useValue: {} },
         {
           provide: HistorialProcesos,
           useValue: {
@@ -73,6 +86,10 @@ describe('API de historial ETL', () => {
         {
           id: 'completed',
           mensajeError: 'error interno',
+          filasProcesadas: 50,
+          filasDescartadas: 0,
+          filasTotales: 200,
+          progresoPercent: 25,
           proveedor: 'OurAirports',
           iniciadoEn: '2026-09-01T00:00:00.000Z',
           finalizadoEn: '2026-09-01T00:00:02.000Z',
@@ -80,6 +97,10 @@ describe('API de historial ETL', () => {
         },
         {
           id: 'pending',
+          filasProcesadas: 0,
+          filasDescartadas: 0,
+          filasTotales: 0,
+          progresoPercent: null,
           proveedor: null,
           iniciadoEn: null,
           finalizadoEn: null,

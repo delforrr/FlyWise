@@ -55,8 +55,9 @@ export class AutenticacionService {
       ...(sessionId ? { sid: sessionId } : {}),
     };
     const token = this.jwtService.sign(payload, {
+      // El vencimiento lo fija JwtModule con JWT_EXPIRES_IN (por defecto 15m): el acceso
+      // es corto porque la sesión se prolonga con el refresco rotativo.
       audience: 'access',
-      expiresIn: '15m',
       jwtid: randomUUID(),
     });
     return {

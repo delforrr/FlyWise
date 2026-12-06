@@ -1,3 +1,4 @@
+import { ejecutaWorker } from '../../config/rol.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { DisparoServicio } from '../servicios/programacion-servicio.js';
 import type { ArchivoSubido } from './cargas-archivo.js';
@@ -22,6 +23,8 @@ export class ProcesosService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     return this.mantenimiento.iniciar();
   }
 

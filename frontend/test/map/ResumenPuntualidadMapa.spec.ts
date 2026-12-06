@@ -63,17 +63,17 @@ describe('ResumenPuntualidadMapa', () => {
     expect(wrapper.text()).not.toContain('gris');
   });
 
-  it('respeta un mes elegido sin publicación y ofrece volver al último publicado', async () => {
+  it('respeta una fecha cuyo mes no está publicado y ofrece volver al último publicado', async () => {
     const { filtro, periodoVigente } = opcionesConPublicados(['2026-09']);
-    filtro.value = { periodo: '2026-10', aerolineaId: '' };
+    filtro.value = { fecha: '2026-10-05', aerolineaId: '', riesgoMaximo: 100 };
     periodoVigente.value = '2026-10';
     const wrapper = await montar({ rutas: rutas([null, 'SIN_DATOS']) });
 
     expect(wrapper.get('h2').text()).toBe('Octubre de 2026');
-    expect(wrapper.text()).toContain('Mes elegido');
+    expect(wrapper.text()).toContain('Para el viaje del 05/10/2026');
     expect(wrapper.text()).toContain('Octubre de 2026 no tiene puntualidad publicada para estas conexiones. Se ven en gris.');
     await wrapper.findAll('button').find((b) => b.text() === 'Ver último mes publicado')!.trigger('click');
-    expect(filtro.value.periodo).toBe('');
+    expect(filtro.value.fecha).toBe('');
   });
 
   it('explica la ausencia total de publicaciones sin mencionar procesos de carga', async () => {
@@ -97,24 +97,35 @@ describe('ResumenPuntualidadMapa', () => {
   it('titula con el mes a la vista mientras llega o falla el mes elegido', async () => {
     const { filtro, periodoVigente } = opcionesConPublicados(['2026-09', '2026-08']);
     periodoVigente.value = '2026-09';
-    filtro.value = { periodo: '2026-08', aerolineaId: '' };
+    filtro.value = { fecha: '2026-08-10', aerolineaId: '', riesgoMaximo: 100 };
     const cargando = await montar({ rutas: rutas([90, 'ALTA']), cargando: true });
     expect(cargando.get('h2').text()).toBe('Septiembre de 2026');
-    expect(cargando.text()).toContain('Cargando Agosto de 2026…');
+    expect(cargando.text()).toContain('Cargando los datos para el 10/08/2026…');
 
     const fallido = await montar({ rutas: rutas([90, 'ALTA']), error: 'No se pudieron cargar las conexiones. Intentá de nuevo.' });
     expect(fallido.get('h2').text()).toBe('Septiembre de 2026');
-    expect(fallido.text()).toContain('No se pudo cargar Agosto de 2026');
-    expect(fallido.text()).not.toContain('Mes elegido');
+    expect(fallido.text()).toContain('No se pudo cargar los datos para el 10/08/2026');
+    expect(fallido.text()).not.toContain('Para el viaje');
   });
 
   it('avisa cuando un mes publicado no tiene resultados para el filtro actual', async () => {
     const { filtro, periodoVigente } = opcionesConPublicados(['2026-09']);
     periodoVigente.value = '2026-09';
-    filtro.value = { periodo: '', aerolineaId: 'otra' };
+    filtro.value = { fecha: '', aerolineaId: 'otra', riesgoMaximo: 100 };
     const wrapper = await montar({ rutas: rutas([null, 'SIN_DATOS'], [null, 'SIN_OTP']) });
     expect(wrapper.text()).toContain('Septiembre de 2026 no tiene puntualidad publicada para estas conexiones.');
     expect(wrapper.text()).not.toContain('Ver último mes publicado');
+  });
+
+  it('indica el riesgo máximo cuando el filtro de riesgo está activo', async () => {
+    const { filtro, periodoVigente } = opcionesConPublicados(['2026-09']);
+    periodoVigente.value = '2026-09';
+    filtro.value = { fecha: '', aerolineaId: '', riesgoMaximo: 30 };
+    const wrapper = await montar({ rutas: rutas([90, 'ALTA']) });
+    expect(wrapper.text()).toContain('Riesgo de retraso menor a 30 %');
+    filtro.value = { ...filtro.value, riesgoMaximo: 100 };
+    await nextTick();
+    expect(wrapper.text()).not.toContain('Riesgo de retraso');
   });
 
   it('en SSR muestra la carga en lugar de un vacío antes de la primera lectura', async () => {

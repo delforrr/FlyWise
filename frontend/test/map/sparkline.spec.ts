@@ -1,0 +1,49 @@
+import { describe, it, expect } from "vitest";
+import { mount } from "@vue/test-utils";
+import { geometriaSparkline } from "../../app/features/map/utils/sparkline";
+import SparklineOtp from "../../app/features/map/components/results/SparklineOtp.vue";
+import type { PuntoTendencia } from "../../app/features/map/types/map";
+
+describe("geometriaSparkline", () => {
+  it("escala 0–100 % al alto del lienzo y une meses consecutivos", () => {
+    const g = geometriaSparkline([100, 50, 0], 100, 20);
+    expect(g.trazos).toEqual(["M0 0 L50 10 L100 20"]);
+    expect(g.ultimo).toEqual({ x: 100, y: 20, valor: 0 });
+  });
+
+  it("corta la línea en los meses sin dato y marca los aislados como punto", () => {
+    const g = geometriaSparkline([80, 90, null, 70, null], 40, 10);
+    expect(g.trazos).toEqual(["M0 2 L10 1"]);
+    expect(g.puntosSueltos).toEqual([{ x: 30, y: 3 }]);
+    expect(g.ultimo?.valor).toBe(70);
+  });
+
+  it("ubica los umbrales de la leyenda en 85 % y 60 %", () => {
+    expect(geometriaSparkline([50], 10, 100).umbrales).toEqual({ alto: 15, medio: 40 });
+  });
+
+  it("sin datos no dibuja nada", () => {
+    const g = geometriaSparkline([null, null], 10, 10);
+    expect(g).toMatchObject({ trazos: [], puntosSueltos: [], ultimo: null });
+  });
+});
+
+const punto = (periodo: string, otp15: number | null): PuntoTendencia => ({
+  periodo, otp15, vuelos: otp15 === null ? 0 : 100, tasaCancelacion: null, demoraPromedioMin: null,
+});
+
+describe("SparklineOtp", () => {
+  it("resume la serie en texto accesible", () => {
+    const wrapper = mount(SparklineOtp, {
+      props: { puntos: [punto("2026-01", 70), punto("2026-02", null), punto("2026-03", 88.25)] },
+    });
+    const svg = wrapper.get("svg");
+    expect(svg.attributes("role")).toBe("img");
+    expect(svg.attributes("aria-label")).toBe("OTP-15 en 2 de 3 meses: 70.0% en 2026-01, 88.3% en 2026-03");
+  });
+
+  it("avisa cuando no hay meses publicados", () => {
+    const wrapper = mount(SparklineOtp, { props: { puntos: [punto("2026-01", null)] } });
+    expect(wrapper.get("svg").attributes("aria-label")).toContain("Sin OTP-15 publicado");
+  });
+});

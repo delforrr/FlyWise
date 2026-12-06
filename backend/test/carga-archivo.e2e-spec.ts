@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 import { ProcesosService } from '../src/ingesta/procesos/procesos.service.js';
 import { proveedoresProcesos } from '../src/ingesta/procesos/proveedores-procesos.js';
+import { ProximasEjecuciones } from '../src/ingesta/procesos/proximas-ejecuciones.js';
 import { ProcesosController } from '../src/ingesta/procesos/procesos.controller.js';
 import { RegistroEjecutores } from '../src/ingesta/procesos/registro-ejecutores.js';
 import { ImportadorCatalogo } from '../src/proveedores/catalogos/importador-catalogo.service.js';
@@ -50,6 +51,12 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
         imports: [MulterModule.register(opcionesMulter(new ConfigService()))],
         controllers: [ProcesosController],
         providers: [
+          {
+            provide: ProximasEjecuciones,
+            useValue: {
+              anotar: (servicios: object[]) => Promise.resolve(servicios),
+            },
+          },
           ...proveedoresEtl,
           ...proveedoresImportacionCatalogo,
           ImportadorCatalogo,

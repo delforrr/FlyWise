@@ -12,7 +12,7 @@ describe('Mapa global', () => {
   it('usa top 50 por defecto y presenta las rutas que eligió el backend con su puntualidad', async () => {
     const fetcher = vi.fn().mockResolvedValue(lecturaFixture([ruta]));
     vi.stubGlobal('$fetch', fetcher);
-    useFiltroPuntualidad().filtro.value = { periodo: '', aerolineaId: 'ar' };
+    useFiltroPuntualidad().filtro.value = { fecha: '', aerolineaId: 'ar', riesgoMaximo: 100 };
     const map = useGlobalMap();
     expect(map.filter.value).toEqual({ mode: 'global', limit: 50 });
     await map.load();

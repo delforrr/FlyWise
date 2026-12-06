@@ -126,11 +126,8 @@ function handleSearch() {
             </TarjetaCampo>
           </div>
 
-          <!-- Mes observado -->
-          <div class="flex flex-col gap-1.5">
-            <span class="text-2xs font-semibold text-text-muted uppercase tracking-wider">Mes observado</span>
-            <SelectorMes variante="hero" />
-          </div>
+          <!-- Fecha de viaje -->
+          <SelectorFecha variante="hero" />
 
         </div>
       </template>

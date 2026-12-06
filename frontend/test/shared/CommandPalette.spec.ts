@@ -1,15 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import type { Aeropuerto } from '../../app/shared/types/airport';
 import CommandPalette from '../../app/shared/components/command/CommandPalette.vue';
 
-interface Item { id: string; label: string; suffix?: string; kbds?: string[]; onSelect?: () => unknown }
-interface Group { id: string; label: string; items: Item[] }
+interface Item { id: string; disabled?: boolean; loading?: boolean; label: string; suffix?: string; kbds?: string[]; onSelect?: () => unknown }
+interface Group { id: string; label: string; ignoreFilter?: boolean; items: Item[] }
 
 const route = { path: '/' };
 const colorMode = { value: 'dark', preference: 'dark' };
 const flightMap = { toggle3D: vi.fn(), resetNorth: vi.fn() };
-const flightSelection = { triggerFit: vi.fn(), clearSelection: vi.fn() };
+const origenElegido = ref<string | undefined>(undefined);
+const flightSelection = { triggerFit: vi.fn(), clearSelection: vi.fn(), setOrigin: vi.fn(), selectedOrigin: origenElegido };
+const catalogo = { rememberAirport: vi.fn() };
+const busqueda = { resultados: ref<Aeropuerto[]>([]), buscando: ref(false), fallo: ref(false) };
 const globalMapOpen = ref(false);
 const navigate = vi.fn().mockResolvedValue(true);
 const shortcuts = vi.fn();
@@ -17,6 +21,7 @@ const shortcuts = vi.fn();
 const Palette = defineComponent({
   name: 'UCommandPalette',
   props: { groups: Array, searchTerm: String },
+  emits: ['update:searchTerm'],
   setup: () => () => h('div'),
 });
 
@@ -25,6 +30,8 @@ function montar() {
   vi.stubGlobal('useColorMode', () => colorMode);
   vi.stubGlobal('useFlightMap', () => flightMap);
   vi.stubGlobal('useFlightSelection', () => flightSelection);
+  vi.stubGlobal('useCatalog', () => catalogo);
+  vi.stubGlobal('useBusquedaAeropuertos', () => busqueda);
   vi.stubGlobal('useGlobalMap', () => ({ isOpen: globalMapOpen }));
   vi.stubGlobal('navigateTo', navigate);
   vi.stubGlobal('defineShortcuts', shortcuts);
@@ -45,7 +52,16 @@ beforeEach(() => {
   colorMode.value = 'dark';
   colorMode.preference = 'dark';
   globalMapOpen.value = false;
+  origenElegido.value = undefined;
+  busqueda.resultados.value = [];
+  busqueda.buscando.value = false;
+  busqueda.fallo.value = false;
 });
+
+const eze: Aeropuerto = {
+  id: 'ap-eze', iata: 'EZE', codigoIata: 'EZE', icao: 'SAEZ', nombre: 'Ministro Pistarini',
+  ciudad: 'Buenos Aires', pais: 'Argentina', coordenadas: { lat: -34.8, lon: -58.5 },
+};
 
 describe('paleta de comandos', () => {
   it('ofrece los grupos y accesos actuales', () => {
@@ -103,5 +119,66 @@ describe('paleta de comandos', () => {
     item('action-toggle-theme').onSelect!();
     expect(colorMode.preference).toBe('light');
     await flushPromises();
+  });
+
+  it('titula el modal como paleta de comandos', () => {
+    const { wrapper } = montar();
+    expect(wrapper.text()).toContain('Paleta de comandos');
+    expect(wrapper.text()).not.toContain('Atajos de Teclado');
+  });
+
+  describe('búsqueda de aeropuertos', () => {
+    const buscar = async (wrapper: ReturnType<typeof montar>['wrapper'], texto: string) => {
+      wrapper.findComponent(Palette).vm.$emit('update:searchTerm', texto);
+      await flushPromises();
+    };
+    const grupo = (groups: () => Group[]) => groups().find(g => g.id === 'airports');
+
+    it('no muestra el grupo con menos de dos caracteres', async () => {
+      const { wrapper, groups } = montar();
+      await buscar(wrapper, 'E');
+      expect(grupo(groups)).toBeUndefined();
+    });
+
+    it('lista los aeropuertos encontrados sin refiltrarlos', async () => {
+      busqueda.resultados.value = [eze];
+      const { wrapper, groups } = montar();
+      await buscar(wrapper, 'EZE');
+      expect(grupo(groups)).toMatchObject({ ignoreFilter: true, items: [{ id: 'airport-ap-eze', suffix: 'SAEZ' }] });
+      expect(grupo(groups)!.items[0]!.label).toContain('EZE');
+    });
+
+    it('indica carga, vacío y error', async () => {
+      busqueda.buscando.value = true;
+      const { wrapper, groups } = montar();
+      await buscar(wrapper, 'EZ');
+      expect(grupo(groups)!.items).toMatchObject([{ id: 'airports-loading', disabled: true, loading: true }]);
+      busqueda.buscando.value = false;
+      await flushPromises();
+      expect(grupo(groups)!.items).toMatchObject([{ id: 'airports-empty', disabled: true }]);
+      busqueda.fallo.value = true;
+      await flushPromises();
+      expect(grupo(groups)!.items).toMatchObject([{ id: 'airports-error', disabled: true }]);
+    });
+
+    it('elegir un aeropuerto lo fija como origen y navega a /explorar', async () => {
+      busqueda.resultados.value = [eze];
+      const { wrapper, item } = montar();
+      await buscar(wrapper, 'EZE');
+      await item('airport-ap-eze').onSelect!();
+      expect(catalogo.rememberAirport).toHaveBeenCalledWith(eze);
+      expect(flightSelection.setOrigin).toHaveBeenCalledWith(eze);
+      expect(navigate).toHaveBeenCalledWith('/explorar');
+    });
+
+    it('no alterna el origen si el aeropuerto ya era el origen', async () => {
+      busqueda.resultados.value = [eze];
+      origenElegido.value = 'ap-eze';
+      const { wrapper, item } = montar();
+      await buscar(wrapper, 'EZE');
+      await item('airport-ap-eze').onSelect!();
+      expect(flightSelection.setOrigin).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith('/explorar');
+    });
   });
 });

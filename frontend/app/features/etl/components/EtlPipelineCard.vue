@@ -65,11 +65,11 @@ const emit = defineEmits<{
         >
           <span class="text-text-muted">Progreso de importación</span>
           <span class="font-mono tabular-nums text-text-main font-semibold">
-            {{ proceso.estado === 'running' ? "Total pendiente" : `${proceso.progressPercent}%` }}
+            {{ proceso.progressPercent === null ? "Total pendiente" : `${proceso.progressPercent}%` }}
           </span>
         </div>
         <UProgress
-          :model-value="proceso.estado === 'running' ? null : proceso.progressPercent"
+          :model-value="proceso.progressPercent"
           color="primary"
           size="sm"
         />

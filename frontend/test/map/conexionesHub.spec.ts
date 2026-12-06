@@ -41,4 +41,14 @@ describe("conexionesHub", () => {
     expect(ordenarConexiones(rutas, "ciudad-asc", "EZE").map(r => r.id)).toEqual(["b", "c", "a"]);
     expect(rutas.map(r => r.id)).toEqual(["a", "b", "c"]);
   });
+
+  it("ordena por menor cancelación o menor demora y deja sin dato al final", () => {
+    const con = (id: string, tasaCancelacion: number | null, demoraPromedioMin: number | null) => {
+      const base = ruta(id, 1, 80, id);
+      return { ...base, puntualidad: { ...base.puntualidad, resultado: { ...base.puntualidad.resultado, tasaCancelacion, demoraPromedioMin } } };
+    };
+    const rutas = [con("a", null, null), con("b", 5, 30), con("c", 1, -4), con("d", 3, 12)];
+    expect(ordenarConexiones(rutas, "cancel-asc", "EZE").map(r => r.id)).toEqual(["c", "d", "b", "a"]);
+    expect(ordenarConexiones(rutas, "demora-asc", "EZE").map(r => r.id)).toEqual(["c", "d", "b", "a"]);
+  });
 });
