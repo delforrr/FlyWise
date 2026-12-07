@@ -3,6 +3,7 @@ import { CicloEjecucion } from '../aplicacion/ciclo-ejecucion.js';
 import { EjecucionesRepository } from './ejecuciones.repository.js';
 import { HistorialEjecucionesRepository } from './historial-ejecuciones.repository.js';
 import { RecuperacionEjecuciones } from './recuperacion.js';
+import { RegistroConLog } from './registro-con-log.js';
 
 export const proveedoresEjecuciones: Provider[] = [
   EjecucionesRepository,
@@ -12,7 +13,7 @@ export const proveedoresEjecuciones: Provider[] = [
     provide: CicloEjecucion,
     inject: [EjecucionesRepository],
     useFactory: (registro: EjecucionesRepository) =>
-      new CicloEjecucion(registro),
+      new CicloEjecucion(new RegistroConLog(registro)),
   },
 ];
 

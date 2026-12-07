@@ -1,6 +1,7 @@
 import type { Redis } from 'ioredis';
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -30,6 +31,7 @@ return 1
 @Injectable()
 export class SesionesRefrescoService implements OnModuleDestroy {
   private readonly client: Redis;
+  private readonly logger = new Logger(SesionesRefrescoService.name);
 
   constructor(
     redis: RedisService,
@@ -100,7 +102,12 @@ export class SesionesRefrescoService implements OnModuleDestroy {
     const payload = this.verify(token);
     const current = await this.client.get(`refresh:${payload.sid}`);
     if (current !== this.hash(token!)) {
-      if (current && revokeOnMismatch) await this.revokeId(payload.sid);
+      if (current && revokeOnMismatch) {
+        this.logger.warn(
+          `Token de renovación reutilizado: se revoca la sesión del usuario ${payload.sub}`,
+        );
+        await this.revokeId(payload.sid);
+      }
       throw new UnauthorizedException('La sesión venció o fue revocada.');
     }
     return payload;

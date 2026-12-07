@@ -1,4 +1,5 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
+import { ProcesadorRegistrado } from '../colas/procesador-registrado.js';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { COLA_CALENTAMIENTO } from './calentamiento-cache.js';
@@ -7,7 +8,7 @@ import { LecturasCacheService } from './lecturas-cache.service.js';
 import { OrquestadorCalentamiento } from './orquestador-calentamiento.js';
 
 @Processor(COLA_CALENTAMIENTO, { concurrency: 1 })
-export class CalentamientoProcessor extends WorkerHost {
+export class CalentamientoProcessor extends ProcesadorRegistrado {
   private readonly logger = new Logger(CalentamientoProcessor.name);
 
   constructor(
@@ -17,7 +18,7 @@ export class CalentamientoProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<TrabajoCalentamiento>) {
+  async procesar(job: Job<TrabajoCalentamiento>) {
     const { dominio, generacion } = job.data;
     // Una invalidación posterior ya encoló su propio calentamiento: este calcularía lo mismo.
     if ((await this.cache.generacion(dominio)) > generacion) {

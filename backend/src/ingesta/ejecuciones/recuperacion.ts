@@ -120,6 +120,7 @@ export async function promoverPendiente({
 }: PublicacionPendiente) {
   try {
     await publicar();
+    logger.log(`${fuente} ${id}: publicación promovida`);
   } catch (error) {
     await ejecuciones.anotarPublicacionPendiente(
       id,

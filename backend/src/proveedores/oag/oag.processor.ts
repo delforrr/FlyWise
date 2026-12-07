@@ -1,4 +1,5 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
+import { ProcesadorRegistrado } from '../../infraestructura/colas/procesador-registrado.js';
 import { DelayedError, type Job } from 'bullmq';
 import {
   COLA_OAG,
@@ -13,12 +14,12 @@ import { OagService } from './oag.service.js';
   concurrency: 1,
   settings: { backoffStrategy: demoraReintentoOag },
 })
-export class OagProcessor extends WorkerHost {
+export class OagProcessor extends ProcesadorRegistrado {
   constructor(private readonly oag: OagService) {
     super();
   }
 
-  async process(job: Job<TrabajoOag>, token?: string) {
+  async procesar(job: Job<TrabajoOag>, token?: string) {
     if (job.name === TRABAJO_OAG.recuperar) return this.oag.recuperar();
     ejecucionIdDe(job.data);
     if (job.data.reintentarDesde && job.data.reintentarDesde > Date.now()) {

@@ -1,4 +1,5 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
+import { ProcesadorRegistrado } from '../../infraestructura/colas/procesador-registrado.js';
 import { Job } from 'bullmq';
 import { ejecucionIdDe } from '../../ingesta/ejecuciones/trabajo.js';
 import {
@@ -12,12 +13,12 @@ import {
 import { EurocontrolService } from './eurocontrol.service.js';
 
 @Processor(COLA_EUROCONTROL, { concurrency: 1 })
-export class EurocontrolProcessor extends WorkerHost {
+export class EurocontrolProcessor extends ProcesadorRegistrado {
   constructor(private readonly service: EurocontrolService) {
     super();
   }
 
-  async process(job: Job<unknown>) {
+  async procesar(job: Job<unknown>) {
     const producto = productoDelTrabajo(job.data);
     if (job.name === TRABAJO_EUROCONTROL.programado)
       return this.service.encolar(producto, undefined, true);

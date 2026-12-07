@@ -3,7 +3,12 @@ import { crearValidationPipe } from './common/validacion/validation-pipe.js';
 import { FiltroExcepcionesHttp } from './common/filtros/http-exception.filter.js';
 import { InterceptorTiempoRespuesta } from './common/interceptores/performance.interceptor.js';
 import { OtpModule } from './operaciones/otp/otp.module.js';
-import { Module } from '@nestjs/common';
+import {
+  Module,
+  type MiddlewareConsumer,
+  type NestModule,
+} from '@nestjs/common';
+import { registrarHttp } from './common/logging/registrar-http.js';
 import { ConfigModule } from '@nestjs/config';
 import { validate } from './config/env.validation.js';
 import { PrismaModule } from './infraestructura/postgres/prisma.module.js';
@@ -60,4 +65,8 @@ import { TurismoModule } from './turismo/turismo.module.js';
     { provide: APP_INTERCEPTOR, useClass: InterceptorTiempoRespuesta },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(registrarHttp).forRoutes('{*ruta}');
+  }
+}

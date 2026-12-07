@@ -1,5 +1,5 @@
 import type { PoliticaFuentes } from './politica-fuentes.js';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { get } from 'node:https';
@@ -9,6 +9,8 @@ import {
   type ConexionHttp,
   type PipelineConnectionConfig,
 } from '../../../ingesta/aplicacion/configuracion-proceso.js';
+
+const logger = new Logger('FuenteHttp');
 
 function analizarUrl(input: string) {
   try {
@@ -144,6 +146,7 @@ export async function openCsvSource(
         lookup: (_hostname, _options, callback) => callback(null, direccion, 4),
       },
       (response) => {
+        logger.debug(`GET ${url.hostname} -> ${response.statusCode}`);
         const motivo = motivoDeRechazo(response);
         if (!motivo) return resolve(response);
         response.destroy();

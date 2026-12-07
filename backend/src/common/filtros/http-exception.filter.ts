@@ -8,6 +8,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { plantillaDe } from '../logging/registrar-http.js';
+import { describirError } from '../logging/sanitizar.js';
 
 @Catch()
 export class FiltroExcepcionesHttp implements ExceptionFilter {
@@ -30,7 +32,8 @@ export class FiltroExcepcionesHttp implements ExceptionFilter {
 
     if (estado >= 500) {
       this.logger.error(
-        `[${request.method}] ${request.url} - ${estado} - Error: ${exception instanceof Error ? exception.message : 'Unknown'}`,
+        `${request.method} ${plantillaDe(request)} -> ${estado}: ${describirError(exception)}`,
+        exception instanceof Error ? exception.stack : undefined,
       );
     }
 

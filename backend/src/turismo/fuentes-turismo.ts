@@ -122,7 +122,9 @@ export class FuentesTurismo {
   ): Promise<T> {
     const intentar = async (): Promise<Resultado<T>> => {
       try {
-        return { ok: true, valor: await cargar() };
+        const valor = await cargar();
+        this.logger.debug(`${recurso}: respuesta de la fuente externa`);
+        return { ok: true, valor };
       } catch (error) {
         this.logger.warn(`${recurso} no disponible: ${String(error)}`);
         return comoFallo(error);
