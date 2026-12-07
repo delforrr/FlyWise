@@ -18,22 +18,16 @@ onMounted(cargar);
 <template>
   <section class="space-y-5" aria-label="Carga OAG">
     <div class="flex flex-wrap items-center gap-3">
-      <p class="text-sm text-text-muted">
-        Carga el último mes cerrado de los tramos configurados en Servicios.
-      </p>
+      <ChipsEstadoServicio v-if="estado" etiqueta="Estado de OAG" :credencial="estado.credencialConfigurada" :pausado="estado.pausado" :espera-cuota-segundos="esperaCuotaSegundos ?? 0" />
       <div class="ms-auto flex gap-2">
         <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="cargando" @click="cargar">Actualizar</UButton>
         <UButton color="neutral" icon="i-lucide-play" :disabled="guardando || cargando || !!bloqueo" @click="ejecutar">Ejecutar carga</UButton>
       </div>
     </div>
 
-    <ChipsEstadoServicio
-      v-if="estado"
-      etiqueta="Estado de OAG"
-      :credencial="estado.credencialConfigurada"
-      :pausado="estado.pausado"
-      :espera-cuota-segundos="esperaCuotaSegundos ?? 0"
-    />
+    <p class="text-sm text-text-muted">
+      Carga el último mes cerrado de los tramos configurados en Servicios.
+    </p>
     <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>

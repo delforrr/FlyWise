@@ -49,16 +49,16 @@ onMounted(async () => {
 
 <template>
   <section class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <!-- Atribución exigida por la licencia de los datos abiertos de ANAC. -->
-      <p class="text-sm text-text-muted">Fuente: ANAC, licencia CC BY 4.0.</p>
+    <div class="flex flex-wrap items-center gap-3">
+      <ChipsEstadoServicio v-if="configuracion" etiqueta="Estado de ANAC" :pausado="configuracion.pausado" />
       <div class="ms-auto flex gap-2">
         <UButton color="neutral" variant="outline" :disabled="!configuracion" @click="configurando = true">Configurar</UButton>
         <UButton color="neutral" variant="outline" :loading="cargando" @click="cargar">Actualizar</UButton>
         <UButton color="neutral" :disabled="guardando || cargando" @click="ejecutar()">Importar mes</UButton>
       </div>
     </div>
-    <ChipsEstadoServicio v-if="configuracion" etiqueta="Estado de ANAC" :pausado="configuracion.pausado" />
+    <!-- Atribución exigida por la licencia de los datos abiertos de ANAC. -->
+    <p class="text-sm text-text-muted">Fuente: ANAC, licencia CC BY 4.0.</p>
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
     <form aria-label="Consultar actividad" class="space-y-4 rounded-lg bg-surface-card p-4 sm:p-5" @submit.prevent="consultar">

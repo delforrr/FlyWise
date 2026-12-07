@@ -35,28 +35,22 @@ onMounted(actualizar);
     :aria-labelledby="embedded ? undefined : 'eurocontrol-title'"
     :aria-label="embedded ? 'Indicadores EUROCONTROL' : undefined"
   >
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <div v-if="!embedded">
         <h1 id="eurocontrol-title" class="text-xl font-semibold">Indicadores EUROCONTROL</h1>
         <p class="text-sm text-text-muted">Puntualidad publicada por red, país y aeropuerto.</p>
       </div>
+      <ChipsEstadoServicio v-if="fuentes.length" etiqueta="Estado de EUROCONTROL" :pausado="pausadas === fuentes.length" :parcial="pausadas > 0" />
       <UButton
         color="neutral"
         variant="ghost"
-        :class="embedded ? 'ms-auto' : ''"
-        class="rounded border border-border-subtle px-3 py-2 text-sm"
+        class="ms-auto rounded border border-border-subtle px-3 py-2 text-sm"
         :disabled="cargando"
         @click="actualizar"
       >
         Actualizar
       </UButton>
     </div>
-    <ChipsEstadoServicio
-      v-if="fuentes.length"
-      etiqueta="Estado de EUROCONTROL"
-      :pausado="pausadas === fuentes.length"
-      :parcial="pausadas > 0"
-    />
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
     <EurocontrolFuentes :fuentes="fuentes" :guardar="guardarFuente" @accion="accionFuente" />
