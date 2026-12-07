@@ -104,21 +104,19 @@ describe("Consulta de operaciones", () => {
     expect(chips.map((chip) => chip.attributes("data-color"))).toEqual(["success", "error"]);
   });
 
-  it("elige el mes con el calendario del mapa y no ofrece meses futuros", async () => {
-    const [anio, mes] = new Date().toISOString().slice(0, 7).split("-").map(Number) as [number, number];
+  it("elige el mes con el selector nativo y no ofrece meses futuros", async () => {
+    const mesActual = new Date().toISOString().slice(0, 7);
+    const anio = mesActual.slice(0, 4);
     const wrapper = montar();
     await flushPromises();
-    await wrapper.get(`button[aria-label="Enero de ${anio}"]`).trigger("click");
+    const campo = wrapper.get('input[aria-label="Mes UTC"]');
+    expect(campo.attributes("max")).toBe(mesActual);
+    await campo.setValue(`${anio}-01`);
     await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
     await flushPromises();
     expect(request).toHaveBeenLastCalledWith("/administracion/vuelos", expect.objectContaining({
       query: expect.objectContaining({ periodo: `${anio}-01` }),
     }));
-    if (mes < 12) {
-      const siguiente = wrapper.findAll('[role="group"] button')[mes]!;
-      expect(siguiente.attributes("disabled")).toBeDefined();
-      expect(siguiente.attributes("aria-label")).toContain("todavía no comenzó");
-    }
   });
 
   it("filtra por fuente con un select y no envía la opción Todas", async () => {

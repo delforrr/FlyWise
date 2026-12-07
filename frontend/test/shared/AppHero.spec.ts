@@ -8,7 +8,7 @@ const stubs = { UIcon: true, ULink: true };
 
 describe('AppHero', () => {
   it('no promete tiempo real ni probabilidad: los datos son históricos mensuales', async () => {
-    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, rutasConMetrica: 0, aerolineasConMetrica: 0 }));
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, nivel: 'SIN_DATOS', rutasConMetrica: 0, aerolineasConMetrica: 0 }));
     const texto = mount(AppHero, { global: { stubs } }).text();
     expect(texto).not.toMatch(/tiempo real|probabilidad/i);
     expect(texto).toContain('puntualidad histórica');
@@ -16,17 +16,18 @@ describe('AppHero', () => {
   });
 
   it('muestra el OTP-15 real de la red con su período y cobertura', async () => {
-    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: '2026-10', otp15: 81.25, rutasConMetrica: 120, aerolineasConMetrica: 14 }));
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: '2026-10', otp15: 81.25, nivel: 'MEDIA', rutasConMetrica: 120, aerolineasConMetrica: 14 }));
     const wrapper = mount(AppHero, { global: { stubs } });
     expect(wrapper.text()).toContain('Cargando el promedio de la red');
     await flushPromises();
     expect(wrapper.get('[data-testid="otp-red"]').text()).toBe('81.3%');
     expect(wrapper.text()).toContain('octubre de 2026');
-    expect(wrapper.get('[data-testid="cobertura-red"]').text()).toBe('120 rutas · 14 aerolíneas con datos');
+    expect(wrapper.find('[data-testid="cobertura-red"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Destinos Turísticos');
   });
 
   it('explica la ausencia de datos y el error sin inventar un promedio', async () => {
-    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, rutasConMetrica: 0, aerolineasConMetrica: 0 }));
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, nivel: 'SIN_DATOS', rutasConMetrica: 0, aerolineasConMetrica: 0 }));
     const vacio = mount(AppHero, { global: { stubs } });
     await flushPromises();
     expect(vacio.text()).toContain('Todavía no hay puntualidad publicada');

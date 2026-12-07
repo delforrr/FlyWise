@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useResumenRed } from '../../app/features/metricas/composables/useResumenRed';
 import { createResumenService } from '../../app/features/metricas/services/resumenService';
 
-const resumen = { periodo: '2026-10', otp15: 81.25, rutasConMetrica: 120, aerolineasConMetrica: 14 };
+const resumen = { periodo: '2026-10', otp15: 81.25, nivel: 'MEDIA', rutasConMetrica: 120, aerolineasConMetrica: 14 };
 
 describe('resumenService', () => {
   it('lee el resumen público de la red', async () => {
@@ -27,7 +27,7 @@ describe('useResumenRed', () => {
   });
 
   it('distingue la red sin puntualidad publicada de un error', async () => {
-    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, rutasConMetrica: 0, aerolineasConMetrica: 0 }));
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ periodo: null, otp15: null, nivel: 'SIN_DATOS', rutasConMetrica: 0, aerolineasConMetrica: 0 }));
     const vacia = useResumenRed();
     await vacia.cargar();
     expect(vacia.sinDatos.value).toBe(true);

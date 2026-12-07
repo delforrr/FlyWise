@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nombreMes } from "~/shared/utils/mesObservado";
+import { PRESENTACION_NIVEL } from "~/shared/utils/nivelOtp";
 
 interface Props {
   compact?: boolean;
@@ -14,6 +15,7 @@ const props = withDefaults(defineProps<Props>(), {
 const { resumen, cargando, error, sinDatos, cargar } = useResumenRed();
 onMounted(() => { void cargar(); });
 const periodo = computed(() => (resumen.value?.periodo ? nombreMes(resumen.value.periodo).toLowerCase() : null));
+const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SIN_DATOS']?.texto ?? 'text-text-main');
 </script>
 
 <template>
@@ -108,19 +110,43 @@ const periodo = computed(() => (resumen.value?.periodo ? nombreMes(resumen.value
                 Todavía no hay puntualidad publicada.
               </p>
               <template v-else-if="resumen">
-                <div class="flex items-baseline gap-2">
+                <div class="flex items-center gap-2">
                   <span
-                    class="text-2xl font-display font-extrabold text-text-main tracking-tight tabular-nums"
+                    class="text-2xl font-display font-extrabold tracking-tight tabular-nums leading-none"
+                    :class="claseNivel"
                     data-testid="otp-red"
                     >{{ resumen.otp15?.toFixed(1) }}%</span
                   >
                   <span class="text-xs text-text-muted">Promedio de la red · {{ periodo }}</span>
                 </div>
-                <span class="text-xs text-text-muted" data-testid="cobertura-red">
-                  {{ resumen.rutasConMetrica }} rutas · {{ resumen.aerolineasConMetrica }} aerolíneas con datos
-                </span>
               </template>
             </div>
+          </div>
+          <!-- Destinos turísticos (Col 12) -->
+          <div
+            class="sm:col-span-12 p-4 rounded-2xl bg-surface-card dark:bg-surface-card/70 border border-border-subtle hover:border-warning/50 backdrop-blur-xl shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between gap-3 group"
+          >
+            <div class="flex items-center gap-2.5">
+              <div
+                class="p-2 rounded-xl bg-warning/10 text-warning border border-warning/20 group-hover:scale-105 transition-transform"
+              >
+                <UIcon name="i-lucide-palmtree" class="size-4.5 shrink-0" />
+              </div>
+              <div>
+                <h3
+                  class="text-xs font-mono uppercase tracking-wider text-text-dim"
+                >
+                  Planificá tu viaje
+                </h3>
+                <h2 class="text-sm font-semibold text-text-main">
+                  Destinos Turísticos
+                </h2>
+              </div>
+            </div>
+            <p class="text-xs text-text-muted leading-relaxed">
+              Descubrí destinos turísticos y consultá la puntualidad histórica
+              de las rutas que te llevan hasta ahí.
+            </p>
           </div>
         </div>
 

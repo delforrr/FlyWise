@@ -21,25 +21,70 @@ const leyenda = computed(() => {
 </script>
 
 <template>
-  <div v-if="props.variante === 'hero'" class="flex flex-col gap-1.5">
-    <label :for="idCampo" class="text-xs font-medium text-text-muted">Fecha de viaje</label>
-    <UInput
-      :id="idCampo" v-model="filtro.fecha" type="date" size="xl" icon="i-lucide-calendar-days"
-      min="2000-01-01" max="2100-12-31" class="w-full" aria-describedby="fecha-viaje-leyenda"
-      :ui="{ trailing: 'pe-1' }"
+  <div v-if="props.variante === 'hero'" class="flex flex-col gap-1.5 sm:gap-2 w-full min-w-0">
+    <div class="flex items-center px-1">
+      <label
+        :for="idCampo"
+        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono text-2xs sm:text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/25"
+      >
+        <UIcon name="i-lucide-calendar-days" class="size-3.5 shrink-0" />
+        <span>Fecha de viaje</span>
+      </label>
+    </div>
+    <div
+      class="relative flex items-center gap-2.5 sm:gap-3.5 rounded-xl border border-border-subtle bg-surface-card/90 dark:bg-surface-card/75 backdrop-blur-md shadow-xs p-3 sm:p-4 md:p-5 transition-all duration-200 hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40"
     >
-      <template v-if="filtro.fecha" #trailing>
-        <UButton icon="i-lucide-x" color="neutral" variant="link" size="sm" aria-label="Quitar la fecha" @click="filtro.fecha = ''" />
-      </template>
-    </UInput>
-    <p id="fecha-viaje-leyenda" class="text-xs text-text-muted" aria-live="polite">{{ leyenda }}</p>
+      <div
+        class="flex items-center justify-center shrink-0 size-11 sm:size-13 md:size-14 rounded-xl bg-surface-accent/60 border border-border-subtle/60 text-text-muted"
+        aria-hidden="true"
+      >
+        <UIcon name="i-lucide-calendar-days" class="size-4 sm:size-5 opacity-60" />
+      </div>
+      <div class="flex flex-col flex-1 min-w-0">
+        <UInput
+          :id="idCampo" v-model="filtro.fecha" type="date" size="xl"
+          min="2000-01-01" max="2100-12-31" class="w-full" aria-describedby="fecha-viaje-leyenda"
+          :ui="{
+            base: 'bg-transparent! hover:bg-transparent! focus:bg-transparent! border-0! ring-0! shadow-none! focus-visible:ring-0! text-text-main font-semibold text-sm sm:text-base ps-1 sm:ps-2.5 pe-9',
+            trailing: 'pe-2 sm:pe-3',
+          }"
+        >
+          <template v-if="filtro.fecha" #trailing>
+            <UButton
+              icon="i-lucide-x" color="neutral" variant="link" size="sm"
+              class="text-text-muted hover:text-text-main transition-colors" aria-label="Quitar la fecha" @click="filtro.fecha = ''"
+            />
+          </template>
+        </UInput>
+        <p
+          id="fecha-viaje-leyenda"
+          class="text-2xs sm:text-xs text-text-muted px-1 sm:px-2.5 pt-0.5 truncate flex items-center gap-1.5 font-mono"
+          aria-live="polite"
+        >
+          <UIcon name="i-lucide-info" class="size-3 text-text-dim shrink-0" />
+          <span class="truncate">{{ leyenda }}</span>
+        </p>
+      </div>
+    </div>
   </div>
   <div v-else class="flex shrink-0 items-center gap-1.5" :title="leyenda">
-    <UInput
-      v-model="filtro.fecha" type="date" size="xs" icon="i-lucide-calendar-days"
-      min="2000-01-01" max="2100-12-31" aria-label="Fecha de viaje" :aria-description="leyenda"
+    <div
+      class="group flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card/80 px-2 py-0.5 shadow-2xs transition-all duration-200 hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40"
+    >
+      <UInput
+        v-model="filtro.fecha" type="date" size="xs" icon="i-lucide-calendar-days"
+        min="2000-01-01" max="2100-12-31" aria-label="Fecha de viaje" :aria-description="leyenda"
+        :ui="{ base: 'bg-transparent! hover:bg-transparent! focus:bg-transparent! border-0! ring-0! shadow-none! focus-visible:ring-0! font-mono font-semibold text-xs sm:text-sm text-text-main', leadingIcon: 'text-primary' }"
+      />
+      <span
+        class="hidden whitespace-nowrap rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-2xs font-semibold capitalize text-primary xl:inline"
+        aria-live="polite"
+      >{{ periodoUsado ?? "Sin datos" }}</span>
+    </div>
+    <UButton
+      v-if="filtro.fecha" icon="i-lucide-x" color="neutral" variant="ghost" size="xs"
+      class="rounded-full text-text-muted hover:bg-surface-accent hover:text-text-main"
+      aria-label="Quitar la fecha" @click="filtro.fecha = ''"
     />
-    <span class="hidden whitespace-nowrap text-xs capitalize text-text-muted xl:inline" aria-live="polite">{{ periodoUsado ?? "Sin datos" }}</span>
-    <UButton v-if="filtro.fecha" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" aria-label="Quitar la fecha" @click="filtro.fecha = ''" />
   </div>
 </template>

@@ -3,7 +3,6 @@ import { ref, nextTick } from 'vue';
 import {
   useAnimatedNumber,
   easeOutExpo,
-  easeOutCubic,
 } from '../../app/shared/composables/useAnimatedNumber';
 
 describe('useAnimatedNumber — Composable de Interpolación Numérica y HUD Counters', () => {
@@ -17,13 +16,6 @@ describe('useAnimatedNumber — Composable de Interpolación Numérica y HUD Cou
       expect(easeOutExpo(1)).toBe(1);
       expect(easeOutExpo(0.5)).toBeCloseTo(1 - Math.pow(2, -5), 5);
       expect(easeOutExpo(0.2)).toBeGreaterThan(0.2);
-    });
-
-    it('easeOutCubic mapea 0 a 0 y 1 a 1 con curva cúbica suave', () => {
-      expect(easeOutCubic(0)).toBe(0);
-      expect(easeOutCubic(1)).toBe(1);
-      expect(easeOutCubic(0.5)).toBeCloseTo(0.875, 4);
-      expect(easeOutCubic(0.2)).toBeGreaterThan(0.2);
     });
   });
 

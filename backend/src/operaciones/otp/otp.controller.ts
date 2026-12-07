@@ -26,7 +26,7 @@ export class OtpController {
   @ApiResponse({
     status: 200,
     description:
-      'periodo (AAAA-MM o null), otp15 (% o null), rutasConMetrica y aerolineasConMetrica',
+      'periodo (AAAA-MM o null), otp15 (% o null), nivel (ALTA, MEDIA, BAJA, SIN_OTP o SIN_DATOS), rutasConMetrica y aerolineasConMetrica',
   })
   resumen() {
     return this.service.resumen();

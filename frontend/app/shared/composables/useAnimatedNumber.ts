@@ -39,13 +39,6 @@ export function easeOutExpo(x: number): number {
 }
 
 /**
- * Cubic ease-out curve: classic smooth deceleration.
- */
-export function easeOutCubic(x: number): number {
-  return 1 - Math.pow(1 - x, 3);
-}
-
-/**
  * Checks whether client prefers reduced motion.
  */
 function prefersReducedMotion(): boolean {

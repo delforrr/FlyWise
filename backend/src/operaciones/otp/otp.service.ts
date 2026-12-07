@@ -5,7 +5,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { avisarCambio } from '../../infraestructura/cache/cambios-publicados.js';
 import { LecturasCacheService } from '../../infraestructura/cache/lecturas-cache.service.js';
 import { periodoParaFecha, periodosCerradosMapa } from '../dominio/periodos.js';
-import { porcentajeOtp } from './dominio/otp.js';
+import { clasificarOtp, porcentajeOtp } from './dominio/otp.js';
 import type { ConsultaMetricasDto } from './dto/consulta-metricas.dto.js';
 import {
   MAX_PARES_MAPA,
@@ -162,13 +162,16 @@ export class OtpService {
       return {
         periodo: null,
         otp15: null,
+        nivel: 'SIN_DATOS' as const,
         rutasConMetrica: 0,
         aerolineasConMetrica: 0,
       };
     const totales = await this.repository.resumenPeriodo(periodo);
+    const otp15 = porcentajeOtp(totales.puntuales, totales.elegibles);
     return {
       periodo,
-      otp15: porcentajeOtp(totales.puntuales, totales.elegibles),
+      otp15,
+      nivel: clasificarOtp(otp15, totales.elegibles),
       rutasConMetrica: totales.rutas,
       aerolineasConMetrica: totales.aerolineas,
     };
