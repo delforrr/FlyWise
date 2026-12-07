@@ -7,7 +7,7 @@ import {
 
 describe("permisos de administración", () => {
   it("reserva ETL, servicios, indicadores y usuarios a ADMIN", () => {
-    for (const path of ["/admin", "/admin/servicios", "/admin/indicadores", "/admin/usuarios"]) {
+    for (const path of ["/admin", "/admin/sistema", "/admin/servicios", "/admin/indicadores", "/admin/usuarios"]) {
       expect(puedeAcceder("ADMIN", path)).toBe(true);
       expect(puedeAcceder("OPERATOR", path)).toBe(false);
       expect(puedeAcceder(undefined, path)).toBe(false);
