@@ -73,6 +73,16 @@ export class ConfiguracionAnacDto {
   })
   @Matches(/^([0-5]?\d) ([01]?\d|2[0-3]) ([1-9]|[12]\d|3[01]) \* \*$/)
   expresionCron!: string;
+  @ApiPropertyOptional({ example: 'UTC' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  zonaHoraria?: string;
+  @ApiPropertyOptional({ description: 'Nombre visible del servicio' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 120)
+  nombre?: string;
   @ApiProperty() @IsBoolean() pausado!: boolean;
 }
 export class CorrespondenciaAnacDto {

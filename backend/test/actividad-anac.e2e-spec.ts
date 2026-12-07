@@ -338,6 +338,35 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               pausado: true,
             })
             .expect(400);
+          await api
+            .patch('/administracion/actividad-anac/configuracion')
+            .send({
+              fichaUrl:
+                'https://datos.transporte.gob.ar/dataset/anac/archivo/recurso',
+              expresionCron: '0 5 20 * *',
+              zonaHoraria: 'Marte/Base',
+              pausado: true,
+            })
+            .expect(400);
+          await api
+            .patch('/administracion/actividad-anac/configuracion')
+            .send({
+              fichaUrl:
+                'https://datos.transporte.gob.ar/dataset/anac/archivo/recurso',
+              expresionCron: '0 6 2 * *',
+              zonaHoraria: 'America/Argentina/Buenos_Aires',
+              nombre: 'ANAC mensual',
+              pausado: true,
+            })
+            .expect(200);
+          expect(
+            (await api.get('/administracion/actividad-anac/configuracion'))
+              .body,
+          ).toMatchObject({
+            expresionCron: '0 6 2 * *',
+            zonaHoraria: 'America/Argentina/Buenos_Aires',
+            nombre: 'ANAC mensual',
+          });
           role = 'OPERATOR';
           await api
             .get('/administracion/actividad-anac')

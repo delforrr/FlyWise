@@ -22,9 +22,12 @@ import {
 /** Recurso anual oficial de ANAC; el administrador puede reemplazarlo. */
 const FICHA_ANAC =
   'https://datos.transporte.gob.ar/dataset/aterrizajes-y-despegues-procesados-por-la-administracion-nacional-de-aviacion-civil-anac/archivo/7b6d0103-0a69-4c67-aed9-33cb58ae12f5';
+const NOMBRE_ANAC = 'ANAC: actividad aeroportuaria';
 const CONFIGURACION_INICIAL: ConfiguracionAnac = {
   fichaUrl: FICHA_ANAC,
   expresionCron: '0 5 20 * *',
+  zonaHoraria: 'UTC',
+  nombre: NOMBRE_ANAC,
   pausado: true,
 };
 const EJECUCIONES_RECIENTES = 20;
@@ -33,6 +36,8 @@ const anac = { servicioId: SERVICIO_ANAC_ID };
 export interface ConfiguracionAnac {
   fichaUrl: string;
   expresionCron: string;
+  zonaHoraria: string;
+  nombre: string;
   pausado: boolean;
 }
 export interface SnapshotAnac {
@@ -70,6 +75,8 @@ export class ActividadRepository {
           ? conexion.fichaUrl
           : '',
       expresionCron: fila.expresionCron,
+      zonaHoraria: fila.zonaHoraria,
+      nombre: fila.nombre,
       pausado: fila.pausado,
     };
   }
@@ -77,9 +84,13 @@ export class ActividadRepository {
   async guardarConfiguracion(config: ConfiguracionAnac) {
     const datos = {
       pausado: config.pausado,
+      nombre: config.nombre,
       ...filaDe({
         conexion: { fichaUrl: config.fichaUrl },
-        configuracionProgramacion: { expresionCron: config.expresionCron },
+        configuracionProgramacion: {
+          expresionCron: config.expresionCron,
+          zonaHoraria: config.zonaHoraria,
+        },
       }),
     };
     const actualizado = await this.prisma.models.Servicio.where({
@@ -90,18 +101,18 @@ export class ActividadRepository {
 
   /** ANAC no se siembra: su servicio nace al configurarlo o ejecutarlo por primera vez. */
   private async crearServicio(
-    datos: ReturnType<typeof filaDe> & { pausado: boolean },
+    datos: ReturnType<typeof filaDe> & { pausado: boolean; nombre?: string },
   ) {
     await this.prisma.models.Servicio.createAndCount(
       [
         {
           id: SERVICIO_ANAC_ID,
-          nombre: 'ANAC: actividad aeroportuaria',
           proveedor: 'ANAC',
           entidadDestino: 'actividad',
           descripcion: 'Movimientos mensuales publicados por ANAC.',
           esSistema: true,
           ...datos,
+          nombre: datos.nombre ?? NOMBRE_ANAC,
         },
       ],
       { onConflict: 'skip' },
@@ -114,9 +125,13 @@ export class ActividadRepository {
     const config = await this.configuracion();
     await this.crearServicio({
       pausado: config.pausado,
+      nombre: config.nombre,
       ...filaDe({
         conexion: { fichaUrl: config.fichaUrl },
-        configuracionProgramacion: { expresionCron: config.expresionCron },
+        configuracionProgramacion: {
+          expresionCron: config.expresionCron,
+          zonaHoraria: config.zonaHoraria,
+        },
       }),
     });
     return this.prisma.models.Ejecucion.create({

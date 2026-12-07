@@ -33,6 +33,7 @@ import {
   mensajeDeError,
 } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
 import { MAX_MUESTRAS_DESCARTADAS } from '../../ingesta/aplicacion/descartes.js';
+import { validarProgramacion } from '../../ingesta/servicios/programacion-servicio.js';
 import { encolarOFallar } from '../../ingesta/ejecuciones/encolado.js';
 import { EjecucionesRepository } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
 import type {
@@ -82,9 +83,16 @@ export class AnacService implements OnModuleInit {
 
   async guardarConfiguracion(dto: ConfiguracionAnacDto) {
     this.validarFicha(dto.fichaUrl);
-    await this.repository.guardarConfiguracion(dto);
-    await this.programar(dto);
-    return dto;
+    const config: ConfiguracionAnac = {
+      ...(await this.configuracion()),
+      ...Object.fromEntries(
+        Object.entries(dto).filter(([, valor]) => valor !== undefined),
+      ),
+    };
+    validarProgramacion(config);
+    await this.repository.guardarConfiguracion(config);
+    await this.programar(config);
+    return config;
   }
 
   private async programar(config: ConfiguracionAnac) {
@@ -92,7 +100,7 @@ export class AnacService implements OnModuleInit {
     else
       await this.queue.upsertJobScheduler(
         'ANAC',
-        { pattern: config.expresionCron, tz: 'UTC' },
+        { pattern: config.expresionCron, tz: config.zonaHoraria },
         { name: TRABAJO_ANAC.mensual, data: {} },
       );
   }
