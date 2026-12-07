@@ -15,14 +15,14 @@ describe('destinoRedis', () => {
   it('incluye usuario y contraseña cuando están configurados (Redis gestionado)', () => {
     const destino = destinoRedis(
       new ConfigService<Record<string, unknown>>({
-        REDIS_HOST: 'redis.railway.internal',
+        REDIS_HOST: 'redis.interno',
         REDIS_PORT: '6380',
         REDIS_USERNAME: 'default',
         REDIS_PASSWORD: 'secreto',
       }),
     );
     expect(destino).toEqual({
-      host: 'redis.railway.internal',
+      host: 'redis.interno',
       port: 6380,
       family: 0,
       username: 'default',

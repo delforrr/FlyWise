@@ -443,51 +443,7 @@ npm run test:e2e
 
 Las suites de catálogo usan un catálogo sintético versionado en `test/fixtures/catalogo/` (países y aeropuertos con forma OurAirports, aerolíneas y rutas con forma OpenFlights); no requieren descargar datos reales.
 
-## 8. Despliegue en Railway (HTTPS)
-
-Railway termina TLS en su borde y publica cada servicio con un dominio HTTPS, lo que cubre RNF-03. El proyecto se despliega como cinco servicios en un mismo proyecto de Railway:
-
-| Servicio | Origen | Configuración |
-| --- | --- | --- |
-| `postgres` | Plantilla **PostGIS** de Railway | — |
-| `redis` | Plantilla **Redis** de Railway | — |
-| `api` | Este repositorio, directorio raíz `backend/` | `backend/railway.json` (healthcheck `/api/salud`) |
-| `worker` | Este repositorio, directorio raíz `backend/` | Ruta de config `backend/railway.worker.json`, `FLYWISE_ROL=worker` |
-| `web` | Este repositorio, directorio raíz `frontend/` | `frontend/railway.json`; dominio público |
-
-La API y el worker usan la misma imagen (`backend/Dockerfile`); `FLYWISE_ROL` elige el proceso. Solo `web` necesita dominio público: el navegador habla con Nuxt, que reenvía `/api/**` a la API por la red privada.
-
-Variables (en `api` y `worker`, con referencias de Railway a los otros servicios):
-
-```bash
-NODE_ENV=production
-FLYWISE_ROL=api                  # worker en el servicio worker
-DATABASE_URL=${{postgres.DATABASE_URL}}
-REDIS_HOST=${{redis.RAILWAY_PRIVATE_DOMAIN}}
-REDIS_PORT=${{redis.REDISPORT}}
-REDIS_USERNAME=default
-REDIS_PASSWORD=${{redis.REDISPASSWORD}}
-JWT_SECRET=<al menos 32 caracteres aleatorios>
-CORS_ORIGIN=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
-TRUST_PROXY=1                    # solo api: IP real del cliente para el límite de intentos
-PORT=3001                        # solo api
-```
-
-En `web`: `FLYWISE_API_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:3001`. Se lee al construir la imagen (la regla de proxy se fija en el build), así que un cambio requiere redeploy.
-
-Primera puesta en marcha, con la base vacía:
-
-1. Desplegar `postgres` y `redis`, luego `api` y `worker`. La API falla el healthcheck hasta que exista el esquema.
-2. Instalar el esquema desde la shell del servicio `api` (`railway ssh --service api`): `npm run db:instalar`.
-3. Crear el primer administrador en la misma shell: `npm run db:admin -- --correo <correo>`.
-4. Reiniciar `worker`, que siembra los servicios de ingesta y sus schedulers, y desplegar `web`.
-5. Desde `/admin/servicios`, ejecutar los catálogos (OurAirports países y aeropuertos, OpenFlights aerolíneas y rutas) y luego BTS.
-
-Vuelta atrás: Railway conserva los despliegues anteriores de cada servicio y permite reactivarlos desde su historial. Los cambios de esquema siguen el procedimiento de la sección 7.2.
-
-Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.
-
-## 9. Despliegue en Azure (VM única, HTTPS)
+## 8. Despliegue en Azure (VM única, HTTPS)
 
 Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`) y se publican en `ghcr.io`.
 
@@ -495,7 +451,7 @@ Primera puesta en marcha:
 
 ```bash
 # En la máquina local
-scp -i <clave.pem> -r deploy azureuser@<dominio>:
+scp -i <clave.pem> -r deploy <usuario-vm>@<dominio>:
 
 # En la VM
 bash deploy/preparar-vm.sh          # y volver a entrar por SSH
@@ -511,4 +467,6 @@ docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo 
 
 Después, desde `/admin/servicios`, ejecutar los catálogos y luego BTS.
 
-Actualizar: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`. La vuelta atrás consiste en reconstruir las imágenes desde el commit anterior y repetirlo.
+Actualizar: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`. La vuelta atrás consiste en reconstruir las imágenes desde el commit anterior y repetirlo. Los cambios de esquema siguen el procedimiento de la sección 7.2.
+
+Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.

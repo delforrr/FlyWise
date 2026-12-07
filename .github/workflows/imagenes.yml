@@ -3,8 +3,7 @@ name: Imágenes de despliegue
 
 on:
   push:
-    # chore/despliegue-azure es temporal, para la primera puesta en marcha.
-    branches: [main, chore/despliegue-azure]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

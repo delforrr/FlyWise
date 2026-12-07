@@ -52,7 +52,7 @@ class EnvironmentVariables {
   REDIS_PASSWORD?: string;
 
   // Saltos de proxy confiables para leer la IP real (X-Forwarded-For): 0 sin proxy,
-  // 1 detrás del borde de Railway. Lo usa el límite de intentos de inicio de sesión.
+  // 1 detrás de Caddy. Lo usa el límite de intentos de inicio de sesión.
   @IsInt()
   @Min(0)
   @Max(5)

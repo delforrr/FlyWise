@@ -3,8 +3,8 @@ import type { KeepJobs } from 'bullmq';
 
 /**
  * Destino Redis compartido por BullMQ y por el cliente directo. Usuario y contraseña son
- * opcionales (el Redis local no los usa; el gestionado en Railway sí). `family: 0` deja que
- * la resolución DNS elija IPv4 o IPv6: la red privada de Railway solo ofrece IPv6.
+ * opcionales (el Redis local no los usa; uno gestionado sí). `family: 0` deja que
+ * la resolución DNS elija IPv4 o IPv6: algunas redes privadas solo ofrecen IPv6.
  */
 export function destinoRedis(config: Pick<ConfigService, 'get'>) {
   const username = config.get<string>('REDIS_USERNAME');
