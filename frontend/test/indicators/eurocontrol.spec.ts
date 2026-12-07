@@ -204,3 +204,44 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     wrapper.unmount();
   });
 });
+
+describe("Importación EUROCONTROL", () => {
+  it("avisa con acceso a Monitoreo y se actualiza sola hasta que la carga termina", async () => {
+    vi.useFakeTimers();
+    const add = vi.fn();
+    vi.stubGlobal("useToast", () => ({ add }));
+    let estado: string | null = null;
+    fetcher.mockReset();
+    fetcher.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (options?.method === "POST") {
+        estado = "running";
+        return { ejecucionId: "e1" };
+      }
+      if (path.endsWith("/fuentes")) return [{
+        producto: "network", nombre: "Red", pausado: true, expresionCron: "0 4 1 * *", zonaHoraria: "UTC",
+        ultimaEjecucion: estado && { id: "e1", estado, filasProcesadas: 0, filasDescartadas: 0 },
+      }];
+      return { total: 0, datos: [] };
+    });
+    const wrapper = mountPanel();
+    try {
+      await flushPromises();
+      await wrapper.findAll("button").find((b) => b.text() === "Importar ahora")!.trigger("click");
+      await flushPromises();
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({
+        actions: [expect.objectContaining({ to: "/admin#actividad-reciente" })],
+      }));
+      expect(wrapper.text()).toContain("running");
+      estado = "completed";
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wrapper.text()).toContain("completed");
+      const llamadas = fetcher.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(fetcher.mock.calls.length).toBe(llamadas);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -48,7 +48,6 @@ const fuentes = [
         v-for="fuente in fuentes"
         :key="fuente.id"
         :disabled="!fuente.disponible"
-        :default-open="fuente.id === 'anac'"
       >
         <template #default="{ open }">
           <button

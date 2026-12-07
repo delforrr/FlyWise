@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useEurocontrol } from "../composables/useEurocontrol";
+import ChipsEstadoServicio from "~/shared/components/data/ChipsEstadoServicio.vue";
 import { LIMITE_PAGINA } from "~/shared/services/http";
 import { OPCIONES_PRODUCTO, TODOS, opcionesAmbito, opcionesGranularidad } from "../utils/presentacionEurocontrol";
 import EurocontrolFuentes from "./EurocontrolFuentes.vue";
@@ -24,6 +25,7 @@ const instantanea = computed({
   get: () => filtros.instantaneaId || "ultima",
   set: (valor: string) => { filtros.instantaneaId = valor === "ultima" ? "" : valor; },
 });
+const pausadas = computed(() => fuentes.value.filter(fuente => fuente.pausado).length);
 onMounted(actualizar);
 </script>
 
@@ -33,21 +35,15 @@ onMounted(actualizar);
     :aria-labelledby="embedded ? undefined : 'eurocontrol-title'"
     :aria-label="embedded ? 'Indicadores EUROCONTROL' : undefined"
   >
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <div v-if="!embedded">
         <h1 id="eurocontrol-title" class="text-xl font-semibold">Indicadores EUROCONTROL</h1>
         <p class="text-sm text-text-muted">Puntualidad publicada por red, país y aeropuerto.</p>
       </div>
-      <UButton
-        color="neutral"
-        variant="ghost"
-        :class="embedded ? 'ms-auto' : ''"
-        class="rounded border border-border-subtle px-3 py-2 text-sm"
-        :disabled="cargando"
-        @click="actualizar"
-      >
-        Actualizar
-      </UButton>
+      <ChipsEstadoServicio v-if="fuentes.length" etiqueta="Estado de EUROCONTROL" :pausado="pausadas === fuentes.length" :parcial="pausadas > 0" />
+      <div class="ms-auto flex gap-2">
+        <UButton color="neutral" variant="outline" :loading="cargando" @click="actualizar">Actualizar</UButton>
+      </div>
     </div>
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
