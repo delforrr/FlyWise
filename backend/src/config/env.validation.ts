@@ -104,6 +104,11 @@ class EnvironmentVariables {
   @IsOptional()
   FLYWISE_ROL: string = 'todo';
 
+  // Sin valor: debug en desarrollo, info en producción.
+  @IsIn(['error', 'warn', 'info', 'debug'])
+  @IsOptional()
+  LOG_LEVEL?: string;
+
   @IsString()
   @IsOptional()
   CORS_ORIGIN: string = 'http://localhost:3000';

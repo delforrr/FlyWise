@@ -5,13 +5,14 @@ import {
   TRABAJO_OTP,
 } from './otp.constants.js';
 import { RETENCION_PERIODICA } from '../../infraestructura/redis/redis.config.js';
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
+import { ProcesadorRegistrado } from '../../infraestructura/colas/procesador-registrado.js';
 import { Logger, type OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { OtpService } from './otp.service.js';
 
 @Processor(COLA_OTP, { concurrency: 1 })
-export class OtpProcessor extends WorkerHost implements OnModuleInit {
+export class OtpProcessor extends ProcesadorRegistrado implements OnModuleInit {
   private readonly logger = new Logger(OtpProcessor.name);
   constructor(
     private readonly metrics: OtpService,
@@ -34,11 +35,13 @@ export class OtpProcessor extends WorkerHost implements OnModuleInit {
       },
     );
   }
-  async process() {
+  async procesar() {
     try {
-      return await this.metrics.recalcularPendientes();
+      const publicadas = await this.metrics.recalcularPendientes();
+      if (publicadas) this.logger.log(`${publicadas} métricas recalculadas`);
+      return publicadas;
     } catch (error) {
-      this.logger.error('No se pudieron publicar las métricas');
+      this.logger.error('No se pudieron publicar las métricas', error);
       await this.metrics.registrarError(error);
       throw error;
     }

@@ -11,6 +11,7 @@ export async function encolarORecuperar(
 ) {
   try {
     await encolar();
+    logger.debug(`${descripcion}: encolado`);
   } catch (error) {
     logger.warn(`${descripcion}: encolado pendiente de recuperación`);
     logger.warn(error);

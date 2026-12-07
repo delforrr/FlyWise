@@ -1,4 +1,5 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
+import { ProcesadorRegistrado } from '../../infraestructura/colas/procesador-registrado.js';
 import { Job } from 'bullmq';
 import { type BeforeApplicationShutdown } from '@nestjs/common';
 import { RegistroEjecutores } from './registro-ejecutores.js';
@@ -19,7 +20,7 @@ interface TrabajoProceso {
 
 @Processor(COLA_PROCESOS, { concurrency: 1 })
 export class ProcesosProcessor
-  extends WorkerHost
+  extends ProcesadorRegistrado
   implements BeforeApplicationShutdown
 {
   constructor(
@@ -34,7 +35,7 @@ export class ProcesosProcessor
     await this.worker.close();
   }
 
-  async process(job: Job<TrabajoProceso>) {
+  async procesar(job: Job<TrabajoProceso>) {
     if (job.name === TRABAJO_PROCESO.recuperar)
       return this.procesos.recuperar();
     if (job.name === TRABAJO_PROCESO.disparoProgramado)

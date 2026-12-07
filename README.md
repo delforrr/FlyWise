@@ -420,6 +420,19 @@ La contraseña se pide por consola sin mostrarse, o se toma de `FLYWISE_ADMIN_CO
 Sesión: el token de acceso vence según `JWT_EXPIRES_IN` (15 min por defecto) y se renueva con el refresco rotativo en cookie httpOnly. `iniciar-sesion` y `renovar` admiten 10 intentos por minuto por IP y ruta; al superarlos responden 429.
 
 
+### Logs del backend
+
+`LOG_LEVEL` admite `error`, `warn`, `info` y `debug`; sin valor es `debug` en desarrollo e `info` con `NODE_ENV=production`.
+
+| Nivel | Qué registra |
+| --- | --- |
+| INFO | Operaciones de negocio terminadas: escrituras HTTP, sesiones, trabajos y ejecuciones (con filas y duración) |
+| DEBUG | Detalle técnico: lecturas HTTP, 4xx esperables, barridos periódicos, caché, llamadas externas |
+| WARN | Anomalías recuperables: reintentos, 401/403/429, latencia alta, datos no disponibles |
+| ERROR | Operaciones fallidas: 5xx, trabajos sin más intentos, publicaciones fallidas |
+
+Cada línea lleva una etiqueta (`[INGESTA]`, `[JOB BULLMQ]`, `[MAPA]`, `[ADMIN]`, `[ACCESO]`, `[CATALOGO]`, `[CACHE]`, etc.) y, si pertenece a una petición o a un trabajo, su correlación (`(req 1a2b3c4d)`, `(job 42)`). `src/common/logging` sanitiza todo mensaje: sin SQL, cuerpos JSON, tokens, credenciales ni correos. Las etiquetas por contexto están en `etiquetas.ts`; un `Logger` nuevo debe agregarse allí.
+
 ### Pruebas E2E del backend
 
 Las e2e escriben y confirman datos, así que nunca corren contra la base de desarrollo: `test/setup-e2e.ts` exige `FLYWISE_TEST_DATABASE_URL` y la usa como `DATABASE_URL`.

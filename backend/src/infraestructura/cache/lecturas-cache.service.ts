@@ -171,6 +171,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
+    this.logger.debug(`Invalidado ${dominio}, generación ${generacion}`);
     // Un calentador caído no rompe la invalidación ya hecha: el primer lector rellena.
     await Promise.allSettled(
       [...this.trasInvalidar].map((oyente) => oyente(dominio, generacion)),
@@ -196,6 +197,7 @@ export class LecturasCacheService implements OnModuleInit, OnModuleDestroy {
       this.registrarFallo(error);
     }
     this.contadores.fallos++;
+    this.logger.debug(`Sin entrada vigente para ${opciones.recurso}`);
     const valor = await cargar();
     await this.guardar(opciones, clave, generaciones, valor);
     return valor;

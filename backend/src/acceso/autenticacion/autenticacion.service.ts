@@ -83,6 +83,7 @@ export class AutenticacionService {
   ) {
     await this.sessions.revoke(previousToken);
     const session = await this.sessions.crear(user.id, remember);
+    this.logger.log(`Sesión iniciada por el usuario ${user.id}`);
     return { ...session, response: this.emitirAcceso(user, session.sessionId) };
   }
 

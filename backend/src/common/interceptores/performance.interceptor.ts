@@ -67,7 +67,7 @@ export class InterceptorTiempoRespuesta implements NestInterceptor {
 
         if (duration > 150) {
           this.logger.warn(
-            `[RNF-01 Latencia > 150ms] ${request.method} ${request.url} tomó ${duration}ms`,
+            `[RNF-01 Latencia > 150ms] ${clave ?? request.method} tomó ${duration}ms`,
           );
         }
       }),

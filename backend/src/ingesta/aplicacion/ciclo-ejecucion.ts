@@ -55,6 +55,8 @@ export interface RegistroIntentos<Tx> {
   /** Reserva el intento; false si la ejecución ya no está como se leyó. */
   iniciar(inicio: InicioIntento<Tx>): Promise<boolean>;
   fallar(fallo: FalloIntento<Tx>): Promise<unknown>;
+  /** Aviso de un intento que terminó sin error; no debe lanzar. */
+  terminado?(ejecucionId: string, duracionMs: number): Promise<unknown>;
 }
 
 export interface Desenlace<Tx> {
@@ -79,8 +81,14 @@ export class CicloEjecucion<Tx = unknown> {
     pasos: PasosEjecucion<Preparado, Resultado, Tx>,
   ): Promise<Resultado | undefined> {
     if (!(await this.registro.iniciar(inicio))) return pasos.reemplazada?.();
+    const comienzo = Date.now();
     try {
-      return await pasos.publicar(await pasos.procesar());
+      const resultado = await pasos.publicar(await pasos.procesar());
+      await this.registro.terminado?.(
+        inicio.ejecucionId,
+        Date.now() - comienzo,
+      );
+      return resultado;
     } catch (error) {
       const { fallo, lanzar } = await pasos.desenlace(error);
       if (fallo) await this.registro.fallar(fallo);
