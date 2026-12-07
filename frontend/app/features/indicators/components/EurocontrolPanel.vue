@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useEurocontrol } from "../composables/useEurocontrol";
+import ChipsEstadoServicio from "~/shared/components/data/ChipsEstadoServicio.vue";
 import { LIMITE_PAGINA } from "~/shared/services/http";
 import { OPCIONES_PRODUCTO, TODOS, opcionesAmbito, opcionesGranularidad } from "../utils/presentacionEurocontrol";
 import EurocontrolFuentes from "./EurocontrolFuentes.vue";
@@ -24,6 +25,7 @@ const instantanea = computed({
   get: () => filtros.instantaneaId || "ultima",
   set: (valor: string) => { filtros.instantaneaId = valor === "ultima" ? "" : valor; },
 });
+const pausadas = computed(() => fuentes.value.filter(fuente => fuente.pausado).length);
 onMounted(actualizar);
 </script>
 
@@ -49,6 +51,12 @@ onMounted(actualizar);
         Actualizar
       </UButton>
     </div>
+    <ChipsEstadoServicio
+      v-if="fuentes.length"
+      etiqueta="Estado de EUROCONTROL"
+      :pausado="pausadas === fuentes.length"
+      :parcial="pausadas > 0"
+    />
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
     <EurocontrolFuentes :fuentes="fuentes" :guardar="guardarFuente" @accion="accionFuente" />

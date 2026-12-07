@@ -1,0 +1,33 @@
+<script setup lang="ts">
+/** Estado de un servicio de carga: credencial, programación y cuota. */
+withDefaults(defineProps<{
+  etiqueta: string;
+  /** `null`: la fuente es pública y no requiere credencial. */
+  credencial?: boolean | null;
+  pausado: boolean;
+  /** Solo algunas de las fuentes del servicio están pausadas. */
+  parcial?: boolean;
+  /** `null`: la fuente no impone cuota. */
+  esperaCuotaSegundos?: number | null;
+}>(), { credencial: null, parcial: false, esperaCuotaSegundos: null });
+</script>
+
+<template>
+  <div class="flex flex-wrap gap-2" :aria-label="etiqueta">
+    <UBadge
+      :color="credencial === null ? 'neutral' : credencial ? 'success' : 'error'"
+      variant="subtle"
+      :label="credencial === null ? 'Sin credencial requerida' : credencial ? 'Credencial configurada' : 'Sin credencial'"
+    />
+    <UBadge
+      :color="pausado || parcial ? 'warning' : 'success'"
+      variant="subtle"
+      :label="pausado ? 'Servicio pausado' : parcial ? 'Servicio parcialmente activo' : 'Servicio activo'"
+    />
+    <UBadge
+      :color="esperaCuotaSegundos ? 'warning' : 'neutral'"
+      variant="subtle"
+      :label="esperaCuotaSegundos === null ? 'Sin límite de cuota' : esperaCuotaSegundos ? `Cuota: espera de ${esperaCuotaSegundos} s` : 'Cuota disponible'"
+    />
+  </div>
+</template>

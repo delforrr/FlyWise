@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { formatearCantidad } from "~/shared/utils/formato";
+import ChipsEstadoServicio from "~/shared/components/data/ChipsEstadoServicio.vue";
 import { useOag } from "../composables/useOag";
 import type { EjecucionOag } from "../types/oag";
 
@@ -26,11 +27,13 @@ onMounted(cargar);
       </div>
     </div>
 
-    <div v-if="estado" class="flex flex-wrap gap-2" aria-label="Estado de OAG">
-      <UBadge :color="estado.credencialConfigurada ? 'success' : 'error'" variant="subtle" :label="estado.credencialConfigurada ? 'Credencial configurada' : 'Sin credencial'" />
-      <UBadge :color="estado.pausado ? 'warning' : 'success'" variant="subtle" :label="estado.pausado ? 'Servicio pausado' : 'Servicio activo'" />
-      <UBadge :color="esperaCuotaSegundos ? 'warning' : 'neutral'" variant="subtle" :label="esperaCuotaSegundos ? `Cuota: espera de ${esperaCuotaSegundos} s` : 'Cuota disponible'" />
-    </div>
+    <ChipsEstadoServicio
+      v-if="estado"
+      etiqueta="Estado de OAG"
+      :credencial="estado.credencialConfigurada"
+      :pausado="estado.pausado"
+      :espera-cuota-segundos="esperaCuotaSegundos ?? 0"
+    />
     <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
