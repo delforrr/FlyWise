@@ -10,7 +10,7 @@ defineProps<{ embedded?: boolean }>();
 const {
   filtros, pagina, indicadores, total, fuentes, paginaInstantaneas, totalInstantaneas, opcionesInstantaneas,
   cargando, cargandoInstantaneas, error, aviso,
-  consultar, irAPagina, cargarInstantaneas, actualizar, cambiarProducto, accionFuente,
+  consultar, irAPagina, cargarInstantaneas, actualizar, cambiarProducto, accionFuente, guardarFuente,
 } = useEurocontrol();
 
 // Los selectores no admiten el valor vacío: "todos"/"ultima" lo representan.
@@ -51,7 +51,7 @@ onMounted(actualizar);
     </div>
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
-    <EurocontrolFuentes :fuentes="fuentes" @accion="accionFuente" />
+    <EurocontrolFuentes :fuentes="fuentes" :guardar="guardarFuente" @accion="accionFuente" />
     <form class="space-y-4 rounded-lg bg-surface-card p-4 sm:p-5" @submit.prevent="consultar">
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <UFormField label="Producto">

@@ -159,4 +159,48 @@ describe("Indicadores EUROCONTROL en Admin", () => {
       }),
     );
   });
+
+  it("configura una fuente: abre el asistente con sus valores y guarda nombre, cron, zona y pausa", async () => {
+    const fuente = {
+      producto: "stakeholder", nombre: "EUROCONTROL: aeropuertos", pausado: true,
+      expresionCron: "0 4 1 * *", zonaHoraria: "UTC", ultimaEjecucion: null,
+    };
+    fetcher.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path.endsWith("/fuentes/stakeholder") && options?.method === "PATCH") return fuente;
+      if (path.endsWith("/fuentes")) return [fuente];
+      return path.endsWith("/instantaneas") ? { total: 0, datos: [] } : { total: 0, datos: [] };
+    });
+    let guardar!: (valor: unknown) => Promise<void>;
+    const wrapper = mount(EurocontrolPanel, {
+      global: {
+        stubs: {
+          UFormField: { template: "<div><slot /></div>" },
+          UButton: { template: "<button><slot /></button>" },
+          UInput: true, UPagination: true, USelect: true,
+          UTable: {
+            props: ["data", "columns"],
+            template: '<table><tr v-for="fila in data"><td v-for="columna in columns"><slot :name="`${columna.id}-cell`" :row="{ original: fila }" /></td></tr></table>',
+          },
+          ConfiguracionServicioModal: {
+            props: ["proveedores", "servicio", "guardar"],
+            setup: (props: { guardar: typeof guardar }) => { guardar = props.guardar; },
+            template: "<aside>{{ proveedores[0].id }}|{{ servicio.nombre }}|{{ servicio.expresionCron }}</aside>",
+          },
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find("aside").exists()).toBe(false);
+    await wrapper.findAll("button").find((b) => b.text() === "Configurar")!.trigger("click");
+    expect(wrapper.get("aside").text()).toBe("EUROCONTROL|EUROCONTROL: aeropuertos|0 4 1 * *");
+    await guardar({
+      proveedor: "EUROCONTROL", nombre: "Aeropuertos", parametros: {},
+      expresionCron: "30 6 2 * *", zonaHoraria: "Europe/Brussels", pausado: false,
+    });
+    expect(fetcher).toHaveBeenCalledWith("/administracion/indicadores/eurocontrol/fuentes/stakeholder", {
+      method: "PATCH",
+      body: { nombre: "Aeropuertos", expresionCron: "30 6 2 * *", zonaHoraria: "Europe/Brussels", pausado: false },
+    });
+    wrapper.unmount();
+  });
 });

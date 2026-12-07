@@ -20,8 +20,10 @@ export interface Indicador {
 }
 export interface Fuente {
   producto: ProductoEurocontrol;
+  nombre: string;
   pausado: boolean;
-  programacionUtc: string;
+  expresionCron: string;
+  zonaHoraria: string;
   ultimaEjecucion: EjecucionEtl | null;
 }
 export interface Instantanea {

@@ -2,8 +2,8 @@ import { computed, reactive, ref } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
-import { createEurocontrolService, type AccionFuente } from '../services/eurocontrolService';
-import type { FiltrosEurocontrol, Fuente, Indicador, Instantanea } from '../types/eurocontrol';
+import { createEurocontrolService, type AccionFuente, type CambiosFuente } from '../services/eurocontrolService';
+import type { FiltrosEurocontrol, Fuente, Indicador, Instantanea, ProductoEurocontrol } from '../types/eurocontrol';
 import { mensajeError } from '~/shared/utils/errores';
 
 /**
@@ -79,6 +79,20 @@ export function useEurocontrol() {
     }
   }
 
+  /** Si falla, propaga el error y el asistente de configuración queda abierto. */
+  async function guardarFuente(producto: ProductoEurocontrol, cambios: CambiosFuente) {
+    errorFuentes.value = '';
+    aviso.value = '';
+    try {
+      await servicio.guardarFuente(producto, cambios);
+    } catch (causa) {
+      errorFuentes.value = mensajeError(causa, 'No se pudo guardar la configuración');
+      throw causa;
+    }
+    aviso.value = 'Configuración guardada';
+    await cargarFuentes();
+  }
+
   return {
     filtros,
     pagina: listado.pagina,
@@ -99,5 +113,6 @@ export function useEurocontrol() {
     actualizar,
     cambiarProducto,
     accionFuente,
+    guardarFuente,
   };
 }
