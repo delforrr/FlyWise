@@ -486,3 +486,29 @@ Primera puesta en marcha, con la base vacía:
 Vuelta atrás: Railway conserva los despliegues anteriores de cada servicio y permite reactivarlos desde su historial. Los cambios de esquema siguen el procedimiento de la sección 7.2.
 
 Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.
+
+## 9. Despliegue en Azure (VM única, HTTPS)
+
+Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`) y se publican en `ghcr.io`.
+
+Primera puesta en marcha:
+
+```bash
+# En la máquina local
+scp -i <clave.pem> -r deploy azureuser@<dominio>:
+
+# En la VM
+bash deploy/preparar-vm.sh          # y volver a entrar por SSH
+cd deploy
+cp .env.example .env && nano .env   # dominio y secretos
+docker login ghcr.io -u <usuario>   # solo si los paquetes son privados (token con read:packages)
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d postgres redis
+docker compose -f docker-compose.prod.yml run --rm api npm run db:instalar
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo <correo>
+```
+
+Después, desde `/admin/servicios`, ejecutar los catálogos y luego BTS.
+
+Actualizar: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`. La vuelta atrás consiste en reconstruir las imágenes desde el commit anterior y repetirlo.
