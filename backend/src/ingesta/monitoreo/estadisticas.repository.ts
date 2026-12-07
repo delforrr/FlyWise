@@ -7,6 +7,7 @@ export interface TotalesSistema {
   rutasConMetricaOtp: number;
   aeropuertos: number;
   aerolineas: number;
+  paises: number;
   metricasRuta: number;
 }
 
@@ -34,36 +35,45 @@ export class EstadisticasRepository {
 
   async totales(): Promise<TotalesSistema> {
     const { models, db } = this.prisma;
-    const [vuelos, aeropuertos, aerolineas, rutas, metricas, conMetrica] =
-      await Promise.all([
-        models.Vuelo.aggregate((v) => ({ total: v.count() })),
-        models.Aeropuerto.where({ archivadoEn: null }).aggregate((a) => ({
-          total: a.count(),
-        })),
-        models.Aerolinea.where({ archivadoEn: null }).aggregate((a) => ({
-          total: a.count(),
-        })),
-        models.Ruta.where({ archivadoEn: null }).aggregate((r) => ({
-          total: r.count(),
-        })),
-        models.MetricaRuta.aggregate((m) => ({ total: m.count() })),
-        db.query(
-          db.raw.sql`
+    const [
+      vuelos,
+      aeropuertos,
+      aerolineas,
+      rutas,
+      metricas,
+      conMetrica,
+      paises,
+    ] = await Promise.all([
+      models.Vuelo.aggregate((v) => ({ total: v.count() })),
+      models.Aeropuerto.where({ archivadoEn: null }).aggregate((a) => ({
+        total: a.count(),
+      })),
+      models.Aerolinea.where({ archivadoEn: null }).aggregate((a) => ({
+        total: a.count(),
+      })),
+      models.Ruta.where({ archivadoEn: null }).aggregate((r) => ({
+        total: r.count(),
+      })),
+      models.MetricaRuta.aggregate((m) => ({ total: m.count() })),
+      db.query(
+        db.raw.sql`
             SELECT COUNT(*)::int4 AS total FROM rutas r
             WHERE r.archivado_en IS NULL AND EXISTS (
               SELECT 1 FROM metricas_ruta m
               WHERE m.origen_id = r.origen_id AND m.destino_id = r.destino_id)
           `
-            .returnsRow({ total: 'pg/int4@1' })
-            .build(),
-        ),
-      ]);
+          .returnsRow({ total: 'pg/int4@1' })
+          .build(),
+      ),
+      models.Pais.aggregate((p) => ({ total: p.count() })),
+    ]);
     return {
       vuelos: Number(vuelos.total),
       rutas: Number(rutas.total),
       rutasConMetricaOtp: Number(conMetrica[0]?.total ?? 0),
       aeropuertos: Number(aeropuertos.total),
       aerolineas: Number(aerolineas.total),
+      paises: Number(paises.total),
       metricasRuta: Number(metricas.total),
     };
   }

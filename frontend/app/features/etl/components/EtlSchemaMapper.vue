@@ -116,10 +116,10 @@ function autoDetectMapping() {
     >
       <div>
         <h4 class="font-bold text-text-main text-xs">
-          Esquema de Mapeo Semántico
+          Columnas
         </h4>
         <p class="text-2xs text-text-muted">
-          Asigna las columnas del endpoint a las propiedades del modelo FlyWise.
+          Indicá qué columna del archivo corresponde a cada dato.
         </p>
       </div>
 
@@ -154,7 +154,7 @@ function autoDetectMapping() {
           class="cursor-pointer font-bold shrink-0"
           @click="autoDetectMapping"
         >
-          Mapeo Automático
+          Completar automáticamente
         </UButton>
       </div>
     </div>
@@ -209,7 +209,7 @@ function autoDetectMapping() {
           <!-- Columna Origen -->
           <div>
             <label :for="`${mapperId}-source-${target.key}`" class="block text-3xs font-semibold text-text-muted mb-1">
-              Columna en Fuente / Endpoint:
+              Columna del archivo:
             </label>
             <UInput
               v-if="detectedColumns.length === 0"

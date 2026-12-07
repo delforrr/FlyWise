@@ -5,15 +5,17 @@ import type { EjecucionActiva } from '../types/monitoreo';
 import { describirProgramacion } from './programacion';
 
 const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
-  running: 'Procesando; total definitivo al finalizar.',
-  pending: 'Esperando al worker.',
+  running: 'Cargando datos…',
+  pending: 'En espera de turno.',
 };
 
-/** Estado visible de un servicio: una ejecución activa manda sobre la pausa; la pausa, sobre el último resultado. */
+/** Estado visible de un servicio: una ejecución activa manda; después, un resultado con problemas; después, la pausa. */
 function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefined): ProcesoEtl['estado'] {
   if (ejecucion?.estado === 'running' || ejecucion?.estado === 'pending') return 'running';
-  if (pausado) return 'pausado';
+  // Un problema sigue a la vista aunque el servicio esté pausado.
   if (ejecucion?.estado === 'failed') return 'error';
+  if (ejecucion?.conAdvertencias) return 'advertencia';
+  if (pausado) return 'pausado';
   if (ejecucion?.estado === 'completed') return 'success';
   return 'idle';
 }
@@ -56,11 +58,14 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     ...guardado,
     icon: 'i-lucide-database',
     latestJobId: ejecucion?.id,
+    lastRunAt: ejecucion?.finalizadoEn ?? ejecucion?.iniciadoEn ?? null,
+    filasCargadas: ejecucion?.filasProcesadas ?? 0,
     intento: ejecucion?.intento ?? 0,
     estado: estadoProceso(guardado.pausado, ejecucion),
     estadoEjecucion: ejecucion?.estado,
     filasProcesadas: ejecucion?.filasProcesadas ?? 0,
     filasDescartadas: ejecucion?.filasDescartadas ?? 0,
+    filasExcluidas: ejecucion?.filasExcluidas ?? 0,
     totalEstimatedRows: ejecucion?.filasTotales ?? 0,
     progressPercent: progresoDe(ejecucion),
     lastSyncAt: ejecucion?.finalizadoEn ?? null,

@@ -5,7 +5,7 @@ import type { Readable } from 'node:stream';
 import csv from 'csv-parser';
 import { pipeline as proceso } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
-import { FilaInvalida } from './adaptador/catalogo.js';
+import { FilaExcluida, FilaInvalida } from './adaptador/catalogo.js';
 import {
   esDatasetOpenFlights,
   type CatalogDataset,
@@ -30,7 +30,15 @@ import {
 } from '../../ingesta/aplicacion/configuracion-proceso.js';
 import { recortarMuestra } from '../../ingesta/aplicacion/descartes.js';
 
+/** La carga no puede dar resultado tal como están los datos: reintentarla no sirve. */
+export class CargaImposible extends Error {}
+
+export const SIN_AEROPUERTOS =
+  'Primero cargá países y aeropuertos: sin ellos no se puede cargar ninguna ruta';
+
 const TAMANO_LOTE_POR_DEFECTO = 2000;
+/** Las exclusiones se parecen entre sí: pocas muestras, y el resto queda para los errores. */
+const MAXIMO_MUESTRAS_EXCLUIDAS = 10;
 const BYTES_MAXIMOS_FILA = 1024 * 1024;
 
 /** Ejecución de catálogo a la que se atribuye la importación; sin ella, la carga no deja rastro. */
@@ -44,6 +52,8 @@ class Importacion {
   total = 0;
   inserted = 0;
   discarded = 0;
+  excluded = 0;
+  muestrasExcluidas = 0;
   omitidas = 0;
   normalizedCodes = 0;
   muestrasGuardadas = 0;
@@ -61,8 +71,18 @@ class Importacion {
     return this.lectura.dataset;
   }
 
-  descartar(numeroFila: number, motivo: string, sample: string) {
+  descartar(
+    numeroFila: number,
+    motivo: string,
+    sample: string,
+    excluida = false,
+  ) {
     this.discarded++;
+    if (excluida) {
+      this.excluded++;
+      if (this.muestrasExcluidas >= MAXIMO_MUESTRAS_EXCLUIDAS) return;
+      this.muestrasExcluidas++;
+    }
     if (this.muestrasGuardadas >= MAX_DISCARDED_SAMPLES_PER_JOB) return;
     this.muestras.push({
       intento: this.base.intento,
@@ -94,6 +114,7 @@ export class ImportacionCatalogoService {
       !!configuration && proveedorDe(configuration.conexion) === 'ourairports';
     if (!esOurAirports && !esDatasetOpenFlights(dataset))
       throw new Error('Países y aeropuertos se importan desde OurAirports');
+    await this.exigirDependencias(dataset);
     const importacion = new Importacion(
       { dataset, esOurAirports, configuracion: configuration },
       await this.baseDe(ejecucionId, intento),
@@ -119,11 +140,18 @@ export class ImportacionCatalogoService {
         this.consumir(importacion, rows),
     );
     await this.cerrar(importacion, checksum.digest('hex'));
-    const { total, discarded, inserted } = importacion;
+    const { total, discarded, excluded, inserted } = importacion;
     this.logger.log(
       `${dataset}: ${total} leidas, ${total - discarded} procesadas, ${inserted} nuevas, ${discarded} descartadas`,
     );
-    return { total, processed: total - discarded, inserted, discarded };
+    const processed = total - discarded;
+    return { total, processed, inserted, discarded, excluded };
+  }
+
+  /** Sin aeropuertos todas las rutas se descartarían: se avisa antes de leer la fuente. */
+  private async exigirDependencias(dataset: CatalogDataset) {
+    if (dataset === 'rutas' && !(await this.repositorio.hayAeropuertos()))
+      throw new CargaImposible(SIN_AEROPUERTOS);
   }
 
   /** Progreso previo de la ejecución; falla si otro intento reemplazó al que importa. */
@@ -142,6 +170,7 @@ export class ImportacionCatalogoService {
       processed: before.filasProcesadas,
       inserted: before.filasInsertadas,
       discarded: before.filasDescartadas,
+      excluded: before.filasExcluidas,
       intento: before.intento,
     };
   }
@@ -190,7 +219,12 @@ export class ImportacionCatalogoService {
       importacion.lote.push({ row: fila, numeroFila: total, sample });
     } catch (error) {
       if (!(error instanceof FilaInvalida)) throw error;
-      importacion.descartar(total, error.message, sample);
+      importacion.descartar(
+        total,
+        error.message,
+        sample,
+        error instanceof FilaExcluida,
+      );
     }
   }
 
@@ -226,6 +260,7 @@ export class ImportacionCatalogoService {
       filas,
       muestras: importacion.muestras,
       descartadas: importacion.discarded,
+      excluidas: importacion.excluded,
     };
   }
 
@@ -289,6 +324,7 @@ const BASE_SIN_EJECUCION: BaseEjecucion = {
   processed: 0,
   inserted: 0,
   discarded: 0,
+  excluded: 0,
   intento: 0,
 };
 

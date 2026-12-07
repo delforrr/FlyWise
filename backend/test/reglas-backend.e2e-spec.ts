@@ -45,6 +45,7 @@ describe('Reglas propias fuera de PostgreSQL', () => {
         'ck_aeropuertos_ubicacion_check_32670bcc',
         'ck_ejecuciones_checksum_check_482fb8b1',
         'ck_ejecuciones_completada_check_739befef',
+        'ck_ejecuciones_excluidas_check_12fa13d8',
         'ck_ejecuciones_filas_check_3d25849d',
         'ck_ejecuciones_intento_check_b1eaf968',
         'ck_ejecuciones_omitida_check_2defac59',

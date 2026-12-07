@@ -14,6 +14,9 @@ export type CatalogRecord = Record<string, string | number | boolean | null>;
 /** La fila no cumple el contrato de la fuente: se descarta y la carga sigue. */
 export class FilaInvalida extends Error {}
 
+/** Fila que se deja afuera a propósito: cuenta como descartada, pero no es un error. */
+export class FilaExcluida extends FilaInvalida {}
+
 export const OPENFLIGHTS_COLUMNS: Record<OpenFlightsDataset, string[]> = {
   aerolineas: [
     'idOpenflights',

@@ -13,6 +13,14 @@ export function formatearFecha(iso?: string | null): string {
   return fecha && !Number.isNaN(fecha.getTime()) ? fechaMedia.format(fecha) : '—';
 }
 
+const fechaHora = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'short', timeZone: ZONA_ARGENTINA });
+
+/** Fecha y hora de Argentina (p. ej. «1/10/26, 09:30»); «—» si no hay fecha o no es válida. */
+export function formatearFechaHora(iso?: string | null): string {
+  const fecha = iso ? new Date(iso) : null;
+  return fecha && !Number.isNaN(fecha.getTime()) ? fechaHora.format(fecha) : '—';
+}
+
 const numero = new Intl.NumberFormat(LOCALE);
 
 /** Cantidad con separador de miles; «Sin dato» si el backend no la informa. */

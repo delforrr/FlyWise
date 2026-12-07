@@ -96,6 +96,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       'aerolineas',
       'aeropuertos',
       'metricasRuta',
+      'paises',
       'rutas',
       'rutasConMetricaOtp',
       'vuelos',

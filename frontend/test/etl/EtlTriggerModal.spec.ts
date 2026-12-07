@@ -15,6 +15,7 @@ function montar(proceso: ProcesoEtl) {
     global: {
       components: {
         UModal: defineComponent({ props: ['title'], template: '<div><h2>{{ title }}</h2><slot name="body" /><slot name="footer" /></div>' }),
+        UBadge: defineComponent({ template: '<span><slot /></span>' }),
         UButton: defineComponent({ props: ['disabled', 'loading'], emits: ['click'], template: '<button type="button" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' }),
       },
       stubs: { EtlCambiosFuente: true },
@@ -40,6 +41,18 @@ it('un servicio de archivo exige elegir el archivo y lo envía al confirmar', as
 it('un servicio HTTP se sincroniza sin archivo', async () => {
   const wrapper = montar(servicio('http_stream'));
   expect(wrapper.find('#etl-archivoCarga').exists()).toBe(false);
-  await wrapper.findAll('button').find(b => b.text() === 'Ejecutar sincronización')!.trigger('click');
+  await wrapper.findAll('button').find(b => b.text() === 'Ejecutar carga')!.trigger('click');
   expect(wrapper.emitted('confirm')).toEqual([[{ procesoId: 'p1' }]]);
+});
+
+it('al cargar un catálogo muestra el orden recomendado y marca el paso actual', () => {
+  const wrapper = montar({ ...servicio('http_stream'), entidadDestino: 'rutas' });
+  expect(wrapper.text()).toContain('Orden recomendado');
+  expect(wrapper.get('[aria-current="step"]').text()).toContain('4. Rutas');
+});
+
+it('un servicio pausado ofrece reanudar y ejecutar', () => {
+  const wrapper = montar({ ...servicio('http_stream'), pausado: true });
+  const boton = wrapper.findAll('button').find(b => b.text() === 'Reanudar y ejecutar');
+  expect(boton?.attributes('disabled')).toBeUndefined();
 });

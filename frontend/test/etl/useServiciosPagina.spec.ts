@@ -66,7 +66,7 @@ describe('useServiciosPagina', () => {
 
   it('pausar pide confirmación y reanudar no', () => {
     const pagina = useServiciosPagina();
-    pagina.handleToggleStatus({ ...proceso, estado: 'pausado' } as ProcesoEtl);
+    pagina.handleToggleStatus({ ...proceso, pausado: true } as ProcesoEtl);
     expect(crud.togglePipelineStatus).toHaveBeenCalledOnce();
     expect(pagina.isPauseModalOpen.value).toBe(false);
     pagina.handleToggleStatus(proceso);

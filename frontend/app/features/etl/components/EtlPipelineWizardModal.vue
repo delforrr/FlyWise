@@ -18,9 +18,9 @@ const {
 } = usePipelineWizard(() => props.isOpen, () => props.pipelineToEdit);
 
 const pasos = computed(() => [
-  { num: 1, label: "Identidad" },
-  { num: 2, label: esArchivo.value ? "Archivo" : "Endpoint & Conexión" },
-  { num: 3, label: "Mapeo" },
+  { num: 1, label: "Nombre" },
+  { num: 2, label: esArchivo.value ? "Archivo" : "Origen" },
+  { num: 3, label: "Columnas" },
   { num: 4, label: "Planificación" },
 ]);
 
@@ -33,8 +33,8 @@ function guardar() {
 <template>
   <WizardModal
     :open="isOpen"
-    :title="pipelineToEdit ? `Editar: ${pipelineToEdit.nombre}` : 'Nuevo Servicio de Ingesta ETL'"
-    description="Configura la conexión al endpoint, mapeo y parámetros de ejecución asíncrona."
+    :title="pipelineToEdit ? `Editar: ${pipelineToEdit.nombre}` : 'Nueva fuente de datos'"
+    description="Indicá de dónde salen los datos, qué columnas usar y cuándo cargarlos."
     :pasos="pasos"
     :paso-actual="pasoActual"
     :cargando="cargandoDetalle"

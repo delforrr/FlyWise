@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ButtonProps } from "@nuxt/ui";
-import { navegacionPara } from "~/features/auth/utils/permisos";
+import { gruposPara } from "~/features/auth/utils/permisos";
 const { user, logout } = useAuth();
 const username = computed(() => user.value?.correo.split("@")[0] ?? "");
 const signingOut = ref(false);
@@ -22,15 +22,17 @@ const menuOpen = ref(false);
 const cerrarMenu = { "aria-label": "Cerrar menú" } as ButtonProps;
 const route = useRoute();
 const isUsersPage = computed(() => route.path.startsWith("/admin/usuarios"));
-const navigation = computed(() => {
-  return navegacionPara(user.value?.rol).map(({ label, to, icon }) => ({
-    label,
-    to,
-    icon,
-    exact: true,
-    onSelect: () => { menuOpen.value = false; },
-  }));
-});
+const grupos = computed(() => gruposPara(user.value?.rol).map(({ grupo, secciones }) => ({
+  grupo,
+  enlaces: secciones.map(({ label, to, icon }) => ({
+    label, to, icon, exact: true, onSelect: () => { menuOpen.value = false; },
+  })),
+})));
+/** Barra: un desplegable por tema. Menú lateral: los mismos temas como encabezados. */
+const barra = computed(() => grupos.value.map(({ grupo, enlaces }) => ({
+  label: grupo, children: enlaces, active: enlaces.some((enlace) => enlace.to === route.path),
+})));
+const lateral = computed(() => grupos.value.map(({ grupo, enlaces }) => [{ label: grupo, type: "label" as const }, ...enlaces]));
 </script>
 
 <template>
@@ -114,7 +116,7 @@ const navigation = computed(() => {
             />
             <template #body>
               <UNavigationMenu
-                :items="navigation"
+                :items="lateral"
                 orientation="vertical"
                 color="neutral"
                 aria-label="Navegación administrativa"
@@ -130,7 +132,7 @@ const navigation = computed(() => {
         </div>
       </div>
       <UNavigationMenu
-        :items="navigation"
+        :items="barra"
         color="neutral"
         variant="link"
         aria-label="Navegación administrativa"

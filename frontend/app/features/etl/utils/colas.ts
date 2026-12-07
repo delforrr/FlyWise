@@ -1,6 +1,6 @@
 const NOMBRES: Record<string, string> = {
   'etl-queue': 'Catálogos y servicios',
-  'metrics-queue': 'Métricas OTP',
+  'metrics-queue': 'Puntualidad',
   'bts-queue': 'BTS',
   'oag-queue': 'OAG',
   'actividad-queue': 'ANAC (actividad)',

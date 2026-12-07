@@ -7,7 +7,7 @@ import type { ProcesoEtl } from '../../app/features/etl/types/etl';
 const proceso = (cambios: Partial<ProcesoEtl> = {}): ProcesoEtl => ({
   id: 'proceso-1', nombre: 'Aeropuertos OurAirports', proveedor: 'OurAirports', descripcion: 'Catálogo mundial',
   icon: 'i-lucide-plane', estado: 'success', progressPercent: 100, filasProcesadas: 300, totalEstimatedRows: 400,
-  filasDescartadas: 100, lastSyncAt: '28/11/2026 04:00', nextScheduledSync: '29/11/2026 04:00',
+  filasDescartadas: 100, lastSyncAt: '2026-11-28T07:00:00Z', nextScheduledSync: '29/11/2026 04:00',
   scheduleDescription: 'Todos los días a las 04:00', averageSpeedRowsPerSec: 4, ...cambios,
 });
 
@@ -39,10 +39,10 @@ describe('detalle de un servicio ETL', () => {
 
   it('muestra identidad, métricas, tasa de descarte y cronograma', () => {
     const wrapper = montar({ isOpen: true, proceso: proceso() });
-    expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Detalle de Fuente — Aeropuertos OurAirports');
+    expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Detalle — Aeropuertos OurAirports');
     const texto = wrapper.text();
-    for (const esperado of ['#proceso-1', 'OurAirports', 'Catálogo mundial', 'Completada', '300', 'de 400 leídas', '~4 fil/s',
-      '(25.00%)', 'Registros omitidos por integridad', '28/11/2026 04:00', 'Tiempo de corrida: ~1m 15s',
+    for (const esperado of ['OurAirports', 'Catálogo mundial', 'Completada', '300', 'de 400 leídas',
+      '(25.00%)', 'No se cargaron', '28/11/26', 'Duró unos 1m 15s',
       '29/11/2026 04:00', 'Todos los días a las 04:00']) expect(texto).toContain(esperado);
     expect(wrapper.get('a').attributes('href')).toBe('/admin/servicios');
   });
@@ -65,15 +65,15 @@ describe('detalle de un servicio ETL', () => {
   it('sin descartes ni velocidad muestra los textos por defecto', () => {
     const wrapper = montar({ isOpen: true, proceso: proceso({ filasDescartadas: 0, averageSpeedRowsPerSec: 0, lastSyncAt: null }) });
     const texto = wrapper.text();
-    for (const esperado of ['(0.00%)', 'Sin descartes registrados', 'Sin anomalías', 'Sin registros previos', 'Carga histórica inicial'])
+    for (const esperado of ['(0.00%)', 'Sin descartes registrados', 'Todo en orden', 'Todavía no se cargó'])
       expect(texto).toContain(esperado);
-    expect(texto).not.toContain('Ver muestras');
+    expect(texto).not.toContain('Ver descartes');
   });
 
   it('emite ver descartes y cerrar', async () => {
     const actual = proceso();
     const wrapper = montar({ isOpen: true, proceso: actual });
-    await wrapper.findAll('button').find(b => b.text() === 'Ver muestras')!.trigger('click');
+    await wrapper.findAll('button').find(b => b.text() === 'Ver descartes')!.trigger('click');
     await wrapper.findAll('button').find(b => b.text() === 'Cerrar')!.trigger('click');
     wrapper.findComponent(Modal).vm.$emit('update:open', false);
     expect(wrapper.emitted('view-discarded')).toEqual([[actual]]);

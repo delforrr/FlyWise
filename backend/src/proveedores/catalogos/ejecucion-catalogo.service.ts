@@ -4,6 +4,7 @@ import {
   CicloEjecucion,
   CONTADORES_EN_CERO,
 } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
+import { descarteExcesivo } from '../../ingesta/aplicacion/descartes.js';
 import { EjecucionesRepository } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
 import { CARGA_NO_DISPONIBLE } from '../../ingesta/procesos/cargas-archivo.js';
 import type {
@@ -12,6 +13,7 @@ import type {
 } from '../../ingesta/procesos/ejecutor-proceso.js';
 import { RegistroEjecutores } from '../../ingesta/procesos/registro-ejecutores.js';
 import { SERVICIOS_CATALOGO } from './servicios-catalogo.js';
+import { CargaImposible } from './importacion-catalogo.service.js';
 import {
   ImportadorCatalogo,
   type CatalogoImportado,
@@ -51,8 +53,11 @@ export class EjecucionCatalogoService implements EjecutorCatalogo {
         publicar: (importado) => this.completar(trabajo, intento, importado),
         desenlace: (error) => {
           const mensaje = this.mensajeDeFallo(ejecucionId, error);
+          const imposible = error instanceof CargaImposible;
           const agotado =
-            intentoEnCola >= maximo || intento >= intentoBase + maximo;
+            imposible ||
+            intentoEnCola >= maximo ||
+            intento >= intentoBase + maximo;
           return {
             fallo: {
               ejecucionId,
@@ -61,7 +66,9 @@ export class EjecucionCatalogoService implements EjecutorCatalogo {
               reintenta: !agotado,
               mensaje,
             },
-            lanzar: new Error(mensaje),
+            lanzar: imposible
+              ? new UnrecoverableError(mensaje)
+              : new Error(mensaje),
           };
         },
       },
@@ -73,17 +80,29 @@ export class EjecucionCatalogoService implements EjecutorCatalogo {
     intento: number,
     { dataset, resultado, config }: CatalogoImportado,
   ) {
-    const { processed, inserted, discarded } = resultado;
+    const { processed, inserted, discarded, excluded } = resultado;
+    const errores = discarded - excluded;
+    if (!processed && discarded)
+      throw new CargaImposible(
+        `No se cargó ninguna fila: se descartaron las ${discarded} leídas. Revisá las filas descartadas para ver el motivo`,
+      );
     await this.ejecuciones.registrarEvento(
       ejecucionId,
       intento,
       'info',
-      `${dataset}: ${processed} procesadas, ${inserted} nuevas, ${discarded} descartadas`,
+      `${dataset}: ${processed} cargadas, ${inserted} nuevas, ${excluded} excluidas, ${errores} con errores`,
     );
+    if (descarteExcesivo(processed, errores))
+      await this.ejecuciones.registrarEvento(
+        ejecucionId,
+        intento,
+        'warn',
+        `${dataset}: se descartó más del 25 % de las filas (${errores} de ${processed + errores}). Revisá las filas descartadas`,
+      );
     const completada = await this.ejecuciones.completar(
       ejecucionId,
       intento,
-      'Ingesta completada',
+      'Carga completada',
     );
     if (!completada) return;
     await this.importador.borrarArchivoCargado(ejecucionId, config);
@@ -97,10 +116,12 @@ export class EjecucionCatalogoService implements EjecutorCatalogo {
 
   /** Mensaje público del fallo; el detalle de esquema solo queda en el log. */
   private mensajeDeFallo(ejecucionId: string, error: unknown) {
-    const mensaje =
-      error instanceof Error && error.message === CARGA_NO_DISPONIBLE
-        ? CARGA_NO_DISPONIBLE
-        : 'Falló la lectura o persistencia del catálogo; el reintento es idempotente';
+    const publico =
+      error instanceof CargaImposible ||
+      (error instanceof Error && error.message === CARGA_NO_DISPONIBLE);
+    const mensaje = publico
+      ? error.message
+      : 'Falló la lectura de la fuente o el guardado. Podés reintentar sin duplicar datos';
     const detalleEsquema =
       error instanceof Error &&
       'sqlState' in error &&

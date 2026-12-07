@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useCopiado } from "~/shared/composables/useCopiado";
+import { formatearFechaHora } from "~/shared/utils/formato";
+import { resumenFilas } from "../utils/resumenFilas";
 import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
 import { PRESENTACION_ENTIDAD } from "../utils/entidadEtl";
@@ -23,21 +24,19 @@ const emit = defineEmits<{
   history: [service: ProcesoEtl];
 }>();
 
-const { copiado: copiedEndpointId, copiar } = useCopiado();
-
 const columns: TableColumn<ProcesoEtl>[] = [
   {
     accessorKey: "nombre",
     id: "nombre",
-    header: "Servicio / Dataset",
+    header: "Fuente",
   },
   {
     id: "entity",
-    header: "Entidad Destino",
+    header: "Qué carga",
   },
   {
     id: "endpoint",
-    header: "Endpoint & Conexión",
+    header: "Origen",
   },
   {
     id: "schedule",
@@ -47,6 +46,10 @@ const columns: TableColumn<ProcesoEtl>[] = [
     accessorKey: "estado",
     id: "estado",
     header: "Estado",
+  },
+  {
+    id: "ultima",
+    header: "Última carga",
   },
   {
     id: "actions",
@@ -80,7 +83,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
                 size="xs"
                 class="font-mono text-4xs shrink-0"
               >
-                Sistema
+                Incluida
               </UBadge>
               <UBadge
                 v-else
@@ -89,7 +92,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
                 size="xs"
                 class="font-mono text-4xs shrink-0"
               >
-                Custom
+                Propia
               </UBadge>
             </div>
             <span class="text-2xs text-text-muted block truncate font-mono" :title="row.original.proveedor">
@@ -109,59 +112,11 @@ const columns: TableColumn<ProcesoEtl>[] = [
         </div>
       </template>
 
-      <!-- 3. Endpoint & Conexión -->
+      <!-- 3. Origen -->
       <template #endpoint-cell="{ row }">
         <span v-if="row.original.operacion">{{ row.original.operacion.proveedor }} · {{ row.original.operacion.periodo || 'Sin mes' }}</span>
-        <div v-else-if="row.original.conexion?.tipoFuente === 'archivo'" class="min-w-36 max-w-48 space-y-1 py-1">
-          <UBadge color="neutral" variant="outline" size="xs" class="font-mono uppercase text-4xs px-1 py-0">
-            {{ row.original.conexion.formatoDatos }}
-          </UBadge>
-          <span class="text-2xs text-text-dim block">Archivo · carga manual</span>
-        </div>
-        <div v-else class="min-w-36 max-w-48 space-y-1 py-1">
-          <div class="flex items-center gap-1.5">
-            <UBadge
-              color="neutral"
-              variant="subtle"
-              size="xs"
-              class="font-mono font-bold text-4xs px-1 py-0"
-            >
-              {{ row.original.conexion?.metodoHttp || "GET" }}
-            </UBadge>
-            <UBadge
-              color="neutral"
-              variant="outline"
-              size="xs"
-              class="font-mono uppercase text-4xs px-1 py-0"
-            >
-              {{ row.original.conexion?.formatoDatos || "CSV" }}
-            </UBadge>
-          </div>
-
-          <div class="flex items-center gap-1">
-            <span
-              class="font-mono text-2xs text-text-dim truncate max-w-32 sm:max-w-36 block"
-              :title="row.original.conexion?.urlEndpoint"
-            >
-              {{ row.original.conexion?.urlEndpoint || "https://..." }}
-            </span>
-            <UButton
-              v-if="row.original.conexion?.urlEndpoint"
-              size="xs"
-              variant="ghost"
-              color="neutral"
-              :icon="
-                copiedEndpointId === row.original.id
-                  ? 'i-lucide-check'
-                  : 'i-lucide-copy'
-              "
-              class="cursor-pointer shrink-0 p-0.5"
-              @click="
-                copiar(row.original.conexion?.urlEndpoint || '', row.original.id)
-              "
-            />
-          </div>
-        </div>
+        <span v-else-if="row.original.conexion?.tipoFuente === 'archivo'">Archivo que subís</span>
+        <span v-else :title="row.original.conexion?.urlEndpoint">Descarga automática</span>
       </template>
 
       <!-- 4. Frecuencia -->
@@ -176,21 +131,32 @@ const columns: TableColumn<ProcesoEtl>[] = [
       <!-- 5. Estado & Switch -->
       <template #estado-cell="{ row }">
         <div class="flex items-center gap-1.5 min-w-24">
-          <EtlEstadoBadge :estado="row.original.estado" presentacion="compacta" :etiqueta="row.original.estado === 'running' ? 'Activo' : undefined" />
+          <EtlEstadoBadge :estado="row.original.estado" presentacion="compacta" :etiqueta="row.original.estado === 'running' ? 'Cargando' : undefined" />
+          <UBadge v-if="row.original.pausado && row.original.estado !== 'pausado'" color="warning" variant="outline" size="xs">Pausado</UBadge>
         </div>
+      </template>
+
+      <template #ultima-cell="{ row }">
+        <div v-if="row.original.lastRunAt" class="min-w-32 space-y-0.5">
+          <span class="block text-text-main">{{ formatearFechaHora(row.original.lastRunAt) }}</span>
+          <span class="block text-2xs text-text-muted">
+            {{ resumenFilas(row.original.filasCargadas, row.original.filasDescartadas, row.original.filasExcluidas) }}
+          </span>
+        </div>
+        <span v-else class="text-text-dim">Nunca se cargó</span>
       </template>
 
       <!-- 6. Acciones -->
       <template #actions-cell="{ row }">
         <div class="flex items-center gap-1 min-w-32 justify-end whitespace-nowrap">
-          <UTooltip :text="row.original.conexion?.tipoFuente === 'archivo' ? 'Subir archivo' : 'Iniciar Ingesta Manual'">
+          <UTooltip :text="row.original.conexion?.tipoFuente === 'archivo' ? 'Subir archivo' : 'Cargar ahora'">
             <UButton
               size="xs"
               variant="ghost"
               color="primary"
               :icon="row.original.conexion?.tipoFuente === 'archivo' ? 'i-lucide-upload' : 'i-lucide-play'"
               class="cursor-pointer"
-              :aria-label="row.original.conexion?.tipoFuente === 'archivo' ? `Subir archivo para ${row.original.nombre}` : `Iniciar ingesta ${row.original.nombre}`"
+              :aria-label="row.original.conexion?.tipoFuente === 'archivo' ? `Subir archivo para ${row.original.nombre}` : `Cargar ahora ${row.original.nombre}`"
               @click="emit('trigger-sync', row.original)"
             />
           </UTooltip>
@@ -226,22 +192,22 @@ const columns: TableColumn<ProcesoEtl>[] = [
 
           <UTooltip
             :text="
-              row.original.estado === 'pausado'
-                ? 'Reanudar Servicio'
-                : 'Pausar Servicio'
+              row.original.pausado
+                ? 'Reanudar'
+                : 'Pausar'
             "
           >
             <UButton
               size="xs"
               variant="ghost"
-              :color="row.original.estado === 'pausado' ? 'success' : 'warning'"
+              :color="row.original.pausado ? 'success' : 'warning'"
               :icon="
-                row.original.estado === 'pausado'
-                  ? 'i-lucide-check-circle'
+                row.original.pausado
+                  ? 'i-lucide-play-circle'
                   : 'i-lucide-pause'
               "
               class="cursor-pointer"
-              :aria-label="`${row.original.estado === 'pausado' ? 'Reanudar' : 'Pausar'} ${row.original.nombre}`"
+              :aria-label="`${row.original.pausado ? 'Reanudar' : 'Pausar'} ${row.original.nombre}`"
               @click="emit('toggle-status', row.original)"
             />
           </UTooltip>
@@ -249,8 +215,8 @@ const columns: TableColumn<ProcesoEtl>[] = [
           <UTooltip
             :text="
               row.original.esSistema
-                ? 'Los servicios del sistema no se pueden eliminar'
-                : 'Eliminar Servicio'
+                ? 'Las fuentes incluidas no se pueden eliminar'
+                : 'Eliminar'
             "
           >
             <UButton
@@ -260,7 +226,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
               icon="i-lucide-trash-2"
               :disabled="row.original.esSistema"
               class="cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-              :aria-label="`Archivar ${row.original.nombre}`"
+              :aria-label="`Eliminar ${row.original.nombre}`"
               @click="emit('delete', row.original)"
             />
           </UTooltip>

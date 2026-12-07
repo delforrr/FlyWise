@@ -70,7 +70,7 @@ export function useServiciosPagina() {
   function handleToggleStatus(target: ProcesoEtl | string) {
     const proceso = typeof target === 'string' ? crud.filteredServices.value.find(p => p.id === target) : target;
     if (!proceso) return;
-    if (proceso.estado === 'pausado') {
+    if (proceso.pausado) {
       void crud.togglePipelineStatus(proceso.id);
       return;
     }
@@ -115,6 +115,7 @@ export function useServiciosPagina() {
     ejecutando.value = true;
     conflictoActivo.value = undefined;
     try {
+      if (pipelineForTrigger.value?.pausado) await crud.togglePipelineStatus(options.procesoId);
       await triggerSync(options);
       isTriggerModalOpen.value = false;
     } catch (error) {
@@ -123,6 +124,24 @@ export function useServiciosPagina() {
     } finally {
       ejecutando.value = false;
     }
+  }
+
+  async function handleResumeAll() {
+    await crud.reanudarTodo().catch(() => undefined);
+  }
+
+  const pipelineToDuplicate = ref<ProcesoEtl | null>(null);
+  const isDuplicateModalOpen = abiertoCon(pipelineToDuplicate);
+  function handleOpenDuplicate(id: string) {
+    pipelineToDuplicate.value = crud.filteredServices.value.find(p => p.id === id) ?? null;
+  }
+  async function handleConfirmDuplicate() {
+    const original = pipelineToDuplicate.value;
+    if (!original) return;
+    pipelineToDuplicate.value = null;
+    // El fallo ya lo informa useBackendRequest.
+    const copia = await crud.duplicatePipeline(original.id).catch(() => null);
+    if (copia) toast.add({ title: `Se creó «${original.nombre} (Copia)»`, color: 'success' });
   }
 
   function limpiarFiltros() {
@@ -134,10 +153,11 @@ export function useServiciosPagina() {
   return {
     filteredServices: crud.filteredServices,
     serviceStats: crud.serviceStats,
+    catalogosPausados: crud.catalogosPausados,
     selectedEntityFilter: crud.selectedEntityFilter,
     selectedSourceTypeFilter: crud.selectedSourceTypeFilter,
     searchQuery: crud.searchQuery,
-    duplicatePipeline: crud.duplicatePipeline,
+    handleResumeAll, pipelineToDuplicate, isDuplicateModalOpen, handleOpenDuplicate, handleConfirmDuplicate,
     isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
     isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
     handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,

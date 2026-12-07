@@ -1,5 +1,5 @@
 import { InterceptorTiempoRespuesta } from './performance.interceptor.js';
-import { ExecutionContext, CallHandler, Logger } from '@nestjs/common';
+import { ExecutionContext, CallHandler, Logger, Sse } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 
 describe('InterceptorTiempoRespuesta', () => {
@@ -16,6 +16,7 @@ describe('InterceptorTiempoRespuesta', () => {
       throw new Error('Headers already sent');
     });
     const context = {
+      getHandler: () => () => undefined,
       switchToHttp: () => ({
         getResponse: () => ({ headersSent: true, setHeader }),
         getRequest: () => ({ method: 'GET', url: '/api/salud' }),
@@ -35,6 +36,7 @@ describe('InterceptorTiempoRespuesta', () => {
   it('should intercept request and set X-Response-Time header', (done) => {
     const mockSetHeader = jest.fn();
     const mockContext = {
+      getHandler: () => () => undefined,
       switchToHttp: () => ({
         getResponse: () => ({ setHeader: mockSetHeader }),
         getRequest: () => ({ method: 'GET', url: '/api/rutas/explorar' }),
@@ -59,8 +61,20 @@ describe('InterceptorTiempoRespuesta', () => {
     });
   });
 
-  const contextoCon = (request: object) =>
+  class Controlador {
+    @Sse('stream')
+    flujo() {
+      return of();
+    }
+    normal() {}
+  }
+
+  const contextoCon = (
+    request: object,
+    handler: keyof Controlador = 'normal',
+  ) =>
     ({
+      getHandler: () => Controlador.prototype[handler],
       switchToHttp: () => ({
         getResponse: () => ({ setHeader: jest.fn() }),
         getRequest: () => ({
@@ -101,10 +115,7 @@ describe('InterceptorTiempoRespuesta', () => {
     );
     await lastValueFrom(
       interceptor.intercept(
-        contextoCon({
-          route: { path: '/api/etl/monitoreo/stream' },
-          headers: { accept: 'text/event-stream' },
-        }),
+        contextoCon({ route: { path: '/api/etl/monitoreo/stream' } }, 'flujo'),
         { handle: () => of(1) },
       ),
     );
@@ -119,7 +130,8 @@ describe('InterceptorTiempoRespuesta', () => {
     ahora.mockReturnValueOnce(0).mockReturnValue(5000);
     await lastValueFrom(
       interceptor.intercept(
-        contextoCon({ headers: { accept: 'text/event-stream' } }),
+        // Como llega a través del proxy de Nuxt: sin `Accept: text/event-stream`.
+        contextoCon({}, 'flujo'),
         { handle: () => of(1, 2, 3) },
       ),
     );

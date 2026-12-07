@@ -35,7 +35,7 @@ defineProps<{ errores: { nombre: string } }>();
     </div>
 
     <fieldset>
-      <legend class="mb-1.5 block font-semibold text-text-main">Entidad de Destino en FlyWise *</legend>
+      <legend class="mb-1.5 block font-semibold text-text-main">Qué datos carga *</legend>
       <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <button
           v-for="opcion in ENTIDADES_DESTINO"

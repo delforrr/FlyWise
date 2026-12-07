@@ -9,7 +9,11 @@ import { ImportadorCatalogo } from './importador-catalogo.service.js';
 import { EjecucionCatalogoService } from './ejecucion-catalogo.service.js';
 import type { IntentoCatalogo } from '../../ingesta/procesos/ejecutor-proceso.js';
 import { RegistroEjecutores } from '../../ingesta/procesos/registro-ejecutores.js';
-import type { ImportacionCatalogoService } from './importacion-catalogo.service.js';
+import {
+  CargaImposible,
+  SIN_AEROPUERTOS,
+  type ImportacionCatalogoService,
+} from './importacion-catalogo.service.js';
 
 describe('EjecucionCatalogoService', () => {
   const config = {
@@ -61,6 +65,7 @@ describe('EjecucionCatalogoService', () => {
       processed: 2,
       inserted: 1,
       discarded: 1,
+      excluded: 0,
     });
   });
 
@@ -79,6 +84,7 @@ describe('EjecucionCatalogoService', () => {
           filasProcesadas: 0,
           filasInsertadas: 0,
           filasDescartadas: 0,
+          filasExcluidas: 0,
           checksumFuente: null,
         }),
       }),
@@ -92,7 +98,7 @@ describe('EjecucionCatalogoService', () => {
     expect(ejecuciones.completar).toHaveBeenCalledWith(
       'job-1',
       1,
-      'Ingesta completada',
+      'Carga completada',
     );
   });
 
@@ -128,6 +134,65 @@ describe('EjecucionCatalogoService', () => {
     );
     expect(ejecuciones.fallar).toHaveBeenCalledWith(
       expect.objectContaining({ reintenta: true }),
+    );
+  });
+
+  it('falla sin reintentar y explica qué cargar primero', async () => {
+    importar.mockRejectedValueOnce(new CargaImposible(SIN_AEROPUERTOS));
+    await expect(servicio.procesar({ ...trabajo, maximo: 3 })).rejects.toThrow(
+      SIN_AEROPUERTOS,
+    );
+    expect(ejecuciones.fallar).toHaveBeenCalledWith(
+      expect.objectContaining({ reintenta: false, mensaje: SIN_AEROPUERTOS }),
+    );
+  });
+
+  it('falla una carga que descartó todas las filas', async () => {
+    importar.mockResolvedValueOnce({
+      processed: 0,
+      inserted: 0,
+      discarded: 3,
+      excluded: 0,
+    });
+    await expect(servicio.procesar(trabajo)).rejects.toThrow(
+      /No se cargó ninguna fila/,
+    );
+    expect(ejecuciones.completar).not.toHaveBeenCalled();
+    expect(ejecuciones.fallar).toHaveBeenCalledWith(
+      expect.objectContaining({ reintenta: false }),
+    );
+  });
+
+  it('advierte en la actividad si descartó más del 25 %', async () => {
+    importar.mockResolvedValueOnce({
+      processed: 7,
+      inserted: 7,
+      discarded: 3,
+      excluded: 0,
+    });
+    await servicio.procesar(trabajo);
+    expect(ejecuciones.registrarEvento).toHaveBeenCalledWith(
+      'job-1',
+      1,
+      'warn',
+      expect.stringContaining('más del 25 %'),
+    );
+    expect(ejecuciones.completar).toHaveBeenCalled();
+  });
+
+  it('no advierte por las filas excluidas a propósito', async () => {
+    importar.mockResolvedValueOnce({
+      processed: 5,
+      inserted: 5,
+      discarded: 4,
+      excluded: 4,
+    });
+    await servicio.procesar(trabajo);
+    expect(ejecuciones.registrarEvento).not.toHaveBeenCalledWith(
+      'job-1',
+      1,
+      'warn',
+      expect.anything(),
     );
   });
 

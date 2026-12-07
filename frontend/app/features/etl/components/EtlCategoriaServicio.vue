@@ -8,7 +8,7 @@ const categorias = [
   {
     categoria: "catalogo" as const,
     titulo: "Catálogo",
-    descripcion: "Países, aerolíneas, aeropuertos y rutas desde una URL o un archivo CSV, con su mapeo de columnas.",
+    descripcion: "Países, aerolíneas, aeropuertos y rutas desde una URL o un archivo CSV, indicando qué columna es cada dato.",
     icono: "i-lucide-database",
   },
   {
@@ -22,7 +22,7 @@ const categorias = [
 
 <template>
   <UModal
-    :open="open" title="Nuevo servicio" description="Elegí qué tipo de datos va a cargar."
+    :open="open" title="Nueva fuente" description="Elegí qué tipo de datos va a cargar."
     @update:open="(abierto: boolean) => { if (!abierto) emit('close') }">
     <template #body>
       <div class="grid gap-3 sm:grid-cols-2">

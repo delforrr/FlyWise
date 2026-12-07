@@ -1,6 +1,6 @@
 import type { EjecucionEtl, EstadoEjecucion, ProveedorOperaciones } from '~/shared/types/ejecucion';
 import type { Periodo } from '~/shared/types/periodo';
-export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success';
+export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success' | 'advertencia';
 
 export type PipelineId = string;
 
@@ -126,7 +126,11 @@ export interface ProcesoEtl {
   filasProcesadas: number;
   totalEstimatedRows: number;
   filasDescartadas: number;
+  filasExcluidas?: number;
   lastSyncAt: string | null;
+  /** Momento y filas aprovechadas de la última ejecución, tenga el resultado que tenga. */
+  lastRunAt?: string | null;
+  filasCargadas?: number;
   nextScheduledSync: string;
   scheduleDescription: string;
   averageSpeedRowsPerSec: number;
@@ -176,7 +180,11 @@ export interface TriggerSyncOptions {
 
 
 /** Ejecución del historial ETL, con la duración que calcula el backend. */
-export type EjecucionHistorial = EjecucionEtl & { durationMs: number | null };
+export type EjecucionHistorial = EjecucionEtl & {
+  durationMs: number | null;
+  /** Completada, pero descartó más del 25 % de las filas. */
+  conAdvertencias?: boolean;
+};
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
 export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
 export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {

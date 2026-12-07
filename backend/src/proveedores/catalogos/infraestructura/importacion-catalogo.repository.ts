@@ -31,6 +31,7 @@ export interface BaseEjecucion {
   processed: number;
   inserted: number;
   discarded: number;
+  excluded: number;
   intento: number;
 }
 
@@ -56,6 +57,8 @@ export interface PlanLote {
   muestras: MuestraPendiente[];
   /** Descartes acumulados de la importación, incluidos los de este lote. */
   descartadas: number;
+  /** Parte de las descartadas que se dejó afuera a propósito. */
+  excluidas: number;
 }
 
 /** Cierre de una importación: avisos y checksum de la fuente. */
@@ -75,6 +78,11 @@ export interface CierreImportacion {
 @Injectable()
 export class ImportacionCatalogoRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Las rutas solo se pueden vincular si el catálogo ya tiene aeropuertos. */
+  async hayAeropuertos() {
+    return !!(await this.prisma.models.Aeropuerto.first());
+  }
 
   /** La ejecución con su avance; lanza si no existe. */
   ejecucion(ejecucionId: string) {
@@ -174,7 +182,7 @@ function guardarFilas(
 async function guardarProgreso(
   tx: Transaction,
   lote: LoteCatalogo,
-  { muestras, descartadas }: PlanLote,
+  { muestras, descartadas, excluidas }: PlanLote,
   insertadasEnLote: number,
 ) {
   const { ejecucionId, base } = lote;
@@ -191,5 +199,6 @@ async function guardarProgreso(
     filasProcesadas: base.processed + lote.total - descartadas,
     filasInsertadas: base.inserted + lote.insertadas + insertadasEnLote,
     filasDescartadas: base.discarded + descartadas,
+    filasExcluidas: base.excluded + excluidas,
   });
 }

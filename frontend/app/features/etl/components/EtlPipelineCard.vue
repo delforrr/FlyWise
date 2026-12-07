@@ -35,11 +35,6 @@ const emit = defineEmits<{
               <span class="text-xs font-medium text-text-muted">
                 {{ proceso.proveedor }}
               </span>
-              <span
-                class="text-3xs font-mono px-1 py-0.2 bg-surface-accent rounded text-text-dim border border-border-subtle/60"
-              >
-                Stream
-              </span>
             </div>
           </div>
         </div>
@@ -84,7 +79,7 @@ const emit = defineEmits<{
     <!-- Botones de Acción Operativa Directa -->
     <template #footer>
       <div class="flex items-center justify-between gap-2 w-full">
-        <!-- Acciones secundarias: Ver detalle y auditar descartes -->
+        <!-- Acciones secundarias: Ver detalle y ver descartes -->
         <div class="flex items-center gap-1.5">
           <UButton
             size="xs"
@@ -108,7 +103,7 @@ const emit = defineEmits<{
             class="text-xs font-medium cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
             @click="emit('view-discarded', proceso)"
           >
-            Auditar descartes
+            Ver descartes
           </UButton>
           <span
             v-else
@@ -118,7 +113,7 @@ const emit = defineEmits<{
               name="i-lucide-check"
               class="w-3.5 h-3.5 text-emerald-500 shrink-0"
             />
-            Sin errores
+            Sin descartes
           </span>
         </div>
 

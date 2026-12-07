@@ -4,6 +4,8 @@ import { nextTick, ref } from 'vue';
 import AdminLayout from '~/layouts/admin.vue';
 import type { Usuario } from '~/features/auth/types/sesion';
 
+type Enlace = { label: string; to?: string; children?: Enlace[] };
+
 describe('Identidad en la cabecera administrativa', () => {
   const user = ref<Usuario | null>(null);
 
@@ -43,7 +45,7 @@ describe('Identidad en la cabecera administrativa', () => {
   });
 
   it.each([
-    ['ADMIN', ['Monitoreo', 'Sistema', 'Servicios', 'Indicadores', 'Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos', 'Usuarios']],
+    ['ADMIN', ['Resumen', 'Fuentes de datos', 'Indicadores', 'Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos', 'Estado del sistema', 'Usuarios']],
     ['OPERATOR', ['Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos']],
   ] as const)('muestra a %s solo las secciones que puede usar', async (rol, esperadas) => {
     user.value = { id: '1', correo: 'cuenta@flywise.aero', rol };
@@ -52,7 +54,11 @@ describe('Identidad en la cabecera administrativa', () => {
         stubs: {
           NuxtLink: true, USeparator: true, UButton: true, ThemeToggle: true, UAvatar: true,
           UDrawer: { template: '<div><slot /><slot name="body" /></div>' },
-          UNavigationMenu: { props: ['items'], template: '<nav><a v-for="i in items" :key="i.to">{{ i.label }}</a></nav>' },
+          UNavigationMenu: {
+            props: ['items'],
+            computed: { enlaces() { return (this as unknown as { items: Enlace[] }).items.flat().flatMap((i: Enlace) => i.children ?? [i]).filter((i: Enlace) => i.to); } },
+            template: '<nav><a v-for="i in enlaces" :key="i.to">{{ i.label }}</a></nav>',
+          },
         },
       },
     });

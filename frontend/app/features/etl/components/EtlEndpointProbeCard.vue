@@ -41,10 +41,10 @@ function copyEndpointUrl() {
         </div>
         <div>
           <span class="font-bold text-xs text-text-main block">
-            Verificación Activa del Endpoint
+            Probar la conexión
           </span>
           <span class="text-2xs text-text-muted">
-            Valida la disponibilidad, latencia y formato antes de guardar.
+            Comprobá que la dirección responde antes de guardar.
           </span>
         </div>
       </div>
@@ -72,7 +72,7 @@ function copyEndpointUrl() {
         </UBadge>
         <span
           class="text-text-main truncate"
-          :title="conexion.urlEndpoint || 'Sin endpoint configurado'"
+          :title="conexion.urlEndpoint || 'Sin dirección'"
         >
           {{ conexion.urlEndpoint || "https://..." }}
         </span>
@@ -112,7 +112,7 @@ function copyEndpointUrl() {
             class="flex items-center gap-3 font-mono text-2xs text-text-muted"
           >
             <span>
-              Latencia:
+              Demora:
               <strong class="text-text-main tabular-nums">
                 {{ probeResult.latencyMs }}ms
               </strong>
@@ -183,7 +183,7 @@ function copyEndpointUrl() {
           </span>
         </div>
         <p class="text-xs text-text-muted pl-6">
-          {{ probeResult.mensajeError || "No se pudo establecer comunicación con el endpoint." }}
+          {{ probeResult.mensajeError || "No se pudo conectar con esa dirección." }}
         </p>
       </div>
 

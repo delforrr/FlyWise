@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  gruposPara,
   inicioAdministracion,
   navegacionPara,
   puedeAcceder,
@@ -23,4 +24,9 @@ describe("permisos de administración", () => {
     expect(inicioAdministracion("OPERATOR")).toBe("/admin/aeropuertos");
     expect(inicioAdministracion(undefined)).toBeNull();
   });
+});
+
+it("agrupa el menú por tema y omite los grupos sin acceso", () => {
+  expect(gruposPara("ADMIN").map((g) => g.grupo)).toEqual(["Cargas", "Datos", "Administración"]);
+  expect(gruposPara("OPERATOR").map((g) => g.grupo)).toEqual(["Datos"]);
 });

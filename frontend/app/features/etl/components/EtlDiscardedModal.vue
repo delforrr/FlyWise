@@ -4,6 +4,7 @@ import { ref, computed, watch } from "vue";
 import type { ProcesoEtl } from "../types/etl";
 import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { useEtlData } from '../composables/useEtlData';
+import { explicarMotivo, resumirMotivos } from '../utils/motivosDescarte';
 
 interface Props {
   isOpen: boolean;
@@ -23,7 +24,7 @@ const selectedAttempt = ref(0);
 const samplesLoading = ref(false);
 const { loadSamples } = useEtlData();
 const toast = useToast();
-const attemptOptions = computed(() => Array.from({ length: (props.proceso?.intento ?? 0) + 1 }, (_, value) => ({ value, label: value === 0 ? 'Histórico sin intento' : `Intento ${value}` })));
+const attemptOptions = computed(() => Array.from({ length: (props.proceso?.intento ?? 0) + 1 }, (_, value) => ({ value, label: value === 0 ? 'Anteriores' : `Intento ${value}` })));
 // Elegir otro intento lee sus muestras aquí; un proceso nuevo vuelve a las que llegan por prop.
 const muestrasIntento = ref<MuestraDescartada[] | null>(null);
 // Las filas que no fallaron en un campo puntual se agrupan como "registro".
@@ -45,6 +46,8 @@ async function selectAttempt(value: number) {
 }
 const { copiado: copiedRecordId, copiar } = useCopiado();
 
+const resumen = computed(() => resumirMotivos(muestras.value));
+
 const uniqueFields = computed<string[]>(() => {
   const fields = new Set(muestras.value.map((s) => s.campo));
   return Array.from(fields);
@@ -52,7 +55,7 @@ const uniqueFields = computed<string[]>(() => {
 
 const fieldOptions = computed(() => {
   const total = muestras.value.length;
-  const options = [{ label: `Todos los campos (${total})`, value: "all" }];
+  const options = [{ label: `Todos los datos (${total})`, value: "all" }];
   for (const f of uniqueFields.value) {
     options.push({ label: f, value: f });
   }
@@ -108,8 +111,8 @@ function exportDiscardedCsv() {
 <template>
   <UModal
     :open="isOpen && !!proceso"
-    :title="`Auditoría de Registros Descartados — ${proceso?.nombre ?? ''}`"
-    description="Registros omitidos durante la ingesta streaming por incumplimiento de reglas de integridad (RNF-03/04)."
+    :title="`Filas descartadas — ${proceso?.nombre ?? ''}`"
+    description="Filas que no se pudieron cargar, con el motivo y qué hacer."
     :ui="{
       content:
         'sm:max-w-2xl bg-surface-card border border-border-subtle rounded-2xl shadow-2xl',
@@ -128,7 +131,7 @@ function exportDiscardedCsv() {
           class="p-3.5 rounded-xl bg-surface-accent border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
         >
           <div>
-            <span class="text-text-muted">Muestras del intento seleccionado:</span>
+            <span class="text-text-muted">Ejemplos guardados:</span>
             <span
               class="font-bold text-text-main ml-1.5 font-mono tabular-nums"
             >
@@ -137,7 +140,7 @@ function exportDiscardedCsv() {
           </div>
 
           <div class="flex items-center gap-2 font-mono">
-            <span class="text-text-dim text-2xs">Filtrar campo:</span>
+            <span class="text-text-dim text-2xs">Filtrar por dato:</span>
             <USelect
               v-model="fieldFilter"
               :items="fieldOptions"
@@ -146,6 +149,13 @@ function exportDiscardedCsv() {
             />
           </div>
         </div>
+
+        <ul v-if="resumen.length" class="space-y-2" aria-label="Motivos más frecuentes">
+          <li v-for="grupo in resumen" :key="grupo.titulo" class="rounded-lg border border-border-subtle p-3 text-sm">
+            <p class="font-semibold">{{ grupo.titulo }} <span class="font-normal text-text-muted">· {{ grupo.cantidad }} de las {{ muestras.length }} revisadas</span></p>
+            <p class="text-text-muted">{{ grupo.accion }}</p>
+          </li>
+        </ul>
 
         <!-- Listado de registros con detalle comprensible -->
         <div class="space-y-3 max-h-80 overflow-y-auto pr-1 font-feature-tech">
@@ -165,7 +175,7 @@ function exportDiscardedCsv() {
                   size="sm"
                   class="font-mono text-3xs"
                 >
-                  Campo: {{ record.campo }}
+                  Dato: {{ record.campo }}
                 </UBadge>
               </div>
 
@@ -174,7 +184,7 @@ function exportDiscardedCsv() {
 
             <!-- Explicación amigable -->
             <p class="text-text-main font-medium leading-relaxed">
-              {{ record.motivo }}
+              {{ explicarMotivo(record.motivo).titulo }}
             </p>
 
             <!-- Datos crudos recibidos con botón de copia rápida UButton -->
@@ -217,7 +227,7 @@ function exportDiscardedCsv() {
           class="border-border-subtle cursor-pointer"
           @click="exportDiscardedCsv"
         >
-          Descargar Reporte (.CSV)
+          Descargar ejemplos (.CSV)
         </UButton>
 
         <div class="flex items-center gap-2">

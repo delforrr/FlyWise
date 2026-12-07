@@ -15,6 +15,7 @@ export interface CambiosEjecucion {
   filasProcesadas?: number;
   filasInsertadas?: number;
   filasDescartadas?: number;
+  filasExcluidas?: number;
 }
 
 export const CONTADORES_EN_CERO = Object.freeze({
@@ -22,6 +23,7 @@ export const CONTADORES_EN_CERO = Object.freeze({
   filasProcesadas: 0,
   filasInsertadas: 0,
   filasDescartadas: 0,
+  filasExcluidas: 0,
 });
 
 export interface InicioIntento<Tx> {

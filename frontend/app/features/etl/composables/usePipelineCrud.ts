@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import { pipelineSchema } from '../schemas/pipelineSchemas';
 import { useEtlData } from './useEtlData';
+import { ORDEN_CARGA, pasosPausados } from '../utils/ordenCarga';
 import type { ProcesoEtl, PipelineConnectionConfig, TargetEntity } from '../types/etl';
 export interface PipelineValidationResult {
   isValid: boolean;
@@ -52,9 +53,11 @@ export function usePipelineCrud() {
   const serviceStats = computed(() => ({
     total: pipelines.value.length, systemCount: pipelines.value.filter(p => p.esSistema).length,
     customCount: pipelines.value.filter(p => !p.esSistema).length,
-    activeCount: pipelines.value.filter(p => p.estado !== 'pausado').length,
+    activeCount: pipelines.value.filter(p => !p.pausado).length,
+    pausedCount: pipelines.value.filter(p => p.pausado).length,
     errorCount: pipelines.value.filter(p => p.estado === 'error').length,
   }));
+  const catalogosPausados = computed(() => pasosPausados(pipelines.value));
   function loadPipeline(id: string, signal: AbortSignal) {
     return servicio.detalle(id, signal);
   }
@@ -93,7 +96,7 @@ export function usePipelineCrud() {
    * y los servicios de archivo, al subir el archivo.
    */
   async function sincronizarTodo() {
-    const orden = ['paises', 'aeropuertos', 'aerolineas', 'rutas'];
+    const orden: readonly string[] = ORDEN_CARGA;
     const catalogos = pipelines.value
       .filter(p => !p.pausado && p.conexion?.tipoFuente !== 'archivo' && orden.includes(p.entidadDestino ?? ''))
       .sort((a, b) => orden.indexOf(a.entidadDestino ?? '') - orden.indexOf(b.entidadDestino ?? ''));
@@ -107,6 +110,12 @@ export function usePipelineCrud() {
       await servicio.actualizar(p.id, { pausado: true });
     await refresh();
   }
-  return { pipelines, filteredServices, serviceStats, selectedEntityFilter, selectedSourceTypeFilter, searchQuery,
+  /** Reanuda la programación de todos los servicios pausados. */
+  async function reanudarTodo() {
+    for (const p of pipelines.value.filter(p => p.pausado))
+      await servicio.actualizar(p.id, { pausado: false });
+    await refresh();
+  }
+  return { reanudarTodo, pipelines, filteredServices, serviceStats, catalogosPausados, selectedEntityFilter, selectedSourceTypeFilter, searchQuery,
     validatePipeline, isTestingEndpoint, loadPipeline, testEndpoint, createPipeline, updatePipeline, deletePipeline, duplicatePipeline, togglePipelineStatus, sincronizarTodo, pausarTodo };
 }

@@ -2,10 +2,17 @@ import {
   IATA_AEROPUERTO,
   ICAO_AEROPUERTO,
 } from '../../../catalogo/dominio/codigos.js';
-import { catalogValue, FilaInvalida, type CatalogRecord } from './catalogo.js';
+import {
+  catalogValue,
+  FilaExcluida,
+  FilaInvalida,
+  type CatalogRecord,
+} from './catalogo.js';
 import type { CatalogDataset } from '../../../catalogo/dominio/dataset.js';
 
 const TIPOS_OPERATIVOS = ['small_airport', 'medium_airport', 'large_airport'];
+// Un tipo que no esté en ninguna lista es un error: avisa que la fuente cambió.
+const TIPOS_EXCLUIDOS = ['heliport', 'closed', 'seaplane_base', 'balloonport'];
 
 export function readOurAirportsRow(
   dataset: CatalogDataset,
@@ -43,8 +50,10 @@ function tieneIdentidad(row: Record<string, string>) {
 }
 
 function leerAeropuerto(row: Record<string, string>): CatalogRecord {
+  if (TIPOS_EXCLUIDOS.includes(row.type))
+    throw new FilaExcluida('tipo: instalación sin aeropuerto operativo');
   if (!TIPOS_OPERATIVOS.includes(row.type))
-    throw new FilaInvalida('tipo: instalación sin aeropuerto operativo');
+    throw new FilaInvalida('tipo: instalación desconocida');
   const coordenadas = leerCoordenadas(row);
   if (!tieneIdentidad(row) || !coordenadas)
     throw new FilaInvalida(

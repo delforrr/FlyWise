@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import type { EstadoEjecucion } from "~/shared/types/ejecucion";
+import type { EstadoEjecucion, MuestraDescartada } from "~/shared/types/ejecucion";
 import { computed } from "vue";
 import { reintentable, useHistorialServicio } from "../composables/useHistorialServicio";
-import type { ProcesoEtl } from "../types/etl";
+import { formatearFechaHora } from "~/shared/utils/formato";
+import { resumenFilas } from "../utils/resumenFilas";
+import type { EjecucionHistorial, ProcesoEtl } from "../types/etl";
+import { useEtlData } from "../composables/useEtlData";
+import EtlDiscardedModal from "./EtlDiscardedModal.vue";
 
 const props = defineProps<{ servicio: ProcesoEtl }>();
 const emit = defineEmits<{ close: [] }>();
@@ -15,6 +19,23 @@ const estados: Record<EstadoEjecucion, string> = {
   failed: "Fallida",
 };
 const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
+const duracion = (ms: number | null) => {
+  if (ms === null) return "";
+  const segundos = Math.max(1, Math.round(ms / 1000));
+  return segundos < 60 ? ` · ${segundos} s` : ` · ${Math.floor(segundos / 60)} min ${segundos % 60} s`;
+};
+
+const { loadSamples } = useEtlData();
+const toast = useToast();
+const descartes = ref<{ proceso: ProcesoEtl; muestras: MuestraDescartada[] } | null>(null);
+async function verDescartes(trabajo: EjecucionHistorial) {
+  const proceso = { ...props.servicio, latestJobId: trabajo.id, intento: trabajo.intento };
+  try {
+    descartes.value = { proceso, muestras: await loadSamples(proceso) };
+  } catch {
+    toast.add({ title: "No se pudieron cargar las filas descartadas", color: "error" });
+  }
+}
 </script>
 
 <template>
@@ -26,8 +47,8 @@ const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
       <ul v-if="trabajos.length" class="divide-y divide-border-subtle">
         <li v-for="trabajo in trabajos" :key="trabajo.id" class="space-y-1 break-words py-2 text-sm">
           <p><strong role="status">{{ trabajo.proveedor }} · {{ estados[trabajo.estado] }}</strong></p>
-          <p>{{ trabajo.id }}</p>
-          <p>{{ trabajo.filasProcesadas }} procesadas · {{ trabajo.filasDescartadas }} descartadas</p>
+          <p class="text-text-muted">{{ formatearFechaHora(trabajo.iniciadoEn) }}{{ duracion(trabajo.durationMs) }}</p>
+          <p>{{ resumenFilas(trabajo.filasProcesadas, trabajo.filasDescartadas, trabajo.filasExcluidas) }}</p>
           <p v-if="trabajo.mensajeError" class="text-error">{{ trabajo.mensajeError }}</p>
           <UButton
             v-if="reintentable(trabajo)"
@@ -41,17 +62,25 @@ const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
           >
             Reintentar
           </UButton>
+          <UButton v-if="trabajo.filasDescartadas > 0" size="sm" color="neutral" variant="link" @click="verDescartes(trabajo)">
+            Ver descartes
+          </UButton>
         </li>
       </ul>
       <section v-if="omitidos.length" class="mt-4 space-y-2">
-        <h3 class="text-sm font-semibold">Disparos omitidos</h3>
+        <h3 class="text-sm font-semibold">Cargas programadas que se saltearon</h3>
         <ul class="divide-y divide-border-subtle">
           <li v-for="disparo in omitidos" :key="disparo.id" class="space-y-1 break-words py-2 text-sm">
-            <p>{{ disparo.periodo }} · Cupo de operaciones ocupado</p>
-            <p class="text-text-muted">Ejecución activa: {{ disparo.ejecucionActivaId }}</p>
+            <p>{{ disparo.periodo }} · Había otra carga en curso</p>
           </li>
         </ul>
       </section>
+      <EtlDiscardedModal
+        :is-open="!!descartes"
+        :proceso="descartes?.proceso ?? null"
+        :muestras="descartes?.muestras ?? []"
+        @close="descartes = null"
+      />
     </template>
     <template #footer>
       <UButton color="neutral" variant="outline" :loading="cargando" @click="cargar">Actualizar</UButton>

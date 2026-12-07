@@ -42,6 +42,7 @@ export interface TotalesSistema {
   rutasConMetricaOtp: number;
   aeropuertos: number;
   aerolineas: number;
+  paises: number;
   metricasRuta: number;
 }
 

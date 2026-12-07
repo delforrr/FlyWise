@@ -7,14 +7,14 @@ const { tipo, pendientes, total, pagina, cargando, error, cargar, vincular } = u
 onMounted(cargar);
 
 const tipos = [
-  { label: "Aeropuertos BTS", value: "aeropuertos" },
-  { label: "Operadores DOT", value: "operadores" },
+  { label: "Aeropuertos", value: "aeropuertos" },
+  { label: "Aerolíneas", value: "operadores" },
 ];
 const aviso = ref("");
 const describir = (fila: CorrespondenciaBts): CorrespondenciaPendiente => ({
   clave: fila.identificador,
   titulo: fila.codigo || "Sin código",
-  detalle: `ID BTS ${fila.identificador}`,
+  detalle: `Código de la fuente ${fila.identificador}`,
 });
 </script>
 

@@ -12,9 +12,11 @@ import EtlServiceHistoryModal from "~/features/etl/components/EtlServiceHistoryM
 import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
 import CorrespondenciasBts from "~/features/otp/components/CorrespondenciasBts.vue";
 
+const sinVincular = ref(0);
+
 const pestanasCorrespondencias = [
-  { label: "Catálogos (OurAirports y OpenFlights)", slot: "catalogos" as const },
-  { label: "BTS", slot: "bts" as const },
+  { label: "Catálogos", slot: "catalogos" as const },
+  { label: "Puntualidad (BTS)", slot: "bts" as const },
 ];
 
 definePageMeta({
@@ -22,13 +24,13 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "FlyWise — Gestión de Servicios y Pipelines ETL",
+  title: "FlyWise — Fuentes de datos",
   description:
-    "Catálogo y CRUD de pipelines de ingesta aeronáutica: configuración de endpoints, mapeo y frecuencias de sincronización.",
+    "De dónde salen los datos de FlyWise y cuándo se actualizan.",
 });
 
 const {
-  filteredServices, serviceStats, selectedEntityFilter, selectedSourceTypeFilter, searchQuery, duplicatePipeline,
+  filteredServices, serviceStats, catalogosPausados, selectedEntityFilter, selectedSourceTypeFilter, searchQuery, handleResumeAll, pipelineToDuplicate, isDuplicateModalOpen, handleOpenDuplicate, handleConfirmDuplicate,
   isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
   isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
   handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
@@ -50,24 +52,35 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
     <!-- 1. Cabecera y Resumen de Servicios -->
     <EtlServiceManagementHeader
       :stats="serviceStats"
+      :pausados="catalogosPausados"
       @create="eligiendoCategoria = true"
       @sync-all="handleSyncAll"
       @pause-all="handlePauseAll"
+      @resume-all="handleResumeAll"
+    />
+
+    <UAlert
+      v-if="sinVincular"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-unlink"
+      :title="`Hay ${sinVincular} aeropuertos sin vincular`"
+      :actions="[{ label: 'Revisar', color: 'neutral', variant: 'outline', to: '#correspondencias-titulo' }]"
     />
 
     <div class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-3 sm:p-5">
-      <UFormField label="Entidad">
+      <UFormField label="Qué carga">
         <USelect v-model="selectedEntityFilter" class="w-full" :items="FILTRO_ENTIDADES" />
       </UFormField>
       <UFormField label="Origen">
         <USelect
           v-model="selectedSourceTypeFilter" class="w-full" :items="[
-          { label: 'Todos', value: 'all' }, { label: 'Del sistema', value: 'system' },
-          { label: 'Personalizados', value: 'custom' },
+          { label: 'Todos', value: 'all' }, { label: 'Incluidas', value: 'system' },
+          { label: 'Propias', value: 'custom' },
         ]" />
       </UFormField>
       <UFormField label="Buscar">
-        <UInput v-model="searchQuery" icon="i-lucide-search" placeholder="Nombre o URL" class="w-full" />
+        <UInput v-model="searchQuery" icon="i-lucide-search" placeholder="Nombre o dirección" class="w-full" />
       </UFormField>
     </div>
 
@@ -76,7 +89,7 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
       <EtlServiceTable
         :services="filteredServices"
         @edit="handleOpenEdit"
-        @duplicate="duplicatePipeline"
+        @duplicate="handleOpenDuplicate"
         @delete="handleOpenDelete"
         @toggle-status="handleToggleStatus"
         @trigger-sync="handleOpenTrigger"
@@ -88,8 +101,8 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
     <UEmpty
       v-else
       icon="i-lucide-database-zap"
-      title="No se encontraron servicios"
-      description="Ningún proceso coincide con los filtros de búsqueda aplicados."
+      title="No se encontraron fuentes"
+      description="Ninguna coincide con los filtros."
       variant="naked"
       class="p-12 text-center rounded-2xl border border-border-subtle bg-surface-card"
     >
@@ -110,11 +123,11 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
     <!-- Códigos de las fuentes sin vínculo con el catálogo -->
     <section aria-labelledby="correspondencias-titulo" class="space-y-3">
       <div>
-        <h2 id="correspondencias-titulo" class="text-lg font-semibold">Correspondencias de fuentes</h2>
-        <p class="mt-1 text-sm text-text-muted">Códigos que una carga no pudo vincular sola con el catálogo.</p>
+        <h2 id="correspondencias-titulo" class="text-lg font-semibold">Datos sin vincular</h2>
+        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden.</p>
       </div>
       <UTabs :items="pestanasCorrespondencias" variant="link" :unmount-on-hide="false">
-        <template #catalogos><SourceIdentities class="mt-3" /></template>
+        <template #catalogos><SourceIdentities class="mt-3" @pendientes="sinVincular = $event" /></template>
         <template #bts><UCard class="mt-3"><CorrespondenciasBts /></UCard></template>
       </UTabs>
     </section>
@@ -145,8 +158,8 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
 
     <ConfirmModal
       v-model:open="isDeleteModalOpen"
-      title="Eliminar servicio de ingesta"
-      description="Se eliminan el proceso, su configuración de conexión y sus tareas programadas."
+      title="Eliminar fuente"
+      description="Se eliminan su configuración y sus cargas programadas."
       confirm-label="Eliminar definitivamente"
       confirm-icon="i-lucide-trash-2"
       :loading="eliminando"
@@ -155,15 +168,15 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
       <p v-if="pipelineToDelete" class="text-sm">
         ¿Eliminar <strong>{{ pipelineToDelete.nombre }}</strong>?
         <span class="mt-1 block truncate font-mono text-xs text-text-dim">
-          {{ pipelineToDelete.conexion?.urlEndpoint || "Sin endpoint registrado" }}
+          {{ pipelineToDelete.conexion?.urlEndpoint || "Sin dirección" }}
         </span>
       </p>
     </ConfirmModal>
 
     <ConfirmModal
       v-model:open="isPauseModalOpen"
-      title="Pausar servicio de ingesta"
-      description="Las ejecuciones programadas se suspenden hasta que lo reanudes."
+      title="Pausar fuente"
+      description="Las cargas programadas se suspenden hasta que la reanudes."
       confirm-label="Pausar"
       confirm-color="warning"
       confirm-icon="i-lucide-pause"
@@ -173,6 +186,18 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
         ¿Pausar <strong>{{ pipelineToPause.nombre }}</strong>
         <span v-if="pipelineToPause.entidadDestino">({{ pipelineToPause.entidadDestino }})</span>?
       </p>
+    </ConfirmModal>
+
+    <ConfirmModal
+      v-model:open="isDuplicateModalOpen"
+      title="Duplicar fuente"
+      description="Se crea una copia con la misma configuración, para modificarla sin tocar la original."
+      confirm-label="Duplicar"
+      confirm-color="primary"
+      confirm-icon="i-lucide-copy"
+      @confirm="handleConfirmDuplicate"
+    >
+      <p v-if="pipelineToDuplicate" class="text-sm">¿Duplicar <strong>{{ pipelineToDuplicate.nombre }}</strong>?</p>
     </ConfirmModal>
 
     <EtlTriggerModal

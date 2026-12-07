@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import type { ProcesoEtl } from "../types/etl";
 import { estadoDeEjecucion, type EstadoVisible } from "../utils/estadoEtl";
+import { formatearFechaHora } from "~/shared/utils/formato";
+import { resumenFilas } from "../utils/resumenFilas";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
 interface Props {
@@ -10,7 +12,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
-const estado = computed(() => props.proceso?.estadoEjecucion ?? props.proceso?.estado);
+const estado = computed(() => props.proceso?.estado === 'advertencia' ? 'advertencia' : props.proceso?.estadoEjecucion ?? props.proceso?.estado);
 const enCurso = computed(() => estado.value === 'pending' || estado.value === 'running');
 const estadoBadge = computed(() => estadoDeEjecucion(estado.value ?? 'idle'));
 // El detalle habla de la última ejecución: una terminada se informa como completada o fallida.
@@ -50,8 +52,8 @@ const errorRateFormatted = computed<string>(() => {
 <template>
   <UModal
     :open="isOpen && !!proceso"
-    :title="`Detalle de Fuente — ${proceso?.nombre ?? ''}`"
-    description="Métricas de procesamiento, registros descartados y cronograma de sincronización."
+    :title="`Detalle — ${proceso?.nombre ?? ''}`"
+    description="Resultado de la última carga y cuándo es la próxima."
     :ui="{
       content:
         'sm:max-w-xl bg-surface-card border border-border-subtle rounded-2xl shadow-2xl',
@@ -78,9 +80,6 @@ const errorRateFormatted = computed<string>(() => {
               <div class="flex items-center gap-2">
                 <span class="font-bold text-text-main text-sm truncate">
                   {{ proceso.nombre }}
-                </span>
-                <span class="font-mono text-2xs text-text-muted">
-                  #{{ proceso.id }}
                 </span>
               </div>
               <span
@@ -135,7 +134,7 @@ const errorRateFormatted = computed<string>(() => {
           <span
             class="text-2xs font-semibold text-text-muted uppercase tracking-wider block"
           >
-            Volumen y Calidad de Datos
+            Resultado
           </span>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Filas Procesadas -->
@@ -144,7 +143,7 @@ const errorRateFormatted = computed<string>(() => {
             >
               <div class="flex items-center justify-between">
                 <span class="text-text-muted text-2xs"
-                  >Filas procesadas</span
+                  >Filas cargadas</span
                 >
                 <UIcon name="i-lucide-database" class="w-4 h-4 text-primary" />
               </div>
@@ -156,14 +155,6 @@ const errorRateFormatted = computed<string>(() => {
                 </span>
                 <span v-if="!enCurso" class="text-3xs text-text-dim font-mono block mt-1">
                   de {{ proceso.totalEstimatedRows.toLocaleString() }} leídas
-                </span>
-              </div>
-              <div
-                class="pt-2 border-t border-border-subtle/60 flex items-center justify-between text-3xs font-mono text-text-muted"
-              >
-                <span>Velocidad media:</span>
-                <span class="tabular-nums font-semibold text-text-main">
-                  ~{{ proceso.averageSpeedRowsPerSec.toLocaleString() }} fil/s
                 </span>
               </div>
             </div>
@@ -206,6 +197,9 @@ const errorRateFormatted = computed<string>(() => {
                     ({{ errorRateFormatted }})
                   </span>
                 </div>
+                <span v-if="proceso.filasExcluidas" class="mt-1 block text-2xs text-text-muted">
+                  {{ resumenFilas(proceso.filasProcesadas, proceso.filasDescartadas, proceso.filasExcluidas) }}
+                </span>
                 <span
                   class="text-3xs font-mono block mt-1"
                   :class="
@@ -216,7 +210,7 @@ const errorRateFormatted = computed<string>(() => {
                 >
                   {{
                     proceso.filasDescartadas > 0
-                      ? "Registros omitidos por integridad"
+                      ? "No se cargaron"
                       : "Sin descartes registrados"
                   }}
                 </span>
@@ -226,7 +220,7 @@ const errorRateFormatted = computed<string>(() => {
               <div
                 class="pt-2 border-t border-border-subtle/60 flex items-center justify-between text-3xs font-mono"
               >
-                <span class="text-text-muted">Auditoría descartes:</span>
+                <span class="text-text-muted">Motivos:</span>
                 <UButton
                   v-if="proceso.filasDescartadas > 0"
                   variant="link"
@@ -235,10 +229,10 @@ const errorRateFormatted = computed<string>(() => {
                   class="p-0 text-3xs font-bold cursor-pointer underline"
                   @click="emit('view-discarded', proceso)"
                 >
-                  Ver muestras
+                  Ver descartes
                 </UButton>
                 <span v-else class="text-emerald-500 font-semibold"
-                  >Sin anomalías</span
+                  >Todo en orden</span
                 >
               </div>
             </div>
@@ -250,7 +244,7 @@ const errorRateFormatted = computed<string>(() => {
           <span
             class="text-2xs font-semibold text-text-muted uppercase tracking-wider block"
           >
-            Cronograma de Ingesta
+            Programación
           </span>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Última Sincronización -->
@@ -261,18 +255,18 @@ const errorRateFormatted = computed<string>(() => {
                 class="flex items-center gap-1.5 text-text-muted text-2xs"
               >
                 <UIcon name="i-lucide-history" class="w-3.5 h-3.5" />
-                <span>Última sincronización</span>
+                <span>Última carga</span>
               </div>
               <span
                 class="font-mono text-xs font-semibold text-text-main block tabular-nums"
               >
-                {{ proceso.lastSyncAt || "Sin registros previos" }}
+                {{ proceso.lastSyncAt ? formatearFechaHora(proceso.lastSyncAt) : "Todavía no se cargó" }}
               </span>
               <span class="text-3xs font-mono text-text-dim block">
                 {{
                   executionTimeFormatted
-                    ? `Tiempo de corrida: ~${executionTimeFormatted}`
-                    : "Carga histórica inicial"
+                    ? `Duró unos ${executionTimeFormatted}`
+                    : ""
                 }}
               </span>
             </div>
@@ -288,7 +282,7 @@ const errorRateFormatted = computed<string>(() => {
                   name="i-lucide-calendar-clock"
                   class="w-3.5 h-3.5 text-primary"
                 />
-                <span>Próxima programada</span>
+                <span>Próxima carga</span>
               </div>
               <span
                 class="font-mono text-xs font-semibold text-text-main block tabular-nums"
@@ -331,7 +325,7 @@ const errorRateFormatted = computed<string>(() => {
             icon="i-lucide-settings"
             class="text-xs"
           >
-            Gestionar en Servicios
+            Gestionar fuentes
           </UButton>
         </div>
       </div>

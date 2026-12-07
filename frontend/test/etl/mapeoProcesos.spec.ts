@@ -43,3 +43,7 @@ describe('próxima ejecución', () => {
     expect(procesoDesdeApi(guardado, []).nextScheduledSync).toBe(procesoDesdeApi(guardado, []).scheduleDescription);
   });
 });
+
+it('una carga completada con descarte excesivo no figura al día', () => {
+  expect(procesoDesdeApi(guardado, [ejecucion({ estado: 'completed', conAdvertencias: true })]).estado).toBe('advertencia');
+});

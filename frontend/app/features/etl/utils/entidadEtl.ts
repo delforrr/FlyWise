@@ -5,9 +5,9 @@ import type { TargetEntity } from '../types/etl';
 export const PRESENTACION_ENTIDAD: Record<TargetEntity, { etiqueta: string; icono: string; color: BadgeProps['color'] }> = {
   aeropuertos: { etiqueta: 'Aeropuertos', icono: 'i-lucide-map-pin', color: 'primary' },
   rutas: { etiqueta: 'Rutas', icono: 'i-lucide-route', color: 'info' },
-  paises: { etiqueta: 'Países', icono: 'i-lucide-timer', color: 'secondary' },
-  aerolineas: { etiqueta: 'Aerolíneas', icono: 'i-lucide-timer', color: 'secondary' },
-  otp_metrics: { etiqueta: 'OTP-15', icono: 'i-lucide-timer', color: 'secondary' },
+  paises: { etiqueta: 'Países', icono: 'i-lucide-flag', color: 'secondary' },
+  aerolineas: { etiqueta: 'Aerolíneas', icono: 'i-lucide-plane', color: 'secondary' },
+  otp_metrics: { etiqueta: 'Puntualidad', icono: 'i-lucide-timer', color: 'secondary' },
 };
 
 /** Opciones del filtro por entidad, con «Todas» primero. */

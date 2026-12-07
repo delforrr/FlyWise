@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearFechaHora } from "~/shared/utils/formato";
 import { useCopiado } from "~/shared/composables/useCopiado";
 import { ref, computed, watch, nextTick } from "vue";
 import type { EtlLogEntry } from "../types/etl";
@@ -137,7 +138,7 @@ watch(
                 "
               />
             </template>
-            Seguir eventos
+            Seguir novedades
           </UButton>
 
           <!-- Exportar JSON -->
@@ -147,7 +148,7 @@ watch(
             color="neutral"
             icon="i-lucide-download"
             class="text-2xs font-medium cursor-pointer border-border-subtle"
-            title="Descargar eventos visibles en formato JSON"
+            title="Descargar lo que se ve"
             @click="exportLogsAsJson"
           >
             Exportar
@@ -257,7 +258,7 @@ watch(
               <span
                 class="font-mono tabular-nums text-2xs text-text-dim shrink-0"
               >
-                {{ log.timestamp }}
+                {{ formatearFechaHora(log.timestamp) }}
               </span>
             </div>
             <p class="text-text-muted mt-0.5 leading-relaxed">
@@ -303,7 +304,7 @@ watch(
                     :label="copiedId === log.id ? 'Copiado!' : 'Copiar'"
                     class="absolute top-2 right-2 text-3xs font-mono cursor-pointer"
                     :class="{ 'text-emerald-500': copiedId === log.id }"
-                    title="Copiar payload técnico al portapapeles"
+                    title="Copiar el detalle"
                     @click="copiar(log.detail ?? '', log.id)"
                   />
                 </div>

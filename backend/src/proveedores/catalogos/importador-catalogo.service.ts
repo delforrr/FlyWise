@@ -16,7 +16,12 @@ import { ImportacionCatalogoService } from './importacion-catalogo.service.js';
 /** Lo que dejó un intento de importación, para cerrar la ejecución. */
 export interface CatalogoImportado {
   dataset: string;
-  resultado: { processed: number; inserted: number; discarded: number };
+  resultado: {
+    processed: number;
+    inserted: number;
+    discarded: number;
+    excluded: number;
+  };
   config: PipelineConfiguration;
 }
 

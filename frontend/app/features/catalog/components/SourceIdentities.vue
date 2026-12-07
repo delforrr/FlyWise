@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import ConfirmModal from '~/shared/components/feedback/ConfirmModal.vue';
 import VincularCorrespondencias from '~/shared/components/data/VincularCorrespondencias.vue';
 import type { CorrespondenciaPendiente } from '~/shared/types/correspondencia';
@@ -7,6 +7,7 @@ import { mensajeError } from '~/shared/utils/errores';
 import { useSourceIdentities } from '../composables/useSourceIdentities';
 import type { PendingIdentity } from '../types/identidades';
 
+const emit = defineEmits<{ pendientes: [total: number] }>();
 const { identities, total, loading, error, pagina, verRechazadas, irAPagina, load, resolve, reject, rejectAll } = useSourceIdentities();
 const saving = ref(false);
 const confirmandoMasivo = ref(false);
@@ -35,16 +36,16 @@ async function mutar(accion: () => Promise<string>, alternativo: string) {
 
 const cambiarRechazo = (identity: PendingIdentity, rechazado: boolean) => mutar(async () => {
   await reject(identity, rechazado);
-  return rechazado ? 'Correspondencia rechazada. No volverá a aparecer como pendiente.' : 'Correspondencia restaurada.';
-}, rechazado ? 'No se pudo rechazar la correspondencia.' : 'No se pudo restaurar la correspondencia.');
+  return rechazado ? 'Aeropuerto descartado. No volverá a aparecer.' : 'Aeropuerto restaurado.';
+}, rechazado ? 'No se pudo descartar.' : 'No se pudo restaurar.');
 
 const rechazarTodo = () => mutar(async () => {
   const { rechazadas } = await rejectAll();
   confirmandoMasivo.value = false;
   return rechazadas
-    ? `Se rechazaron ${rechazadas} correspondencias. Podés recuperarlas desde «Ver rechazadas».`
-    : 'No había correspondencias pendientes para rechazar.';
-}, 'No se pudieron rechazar las correspondencias pendientes.');
+    ? `Se descartaron ${rechazadas}. Podés recuperarlos desde «Ver descartados».`
+    : 'No había nada para descartar.';
+}, 'No se pudieron descartar.');
 
 async function toggleVista() {
   verRechazadas.value = !verRechazadas.value;
@@ -54,6 +55,7 @@ async function toggleVista() {
   await load();
 }
 onMounted(load);
+watch(total, (cantidad) => { if (!verRechazadas.value) emit('pendientes', cantidad); });
 </script>
 
 <template>
@@ -61,12 +63,12 @@ onMounted(load);
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-base font-semibold">
-          {{ verRechazadas ? 'Correspondencias rechazadas' : 'Correspondencias pendientes' }}
+          {{ verRechazadas ? 'Descartados' : 'Sin vincular' }}
         </h2>
         <div class="flex flex-wrap items-center gap-2">
-          <UButton v-if="!verRechazadas" color="error" variant="outline" :disabled="loading || saving" @click="confirmandoMasivo = true">Rechazar todo</UButton>
+          <UButton v-if="!verRechazadas && identities.length" color="error" variant="outline" :disabled="loading || saving" @click="confirmandoMasivo = true">Descartar todo</UButton>
           <UButton color="neutral" variant="ghost" :disabled="loading || saving" @click="toggleVista">
-            {{ verRechazadas ? 'Ver pendientes' : 'Ver rechazadas' }}
+            {{ verRechazadas ? 'Ver sin vincular' : 'Ver descartados' }}
           </UButton>
           <UButton variant="ghost" color="neutral" :loading="loading" @click="load">Actualizar</UButton>
         </div>
@@ -84,29 +86,29 @@ onMounted(load);
         entidad="aeropuertos"
         :vincular="resolve"
         :solo-lectura="verRechazadas"
-        :etiqueta="verRechazadas ? 'Correspondencias rechazadas' : 'Correspondencias pendientes'"
+        :etiqueta="verRechazadas ? 'Aeropuertos descartados' : 'Aeropuertos sin vincular'"
         :vacio="verRechazadas
-          ? { titulo: 'No hay correspondencias rechazadas' }
-          : { titulo: 'No hay aeropuertos pendientes de vincular', descripcion: 'Las coincidencias ambiguas de los catálogos aparecerán aquí.' }"
+          ? { titulo: 'No hay descartados' }
+          : { titulo: 'No hay aeropuertos pendientes de vincular', descripcion: 'Si una carga no reconoce un aeropuerto, aparece acá.' }"
         @update:pagina="irAPagina"
-        @vinculada="notice = 'Correspondencia guardada.'"
+        @vinculada="notice = 'Vínculo guardado.'"
       >
         <template #acciones="{ fila }">
           <UButton v-if="verRechazadas" color="neutral" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, false)">Restaurar</UButton>
-          <UButton v-else color="error" variant="ghost" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Rechazar</UButton>
+          <UButton v-else color="error" variant="ghost" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Descartar</UButton>
         </template>
       </VincularCorrespondencias>
     </div>
     <ConfirmModal
       v-model:open="confirmandoMasivo"
-      title="¿Rechazar todas las correspondencias pendientes?"
-      confirm-label="Confirmar rechazo"
+      title="¿Descartar todos los aeropuertos sin vincular?"
+      confirm-label="Descartar todo"
       :loading="saving"
       :error="fallo"
       @confirm="rechazarTodo"
     >
       <p class="text-sm text-text-muted">
-        Se rechazarán todas las identidades pendientes de OurAirports y OpenFlights, no solo las de esta página. Podés restaurarlas después desde «Ver rechazadas».
+        Se descartan todos, no solo los de esta página. Podés restaurarlos desde «Ver descartados».
       </p>
     </ConfirmModal>
   </UCard>

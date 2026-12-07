@@ -15,11 +15,11 @@ const ESTADOS = [
 <template>
   <section class="space-y-4" aria-labelledby="colas-titulo">
     <header class="flex flex-wrap items-center gap-3">
-      <h2 id="colas-titulo" class="text-lg font-semibold">Colas de trabajo</h2>
+      <h2 id="colas-titulo" class="text-lg font-semibold">Tareas en segundo plano</h2>
       <UBadge :color="enVivo ? 'success' : 'neutral'" variant="subtle" size="sm" :label="enVivo ? 'En vivo' : 'Sin conexión'" />
     </header>
     <p v-if="error" role="status" class="text-sm text-text-muted">{{ error }}</p>
-    <UEmpty v-if="!colas.length" variant="naked" icon="i-lucide-list-checks" title="Todavía no hay datos de las colas." />
+    <UEmpty v-if="!colas.length" variant="naked" icon="i-lucide-list-checks" title="Todavía no hay datos de las tareas." />
     <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <li v-for="cola in colas" :key="cola.nombre">
         <UCard variant="subtle" class="h-full" :ui="{ body: 'p-4 sm:p-4' }">

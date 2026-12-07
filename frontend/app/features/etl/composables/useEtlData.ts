@@ -30,6 +30,8 @@ export function useEtlData() {
   const error = useState<string | null>('etl_error', () => null);
   const isRefreshing = useState('etl_is_refreshing', () => false);
   const latencyMs = useState('etl_latency', () => 0);
+  /** Los eventos anteriores a «Limpiar» no vuelven con la siguiente consulta. */
+  const limpiadoHasta = useState('etl_log_limpiado', () => '');
   const eventosCache = useState<Record<string, EventosCacheados>>('etl_eventos_cache', () => ({}));
 
   async function eventosDe(job: EjecucionHistorial) {
@@ -53,7 +55,7 @@ export function useEtlData() {
       const vigentes = new Set(recientes.map(job => job.id));
       eventosCache.value = Object.fromEntries(Object.entries(eventosCache.value).filter(([id]) => vigentes.has(id)));
       const registros = await Promise.all(recientes.map(async job => registrosDeEjecucion(job, await eventosDe(job), guardados)));
-      logs.value = registros.flat().sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, MAXIMO_REGISTROS);
+      logs.value = registros.flat().filter(r => r.timestamp > limpiadoHasta.value).sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, MAXIMO_REGISTROS);
       error.value = null;
       latencyMs.value = Math.round(performance.now() - start);
     } catch (err) {
@@ -69,5 +71,10 @@ export function useEtlData() {
     return servicio.muestras(proceso.latestJobId, intento);
   }
 
-  return { pipelines, ejecuciones, logs, error, isRefreshing, latencyMs, refresh, loadSamples, servicio };
+  function limpiarRegistro() {
+    limpiadoHasta.value = logs.value[0]?.timestamp ?? limpiadoHasta.value;
+    logs.value = [];
+  }
+
+  return { limpiarRegistro, pipelines, ejecuciones, logs, error, isRefreshing, latencyMs, refresh, loadSamples, servicio };
 }

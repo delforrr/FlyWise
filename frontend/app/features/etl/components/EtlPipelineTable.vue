@@ -32,7 +32,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
   {
     accessorKey: "nombre",
     id: "nombre",
-    header: "Fuente / Dataset",
+    header: "Fuente",
   },
   {
     accessorKey: "estado",
@@ -41,7 +41,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
   },
   {
     id: "health",
-    header: "Progreso / Salud",
+    header: "Resultado",
   },
   {
     id: "actions",
@@ -93,7 +93,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           class="space-y-1 min-w-28"
         >
           <div class="flex items-center justify-between text-2xs font-mono">
-            <span class="text-text-muted">Lotes</span>
+            <span class="text-text-muted">Avance</span>
             <span class="font-bold text-text-main tabular-nums">
               {{ row.original.progressPercent === null ? "Total pendiente" : `${row.original.progressPercent}%` }}
             </span>
@@ -110,7 +110,13 @@ const columns: TableColumn<ProcesoEtl>[] = [
           class="text-2xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
         >
           <UIcon name="i-lucide-check" class="w-3.5 h-3.5" />
-          100% Ingestado
+          Completa
+        </span>
+        <span v-else-if="row.original.estado === 'advertencia'" class="text-2xs text-warning">
+          {{ (row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)).toLocaleString("es-AR") }} filas con errores
+        </span>
+        <span v-else-if="row.original.estado === 'error'" class="text-2xs text-error">
+          La carga falló
         </span>
         <span v-else class="text-2xs font-mono text-text-dim">
           Pendiente
@@ -139,8 +145,8 @@ const columns: TableColumn<ProcesoEtl>[] = [
             variant="ghost"
             color="neutral"
             icon="i-lucide-file-text"
-            title="Auditar descartes"
-            aria-label="Auditar descartes"
+            title="Ver descartes"
+            aria-label="Ver descartes"
             class="cursor-pointer"
             @click="emit('view-discarded', row.original)"
           />
@@ -157,7 +163,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
         Mostrando
         {{ pipelines.length > 0 ? (page - 1) * itemsPerPage + 1 : 0 }} a
         {{ Math.min(page * itemsPerPage, pipelines.length) }} de
-        {{ pipelines.length }} pipelines
+        {{ pipelines.length }} fuentes
       </span>
       <UPagination
         v-model:page="page"

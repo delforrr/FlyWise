@@ -20,6 +20,7 @@ describe('ImportacionCatalogoService', () => {
       Ejecucion: ReturnType<typeof mockCollection>;
       Aerolinea: ReturnType<typeof mockCollection>;
       Pais: ReturnType<typeof mockCollection>;
+      Aeropuerto: ReturnType<typeof mockCollection>;
     };
     db: ReturnType<typeof mockDatabase>;
   };
@@ -30,6 +31,7 @@ describe('ImportacionCatalogoService', () => {
         Ejecucion: mockCollection(),
         Aerolinea: mockCollection(),
         Pais: mockCollection(),
+        Aeropuerto: mockCollection(),
       },
       db: mockDatabase(),
     };
@@ -44,6 +46,7 @@ describe('ImportacionCatalogoService', () => {
       (rows: unknown[]) => Promise.resolve(rows.length),
     );
 
+    prismaMock.models.Aeropuerto.first.mockResolvedValue({ id: 'a-1' });
     prismaMock.db.query.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -63,6 +66,14 @@ describe('ImportacionCatalogoService', () => {
 
   it('should be defined', () => {
     expect(catalog).toBeDefined();
+  });
+
+  it('no lee la fuente de rutas si el catálogo no tiene aeropuertos', async () => {
+    prismaMock.models.Aeropuerto.first.mockResolvedValue(null);
+    await expect(
+      catalog.importar('rutas', catalogFile('/missing/routes.dat')),
+    ).rejects.toThrow(/Primero cargá países y aeropuertos/);
+    expect(prismaMock.db.query).not.toHaveBeenCalled();
   });
 
   it.each(['aerolineas', 'rutas'] as const)(
@@ -102,6 +113,7 @@ describe('ImportacionCatalogoService', () => {
         processed: 1,
         inserted: 0,
         discarded: 0,
+        excluded: 0,
       });
       // Una consulta toma el bloqueo consultivo del catálogo y otra guarda el lote.
       expect(prismaMock.db.query).toHaveBeenCalledTimes(2);
@@ -218,6 +230,7 @@ describe('ImportacionCatalogoService', () => {
           processed: 1,
           inserted: 1,
           discarded: 0,
+          excluded: 0,
         });
         const batch: unknown = JSON.parse(
           String(

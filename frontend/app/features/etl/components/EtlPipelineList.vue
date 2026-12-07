@@ -33,7 +33,7 @@ const filteredPipelines = computed(() => {
     if (
       currentFilter.value === "has_issues" &&
       p.filasDescartadas === 0 &&
-      p.estado !== "error"
+      !["error", "advertencia"].includes(p.estado)
     )
       return false;
 
@@ -54,7 +54,7 @@ const counts = computed(() => ({
   running: props.pipelines.filter((p) => p.estado === "running").length,
   success: props.pipelines.filter((p) => p.estado === "success").length,
   has_issues: props.pipelines.filter(
-    (p) => p.filasDescartadas > 0 || p.estado === "error",
+    (p) => p.filasDescartadas > 0 || ["error", "advertencia"].includes(p.estado),
   ).length,
 }));
 

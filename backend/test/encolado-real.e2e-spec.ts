@@ -83,7 +83,7 @@ describe('Encolado y reintento real (BullMQ y PostgreSQL)', () => {
       });
       expect(await pipelines.eventos(first.ejecucionId)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ mensaje: 'Ingesta completada' }),
+          expect.objectContaining({ mensaje: 'Carga completada' }),
         ]),
       );
       const user = await db.orm.public.Usuario.create({

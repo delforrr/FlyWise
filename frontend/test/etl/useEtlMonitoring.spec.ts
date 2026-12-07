@@ -13,6 +13,7 @@ vi.mock('../../app/features/etl/services/monitoreoService', async (original) => 
 const fetcher = vi.fn();
 const proceso = { id: 'p1', nombre: 'Routes', descripcion: '', entidadDestino: 'rutas', pausado: false, configuracionProgramacion: { expresionCron: '', tamanoLote: 2000, maximoReintentos: 2, tiempoLimiteSegundos: 300 } };
 const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'completed', filasTotales: 10, filasProcesadas: 8, filasInsertadas: 2, filasDescartadas: 2, iniciadoEn: '2026-10-24T00:00:00Z', finalizadoEn: '2026-10-24T00:00:02Z', durationMs: 2000, mensajeError: null };
+const modalDescartes = { template: '<i />' };
 const modal = { props: ['open'], template: '<div v-if="open" role="dialog"><slot name="body" /><slot name="footer" /></div>' };
 const badge = { template: '<span><slot /></span>' };
 const button = { template: '<button><slot /></button>' };
@@ -71,7 +72,7 @@ describe('Real ETL monitoring', () => {
     fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG' }]);
     const wrapper = mount(EtlServiceHistoryModal, {
       props: { servicio: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
-      global: { components: { UModal: modal, UButton: button } },
+      global: { components: { UModal: modal, UButton: button }, stubs: { EtlDiscardedModal: modalDescartes } },
     });
     try {
       await flushPromises();
@@ -111,6 +112,14 @@ describe('Real ETL monitoring', () => {
     expect(monitor.pipelines.value[0]).toMatchObject({ estado: 'running', progressPercent: null });
     expect(monitor.globalMetrics.value.systemHealth).toBe('syncing');
   });
+  it('la carga guiada reanuda la fuente incluida antes de ejecutarla', async () => {
+    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [{ ...proceso, esSistema: true, pausado: true }] : []);
+    const monitor = useEtlMonitoring(); await monitor.refresh();
+    await monitor.iniciarCatalogo('rutas');
+    const llamadas = fetcher.mock.calls.map(([url]) => url);
+    expect(llamadas.indexOf('/api/etl/procesos/p1')).toBeGreaterThan(-1);
+    expect(llamadas.indexOf('/api/etl/procesos/p1')).toBeLessThan(llamadas.indexOf('/api/etl/procesos/p1/ejecutar'));
+  });
   it('dispara una ejecución completa del servicio', async () => {
     const monitor = useEtlMonitoring(); await monitor.refresh();
     await monitor.triggerSync('p1');
@@ -132,10 +141,10 @@ describe('Real ETL monitoring', () => {
     const monitor = useEtlMonitoring(); await monitor.refresh();
     const wrapper = mount(EtlServiceHistoryModal, {
       props: { servicio: monitor.pipelines.value[0]! },
-      global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` } } },
+      global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` } }, stubs: { EtlDiscardedModal: true } },
     });
     await flushPromises();
-    const botones = wrapper.findAll('li button');
+    const botones = wrapper.findAll('li button').filter(b => b.text() === 'Reintentar');
     expect(botones).toHaveLength(2);
     await botones[1]!.trigger('click');
     await flushPromises();

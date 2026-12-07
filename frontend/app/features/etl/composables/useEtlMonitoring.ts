@@ -3,11 +3,11 @@ import { useSondeo } from '~/shared/composables/useSondeo';
 import { useEtlData } from './useEtlData';
 import { useMonitoreoEnVivo } from './useMonitoreoEnVivo';
 import { aplicarAvanceVivo } from '../utils/mapeoProcesos';
-import type { EtlGlobalMetrics, TriggerSyncOptions } from '../types/etl';
+import type { EtlGlobalMetrics, TargetEntity, TriggerSyncOptions } from '../types/etl';
 
 export function useEtlMonitoring() {
   const data = useEtlData();
-  const { pipelines, ejecuciones, logs, servicio, refresh } = data;
+  const { pipelines, ejecuciones, servicio, refresh } = data;
   /** Colas y avance real llegan por SSE; el historial sigue por sondeo porque trae eventos y descartes. */
   const enVivo = useMonitoreoEnVivo();
   const pipelinesVivos = computed(() => {
@@ -44,6 +44,14 @@ export function useEtlMonitoring() {
     await (archivo ? servicio.subirArchivo(id, archivo) : servicio.ejecutar(id, autorizadas));
     await refresh();
   }
+  /** Primera carga de un catálogo con su fuente incluida; la reanuda si estaba pausada. */
+  async function iniciarCatalogo(entidad: TargetEntity) {
+    const fuente = pipelines.value.find(p => p.esSistema && p.entidadDestino === entidad);
+    if (!fuente) return;
+    if (fuente.pausado) await servicio.actualizar(fuente.id, { pausado: false });
+    await servicio.ejecutar(fuente.id);
+    await refresh();
+  }
   if (getCurrentInstance()) {
     onMounted(() => {
       mounted = true;
@@ -66,6 +74,7 @@ export function useEtlMonitoring() {
     errorEnVivo: enVivo.error,
     globalMetrics, refreshInterval,
     triggerSync,
-    clearLogs: () => { logs.value = []; },
+    iniciarCatalogo,
+    clearLogs: data.limpiarRegistro,
   };
 }

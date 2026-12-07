@@ -59,12 +59,12 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
         {{ columnasDetectadas.length }} columnas detectadas: {{ columnasDetectadas.join(", ") }}
       </p>
       <p v-else class="text-3xs text-text-dim">
-        Opcional. Se lee solo la primera fila en el navegador para proponer columnas en el mapeo.
+        Opcional. Se lee solo la primera fila en el navegador para proponer columnas en el paso siguiente.
         El archivo a importar se sube desde Servicios, con el botón de ejecutar del servicio.
       </p>
     </div>
     <div v-else>
-      <label for="etl-urlEndpoint" class="mb-1 block font-semibold text-text-main">URL del Endpoint / Recurso Remoto *</label>
+      <label for="etl-urlEndpoint" class="mb-1 block font-semibold text-text-main">Dirección web del archivo *</label>
       <UInput
         id="etl-urlEndpoint"
         v-model="form.urlEndpoint"
