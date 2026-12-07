@@ -18,12 +18,14 @@ import { ColaEurocontrol } from './cola-eurocontrol.service.js';
 import {
   IndicadoresRepository,
   servicioDe,
+  type CambiosFuenteEurocontrol,
 } from './infraestructura/indicadores.repository.js';
 import {
   CicloEjecucion,
   CONTADORES_EN_CERO,
   mensajeDeError,
 } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
+import { validarProgramacion } from '../../ingesta/servicios/programacion-servicio.js';
 import { encolarOFallar } from '../../ingesta/ejecuciones/encolado.js';
 import { EjecucionesRepository } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
 
@@ -47,18 +49,22 @@ export class EurocontrolService implements OnModuleInit {
     const fuentes = await this.repository.fuentes();
     return fuentes.map(({ expresionCron, ...fuente }) => ({
       ...fuente,
-      programacionUtc: expresionCron,
+      expresionCron,
     }));
   }
 
   async actualizarProgramacion(
     producto: ProductoEurocontrol,
-    pausado: boolean,
+    cambios: CambiosFuenteEurocontrol,
   ) {
-    await this.repository.actualizarProgramacion(producto, pausado);
+    const actual = await this.repository.programacion(producto);
+    validarProgramacion({
+      expresionCron: cambios.expresionCron ?? actual.expresionCron,
+      zonaHoraria: cambios.zonaHoraria ?? actual.zonaHoraria,
+    });
+    await this.repository.actualizarProgramacion(producto, cambios);
     await this.cola.programar(producto);
-    const { expresionCron } = await this.repository.programacion(producto);
-    return { producto, pausado, programacionUtc: expresionCron };
+    return { producto, ...(await this.repository.fuente(producto)) };
   }
   async encolar(
     producto: ProductoEurocontrol,

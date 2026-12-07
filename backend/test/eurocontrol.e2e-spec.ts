@@ -338,6 +338,35 @@ describe('EUROCONTROL: indicadores nativos y publicación atómica', () => {
           role = 'ADMIN';
           await api
             .patch('/administracion/indicadores/eurocontrol/fuentes/network')
+            .send({
+              nombre: 'EUROCONTROL red',
+              expresionCron: '0 6 2 * *',
+              zonaHoraria: 'America/Argentina/Buenos_Aires',
+            })
+            .expect(200);
+          const editadas = await api
+            .get('/administracion/indicadores/eurocontrol/fuentes')
+            .expect(200);
+          expect(editadas.body).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                producto: 'network',
+                nombre: 'EUROCONTROL red',
+                expresionCron: '0 6 2 * *',
+                zonaHoraria: 'America/Argentina/Buenos_Aires',
+              }),
+            ]),
+          );
+          for (const invalido of [
+            { expresionCron: '* * * * *' },
+            { zonaHoraria: 'Marte/Base' },
+          ])
+            await api
+              .patch('/administracion/indicadores/eurocontrol/fuentes/network')
+              .send(invalido)
+              .expect(400);
+          await api
+            .patch('/administracion/indicadores/eurocontrol/fuentes/network')
             .send({ pausado: true })
             .expect(200);
           expect(await service.encolar('network', undefined, true)).toEqual({

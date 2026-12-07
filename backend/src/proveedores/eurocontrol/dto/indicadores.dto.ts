@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Matches,
   Max,
   MaxLength,
@@ -23,11 +24,27 @@ export class ProductoEurocontrolDto {
   producto!: ProductoEurocontrol;
 }
 export class ProgramacionEurocontrolDto {
-  @ApiProperty({
-    description: 'Pausa la carga mensual UTC (día 1 a las 04:00)',
-  })
+  @ApiPropertyOptional({ description: 'Pausa la carga mensual programada' })
+  @IsOptional()
   @IsBoolean()
-  pausado!: boolean;
+  pausado?: boolean;
+  @ApiPropertyOptional({
+    example: '0 4 1 * *',
+    description: 'Programación mensual: minuto, hora y día del mes',
+  })
+  @IsOptional()
+  @Matches(/^([0-5]?\d) ([01]?\d|2[0-3]) ([1-9]|[12]\d|3[01]) \* \*$/)
+  expresionCron?: string;
+  @ApiPropertyOptional({ example: 'UTC' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  zonaHoraria?: string;
+  @ApiPropertyOptional({ description: 'Nombre visible del servicio' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 120)
+  nombre?: string;
 }
 export class ConsultaIndicadoresDto {
   @ApiPropertyOptional({ enum: EUROCONTROL_PRODUCTS })

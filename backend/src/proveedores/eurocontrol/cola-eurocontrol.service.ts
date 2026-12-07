@@ -37,7 +37,7 @@ export class ColaEurocontrol {
 
   /** Sincroniza el planificador de la cola con la pausa y el cron del servicio. */
   async programar(producto: ProductoEurocontrol) {
-    const { pausado, expresionCron } =
+    const { pausado, expresionCron, zonaHoraria } =
       await this.repository.programacion(producto);
     if (pausado) {
       await this.queue.removeJobScheduler(programadorEurocontrol(producto));
@@ -45,7 +45,7 @@ export class ColaEurocontrol {
     }
     await this.queue.upsertJobScheduler(
       `eurocontrol-${producto}`,
-      { pattern: expresionCron, tz: 'UTC' },
+      { pattern: expresionCron, tz: zonaHoraria },
       {
         name: TRABAJO_EUROCONTROL.programado,
         data: { producto },

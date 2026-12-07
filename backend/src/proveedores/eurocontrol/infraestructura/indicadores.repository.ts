@@ -44,6 +44,14 @@ interface ResultadoEurocontrol {
 
 const PROGRAMACION_EUROCONTROL = '0 4 1 * *';
 const ATRIBUCION = 'EUROCONTROL';
+const nombreDe = (producto: ProductoEurocontrol) => `EUROCONTROL: ${producto}`;
+/** Campos editables de la programación y la identidad de un producto. */
+export interface CambiosFuenteEurocontrol {
+  nombre?: string;
+  pausado?: boolean;
+  expresionCron?: string;
+  zonaHoraria?: string;
+}
 export const servicioDe = (producto: ProductoEurocontrol) =>
   SERVICIOS_EUROCONTROL[producto];
 const productoDe = (servicioId: string) =>
@@ -58,20 +66,18 @@ export class IndicadoresRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async fuentes() {
-    const { Servicio, Ejecucion } = this.prisma.models;
+    const { Ejecucion } = this.prisma.models;
     return Promise.all(
       EUROCONTROL_PRODUCTS.map(async (producto) => {
-        const servicioId = servicioDe(producto);
-        const [servicio, ultima] = await Promise.all([
-          Servicio.select('pausado', 'expresionCron').first({ id: servicioId }),
-          Ejecucion.where({ servicioId })
+        const [fuente, ultima] = await Promise.all([
+          this.fuente(producto),
+          Ejecucion.where({ servicioId: servicioDe(producto) })
             .orderBy([(e) => e.creadoEn.desc(), (e) => e.id.desc()])
             .first(),
         ]);
         return {
           producto,
-          pausado: servicio?.pausado ?? true,
-          expresionCron: servicio?.expresionCron || PROGRAMACION_EUROCONTROL,
+          ...fuente,
           ultimaEjecucion: ultima && {
             ...ultima,
             proveedor: 'EUROCONTROL' as const,
@@ -90,7 +96,7 @@ export class IndicadoresRepository {
       [
         {
           id: servicioDe(producto),
-          nombre: `EUROCONTROL: ${producto}`,
+          nombre: nombreDe(producto),
           proveedor: 'EUROCONTROL',
           entidadDestino: 'indicadores',
           descripcion: `Libro XLSX oficial ${producto} de EUROCONTROL.`,
@@ -110,24 +116,36 @@ export class IndicadoresRepository {
 
   async actualizarProgramacion(
     producto: ProductoEurocontrol,
-    pausado: boolean,
+    cambios: CambiosFuenteEurocontrol,
   ) {
     await this.asegurarServicio(producto);
+    const datos = Object.fromEntries(
+      Object.entries(cambios).filter(([, valor]) => valor !== undefined),
+    );
     await this.prisma.models.Servicio.where({
       id: servicioDe(producto),
-    }).update({ pausado, actualizadoEn: ahoraUtc() });
+    }).update({ ...datos, actualizadoEn: ahoraUtc() });
   }
 
-  /** Pausa y cron del producto; sin servicio creado, en pausa. */
-  async programacion(producto: ProductoEurocontrol) {
+  /** Identidad y programación del producto; sin servicio creado, en pausa. */
+  async fuente(producto: ProductoEurocontrol) {
     const servicio = await this.prisma.models.Servicio.select(
+      'nombre',
       'pausado',
       'expresionCron',
+      'zonaHoraria',
     ).first({ id: servicioDe(producto) });
     return {
+      nombre: servicio?.nombre ?? nombreDe(producto),
       pausado: servicio?.pausado ?? true,
       expresionCron: servicio?.expresionCron || PROGRAMACION_EUROCONTROL,
+      zonaHoraria: servicio?.zonaHoraria ?? 'UTC',
     };
+  }
+
+  /** Pausa, cron y zona del producto. */
+  programacion(producto: ProductoEurocontrol) {
+    return this.fuente(producto);
   }
 
   /** Ejecución EUROCONTROL con su producto; null si no existe o es de otro proveedor. */

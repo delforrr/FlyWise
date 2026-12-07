@@ -62,12 +62,14 @@ export class IndicadoresController {
     return this.service.instantaneas(query);
   }
   @Patch('fuentes/:producto')
-  @ApiOperation({ summary: 'Pausa o reanuda actualizaciones mensuales' })
+  @ApiOperation({
+    summary: 'Edita nombre, pausa, cron y zona horaria de las cargas mensuales',
+  })
   actualizarProgramacion(
     @Param() params: ProductoEurocontrolDto,
     @Body() dto: ProgramacionEurocontrolDto,
   ) {
-    return this.service.actualizarProgramacion(params.producto, dto.pausado);
+    return this.service.actualizarProgramacion(params.producto, dto);
   }
   @Post('fuentes/:producto/ejecutar')
   @ApiOperation({
