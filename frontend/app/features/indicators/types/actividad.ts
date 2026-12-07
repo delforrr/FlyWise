@@ -49,5 +49,7 @@ export type Muestra = Pick<MuestraDescartada, 'numeroFila' | 'motivo'>;
 export interface Configuracion {
   fichaUrl: string;
   expresionCron: string;
+  zonaHoraria: string;
+  nombre: string;
   pausado: boolean;
 }

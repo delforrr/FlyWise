@@ -41,6 +41,8 @@ describe("Actividad ANAC", () => {
             fichaUrl:
               "https://datos.transporte.gob.ar/dataset/anac/archivo/recurso",
             expresionCron: "0 5 20 * *",
+            zonaHoraria: "UTC",
+            nombre: "ANAC: actividad aeroportuaria",
             pausado: true,
           });
         if (path.endsWith("/actividad-anac"))
@@ -134,6 +136,52 @@ describe("Actividad ANAC", () => {
       .setValue("1");
     await flushPromises();
     expect(wrapper.text()).toContain("Fila 7: Hora UTC inválida");
+    wrapper.unmount();
+  });
+
+  it("abre el asistente de configuración con la ficha y programación vigentes y guarda con zona y nombre", async () => {
+    const guardada = {
+      fichaUrl: "https://datos.transporte.gob.ar/dataset/anac/archivo/nueva",
+      expresionCron: "0 5 20 * *",
+      zonaHoraria: "America/Argentina/Buenos_Aires",
+      nombre: "ANAC mensual",
+      pausado: false,
+    };
+    request.mockImplementation((path: string, options?: { method?: string }) => {
+      if (path.endsWith("/configuracion"))
+        return Promise.resolve(options?.method === "PATCH" ? guardada : {
+          fichaUrl: "https://datos.transporte.gob.ar/dataset/anac/archivo/recurso",
+          expresionCron: "0 5 20 * *", zonaHoraria: "UTC", nombre: "ANAC: actividad aeroportuaria", pausado: true,
+        });
+      if (path.endsWith("/correspondencias")) return Promise.resolve({ datos: [], total: 0, pagina: 1, limite: 20 });
+      if (path.endsWith("/actividad-anac")) return Promise.resolve({ datos: [], total: 0, resumen: [], cobertura: null, fuente: "" });
+      return Promise.resolve([]);
+    });
+    const guardar = vi.fn();
+    const wrapper = mount(ActividadAnac, {
+      global: {
+        stubs: {
+          UFormField: { template: "<div><slot /></div>" },
+          UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
+          UButton: { template: "<button><slot/></button>" },
+          UInput: true, USelect: true, UCheckbox: true, UEmpty: true, UPagination: true, UTable: true,
+          ConfiguracionServicioModal: {
+            props: ["proveedores", "servicio", "guardar"],
+            setup: (props: { guardar: (valor: unknown) => Promise<void> }) => { guardar.mockImplementation(props.guardar); },
+            template: "<aside>Asistente {{ proveedores[0].id }}: {{ servicio.nombre }}</aside>",
+          },
+        },
+      },
+    });
+    expect(wrapper.find("aside").exists()).toBe(false);
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text() === "Configurar")!.trigger("click");
+    expect(wrapper.get("aside").text()).toBe("Asistente ANAC: ANAC: actividad aeroportuaria");
+    await guardar({
+      proveedor: "ANAC", nombre: "ANAC mensual", parametros: { fichaUrl: " " + guardada.fichaUrl + " " },
+      expresionCron: guardada.expresionCron, zonaHoraria: guardada.zonaHoraria, pausado: false,
+    });
+    expect(request).toHaveBeenCalledWith("/administracion/actividad-anac/configuracion", { method: "PATCH", body: guardada });
     wrapper.unmount();
   });
 });

@@ -3,6 +3,7 @@ import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { LIMITE_PAGINA } from '~/shared/services/http';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
 import { createActividadService, type FiltrosActividad } from '../services/actividadService';
+import type { ValorServicio } from '~/features/etl/types/configuracionServicio';
 import type { Configuracion, Ejecucion, Identidad, Muestra, Resultado, Revision } from '../types/actividad';
 
 /** La actividad de ANAC se publica por mes cerrado: por defecto se consulta el mes anterior (UTC). */
@@ -122,11 +123,23 @@ export function useActividadAnac() {
     }
   }
 
-  const guardarConfiguracion = () => mutar(async () => {
-    if (!configuracion.value) return;
-    configuracion.value = await servicio.guardarConfiguracion(configuracion.value);
-    aviso.value = 'Configuración guardada. La programación usa UTC e importa el mes anterior.';
-  }, 'No se pudo guardar la configuración ANAC.');
+  /** Si falla, presenta el error y lo propaga para que el asistente de configuración quede abierto. */
+  async function guardarConfiguracion({ nombre, parametros, expresionCron, zonaHoraria, pausado }: ValorServicio) {
+    guardando.value = true;
+    error.value = '';
+    aviso.value = '';
+    try {
+      configuracion.value = await servicio.guardarConfiguracion({
+        nombre, expresionCron, zonaHoraria, pausado, fichaUrl: (parametros as { fichaUrl: string }).fichaUrl.trim(),
+      });
+      aviso.value = 'Configuración guardada. La programación importa el mes anterior.';
+    } catch (causa) {
+      error.value = 'No se pudo guardar la configuración ANAC.';
+      throw causa;
+    } finally {
+      guardando.value = false;
+    }
+  }
 
   /** Sin ejecución importa el mes elegido; con una, la reintenta. */
   const ejecutar = (ejecucionId?: string) => mutar(async () => {

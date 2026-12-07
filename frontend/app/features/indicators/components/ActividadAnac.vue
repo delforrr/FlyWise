@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { onMounted, ref } from "vue";
+import ConfiguracionServicioModal from "~/features/etl/components/ConfiguracionServicioModal.vue";
+import type { ValorServicio } from "~/features/etl/types/configuracionServicio";
+import { ANAC } from "~/features/etl/utils/proveedoresServicio";
 import VincularCorrespondencias from "~/shared/components/data/VincularCorrespondencias.vue";
 import type { CorrespondenciaPendiente } from "~/shared/types/correspondencia";
 import type { Identidad } from "../types/actividad";
 import { useActividadAnac } from "../composables/useActividadAnac";
-import ActividadConfiguracion from "./ActividadConfiguracion.vue";
 import ActividadEjecuciones from "./ActividadEjecuciones.vue";
 import ActividadResultados from "./ActividadResultados.vue";
 
@@ -25,6 +27,17 @@ const describir = (identidad: Identidad): CorrespondenciaPendiente => ({
   titulo: identidad.codigo,
   detalle: identidad.nombre ? `Vinculado con ${identidad.nombre}` : "Sin vincular",
 });
+const configurando = ref(false);
+const PROVEEDORES = [ANAC];
+/** El asistente lee la programación inicial una sola vez: solo se monta con la configuración cargada. */
+const valorConfiguracion = (): ValorServicio | null => (configuracion.value ? {
+  proveedor: ANAC.id,
+  nombre: configuracion.value.nombre,
+  parametros: { fichaUrl: configuracion.value.fichaUrl },
+  expresionCron: configuracion.value.expresionCron,
+  zonaHoraria: configuracion.value.zonaHoraria,
+  pausado: configuracion.value.pausado,
+} : null);
 const desplegable = { trailingIcon: "group-data-[state=open]:rotate-180" };
 
 onMounted(async () => {
@@ -39,6 +52,7 @@ onMounted(async () => {
       <!-- Atribución exigida por la licencia de los datos abiertos de ANAC. -->
       <p class="text-sm text-text-muted">Fuente: ANAC, licencia CC BY 4.0.</p>
       <div class="ms-auto flex gap-2">
+        <UButton color="neutral" variant="outline" :disabled="!configuracion" @click="configurando = true">Configurar</UButton>
         <UButton color="neutral" variant="outline" :loading="cargando" @click="cargar">Actualizar</UButton>
         <UButton color="neutral" :disabled="guardando || cargando" @click="ejecutar()">Importar mes</UButton>
       </div>
@@ -73,14 +87,6 @@ onMounted(async () => {
       :cargando="cargando"
       @pagina="irAPagina"
     />
-    <UCollapsible class="border-t border-border-subtle pt-3">
-      <UButton variant="ghost" color="neutral" trailing-icon="i-lucide-chevron-down" class="group" :ui="desplegable">
-        Programación mensual y ficha de origen
-      </UButton>
-      <template #content>
-        <ActividadConfiguracion v-if="configuracion" v-model="configuracion" :guardando="guardando" @guardar="guardarConfiguracion" />
-      </template>
-    </UCollapsible>
     <UCollapsible class="border-t border-border-subtle pt-3" :default-open="true">
       <UButton variant="ghost" color="neutral" trailing-icon="i-lucide-chevron-down" class="group" :ui="desplegable">
         Ejecuciones, descartes y revisiones
@@ -120,5 +126,13 @@ onMounted(async () => {
         />
       </template>
     </UCollapsible>
+    <ConfiguracionServicioModal
+      v-if="configurando && configuracion"
+      :proveedores="PROVEEDORES"
+      :servicio="valorConfiguracion()"
+      fijar-proveedor
+      :guardar="guardarConfiguracion"
+      @close="configurando = false"
+    />
   </section>
 </template>
