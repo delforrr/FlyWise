@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import { computed } from "vue";
+export interface PasoWizard {
+  num: number;
+  label: string;
+}
 
-const props = defineProps<{ pasoActual: number; esArchivo: boolean }>();
+defineProps<{ pasos: readonly PasoWizard[]; pasoActual: number }>();
 const emit = defineEmits<{ ir: [paso: number] }>();
-
-const pasos = computed(() => [
-  { num: 1, label: "Identidad" },
-  { num: 2, label: props.esArchivo ? "Archivo" : "Endpoint & Conexión" },
-  { num: 3, label: "Mapeo" },
-  { num: 4, label: "Planificación" },
-]);
 </script>
 
 <template>
-  <div class="grid grid-cols-4 gap-2 border-b border-border-subtle pb-4">
+  <div
+    class="grid gap-2 border-b border-border-subtle pb-4"
+    :style="{ gridTemplateColumns: `repeat(${pasos.length}, minmax(0, 1fr))` }"
+  >
     <button
       v-for="paso in pasos"
       :key="paso.num"
