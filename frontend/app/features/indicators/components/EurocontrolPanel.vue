@@ -41,15 +41,9 @@ onMounted(actualizar);
         <p class="text-sm text-text-muted">Puntualidad publicada por red, país y aeropuerto.</p>
       </div>
       <ChipsEstadoServicio v-if="fuentes.length" etiqueta="Estado de EUROCONTROL" :pausado="pausadas === fuentes.length" :parcial="pausadas > 0" />
-      <UButton
-        color="neutral"
-        variant="ghost"
-        class="ms-auto rounded border border-border-subtle px-3 py-2 text-sm"
-        :disabled="cargando"
-        @click="actualizar"
-      >
-        Actualizar
-      </UButton>
+      <div class="ms-auto flex gap-2">
+        <UButton color="neutral" variant="outline" :loading="cargando" @click="actualizar">Actualizar</UButton>
+      </div>
     </div>
     <p v-if="error" role="alert" class="text-error">{{ error }}</p>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
