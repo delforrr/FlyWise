@@ -6,6 +6,6 @@ Object.assign(globalThis, { jest });
 const descartable = process.env.FLYWISE_TEST_DATABASE_URL;
 if (!descartable)
   throw new Error(
-    'FLYWISE_TEST_DATABASE_URL debe apuntar a una base descartable instalada con `npm run db:instalar -- <url>`.',
+    'FLYWISE_TEST_DATABASE_URL debe apuntar a una base descartable instalada con `npm run db:migrar -- <url>`.',
   );
 process.env.DATABASE_URL = descartable;

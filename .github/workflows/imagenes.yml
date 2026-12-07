@@ -11,7 +11,22 @@ permissions:
   packages: write
 
 jobs:
+  migraciones:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx prisma contract emit
+      - run: npx jest src/migraciones.spec.ts
+
   imagen:
+    needs: migraciones
     runs-on: ubuntu-latest
     strategy:
       matrix:

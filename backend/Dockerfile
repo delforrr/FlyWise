@@ -1,6 +1,6 @@
 # Imagen única para la API y el worker: FLYWISE_ROL elige qué proceso arranca.
-# Conserva las dependencias de desarrollo y psql para poder ejecutar en el mismo
-# contenedor las tareas de una vez (npm run db:instalar, npm run db:admin).
+# Conserva las dependencias de desarrollo para poder ejecutar en el mismo
+# contenedor las tareas de una vez (npm run db:migrar, npm run db:admin).
 FROM node:24-bookworm-slim
 
 RUN apt-get update \

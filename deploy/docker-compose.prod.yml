@@ -36,6 +36,17 @@ services:
       interval: 5s
       retries: 30
 
+  # Aplica las migraciones pendientes y termina; la API arranca solo si sale bien.
+  migrar:
+    <<: *log
+    image: ghcr.io/delforrr/flywise-api:latest
+    restart: "no"
+    command: ["npm", "run", "db:migrar"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://flywise:${POSTGRES_PASSWORD:?}@postgres:5432/flywise_db
+
   api:
     <<: *log
     image: ghcr.io/delforrr/flywise-api:latest
@@ -43,6 +54,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      migrar: { condition: service_completed_successfully }
     environment:
       # API y worker en un solo proceso: un segundo Node no entra en 1 GB.
       FLYWISE_ROL: todo

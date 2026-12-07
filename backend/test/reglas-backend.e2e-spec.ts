@@ -39,7 +39,7 @@ describe('Reglas propias fuera de PostgreSQL', () => {
       funciones: 0,
       triggers: 0,
       vistas: 0,
-      // Restricciones del contrato emitido (instalación con `npm run db:instalar`).
+      // Restricciones del contrato emitido (instalación con `npm run db:migrar`).
       checks: [
         'ck_aeropuertos_coordenadas_check_b3268cad',
         'ck_aeropuertos_ubicacion_check_32670bcc',

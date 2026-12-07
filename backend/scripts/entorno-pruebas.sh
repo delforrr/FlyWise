@@ -7,7 +7,7 @@
 #
 # El esquema se instala una sola vez en la base plantilla flywise_plantilla; cada corrida clona
 # flywise_test desde ella (segundos) y vacía Redis. La plantilla se reinstala sola cuando cambia
-# el contrato, las SQL de prisma/ o el instalador: su huella queda como comentario de la base.
+# el contrato, las migraciones o su script: su huella queda como comentario de la base.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,7 +19,7 @@ BASE=flywise_test
 sql() { PGOPTIONS='--client-min-messages=warning' psql "$SERVIDOR/postgres" -v ON_ERROR_STOP=1 -qtAc "$1"; }
 
 huella_esquema() {
-  cat prisma/contract.prisma prisma/extensiones.sql prisma/restricciones.sql scripts/instalar-db.sh |
+  find prisma/contract.prisma prisma/migrations scripts/migrar-db.sh -type f | sort | xargs cat |
     sha256sum | cut -d' ' -f1
 }
 
@@ -36,7 +36,7 @@ asegurar_plantilla() {
   sql "drop database if exists $PLANTILLA"
   sql "create database $PLANTILLA"
   local salida
-  if ! salida=$(bash scripts/instalar-db.sh "$SERVIDOR/$PLANTILLA" 2>&1); then
+  if ! salida=$(bash scripts/migrar-db.sh "$SERVIDOR/$PLANTILLA" 2>&1); then
     echo "$salida" >&2
     exit 1
   fi

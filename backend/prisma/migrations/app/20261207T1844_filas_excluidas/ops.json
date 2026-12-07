@@ -1,0 +1,119 @@
+[
+  {
+    "id": "column.public.ejecuciones.filas_excluidas",
+    "label": "Add column \"filas_excluidas\" to \"ejecuciones\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "filas_excluidas",
+        "table": "ejecuciones"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"filas_excluidas\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ejecuciones",
+          "filas_excluidas"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"filas_excluidas\" on \"ejecuciones\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"filas_excluidas\"",
+        "sql": "ALTER TABLE \"public\".\"ejecuciones\" ADD COLUMN \"filas_excluidas\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"filas_excluidas\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ejecuciones",
+          "filas_excluidas"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"filas_excluidas\" on \"ejecuciones\""
+        }
+      },
+      {
+        "description": "verify column \"filas_excluidas\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ejecuciones",
+          "filas_excluidas",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"filas_excluidas\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "ejecuciones",
+          "filas_excluidas",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ejecuciones.ck_ejecuciones_excluidas_check_12fa13d8",
+    "label": "Add check constraint \"ck_ejecuciones_excluidas_check_12fa13d8\" on \"ejecuciones\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "ck_ejecuciones_excluidas_check_12fa13d8",
+        "table": "ejecuciones"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ck_ejecuciones_excluidas_check_12fa13d8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ck_ejecuciones_excluidas_check_12fa13d8",
+          "public",
+          "\"public\".\"ejecuciones\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ck_ejecuciones_excluidas_check_12fa13d8\" on \"ejecuciones\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"ck_ejecuciones_excluidas_check_12fa13d8\"",
+        "sql": "ALTER TABLE \"public\".\"ejecuciones\" ADD CONSTRAINT \"ck_ejecuciones_excluidas_check_12fa13d8\" CHECK (((filas_excluidas >= 0) AND (filas_excluidas <= filas_descartadas)))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"ck_ejecuciones_excluidas_check_12fa13d8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "ck_ejecuciones_excluidas_check_12fa13d8",
+          "public",
+          "\"public\".\"ejecuciones\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

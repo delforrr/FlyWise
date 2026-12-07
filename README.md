@@ -316,19 +316,20 @@ pausa compartida por `Retry-After` ante un 429 se aplica siempre. Si la espera e
 de hasta 2 minutos, se repite la misma página (hasta 3 veces) sin consumir un
 intento de la ejecución.
 
-1. Crear el esquema en una base vacía con un solo comando (usa `DATABASE_URL` de `.env`, o la URL que se pase como argumento):
+1. Crear o actualizar el esquema (usa `DATABASE_URL` de `.env`, o la URL que se pase como argumento):
 
 ```bash
-npm run db:instalar
-# o, para otra base: npm run db:instalar -- postgresql://usuario:clave@localhost:5432/otra_base
+npm run db:migrar
+# o, para otra base: npm run db:migrar -- postgresql://usuario:clave@localhost:5432/otra_base
 ```
 
-El script (`scripts/instalar-db.sh`) instala PostGIS (`prisma/extensiones.sql`), emite el contrato, crea las tablas con `prisma db init`, agrega lo que el contrato no expresa (`prisma/restricciones.sql`: unicidades `NULLS NOT DISTINCT` de ofertas y publicaciones) y verifica la firma con `prisma db verify`. No siembra datos: los servicios de sistema se crean al arrancar el backend.
+Aplica las migraciones pendientes de `backend/prisma/migrations/` y verifica el resultado. Sirve para una base vacía y para una existente, se puede repetir y no siembra datos: los servicios de sistema se crean al arrancar el backend. Hay que correrlo después de cada `git pull` que traiga migraciones.
 
-El esquema genérico (servicios, ejecuciones y publicaciones comunes a todos los proveedores; dominio normalizado de países, aeropuertos, aerolíneas y rutas) es una línea base nueva: no hay ruta de actualización desde el esquema anterior. Para pasar una base existente, exportar los usuarios (`\copy usuarios TO 'usuarios.csv' CSV HEADER`), recrear la base vacía (`DROP DATABASE` / `CREATE DATABASE`), ejecutar `npm run db:instalar`, reimportar los usuarios (`\copy usuarios FROM 'usuarios.csv' CSV HEADER`), vaciar las colas de Redis y volver a ingerir desde el panel. La vuelta atrás es la operación inversa con la versión anterior del código y un respaldo previo (`pg_dump`) de la base. Los cambios de esquema posteriores se aplicarán con scripts incrementales en `backend/prisma/changes/` (`AAAAMMDD_<nombre>.sql`, transaccionales); 
-**`20261207_filas_excluidas.sql`** agrega `ejecuciones.filas_excluidas` (descartes a propósito, que no cuentan para la advertencia). Con la imagen nueva ya descargada y antes de levantar la API: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/prisma/changes/20261207_filas_excluidas.sql` y después `npx prisma db sign --no-advance-ref` y `npx prisma db verify`. En la VM, desde `deploy/`: `docker compose -f docker-compose.prod.yml exec -T postgres psql -U flywise -d flywise_db -v ON_ERROR_STOP=1 < 20261207_filas_excluidas.sql` (copiando antes el script) y `docker compose -f docker-compose.prod.yml run --rm api npx prisma db sign --no-advance-ref`. Vuelta atrás: volver a la versión anterior y ejecutar `ALTER TABLE ejecuciones DROP COLUMN filas_excluidas;`.
+Para cambiar el esquema: editar `prisma/contract.prisma`, generar con `npm run db:migracion -- <nombre>`, revisar y aplicar con `npm run db:migrar`.
 
-Prisma 8 está fijado a las versiones RC del lockfile. Se parte del contrato actual, sin historial de migraciones. El arranque requiere `psql`.
+
+
+Prisma 8 está fijado a las versiones RC del lockfile. La primera migración (`base`) corresponde al esquema que instalaban las versiones anteriores, así que esas bases se actualizan sin recrearse.
 
 El ETL importa países y aeropuertos desde OurAirports, y aerolíneas y rutas desde OpenFlights, por HTTPS con streams y upsert; las rutas resuelven sus extremos contra los aeropuertos de OurAirports por IATA/ICAO. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
 
@@ -446,13 +447,13 @@ npm run test:entorno:levantar                 # solo prepara (para correr jest a
 npm run test:entorno:detener                  # detiene y descarta el entorno
 ```
 
-El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las SQL de `prisma/` o el instalador. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en alrededor de un segundo. Requiere `psql` en el host.
+El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las migraciones o su script. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en alrededor de un segundo. Requiere `psql` en el host.
 
 Alternativa manual, con una base descartable en el PostgreSQL de desarrollo:
 
 ```bash
 createdb -h localhost -U dev_user flywise_test
-npm run db:instalar -- postgresql://dev_user:dev_password@localhost:5432/flywise_test
+npm run db:migrar -- postgresql://dev_user:dev_password@localhost:5432/flywise_test
 export FLYWISE_TEST_DATABASE_URL=postgresql://dev_user:dev_password@localhost:5432/flywise_test
 npm run test:e2e
 ```
@@ -476,13 +477,28 @@ cp .env.example .env && nano .env   # dominio y secretos
 docker login ghcr.io -u <usuario>   # solo si los paquetes son privados (token con read:packages)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d postgres redis
-docker compose -f docker-compose.prod.yml run --rm api npm run db:instalar
 docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo <correo>
 ```
 
 Después, desde `/admin/servicios`, ejecutar los catálogos y luego BTS.
 
-Actualizar: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`. La vuelta atrás consiste en reconstruir las imágenes desde el commit anterior y repetirlo. Los cambios de esquema siguen el procedimiento de la sección 7.2.
+### Actualizar
+
+Al hacer push a `main`, GitHub Actions construye las imágenes. Cuando termina, en la VM:
+
+```bash
+bash deploy/actualizar.sh
+```
+
+Descarga las imágenes, respalda la base en `~/respaldos/`, aplica las migraciones y reinicia. Si la migración falla, la versión anterior sigue en marcha. Si cambió algo dentro de `deploy/`, copiarlo antes con `scp -i <clave.pem> deploy/{docker-compose.prod.yml,actualizar.sh,Caddyfile} <usuario-vm>@<dominio>:deploy/`.
+
+Vuelta atrás: reconstruir las imágenes desde el commit anterior y, si hubo migración, restaurar el respaldo con la API detenida:
+
+```bash
+cd deploy
+docker compose -f docker-compose.prod.yml stop api web
+docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U flywise -d flywise_db --clean --if-exists < ~/respaldos/<archivo>.dump
+```
 
 Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.

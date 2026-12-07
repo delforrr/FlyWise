@@ -78,7 +78,7 @@ Pedir confirmación explícita en el chat antes de:
 
 - Comentar el **porqué** (decisiones, restricciones, invariantes no obvios), no el qué.
 - Al cambiar un comportamiento documentado (README, diagramas, documentación de API), actualizarlo en el mismo cambio.
-- Los cambios de esquema documentan su procedimiento de actualización y vuelta atrás en el README (sección de instalación) o en un comentario al inicio del script de `prisma/changes/`.
+- Los cambios de esquema que borran o transforman datos documentan su vuelta atrás en un comentario de la migración (`migration.ts`).
 
 ### 2.4 Seguridad
 
@@ -111,11 +111,13 @@ Pedir confirmación explícita en el chat antes de:
 
 - Coordenadas en **SRID 4326** (WGS 84). Proximidad y distancias ortodrómicas con funciones PostGIS (`ST_DWithin`, `ST_DistanceSphere`), no calculadas a mano.
 - La clave de agregación OTP-15 es `(originId, destinationId, airlineId, period)`; las consultas analíticas se respaldan con índices compuestos.
-- **Esquema:** el proyecto usa el contrato de Prisma 8 ([contract.prisma](backend/prisma/contract.prisma)), no `prisma migrate`. Para cambiar el esquema:
-  1. Editar `contract.prisma` y emitir con `npx prisma contract emit` (en `backend/`).
-  2. Para bases existentes, agregar un script incremental en `backend/prisma/changes/AAAAMMDD_<nombre>.sql`, transaccional y sin `CASCADE` implícito. La línea base es el esquema genérico (servicios, ejecuciones y publicaciones): una base nueva se instala con `npm run db:instalar` y los scripts incrementales rigen solo para cambios posteriores; si alguno agrega algo que el contrato no expresa, sumarlo también a `prisma/restricciones.sql`.
-  3. Verificar y firmar: `npx prisma db verify --schema-only`, `npx prisma db sign --no-advance-ref`, `npx prisma db verify`.
-  4. Documentar el orden de actualización y la vuelta atrás (ver 2.3).
+- **Esquema:** el contrato de Prisma 8 ([contract.prisma](backend/prisma/contract.prisma)) es la fuente de verdad y los cambios se aplican con sus migraciones (`backend/prisma/migrations/`). **NUNCA** SQL a mano, `db update` ni `db sign` sobre una base con datos. Para cambiar el esquema, desde `backend/`:
+  1. Editar `contract.prisma`.
+  2. `npm run db:migracion -- <nombre>` y revisar el SQL generado. Lo que el contrato no expresa se agrega en `migration.ts` con `rawSql`, y se regenera con `node <carpeta>/migration.ts`.
+  3. `npm run db:migrar` y commitear contrato, migración y `snapshots/` junto con el código.
+  - Una migración ya integrada en `develop` **NUNCA** se edita: se agrega otra.
+  - **DEBERÍA** ser compatible con la versión anterior: agregar primero y borrar o renombrar en una entrega posterior.
+  - Si dos ramas crearon migraciones, al integrar se borra la propia y se vuelve a generar (`src/migraciones.spec.ts` lo detecta).
 
 ### 3.3 ETL (BullMQ, RNF-04)
 
