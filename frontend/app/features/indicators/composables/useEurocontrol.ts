@@ -2,9 +2,13 @@ import { computed, reactive, ref } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
+import { useSondeo } from '~/shared/composables/useSondeo';
 import { createEurocontrolService, type AccionFuente, type CambiosFuente } from '../services/eurocontrolService';
 import type { FiltrosEurocontrol, Fuente, Indicador, Instantanea, ProductoEurocontrol } from '../types/eurocontrol';
 import { mensajeError } from '~/shared/utils/errores';
+
+const INTERVALO_SONDEO_MS = 3000;
+const ESTADOS_EN_CURSO = ['pending', 'running', 'ready'];
 
 /**
  * Consulta de indicadores EUROCONTROL, sus instantáneas y la programación de cargas. Cambiar
@@ -12,6 +16,7 @@ import { mensajeError } from '~/shared/utils/errores';
  */
 export function useEurocontrol() {
   const servicio = createEurocontrolService(useBackendRequest());
+  const toast = useToast();
   const filtros = reactive<FiltrosEurocontrol>({
     producto: 'network', ambito: '', granularidad: 'DY', mes: '', entidad: '', instantaneaId: '',
   });
@@ -52,8 +57,21 @@ export function useEurocontrol() {
     }
   }
 
+  const cargarResultados = () => Promise.all([listadoInstantaneas.cargar(), listado.cargar()]);
+  const hayCargaEnCurso = () =>
+    fuentes.value.some(fuente => ESTADOS_EN_CURSO.includes(fuente.ultimaEjecucion?.estado ?? ''));
+
+  /** Sigue las cargas en curso; al terminar trae los indicadores que publicaron. */
+  const sondeo = useSondeo(async () => {
+    await cargarFuentes();
+    if (hayCargaEnCurso()) return true;
+    await cargarResultados();
+    return false;
+  }, INTERVALO_SONDEO_MS);
+
   async function actualizar() {
-    await Promise.all([cargarFuentes(), listadoInstantaneas.cargar(), listado.cargar()]);
+    await Promise.all([cargarFuentes(), cargarResultados()]);
+    if (hayCargaEnCurso()) void sondeo.ejecutar();
   }
 
   /** Cada producto tiene sus ámbitos, entidades e instantáneas: cambiarlo reinicia la consulta. */
@@ -72,7 +90,13 @@ export function useEurocontrol() {
     aviso.value = '';
     try {
       await servicio.accion(fuente, accion);
-      aviso.value = accion === 'pausar' ? 'Programación actualizada' : 'Ejecución encolada. Actualiza para consultar su resultado.';
+      if (accion === 'pausar') aviso.value = 'Programación actualizada';
+      else toast.add({
+        title: 'Carga EUROCONTROL en cola',
+        description: 'El panel se actualiza solo. El resultado y los descartes se auditan en Monitoreo.',
+        color: 'success',
+        actions: [{ label: 'Ver en Monitoreo', to: '/admin#actividad-reciente', color: 'neutral', variant: 'outline' }],
+      });
       await actualizar();
     } catch (causa) {
       errorFuentes.value = mensajeError(causa, 'No se pudo completar la acción');
