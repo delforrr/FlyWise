@@ -18,6 +18,7 @@ export interface Punto {
 }
 
 export interface AeropuertoDeCiudad {
+  id: string;
   iata: string;
   nombre: string;
   latitud: number;

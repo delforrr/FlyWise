@@ -2,22 +2,35 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createOagService } from '../../app/features/oag/services/oagService';
 
+import { carga, estadoFuente, stubsPanel } from '../fixtures/fuente';
+
 const fetcher = vi.hoisted(() => vi.fn());
 vi.mock('../../app/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => fetcher }));
 
 const { default: OagPanel } = await import('../../app/features/oag/components/OagPanel.vue');
-const estadoOk = { credencialConfigurada: true, pausado: false, esperaCuotaMs: 0 };
-const fallida = { id: 'e1', estado: 'failed', intento: 1, periodo: '2026-10', origenCodigo: 'EZE', destinoCodigo: 'MAD', filasProcesadas: 3, filasDescartadas: 1, mensajeError: 'OAG respondió HTTP 429' };
+const estadoOk = estadoFuente({ credencial: true, esperaCuotaMs: 0 });
+const fallida = carga({ estado: 'failed', periodo: '2026-10', alcance: 'EZE → MAD', filasProcesadas: 3, filasDescartadas: 1, mensajeError: 'OAG respondió HTTP 429', reintentable: true, vigente: false });
+
+/** Responde las lecturas del panel; `escritura` atiende los POST. */
+function responder(estado = estadoOk, cargas = [fallida], escritura: () => unknown = () => ({ ejecucionId: 'e2' })) {
+  fetcher.mockImplementation(async (path: string, op?: { method?: string }) => {
+    if (op?.method === 'POST') return escritura();
+    if (path.endsWith('/estado')) return estado;
+    if (path.endsWith('/puntualidad')) return { datos: [], total: 0, pagina: 1, limite: 20 };
+    return path.endsWith('/ejecuciones') ? cargas : [];
+  });
+}
 
 function montar() {
   return mount(OagPanel, { global: { stubs: {
+    ...stubsPanel,
     UButton: { props: ['disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
-    UBadge: { props: ['label'], template: '<span>{{ label }}</span>' },
-    UAlert: { props: ['description'], template: '<div role="note">{{ description }}</div>' },
-    UProgress: true,
+    UFormField: { template: '<div><slot /></div>' },
+    UInput: true, UProgress: true, UTable: true, UPagination: true, SelectorAeropuerto: true, SelectorCatalogo: true,
     UEmpty: { props: ['title'], template: '<p>{{ title }}</p>' },
   } } });
 }
+const boton = (panel: ReturnType<typeof montar>, texto: string) => panel.findAll('button').find((b) => b.text() === texto)!;
 
 describe('servicio OAG', () => {
   it('usa los endpoints de administración existentes', async () => {
@@ -37,47 +50,43 @@ describe('servicio OAG', () => {
 describe('panel OAG', () => {
   beforeEach(() => { fetcher.mockReset(); });
 
-  it('lista las ejecuciones con su estado y reintenta una fallida', async () => {
-    fetcher.mockImplementation(async (path: string, op?: { method?: string }) =>
-      path.endsWith('/estado') ? estadoOk : op?.method === 'POST' ? { ejecucionId: 'e2' } : [fallida]);
+  it('lista las cargas con su estado y reintenta una fallida', async () => {
+    responder();
     const panel = montar();
     await flushPromises();
-    expect(panel.text()).toContain('Fallida');
+    expect(panel.text()).toContain('Falló');
     expect(panel.text()).toContain('EZE → MAD');
     expect(panel.text()).toContain('OAG respondió HTTP 429');
-    await panel.findAll('button').find((b) => b.text() === 'Reintentar')!.trigger('click');
+    await boton(panel, 'Reintentar').trigger('click');
     await flushPromises();
     expect(fetcher).toHaveBeenCalledWith('/administracion/oag/ejecuciones/e1/reintentar', { method: 'POST' });
-    expect(panel.text()).toContain('Reintento encolado');
+    panel.unmount();
   });
 
-  it('sin credencial avisa y deshabilita ejecutar', async () => {
-    fetcher.mockImplementation(async (path: string) => path.endsWith('/estado') ? { ...estadoOk, credencialConfigurada: false } : []);
+  it('sin credencial avisa y deshabilita importar', async () => {
+    responder({ ...estadoOk, credencial: false }, []);
     const panel = montar();
     await flushPromises();
     expect(panel.text()).toContain('Sin credencial');
-    expect(panel.get('[role="note"]').text()).toContain('credencial');
-    expect(panel.findAll('button').find((b) => b.text() === 'Ejecutar carga')!.attributes('disabled')).toBeDefined();
+    expect(panel.text()).toContain('OAG_SUBSCRIPTION_KEY');
+    expect(boton(panel, 'Importar').attributes('disabled')).toBeDefined();
   });
 
   it('con el servicio pausado o la cuota en espera lo informa', async () => {
-    fetcher.mockImplementation(async (path: string) => path.endsWith('/estado') ? { ...estadoOk, pausado: true, esperaCuotaMs: 4200 } : []);
+    responder({ ...estadoOk, pausado: true, esperaCuotaMs: 4200 }, []);
     const panel = montar();
     await flushPromises();
     expect(panel.text()).toContain('Servicio pausado');
     expect(panel.text()).toContain('espera de 5 s');
-    expect(panel.text()).toContain('Todavía no hay ejecuciones OAG.');
+    expect(panel.text()).toContain('Todavía no hay cargas.');
   });
 
-  it('ejecutar muestra el mensaje del backend si lo rechaza', async () => {
-    fetcher.mockImplementation(async (path: string, op?: { method?: string }) => {
-      if (op?.method === 'POST') throw { data: { message: 'OAG pausado' } };
-      return path.endsWith('/estado') ? estadoOk : [];
-    });
+  it('importar muestra el mensaje del backend si lo rechaza', async () => {
+    responder(estadoOk, [], () => { throw { data: { message: 'OAG pausado' } }; });
     const panel = montar();
     await flushPromises();
-    await panel.findAll('button').find((b) => b.text() === 'Ejecutar carga')!.trigger('click');
+    await boton(panel, 'Importar').trigger('click');
     await flushPromises();
-    expect(panel.get('[role="alert"]').text()).toBe('OAG pausado');
+    expect(panel.text()).toContain('OAG pausado');
   });
 });

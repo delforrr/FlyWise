@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import { carga, estadoFuente, stubsPanel } from "../fixtures/fuente";
 import ActividadAnac from "../../app/features/indicators/components/ActividadAnac.vue";
 
 const request = vi.hoisted(() => vi.fn());
@@ -7,22 +8,15 @@ vi.mock("../../app/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 
+
 describe("Actividad ANAC", () => {
   it("muestra procedencia, calidad y movimientos y permite cambiar el mes", async () => {
     request.mockImplementation(
       (path: string, options?: { query?: { intento?: number } }) => {
-        if (path.endsWith("/ejecuciones"))
-          return Promise.resolve([
-            {
-              id: "recuperada",
-              estado: "completed",
-              intento: 2,
-              filasProcesadas: 2,
-              filasDescartadas: 0,
-              mensajeError: null,
-              instantaneaConfiguracion: { conexion: { periodo: "2026-08" } },
-            },
-          ]);
+        if (path.endsWith("/estado")) return Promise.resolve(estadoFuente({ ultimoPeriodo: "2026-08" }));
+        if (path.endsWith("/opciones"))
+          return Promise.resolve({ meses: ["2026-08", "2026-07"], clasificaciones: ["Doméstico"], calidades: ["PROVISORIO"] });
+        if (path.endsWith("/ejecuciones")) return Promise.resolve([carga({ id: "recuperada", intento: 2 })]);
         if (path.endsWith("/muestras"))
           return Promise.resolve(
             options?.query?.intento === 1
@@ -84,12 +78,13 @@ describe("Actividad ANAC", () => {
     const wrapper = mount(ActividadAnac, {
       global: {
         stubs: {
+          ...stubsPanel,
           UFormField: { template: "<div><slot /></div>" },
           UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
           USelect: {
             props: ["modelValue", "items"],
             emits: ["update:modelValue"],
-            template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', Number($event.target.value))"><option v-for="item in items" :value="item.value ?? item">{{ item.label ?? item }}</option></select>',
+            template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', isNaN($event.target.value) ? $event.target.value : Number($event.target.value))"><option v-for="item in items" :value="item.value ?? item">{{ item.label ?? item }}</option></select>',
           },
           UCheckbox: true,
           USwitch: true,
@@ -115,7 +110,7 @@ describe("Actividad ANAC", () => {
     expect(wrapper.text()).toContain("Fuente: ANAC, licencia CC BY 4.0.");
     expect(wrapper.text()).toContain("PROVISORIO");
     expect(wrapper.text()).not.toContain("PAX");
-    await wrapper.get('input[type="month"]').setValue("2026-08");
+    await wrapper.get('select[aria-label="Mes publicado"]').setValue("2026-07");
     await wrapper
       .get('form[aria-label="Consultar actividad"]')
       .trigger("submit");
@@ -123,7 +118,7 @@ describe("Actividad ANAC", () => {
     expect(request).toHaveBeenCalledWith(
       "/administracion/actividad-anac",
       expect.objectContaining({
-        query: expect.objectContaining({ periodo: "2026-08" }),
+        query: expect.objectContaining({ periodo: "2026-07" }),
       }),
     );
     await wrapper
@@ -153,6 +148,8 @@ describe("Actividad ANAC", () => {
           fichaUrl: "https://datos.transporte.gob.ar/dataset/anac/archivo/recurso",
           expresionCron: "0 5 20 * *", zonaHoraria: "UTC", nombre: "ANAC: actividad aeroportuaria", pausado: true,
         });
+      if (path.endsWith("/estado")) return Promise.resolve(estadoFuente());
+      if (path.endsWith("/opciones")) return Promise.resolve({ meses: [], clasificaciones: [], calidades: [] });
       if (path.endsWith("/correspondencias")) return Promise.resolve({ datos: [], total: 0, pagina: 1, limite: 20 });
       if (path.endsWith("/actividad-anac")) return Promise.resolve({ datos: [], total: 0, resumen: [], cobertura: null, fuente: "" });
       return Promise.resolve([]);
@@ -161,6 +158,7 @@ describe("Actividad ANAC", () => {
     const wrapper = mount(ActividadAnac, {
       global: {
         stubs: {
+          ...stubsPanel,
           UFormField: { template: "<div><slot /></div>" },
           UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
           UButton: { template: "<button><slot/></button>" },

@@ -1,4 +1,3 @@
-import type { EjecucionEtl } from '~/shared/types/ejecucion';
 /** Contrato de `/administracion/indicadores/eurocontrol`. */
 export type ProductoEurocontrol = "network" | "stakeholder";
 
@@ -24,7 +23,6 @@ export interface Fuente {
   pausado: boolean;
   expresionCron: string;
   zonaHoraria: string;
-  ultimaEjecucion: EjecucionEtl | null;
 }
 export interface Instantanea {
   id: string;
@@ -37,7 +35,12 @@ export interface FiltrosEurocontrol {
   /** Vacío no filtra. */
   ambito: string;
   granularidad: string;
-  mes: string;
   entidad: string;
   instantaneaId: string;
+}
+
+/** Entidad publicada que no coincide con ningún registro del catálogo. */
+export interface SinCorrespondencia {
+  codigo: string;
+  nombre: string;
 }

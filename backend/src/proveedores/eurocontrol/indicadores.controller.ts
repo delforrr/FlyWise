@@ -54,6 +54,25 @@ export class IndicadoresController {
   fuentes() {
     return this.service.fuentes();
   }
+  @Get('estado')
+  @ApiOperation({ summary: 'Pausa de los productos y última carga' })
+  estado() {
+    return this.service.estado();
+  }
+  @Get('ejecuciones')
+  @ApiOperation({
+    summary: 'Cargas recientes de ambos productos, con causa de fallo',
+  })
+  ejecuciones() {
+    return this.service.ejecucionesRecientes();
+  }
+  @Get('sin-correspondencia')
+  @ApiOperation({
+    summary: 'Códigos OACI publicados que no están en el catálogo',
+  })
+  sinCorrespondencia() {
+    return this.service.sinCorrespondencia();
+  }
   @Get('instantaneas')
   @ApiOperation({
     summary: 'Lista snapshots completos para consultar revisiones históricas',

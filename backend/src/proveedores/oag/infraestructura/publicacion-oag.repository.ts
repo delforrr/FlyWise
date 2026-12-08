@@ -1,3 +1,4 @@
+import { MAX_MUESTRAS_DESCARTADAS } from '../../../ingesta/aplicacion/descartes.js';
 import { enLotes } from '../../../common/utilidades/lotes.js';
 import { bloquear } from '../../../infraestructura/postgres/bloqueo-transaccional.js';
 import { EjecucionesRepository } from '../../../ingesta/ejecuciones/ejecuciones.repository.js';
@@ -17,6 +18,7 @@ import {
 import type { RepositorioCargaOag } from '../aplicacion/repositorio-carga-oag.js';
 
 const fuente = 'OAG';
+export const CAMPO_AEROLINEA = 'aerolinea';
 const LOTE = 1000;
 
 /** Otra carga con OAG publicó el tramo después de iniciarse la interrumpida. */
@@ -77,6 +79,21 @@ export class PublicacionOagRepository implements RepositorioCargaOag {
         }
       }
       progreso.descartadas = progreso.total - procesadas;
+      const sinReconocer = Object.entries(progreso.sinReconocer ?? {}).slice(
+        0,
+        MAX_MUESTRAS_DESCARTADAS,
+      );
+      if (sinReconocer.length)
+        await tx.orm.public.MuestraDescartada.createAndCount(
+          sinReconocer.map(([codigo, filas], indice) => ({
+            ejecucionId: id,
+            intento,
+            numeroFila: indice + 1,
+            campo: CAMPO_AEROLINEA,
+            motivo: 'Aerolínea sin reconocer',
+            muestraOriginal: JSON.stringify({ codigo, filas }),
+          })),
+        );
       await tx.orm.public.Ejecucion.where({ id, intento }).update({
         estado: 'ready',
         filasTotales: progreso.total,

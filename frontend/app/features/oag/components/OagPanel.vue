@@ -1,49 +1,63 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
+import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
+import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import { formatearCantidad } from "~/shared/utils/formato";
-import ChipsEstadoServicio from "~/shared/components/data/ChipsEstadoServicio.vue";
 import { useOag } from "../composables/useOag";
-import type { EjecucionOag } from "../types/oag";
+import OagDatos from "./OagDatos.vue";
 
-const { estado, ejecuciones, cargando, guardando, error, aviso, bloqueo, esperaCuotaSegundos, cargar, ejecutar, reintentar } = useOag();
+const { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, iniciar, actualizar } = useOag();
+const { registros, total, pagina, cargando: cargandoDatos, error: errorDatos } = listado;
+const { estado, cargas: historial, cargando, guardando, error, ejecutar, reintentar } = cargas;
 
-const COLOR_ESTADO = { completed: "success", failed: "error", running: "info", pending: "info", ready: "warning" } as const;
-const ETIQUETA_ESTADO = { completed: "Completada", failed: "Fallida", running: "En curso", pending: "En cola", ready: "Lista para publicar" } as const;
-const tramo = (e: EjecucionOag) => (e.origenCodigo && e.destinoCodigo ? `${e.origenCodigo} → ${e.destinoCodigo}` : "Tramos configurados");
-const reintentable = (e: EjecucionOag) => e.estado === "failed" || e.estado === "completed";
-
-onMounted(cargar);
+onMounted(iniciar);
 </script>
 
 <template>
-  <section class="space-y-5" aria-label="Carga OAG">
-    <div class="flex flex-wrap items-center gap-3">
-      <ChipsEstadoServicio v-if="estado" etiqueta="Estado de OAG" :credencial="estado.credencialConfigurada" :pausado="estado.pausado" :espera-cuota-segundos="esperaCuotaSegundos ?? 0" />
-      <div class="ms-auto flex gap-2">
-        <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="cargando" @click="cargar">Actualizar</UButton>
-        <UButton color="neutral" icon="i-lucide-play" :disabled="guardando || cargando || !!bloqueo" @click="ejecutar">Ejecutar carga</UButton>
-      </div>
-    </div>
+  <PanelFuente
+    nombre="OAG"
+    :estado="estado"
+    :error="error"
+    :cargando="cargando"
+    :guardando="guardando"
+    @actualizar="actualizar"
+    @reintentar="reintentar"
+  >
+    <template #configurar>
+      <UButton color="neutral" variant="outline" to="/admin/servicios">Configurar</UButton>
+    </template>
+    <template #importar>
+      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="ejecutar()">Importar</UButton>
+    </template>
 
-    <p class="text-sm text-text-muted">
-      Carga el último mes cerrado de los tramos configurados en Servicios.
-    </p>
-    <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
-    <p v-if="error" role="alert" class="text-error">{{ error }}</p>
-    <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
+    <template #datos>
+      <OagDatos
+        v-model="filtros"
+        :filas="registros"
+        :total="total"
+        :pagina="pagina"
+        :cargando="cargandoDatos"
+        :error="errorDatos"
+        @consultar="listado.reiniciar()"
+        @pagina="listado.irAPagina"
+      />
+    </template>
 
-    <UProgress v-if="cargando && !ejecuciones.length" :model-value="null" size="xs" aria-label="Cargando ejecuciones OAG" />
-    <ul v-else-if="ejecuciones.length" class="divide-y divide-border-subtle">
-      <li v-for="ejecucion in ejecuciones" :key="ejecucion.id" class="flex flex-wrap items-center gap-3 py-3 text-sm">
-        <UBadge :color="COLOR_ESTADO[ejecucion.estado as keyof typeof COLOR_ESTADO] ?? 'neutral'" variant="subtle" :label="ETIQUETA_ESTADO[ejecucion.estado as keyof typeof ETIQUETA_ESTADO] ?? ejecucion.estado" />
-        <span class="min-w-0 flex-1">
-          {{ ejecucion.periodo ?? "—" }} · {{ tramo(ejecucion) }} · Intento {{ ejecucion.intento }} ·
-          {{ formatearCantidad(ejecucion.filasProcesadas) }} procesadas / {{ formatearCantidad(ejecucion.filasDescartadas) }} descartadas
-          <span v-if="ejecucion.mensajeError" class="block text-error">{{ ejecucion.mensajeError }}</span>
-        </span>
-        <UButton v-if="reintentable(ejecucion)" color="neutral" variant="outline" :disabled="guardando" @click="reintentar(ejecucion.id)">Reintentar</UButton>
-      </li>
-    </ul>
-    <UEmpty v-else variant="naked" icon="i-lucide-calendar-clock" title="Todavía no hay ejecuciones OAG." />
-  </section>
+    <template #cargas>
+      <p class="text-sm text-text-muted">Importar carga el último mes cerrado de los tramos configurados en Servicios.</p>
+      <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
+      <HistorialCargas :cargas="historial" :cargando="cargando" :guardando="guardando" @reintentar="reintentar" />
+    </template>
+
+    <template #vinculaciones>
+      <p class="max-w-prose text-sm text-text-muted">Códigos de aerolínea que la última carga no encontró en el catálogo.</p>
+      <UAlert v-if="errorVinculos" color="error" variant="subtle" :description="errorVinculos" role="alert" />
+      <ul v-else-if="sinReconocer.length" class="divide-y divide-border-subtle text-sm" aria-label="Códigos sin reconocer">
+        <li v-for="fila in sinReconocer" :key="fila.codigo" class="py-2">
+          <span class="font-medium">{{ fila.codigo }}</span> · {{ formatearCantidad(fila.filas) }} filas
+        </li>
+      </ul>
+      <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay códigos sin reconocer" />
+    </template>
+  </PanelFuente>
 </template>

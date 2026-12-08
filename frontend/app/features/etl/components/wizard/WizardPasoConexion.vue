@@ -2,7 +2,7 @@
 import type { PipelineConnectionConfig, ProbeEndpointResult } from "../../types/etl";
 import type { FormularioPipeline } from "../../utils/pipelineWizard";
 import EtlEndpointProbeCard from "../EtlEndpointProbeCard.vue";
-import WizardCampoError from "./WizardCampoError.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
 
 const form = defineModel<FormularioPipeline>("form", { required: true });
 defineProps<{

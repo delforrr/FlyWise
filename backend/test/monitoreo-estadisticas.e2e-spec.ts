@@ -157,9 +157,12 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       .set('Authorization', `Bearer ${tokens.ADMIN}`)
       .expect(200)) as Cuerpo<Record<string, unknown>>;
     expect(body).toEqual({
-      credencialConfigurada: expect.any(Boolean),
+      credencial: expect.any(Boolean),
       pausado: expect.any(Boolean),
+      parcial: false,
       esperaCuotaMs: expect.any(Number),
+      ultimaCarga: null,
+      ultimoPeriodo: null,
     });
   });
 

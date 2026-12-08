@@ -1,96 +1,106 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { onMounted, ref } from "vue";
+import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
+import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
+import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
+import type { ValorServicio } from "~/shared/types/configuracionServicio";
+import { EUROCONTROL } from "~/shared/utils/proveedoresIndicadores";
 import { useEurocontrol } from "../composables/useEurocontrol";
-import ChipsEstadoServicio from "~/shared/components/data/ChipsEstadoServicio.vue";
-import { LIMITE_PAGINA } from "~/shared/services/http";
-import { OPCIONES_PRODUCTO, TODOS, opcionesAmbito, opcionesGranularidad } from "../utils/presentacionEurocontrol";
+import type { Fuente } from "../types/eurocontrol";
+import { NOMBRE_PRODUCTO, OPCIONES_PRODUCTO } from "../utils/presentacionEurocontrol";
+import EurocontrolFiltros from "./EurocontrolFiltros.vue";
 import EurocontrolFuentes from "./EurocontrolFuentes.vue";
 import EurocontrolIndicadores from "./EurocontrolIndicadores.vue";
 
-defineProps<{ embedded?: boolean }>();
 const {
   filtros, pagina, indicadores, total, fuentes, paginaInstantaneas, totalInstantaneas, opcionesInstantaneas,
-  cargando, cargandoInstantaneas, error, aviso,
-  consultar, irAPagina, cargarInstantaneas, actualizar, cambiarProducto, accionFuente, guardarFuente,
+  cargando, cargandoInstantaneas, error, aviso, cargas, sinCorrespondencia, errorVinculos,
+  consultar, irAPagina, cargarInstantaneas, actualizar, cambiarProducto, alternarPausa, guardarFuente,
 } = useEurocontrol();
+const {
+  estado, cargas: historial, cargando: cargandoCargas, guardando, error: errorCargas, ejecutar, reintentar,
+} = cargas;
 
-// Los selectores no admiten el valor vacío: "todos"/"ultima" lo representan.
-const conTodos = (clave: "ambito" | "granularidad") => computed({
-  get: () => filtros[clave] || TODOS,
-  set: (valor: string) => { filtros[clave] = valor === TODOS ? "" : valor; },
+const configurando = ref<Fuente | null>(null);
+const PROVEEDORES = [EUROCONTROL];
+const valorDe = ({ producto, nombre, expresionCron, zonaHoraria, pausado }: Fuente): ValorServicio => ({
+  proveedor: EUROCONTROL.id, nombre: nombre || NOMBRE_PRODUCTO[producto], parametros: {}, expresionCron, zonaHoraria, pausado,
 });
-const ambito = conTodos("ambito");
-const granularidad = conTodos("granularidad");
-const instantanea = computed({
-  get: () => filtros.instantaneaId || "ultima",
-  set: (valor: string) => { filtros.instantaneaId = valor === "ultima" ? "" : valor; },
-});
-const pausadas = computed(() => fuentes.value.filter(fuente => fuente.pausado).length);
+const guardar = ({ nombre, expresionCron, zonaHoraria, pausado }: ValorServicio) =>
+  guardarFuente(configurando.value!.producto, { nombre, expresionCron, zonaHoraria, pausado });
+
+const opcionesConfigurar = () => fuentes.value.map(fuente => ({
+  label: NOMBRE_PRODUCTO[fuente.producto],
+  onSelect: () => { configurando.value = fuente; },
+}));
+const OPCIONES_IMPORTAR = [
+  { label: "Ambos productos", onSelect: () => ejecutar() },
+  ...OPCIONES_PRODUCTO.map(({ label, value }) => ({ label, onSelect: () => ejecutar(value) })),
+];
 onMounted(actualizar);
 </script>
 
 <template>
-  <section
-    class="space-y-5"
-    :aria-labelledby="embedded ? undefined : 'eurocontrol-title'"
-    :aria-label="embedded ? 'Indicadores EUROCONTROL' : undefined"
+  <PanelFuente
+    nombre="EUROCONTROL"
+    :estado="estado"
+    :error="errorCargas || error"
+    :cargando="cargandoCargas || cargando"
+    :guardando="guardando"
+    @actualizar="actualizar"
+    @reintentar="reintentar"
   >
-    <div class="flex flex-wrap items-center gap-3">
-      <div v-if="!embedded">
-        <h1 id="eurocontrol-title" class="text-xl font-semibold">Indicadores EUROCONTROL</h1>
-        <p class="text-sm text-text-muted">Puntualidad publicada por red, país y aeropuerto.</p>
-      </div>
-      <ChipsEstadoServicio v-if="fuentes.length" etiqueta="Estado de EUROCONTROL" :pausado="pausadas === fuentes.length" :parcial="pausadas > 0" />
-      <div class="ms-auto flex gap-2">
-        <UButton color="neutral" variant="outline" :loading="cargando" @click="actualizar">Actualizar</UButton>
-      </div>
-    </div>
-    <p v-if="error" role="alert" class="text-error">{{ error }}</p>
-    <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
-    <EurocontrolFuentes :fuentes="fuentes" :guardar="guardarFuente" @accion="accionFuente" />
-    <form class="space-y-4 rounded-lg bg-surface-card p-4 sm:p-5" @submit.prevent="consultar">
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <UFormField label="Producto">
-          <USelect v-model="filtros.producto" aria-label="Producto" class="w-full" :items="OPCIONES_PRODUCTO" @update:model-value="cambiarProducto" />
-        </UFormField>
-        <UFormField label="Ámbito">
-          <USelect v-model="ambito" :items="opcionesAmbito(filtros.producto)" class="w-full" />
-        </UFormField>
-        <UFormField label="Granularidad">
-          <USelect v-model="granularidad" :items="opcionesGranularidad(filtros.producto)" aria-label="Granularidad" class="w-full" />
-        </UFormField>
-        <UFormField label="Mes de cierre">
-          <UInput v-model="filtros.mes" type="month" class="w-full" />
-        </UFormField>
-        <UFormField label="Entidad">
-          <UInput v-model="filtros.entidad" placeholder="Código ICAO o país exacto" class="w-full" />
-        </UFormField>
-        <UFormField label="Instantánea">
-          <USelect v-model="instantanea" :items="opcionesInstantaneas" aria-label="Instantánea" class="w-full" />
-        </UFormField>
-      </div>
-      <!-- Las instantáneas llegan de a veinte, de la más reciente a la más antigua. -->
-      <div v-if="totalInstantaneas > LIMITE_PAGINA" class="flex items-center gap-2 text-xs">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :disabled="cargandoInstantaneas || paginaInstantaneas <= 1"
-          @click="cargarInstantaneas(paginaInstantaneas - 1)"
-        >
-          Más recientes
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :disabled="cargandoInstantaneas || paginaInstantaneas * LIMITE_PAGINA >= totalInstantaneas"
-          @click="cargarInstantaneas(paginaInstantaneas + 1)"
-        >
-          Más antiguas
-        </UButton>
-      </div>
-      <UButton color="neutral" icon="i-lucide-search" type="submit" :disabled="cargando">Consultar</UButton>
-    </form>
-    <p class="text-sm text-text-muted">«Programaciones no operadas» es el contador nativo MISSING_SCHED_FLIGHTS. No son cancelaciones.</p>
-    <EurocontrolIndicadores :indicadores="indicadores" :total="total" :pagina="pagina" :cargando="cargando" @pagina="irAPagina" />
-  </section>
+    <template #configurar>
+      <UDropdownMenu :items="opcionesConfigurar()">
+        <UButton color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down" :disabled="!fuentes.length">Configurar</UButton>
+      </UDropdownMenu>
+    </template>
+    <template #importar>
+      <UDropdownMenu :items="OPCIONES_IMPORTAR">
+        <UButton color="neutral" icon="i-lucide-download" trailing-icon="i-lucide-chevron-down" :disabled="guardando">Importar</UButton>
+      </UDropdownMenu>
+    </template>
+
+    <template #datos>
+      <EurocontrolFiltros
+        v-model="filtros"
+        :instantaneas="opcionesInstantaneas"
+        :pagina="paginaInstantaneas"
+        :total="totalInstantaneas"
+        :cargando-instantaneas="cargandoInstantaneas"
+        :cargando="cargando"
+        @consultar="consultar"
+        @producto="cambiarProducto"
+        @instantaneas="cargarInstantaneas"
+      />
+      <EurocontrolIndicadores :indicadores="indicadores" :total="total" :pagina="pagina" :cargando="cargando" @pagina="irAPagina" />
+    </template>
+
+    <template #cargas>
+      <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
+      <EurocontrolFuentes :fuentes="fuentes" @pausar="alternarPausa" @configurar="configurando = $event" />
+      <HistorialCargas :cargas="historial" :cargando="cargandoCargas" :guardando="guardando" @reintentar="reintentar" />
+    </template>
+
+    <template #vinculaciones>
+      <p class="max-w-prose text-sm text-text-muted">
+        Entidades publicadas cuyo código no coincide con el catálogo: sus indicadores no llegan a las fichas públicas.
+      </p>
+      <UAlert v-if="errorVinculos" color="error" variant="subtle" :description="errorVinculos" role="alert" />
+      <ul v-else-if="sinCorrespondencia.length" class="divide-y divide-border-subtle text-sm" aria-label="Entidades sin correspondencia">
+        <li v-for="entidad in sinCorrespondencia" :key="entidad.codigo" class="py-2">
+          <span class="font-medium">{{ entidad.codigo }}</span> · {{ entidad.nombre }}
+        </li>
+      </ul>
+      <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay entidades sin correspondencia" />
+    </template>
+  </PanelFuente>
+  <ConfiguracionServicioModal
+    v-if="configurando"
+    :proveedores="PROVEEDORES"
+    :servicio="valorDe(configurando)"
+    fijar-proveedor
+    :guardar="guardar"
+    @close="configurando = null"
+  />
 </template>

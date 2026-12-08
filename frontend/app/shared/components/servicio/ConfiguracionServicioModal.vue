@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useConfiguracionServicio } from "../composables/useConfiguracionServicio";
-import type { DefinicionProveedor, ValorServicio } from "../types/configuracionServicio";
-import EtlScheduleFields from "./EtlScheduleFields.vue";
-import WizardCampoError from "./wizard/WizardCampoError.vue";
-import WizardModal from "./wizard/WizardModal.vue";
+import { useConfiguracionServicio } from "~/shared/composables/useConfiguracionServicio";
+import type { DefinicionProveedor, ValorServicio } from "~/shared/types/configuracionServicio";
+import EtlScheduleFields from "~/shared/components/servicio/EtlScheduleFields.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
+import WizardModal from "~/shared/components/servicio/WizardModal.vue";
 
 /**
  * Asistente de configuración común a los servicios de indicadores y operaciones (OAG, BTS,

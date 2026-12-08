@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import ConfiguracionServicioModal from '~/features/etl/components/ConfiguracionServicioModal.vue';
-import type { ValorServicio } from '~/features/etl/types/configuracionServicio';
-import { ANAC, BTS, EUROCONTROL, OAG } from '~/features/etl/utils/proveedoresServicio';
+import ConfiguracionServicioModal from '~/shared/components/servicio/ConfiguracionServicioModal.vue';
+import type { ValorServicio } from '~/shared/types/configuracionServicio';
+import { BTS, OAG } from '~/features/etl/utils/proveedoresServicio';
+import { ANAC, EUROCONTROL } from '~/shared/utils/proveedoresIndicadores';
 
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => vi.fn().mockResolvedValue([]) }));
 

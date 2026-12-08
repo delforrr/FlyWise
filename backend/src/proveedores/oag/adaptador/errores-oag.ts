@@ -5,12 +5,17 @@ export class FalloTransitorioOag extends FalloOag {
     mensaje: string,
     readonly reintentarDesde?: number,
     causa?: unknown,
+    tipo: 'CUOTA' | 'FUENTE_NO_DISPONIBLE' = 'FUENTE_NO_DISPONIBLE',
   ) {
-    super(mensaje, { cause: causa });
+    super(mensaje, { cause: causa, causa: tipo });
   }
 }
 
-export class CredencialOagRechazada extends FalloOag {}
+export class CredencialOagRechazada extends FalloOag {
+  constructor(mensaje: string) {
+    super(mensaje, { causa: 'FUENTE_NO_DISPONIBLE' });
+  }
+}
 
 /** Tipo y código de la cadena de causas; omite mensajes, que pueden citar la URL. */
 export function describirCausaOag(error: Error) {

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import csv from 'csv-parser';
+import { ErrorIngesta } from '../../../ingesta/aplicacion/causa-fallo.js';
 import { openCsvSource } from '../../comun/adaptador/fuente-http.js';
 import {
   ANAC_HEADERS,
@@ -61,7 +62,10 @@ export async function descargarCsvAnac(fichaUrl: string) {
     ),
   ];
   if (candidates.length !== 1)
-    throw new Error('No se encontró un único CSV en la ficha ANAC');
+    throw new ErrorIngesta(
+      'FORMATO_INVALIDO',
+      'No se encontró un único CSV en la ficha ANAC',
+    );
   const uri = candidates[0];
   return {
     fuente: await openCsvSource(conexionHttp(uri), soloHosts(ANAC_HOST), 600),
@@ -113,7 +117,10 @@ function crearParserAnac(alCabecera: (validos: boolean) => void) {
   parser.on('headers', (headers: (string | null)[]) => {
     const validos = ANAC_HEADERS.every((header) => headers.includes(header));
     alCabecera(validos);
-    if (!validos) parser.destroy(new Error('Cabecera ANAC incompatible'));
+    if (!validos)
+      parser.destroy(
+        new ErrorIngesta('FORMATO_INVALIDO', 'Cabecera ANAC incompatible'),
+      );
   });
   return parser;
 }

@@ -145,12 +145,15 @@ export class DestinosService {
       pais: principal.pais,
       codigoIsoPais: principal.codigoIsoPais,
       centro,
-      aeropuertos: aeropuertos.map(({ iata, nombre, latitud, longitud }) => ({
-        iata,
-        nombre,
-        latitud,
-        longitud,
-      })),
+      aeropuertos: aeropuertos.map(
+        ({ id, iata, nombre, latitud, longitud }) => ({
+          id,
+          iata,
+          nombre,
+          latitud,
+          longitud,
+        }),
+      ),
     };
   }
 

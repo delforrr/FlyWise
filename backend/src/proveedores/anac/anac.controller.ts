@@ -24,7 +24,9 @@ import { AnacService } from './anac.service.js';
 import {
   ConfiguracionAnacDto,
   ConsultaActividadDto,
+  ConsultaCorrespondenciasDto,
   CorrespondenciaAnacDto,
+  OpcionesActividadDto,
   PeriodoAnacDto,
 } from './dto/anac.dto.js';
 import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
@@ -53,6 +55,13 @@ export class AnacController {
   conectividad(@Query() dto: ConsultaActividadDto) {
     return this.service.consultar(dto, true);
   }
+  @Get('opciones')
+  @ApiOperation({
+    summary: 'Meses publicados, clasificaciones y calidades para los filtros',
+  })
+  opciones(@Query() dto: OpcionesActividadDto) {
+    return this.service.opciones(dto.periodo);
+  }
   @Get('configuracion')
   @ApiOperation({
     summary: 'Consulta ficha anual, pausa y programación mensual UTC',
@@ -72,9 +81,16 @@ export class AnacController {
   ejecutar(@Body() dto: PeriodoAnacDto, @UsuarioActual() user: UsuarioDto) {
     return this.service.ejecutar(dto.periodo, user.id);
   }
+  @Get('estado')
+  @ApiOperation({
+    summary: 'Pausa, última carga (con causa de fallo) y último mes publicado',
+  })
+  estado() {
+    return this.service.estado();
+  }
   @Get('ejecuciones')
   @ApiOperation({
-    summary: 'Últimas 20 ejecuciones y contadores de cada intento',
+    summary: 'Últimas 20 cargas con contadores, causa de fallo y vigencia',
   })
   ejecuciones() {
     return this.service.ejecuciones();
@@ -110,9 +126,9 @@ export class AnacController {
   @Get('correspondencias')
   @ApiOperation({
     summary:
-      'Códigos nacionales FAA/OACI y correspondencias explícitas del mes',
+      'Códigos del mes con su vínculo y movimientos, de mayor a menor tráfico',
   })
-  correspondencias(@Query() dto: ConsultaActividadDto) {
+  correspondencias(@Query() dto: ConsultaCorrespondenciasDto) {
     return this.service.correspondencias(dto);
   }
   @Patch('correspondencias')

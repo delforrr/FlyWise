@@ -8,6 +8,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
+  EUROCONTROL_PRODUCTS,
   EUROCONTROL_URLS,
   checksumArchivo,
   descargarLibroEurocontrol,
@@ -17,6 +18,7 @@ import type { ConsultaIndicadoresDto } from './dto/indicadores.dto.js';
 import { ColaEurocontrol } from './cola-eurocontrol.service.js';
 import {
   IndicadoresRepository,
+  productoDe,
   servicioDe,
   type CambiosFuenteEurocontrol,
 } from './infraestructura/indicadores.repository.js';
@@ -25,9 +27,18 @@ import {
   CONTADORES_EN_CERO,
   mensajeDeError,
 } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
+import { causaDe, ErrorIngesta } from '../../ingesta/aplicacion/causa-fallo.js';
+import { avisarCambio } from '../../infraestructura/cache/cambios-publicados.js';
 import { validarProgramacion } from '../../ingesta/servicios/programacion-servicio.js';
+import { aCargaDto, type CargaDto } from '../comun/carga.dto.js';
+import type { EstadoFuenteDto } from '../comun/estado-fuente.dto.js';
 import { encolarOFallar } from '../../ingesta/ejecuciones/encolado.js';
 import { EjecucionesRepository } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
+
+const ETIQUETAS_PRODUCTO: Record<ProductoEurocontrol, string> = {
+  network: 'Red europea',
+  stakeholder: 'Puntualidad por país y aeropuerto',
+};
 
 @Injectable()
 export class EurocontrolService implements OnModuleInit {
@@ -51,6 +62,37 @@ export class EurocontrolService implements OnModuleInit {
       ...fuente,
       expresionCron,
     }));
+  }
+
+  async ejecucionesRecientes(): Promise<CargaDto[]> {
+    const servicios = EUROCONTROL_PRODUCTS.map(servicioDe);
+    const [filas, { ids }] = await Promise.all([
+      this.ejecuciones.recientes(servicios),
+      this.ejecuciones.vigentes(servicios),
+    ]);
+    return filas.map((fila) =>
+      aCargaDto(fila, {
+        alcance: ETIQUETAS_PRODUCTO[productoDe(fila.servicioId)!],
+        reintentaDesde: ['failed'],
+        vigentes: ids,
+      }),
+    );
+  }
+
+  async estado(): Promise<EstadoFuenteDto> {
+    const [fuentes, cargas] = await Promise.all([
+      this.repository.fuentes(),
+      this.ejecucionesRecientes(),
+    ]);
+    const pausadas = fuentes.filter((fuente) => fuente.pausado).length;
+    return {
+      credencial: null,
+      pausado: pausadas === fuentes.length,
+      parcial: pausadas > 0 && pausadas < fuentes.length,
+      esperaCuotaMs: null,
+      ultimaCarga: cargas[0] ?? null,
+      ultimoPeriodo: null,
+    };
   }
 
   async actualizarProgramacion(
@@ -137,6 +179,7 @@ export class EurocontrolService implements OnModuleInit {
                 desde: ['running'],
                 mensaje,
                 evento: `No se publicó la cobertura parcial: ${mensaje}`,
+                cambios: { resultado: { causa: causaDe(error) } },
               },
               lanzar: new Error(mensaje),
             };
@@ -150,8 +193,17 @@ export class EurocontrolService implements OnModuleInit {
       });
     }
   }
-  descargar(producto: ProductoEurocontrol) {
-    return descargarLibroEurocontrol(producto);
+  async descargar(producto: ProductoEurocontrol) {
+    try {
+      return await descargarLibroEurocontrol(producto);
+    } catch (error) {
+      if (error instanceof ErrorIngesta) throw error;
+      throw new ErrorIngesta(
+        'FUENTE_NO_DISPONIBLE',
+        mensajeDeError(error, 'No se pudo descargar EUROCONTROL'),
+        { cause: error },
+      );
+    }
   }
 
   async importarLibro(
@@ -185,12 +237,28 @@ export class EurocontrolService implements OnModuleInit {
       metodologia: result.metadata,
       total: result.total,
     });
+    await this.trasPublicar(producto, ejecucionId);
     return {
       instantaneaId: ejecucionId,
       processed: result.total,
       discarded: 0,
     };
   }
+  /** La publicación ya está confirmada: un fallo al depurar solo se registra. */
+  private async trasPublicar(producto: ProductoEurocontrol, vigente: string) {
+    try {
+      await this.repository.depurar(producto, vigente);
+    } catch (error) {
+      this.logger.warn(`No se pudo depurar EUROCONTROL ${producto}`);
+      this.logger.warn(error);
+    }
+    await avisarCambio('indicadores');
+  }
+
+  sinCorrespondencia() {
+    return this.repository.sinCorrespondencia();
+  }
+
   listar(query: ConsultaIndicadoresDto) {
     return this.repository.listar(query);
   }

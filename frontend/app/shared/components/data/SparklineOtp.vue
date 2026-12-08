@@ -1,29 +1,38 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { PuntoTendencia } from "../../types/map";
 import { geometriaSparkline } from "../../utils/sparkline";
 
 const props = withDefaults(defineProps<{
-  puntos: PuntoTendencia[];
+  /** Porcentajes 0–100 por período; `null` es un período sin dato. */
+  puntos: { periodo: string; otp15: number | null }[];
   ancho?: number;
   alto?: number;
-}>(), { ancho: 120, alto: 28 });
+  /** Qué mide la serie: solo OTP-15 lleva los umbrales de la leyenda. */
+  medida?: string;
+}>(), { ancho: 120, alto: 28, medida: "OTP-15" });
 
-const geometria = computed(() => geometriaSparkline(props.puntos.map((p) => p.otp15), props.ancho, props.alto));
+/** El eje abarca solo lo publicado: dos meses sueltos al final de un año no se leen. */
+const valores = computed(() => {
+  const serie = props.puntos.map((p) => p.otp15);
+  const desde = serie.findIndex((v) => v !== null);
+  return desde < 0 ? serie : serie.slice(desde, serie.findLastIndex((v) => v !== null) + 1);
+});
+const geometria = computed(() => geometriaSparkline(valores.value, props.ancho, props.alto));
 const conDatos = computed(() => props.puntos.filter((p) => p.otp15 !== null));
 
 // Resumen accesible: el gráfico no transmite nada que no diga este texto.
 const descripcion = computed(() => {
   const datos = conDatos.value;
-  if (!datos.length) return "Sin OTP-15 publicado en los últimos doce meses";
+  if (!datos.length) return `Sin ${props.medida} publicado en los últimos doce meses`;
   const primero = datos[0]!;
   const ultimo = datos[datos.length - 1]!;
-  return `OTP-15 en ${datos.length} de ${props.puntos.length} meses: ${primero.otp15!.toFixed(1)}% en ${primero.periodo}, ${ultimo.otp15!.toFixed(1)}% en ${ultimo.periodo}`;
+  return `${props.medida} en ${datos.length} de ${props.puntos.length} ${props.medida === "OTP-15" ? "meses" : "períodos"}: ${primero.otp15!.toFixed(1)}% en ${primero.periodo}, ${ultimo.otp15!.toFixed(1)}% en ${ultimo.periodo}`;
 });
 </script>
 
 <template>
   <svg
+    v-if="conDatos.length !== 1"
     :width="ancho"
     :height="alto"
     :viewBox="`-2 -2 ${ancho + 4} ${alto + 4}`"
@@ -34,7 +43,7 @@ const descripcion = computed(() => {
   >
     <title>{{ descripcion }}</title>
     <line
-      v-for="(y, clave) in geometria.umbrales" :key="clave"
+      v-for="(y, clave) in medida === 'OTP-15' ? geometria.umbrales : {}" :key="clave"
       x1="0" :x2="ancho" :y1="y" :y2="y"
       class="stroke-border-subtle" stroke-width="0.75" stroke-dasharray="2 2"
     />

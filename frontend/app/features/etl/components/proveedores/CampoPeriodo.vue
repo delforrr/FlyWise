@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import WizardCampoError from "../wizard/WizardCampoError.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
 
 const periodo = defineModel<string>({ required: true });
 defineProps<{ error?: string }>();

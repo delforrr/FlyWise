@@ -1,6 +1,9 @@
 const porcentaje = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const minutos = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 
+/** Como `textoCancelacion`, pero en palabras cuando no hubo ninguna. */
+export const resumenCancelacion = (tasa: number | null) => (tasa === 0 ? 'Sin cancelaciones' : textoCancelacion(tasa));
+
 /** "3,2 %" o "—" sin base; el valor ya viene calculado por el backend. */
 export function textoCancelacion(tasa: number | null) {
   return tasa === null ? '—' : `${porcentaje.format(tasa)} %`;

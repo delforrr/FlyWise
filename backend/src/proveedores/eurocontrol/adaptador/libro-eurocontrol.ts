@@ -1,3 +1,4 @@
+import { ErrorIngesta } from '../../../ingesta/aplicacion/causa-fallo.js';
 import ExcelJS from 'exceljs';
 import { withWorkbookArchive } from './archivo-libro.js';
 import type { ProductoEurocontrol } from './fuente-eurocontrol.js';
@@ -56,7 +57,8 @@ function value(cell: ExcelJS.CellValue): string | number | Date | null {
       return cell.richText.map((part) => part.text).join('');
     if ('error' in cell) return null;
   }
-  throw new Error(
+  throw new ErrorIngesta(
+    'FORMATO_INVALIDO',
     'Tipo de celda EUROCONTROL desconocido: ' + JSON.stringify(cell),
   );
 }
@@ -73,7 +75,7 @@ function date(input: ReturnType<typeof value>): Date {
     result.getUTCFullYear() < 2000 ||
     result.getUTCFullYear() > 2100
   )
-    throw new Error('Fecha EUROCONTROL inválida');
+    throw new ErrorIngesta('FORMATO_INVALIDO', 'Fecha EUROCONTROL inválida');
   return result;
 }
 /** Un ratio va de 0 a 1; los demás son enteros no negativos (salvo los promedios AVG_). */
@@ -98,7 +100,10 @@ function record(
 ): IndicadorNativo {
   for (const [key, n] of Object.entries(valores))
     if (n !== null && !valorIndicadorValido(key, n))
-      throw new Error(`Indicador EUROCONTROL inválido: ${key}`);
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
+        `Indicador EUROCONTROL inválido: ${key}`,
+      );
   return {
     ...identidad,
     granularidad,
@@ -153,13 +158,16 @@ function metricaDe(key: string, period: Period, network: boolean) {
 
 function puestoDeRanking(rank: ReturnType<typeof value> | undefined) {
   if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 1)
-    throw new Error('Puesto de ranking EUROCONTROL inválido');
+    throw new ErrorIngesta(
+      'FORMATO_INVALIDO',
+      'Puesto de ranking EUROCONTROL inválido',
+    );
   return rank;
 }
 
 function celdasDe(row: ExcelJS.Row) {
   if (row.number > MAX_FILAS_XLSX || row.cellCount > MAX_COLUMNAS_XLSX)
-    throw new Error('Límite de filas/columnas XLSX');
+    throw new ErrorIngesta('FORMATO_INVALIDO', 'Límite de filas/columnas XLSX');
   return Array.from({ length: row.cellCount }, (_, i) =>
     value(row.getCell(i + 1).value),
   );
@@ -228,7 +236,7 @@ class LectorLibro {
       .filter(Boolean);
     if (name === 'Metadata' && text.length) {
       if (this.metadata.length >= MAX_METADATA)
-        throw new Error('Metadata demasiado grande');
+        throw new ErrorIngesta('FORMATO_INVALIDO', 'Metadata demasiado grande');
       this.metadata.push(text);
     }
     if (
@@ -256,7 +264,10 @@ class LectorLibro {
       new Set(headers).size !== headers.length ||
       ![...base, ...expected].every((header) => headers.includes(header))
     )
-      throw new Error(`Cabecera EUROCONTROL desconocida: ${name}`);
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
+        `Cabecera EUROCONTROL desconocida: ${name}`,
+      );
     return headers;
   }
 
@@ -278,7 +289,8 @@ class LectorLibro {
       hoja.previousDay !== undefined &&
       dia !== hoja.previousDay + DAY_MS
     )
-      throw new Error(
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
         'Fecha no consecutiva en la cobertura de red EUROCONTROL',
       );
     if (
@@ -286,7 +298,8 @@ class LectorLibro {
       this.stakeholderDay !== undefined &&
       dia !== this.stakeholderDay
     )
-      throw new Error(
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
         'Fecha de cierre inconsistente en los rankings EUROCONTROL',
       );
     if (!this.network) this.stakeholderDay = dia;
@@ -304,7 +317,10 @@ class LectorLibro {
     const block = this.required[index].map((key) => values[key]);
     if (this.esSemanaInicialVacia(hoja, period, block)) return;
     if (block.some((value) => value == null))
-      throw new Error(`Bloque incompleto EUROCONTROL: ${hoja.name} ${period}`);
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
+        `Bloque incompleto EUROCONTROL: ${hoja.name} ${period}`,
+      );
     if (!this.network) values.RANK = puestoDeRanking(fields.RANK);
     await this.agregar(
       record(
@@ -350,7 +366,7 @@ class LectorLibro {
       typeof label !== 'string' ||
       !label.trim()
     )
-      throw new Error('Entidad EUROCONTROL ausente');
+      throw new ErrorIngesta('FORMATO_INVALIDO', 'Entidad EUROCONTROL ausente');
     return { entity, label };
   }
 
@@ -360,7 +376,10 @@ class LectorLibro {
       const metric = metricaDe(key, period, this.network);
       if (!metric) continue;
       if (raw !== null && typeof raw !== 'number')
-        throw new Error(`Valor EUROCONTROL no numérico: ${key}`);
+        throw new ErrorIngesta(
+          'FORMATO_INVALIDO',
+          `Valor EUROCONTROL no numérico: ${key}`,
+        );
       values[metric] = raw;
     }
     return values;
@@ -377,7 +396,10 @@ class LectorLibro {
 
   private async cerrar() {
     if (this.network && !this.hasWeeklyCoverage)
-      throw new Error('Cobertura semanal EUROCONTROL ausente');
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
+        'Cobertura semanal EUROCONTROL ausente',
+      );
     if (this.batch.length) await this.onBatch(this.batch);
     if (
       !this.total ||
@@ -385,7 +407,8 @@ class LectorLibro {
       !this.notices.length ||
       !this.cubreHojas()
     )
-      throw new Error(
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
         'Workbook EUROCONTROL incompleto: datos, metodología o atribución ausentes',
       );
     return {

@@ -2,7 +2,7 @@
 import type { TableColumn } from "@nuxt/ui";
 import TablaPaginada from "~/shared/components/data/TablaPaginada.vue";
 import type { Indicador } from "../types/eurocontrol";
-import { contador, porcentaje } from "../utils/presentacionEurocontrol";
+import { porcentaje } from "../utils/presentacionEurocontrol";
 
 defineProps<{ indicadores: Indicador[]; total: number; pagina: number; cargando: boolean }>();
 const emit = defineEmits<{ pagina: [numero: number] }>();
@@ -13,9 +13,6 @@ const columnas: TableColumn<Indicador>[] = [
   { id: "periodo", header: "Período observado", meta: { class: { td: "whitespace-nowrap" } } },
   { id: "llegada", header: "Llegada puntual", cell: ({ row }) => porcentaje(row.original.valores.ARR_PUN), meta: numerica },
   { id: "salida", header: "Salida puntual", cell: ({ row }) => porcentaje(row.original.valores.DEP_PUN), meta: numerica },
-  { id: "arribosPuntuales", header: "Arribos puntuales", cell: ({ row }) => contador(row.original, "ARR_PUNCTUAL"), meta: numerica },
-  { id: "arribosProgramados", header: "Arribos programados", cell: ({ row }) => contador(row.original, "ARR_SCHED"), meta: numerica },
-  { id: "noOperadas", header: "Programaciones no operadas", cell: ({ row }) => contador(row.original, "MISSING_SCHED"), meta: numerica },
 ];
 </script>
 
@@ -46,6 +43,7 @@ const columnas: TableColumn<Indicador>[] = [
   <UCollapsible v-if="indicadores.length" class="border-t border-border-subtle pt-3 text-sm">
     <UButton variant="link" color="neutral" class="p-0">EUROCONTROL — atribución, metodología y contadores nativos</UButton>
     <template #content>
+      <p class="pt-2 text-text-muted">«Programaciones no operadas» es el contador nativo MISSING_SCHED_FLIGHTS. No son cancelaciones.</p>
       <p class="py-2">{{ indicadores[0]!.atribucion }} · Actualizado {{ indicadores[0]!.actualizadoEn }}</p>
       <a :href="indicadores[0]!.uri" target="_blank" rel="noopener noreferrer" class="underline">Archivo oficial</a>
       <p class="whitespace-pre-wrap py-3">{{ indicadores[0]!.aviso }}</p>

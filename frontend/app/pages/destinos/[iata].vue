@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AeropuertoDestino from "~/features/turismo/components/AeropuertoDestino.vue";
 import { useFichaDestino } from "~/features/turismo/composables/useFichaDestino";
 import {
   normalizarIata,
@@ -123,6 +124,8 @@ const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?
           (Sistema Global de Alertas y Coordinación de Desastres). Informativo: consultá a las autoridades locales.
         </template>
       </BloqueFicha>
+
+      <AeropuertoDestino v-for="aeropuerto in ficha?.ciudad.aeropuertos ?? []" :key="aeropuerto.id" :aeropuerto="aeropuerto" />
 
       <BloqueFicha
         id="llegar"

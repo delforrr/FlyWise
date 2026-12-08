@@ -1,7 +1,8 @@
 import { consulta, LIMITE_PAGINA, type BackendRequest } from '~/shared/services/http';
+import type { CargaFuente, EstadoFuente } from '~/shared/types/fuente';
 import type { Pagina } from '~/shared/types/paginacion';
-import type { Configuracion, Ejecucion, Identidad, Muestra, Resultado, Revision } from '../types/actividad';
 import type { Periodo } from '~/shared/types/periodo';
+import type { Configuracion, EstadoVinculo, Identidad, Muestra, Opciones, Resultado } from '../types/actividad';
 
 const BASE = '/administracion/actividad-anac';
 
@@ -14,7 +15,7 @@ export interface FiltrosActividad {
   movimiento: 'todos' | 'DESPEGUE' | 'ATERRIZAJE';
 }
 
-/** Movimientos ANAC publicados, su importación mensual y las correspondencias de aeropuertos. */
+/** Movimientos ANAC publicados, sus cargas mensuales y las correspondencias de aeropuertos. */
 export function createActividadService(request: BackendRequest) {
   return {
     /** Movimientos del mes o, con `conectividad`, salidas agrupadas por ruta. */
@@ -24,11 +25,13 @@ export function createActividadService(request: BackendRequest) {
         signal,
       });
     },
-    revisiones: (periodo: Periodo, signal?: AbortSignal) => request<Revision[]>(`${BASE}/revisiones`, { query: { periodo }, signal }),
-    ejecuciones: (signal?: AbortSignal) => request<Ejecucion[]>(`${BASE}/ejecuciones`, { signal }),
-    correspondencias: (periodo: Periodo, pagina: number, signal?: AbortSignal) =>
-      request<Pagina<Identidad>>(`${BASE}/correspondencias`, { query: { periodo, pagina, limite: LIMITE_PAGINA }, signal }),
-    vincular: (codigo: string, aeropuertoId: string | undefined) =>
+    opciones: (periodo?: Periodo, signal?: AbortSignal) =>
+      request<Opciones>(`${BASE}/opciones`, { query: { periodo: periodo || undefined }, signal }),
+    estado: (signal?: AbortSignal) => request<EstadoFuente>(`${BASE}/estado`, { signal }),
+    ejecuciones: (signal?: AbortSignal) => request<CargaFuente[]>(`${BASE}/ejecuciones`, { signal }),
+    correspondencias: (periodo: Periodo, estado: EstadoVinculo, pagina: number, signal?: AbortSignal) =>
+      request<Pagina<Identidad>>(`${BASE}/correspondencias`, { query: { periodo, estado, pagina, limite: LIMITE_PAGINA }, signal }),
+    vincular: (codigo: string, aeropuertoId: string) =>
       request<{ codigo: string; aeropuertoId: string }>(`${BASE}/correspondencias`, { method: 'PATCH', body: { codigo, aeropuertoId } }),
     configuracion: () => request<Configuracion>(`${BASE}/configuracion`),
     guardarConfiguracion: (configuracion: Configuracion) =>

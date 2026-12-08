@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { computed } from "vue";
-import { formatearCoordenadas } from "~/shared/utils/formato";
+import { formatearCantidad, formatearCoordenadas } from "~/shared/utils/formato";
 import type { Aeropuerto } from "~/shared/types/airport";
+import { useIndicadoresAeropuerto } from "~/shared/composables/useIndicadoresAeropuerto";
+import { textoPuntualidad } from "~/shared/utils/presentacionIndicadores";
 const { countryName } = useCountryLocale();
 
 const props = defineProps<{
   airport: Aeropuerto;
 }>();
+
+// Espera antes de pedir: pasar el cursor por encima no dispara lecturas.
+const { datos } = useIndicadoresAeropuerto(() => props.airport.id, { esperaMs: 250 });
 
 // Coordenadas geográficas estándar SRID 4326 (WGS 84): [lon, lat]
 const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.coordenadas, 4));
@@ -41,6 +46,21 @@ const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.c
       <span class="text-text-dim/80 uppercase tracking-wider text-4xs">SRID 4326:</span>
       <span class="font-medium text-text-muted">{{ formattedCoordinates }}</span>
     </div>
+
+    <dl
+      v-if="datos?.puntualidad || datos?.actividad"
+      class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 pt-1.5 border-t border-border-subtle/40 text-2xs text-text-muted"
+      data-testid="indicadores-aeropuerto"
+    >
+      <template v-if="datos.puntualidad">
+        <dt>Llegadas puntuales · hasta {{ datos.puntualidad.hasta }}</dt>
+        <dd class="text-right tabular-nums text-text-main">{{ textoPuntualidad(datos.puntualidad.semanal) }}</dd>
+      </template>
+      <template v-if="datos.actividad">
+        <dt>Despegues · {{ datos.actividad.periodo }}</dt>
+        <dd class="text-right tabular-nums text-text-main">{{ formatearCantidad(datos.actividad.despegues) }}</dd>
+      </template>
+    </dl>
 
     <!-- Contador de Conexiones Directas -->
     <div

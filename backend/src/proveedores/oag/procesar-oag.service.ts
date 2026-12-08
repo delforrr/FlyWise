@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { causaDe } from '../../ingesta/aplicacion/causa-fallo.js';
 import { UnrecoverableError, type Job } from 'bullmq';
 import {
   CicloEjecucion,
@@ -82,9 +83,10 @@ export class ProcesarOag {
       ejecucion.servicioId === PROCESO_OAG_ID &&
       (await this.servicios.servicioSistema()).pausado
     )
-      throw new FalloOag('OAG pausado');
+      throw new FalloOag('OAG pausado', { causa: 'INTERNO' });
     const alcance = alcanceDe(ejecucion.instantaneaConfiguracion);
-    if (!alcance) throw new FalloOag('Falta el alcance del tramo');
+    if (!alcance)
+      throw new FalloOag('Falta el alcance del tramo', { causa: 'INTERNO' });
 
     const { avance, checkpoint } = trabajo.data;
     await this.carga.ejecutar({ id, intento }, alcance, progreso, {
@@ -140,6 +142,7 @@ export class ProcesarOag {
           finalizadoEn: intento ? ahoraUtc() : null,
           filasTotales: progreso.total,
           filasDescartadas: progreso.descartadas,
+          resultado: { causa: causaDe(error) },
         },
         despues: pausarServicio
           ? (tx) => this.servicios.pausar(tx, pausarServicio)

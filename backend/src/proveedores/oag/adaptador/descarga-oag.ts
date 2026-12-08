@@ -74,7 +74,9 @@ function exigirFalloReintentable(status: number) {
   if (status === 401 || status === 403)
     throw new CredencialOagRechazada(`OAG respondió HTTP ${status}`);
   if (status !== 429 && status < 500)
-    throw new FalloOag(`OAG respondió HTTP ${status}`);
+    throw new FalloOag(`OAG respondió HTTP ${status}`, {
+      causa: 'FUENTE_NO_DISPONIBLE',
+    });
 }
 
 export async function descargarPagina(
@@ -100,5 +102,7 @@ export async function descargarPagina(
   throw new FalloTransitorioOag(
     status === 429 ? 'Cuota de OAG agotada' : `OAG respondió HTTP ${status}`,
     reintentarDesde,
+    undefined,
+    status === 429 ? 'CUOTA' : 'FUENTE_NO_DISPONIBLE',
   );
 }

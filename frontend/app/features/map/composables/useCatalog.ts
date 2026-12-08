@@ -60,7 +60,8 @@ export function useCatalog() {
     const turno = iniciarLectura();
     try {
       const lectura = await servicio.explorar({
-        origenId, destinoId, ...filtro, limit: 100, incluirRegreso: origenId && destinoId ? 'true' : undefined,
+        // Con un solo extremo se piden todas las conexiones del hub (500 es el máximo de la API).
+        origenId, destinoId, ...filtro, limit: origenId && destinoId ? 100 : 500, incluirRegreso: origenId && destinoId ? 'true' : undefined,
       });
       if (id !== routeRequestId.value) return;
       const vigentes = aplicarLectura(lectura, turno);

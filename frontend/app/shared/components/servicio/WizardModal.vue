@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import WizardPasos, { type PasoWizard } from "./WizardPasos.vue";
+import WizardPasos, { type PasoWizard } from "~/shared/components/servicio/WizardPasos.vue";
 
 /**
  * Carcasa común de los asistentes de configuración de servicios: modal, indicador de pasos

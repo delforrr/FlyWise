@@ -1,7 +1,6 @@
 import { ejecutaWorker } from '../../config/rol.js';
 import { soloHosts } from '../comun/adaptador/politica-fuentes.js';
 import { opcionesTrabajo } from '../../infraestructura/colas/opciones-trabajo.js';
-import { diasDelMes } from '../../operaciones/dominio/periodos.js';
 import { COLA_ANAC, PROGRAMADOR_ANAC, TRABAJO_ANAC } from './anac.constants.js';
 import {
   BadRequestException,
@@ -12,7 +11,11 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
+import { Queue, UnrecoverableError } from 'bullmq';
+import { avisarCambio } from '../../infraestructura/cache/cambios-publicados.js';
+import { vincularAeropuertos } from './aplicacion/vinculacion-aeropuertos.js';
+import { exigirCsvPublicable } from './aplicacion/csv-publicable.js';
+import { causaDe, ErrorIngesta } from '../../ingesta/aplicacion/causa-fallo.js';
 import type { Readable } from 'node:stream';
 import { timestampToJson } from '../../infraestructura/postgres/timestamp.js';
 import { validateSourceUrl } from '../comun/adaptador/fuente-http.js';
@@ -34,31 +37,17 @@ import {
 } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
 import { MAX_MUESTRAS_DESCARTADAS } from '../../ingesta/aplicacion/descartes.js';
 import { validarProgramacion } from '../../ingesta/servicios/programacion-servicio.js';
+import { SERVICIO_ANAC_ID } from '../../ingesta/servicios/servicios.constants.js';
+import { aCargaDto, type CargaDto } from '../comun/carga.dto.js';
+import type { EstadoFuenteDto } from '../comun/estado-fuente.dto.js';
 import { encolarOFallar } from '../../ingesta/ejecuciones/encolado.js';
 import { EjecucionesRepository } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
 import type {
   ConfiguracionAnacDto,
   ConsultaActividadDto,
+  ConsultaCorrespondenciasDto,
   CorrespondenciaAnacDto,
 } from './dto/anac.dto.js';
-
-/** Rechaza una lectura incompleta para conservar la publicación anterior. */
-function exigirCsvPublicable(
-  lectura: { encabezadosValidos: boolean; diasObservados: number },
-  conteo: { processed: number; discarded: number },
-  periodo: string,
-) {
-  const { processed, discarded } = conteo;
-  if (!lectura.encabezadosValidos || !processed || discarded)
-    throw new Error(
-      discarded
-        ? 'ANAC contiene filas rechazadas: se conserva la publicación anterior'
-        : 'El CSV ANAC no contiene movimientos para el mes seleccionado',
-    );
-  // shortcut: coverage requires a record each day; verify counts against a manifest if ANAC publishes one.
-  if (lectura.diasObservados !== diasDelMes(periodo))
-    throw new Error('El CSV ANAC no abarca todo el mes seleccionado');
-}
 
 @Injectable()
 export class AnacService implements OnModuleInit {
@@ -181,6 +170,7 @@ export class AnacService implements OnModuleInit {
           this.importar(fuente, periodo, ejecucionId, uri),
         desenlace: (error) => {
           const mensaje = mensajeDeError(error, 'Falló la ingesta ANAC');
+          const causa = causaDe(error);
           return {
             // La revisión rechazada ya quedó fallida: igual se anota la causa.
             fallo: {
@@ -188,17 +178,31 @@ export class AnacService implements OnModuleInit {
               intento,
               desde: ['running', 'failed'],
               mensaje,
+              cambios: { resultado: { causa } },
             },
-            lanzar: new Error(mensaje),
+            // Un mes sin publicar no aparece por insistir: no se reintenta.
+            lanzar:
+              causa === 'NO_PUBLICADO'
+                ? new UnrecoverableError(mensaje)
+                : new Error(mensaje),
           };
         },
       },
     );
   }
 
-  descargar(fichaUrl: string) {
+  async descargar(fichaUrl: string) {
     this.validarFicha(fichaUrl);
-    return descargarCsvAnac(fichaUrl);
+    try {
+      return await descargarCsvAnac(fichaUrl);
+    } catch (error) {
+      if (error instanceof ErrorIngesta) throw error;
+      throw new ErrorIngesta(
+        'FUENTE_NO_DISPONIBLE',
+        mensajeDeError(error, 'No se pudo descargar ANAC'),
+        { cause: error },
+      );
+    }
   }
 
   async importar(
@@ -218,47 +222,83 @@ export class AnacService implements OnModuleInit {
       fuente.destroy();
       return;
     }
-    let processed = 0,
-      discarded = 0;
+    const conteo = { processed: 0, discarded: 0 };
+    let checksum: string;
     try {
-      const { encabezadosValidos, diasObservados, checksum } =
-        await leerMovimientosAnac(fuente, periodo, {
-          alLote: async (lote) => {
-            await this.repository.guardarMovimientos(ejecucionId, lote);
-            processed += lote.length;
-          },
-          alDescartar: async ({ numeroFila, motivo, fila }) => {
-            discarded++;
-            if (discarded <= MAX_MUESTRAS_DESCARTADAS)
-              await this.registroEjecuciones.registrarMuestra({
-                ejecucionId,
-                intento: job.intento,
-                numeroFila,
-                motivo,
-                muestraOriginal: JSON.stringify(fila),
-              });
-          },
-        });
-      exigirCsvPublicable(
-        { encabezadosValidos, diasObservados },
-        { processed, discarded },
-        periodo,
-      );
-      await this.repository.publicarRevision({
+      checksum = await this.leerYPublicar(fuente, conteo, {
         periodo,
         ejecucionId,
-        intento: job.intento,
         uri,
-        checksum,
-        filasProcesadas: processed,
+        intento: job.intento,
       });
-      return { processed, discarded, checksum };
     } catch (error) {
-      await this.repository.rechazarRevision(ejecucionId, processed, discarded);
+      await this.repository.rechazarRevision(
+        ejecucionId,
+        conteo.processed,
+        conteo.discarded,
+      );
       throw error;
     } finally {
       fuente.destroy();
     }
+    await this.trasPublicar(periodo);
+    return { ...conteo, checksum };
+  }
+
+  /** Lee el CSV acumulando en `conteo` y publica el mes si está completo. */
+  private async leerYPublicar(
+    fuente: Readable,
+    conteo: { processed: number; discarded: number },
+    revision: {
+      periodo: string;
+      ejecucionId: string;
+      uri: string;
+      intento: number;
+    },
+  ) {
+    const { periodo, ejecucionId, intento } = revision;
+    const { checksum, ...lectura } = await leerMovimientosAnac(
+      fuente,
+      periodo,
+      {
+        alLote: async (lote) => {
+          await this.repository.guardarMovimientos(ejecucionId, lote);
+          conteo.processed += lote.length;
+        },
+        alDescartar: async ({ numeroFila, motivo, fila }) => {
+          conteo.discarded++;
+          if (conteo.discarded <= MAX_MUESTRAS_DESCARTADAS)
+            await this.registroEjecuciones.registrarMuestra({
+              ejecucionId,
+              intento,
+              numeroFila,
+              motivo,
+              muestraOriginal: JSON.stringify(fila),
+            });
+        },
+      },
+    );
+    exigirCsvPublicable(lectura, conteo, periodo);
+    await this.repository.publicarRevision({
+      ...revision,
+      checksum,
+      filasProcesadas: conteo.processed,
+    });
+    return checksum;
+  }
+
+  /** La publicación ya está confirmada: un fallo al vincular solo se registra. */
+  private async trasPublicar(periodo: string) {
+    try {
+      const vinculados = await vincularAeropuertos(this.repository, periodo);
+      this.logger.log(
+        `ANAC ${periodo}: ${vinculados} aeropuertos vinculados automáticamente`,
+      );
+    } catch (error) {
+      this.logger.warn(`ANAC ${periodo}: no se pudieron vincular aeropuertos`);
+      this.logger.warn(error);
+    }
+    await avisarCambio('indicadores');
   }
 
   async consultar(dto: ConsultaActividadDto, conectividad = false) {
@@ -318,8 +358,33 @@ export class AnacService implements OnModuleInit {
     };
   }
 
-  ejecuciones() {
-    return this.repository.ejecuciones();
+  async ejecuciones(): Promise<CargaDto[]> {
+    const [filas, { ids }] = await Promise.all([
+      this.repository.ejecuciones(),
+      this.registroEjecuciones.vigentes([SERVICIO_ANAC_ID]),
+    ]);
+    return filas.map((fila) =>
+      aCargaDto(fila, {
+        reintentaDesde: ['failed', 'completed'],
+        vigentes: ids,
+      }),
+    );
+  }
+
+  async estado(): Promise<EstadoFuenteDto> {
+    const [{ pausado }, cargas, { periodos }] = await Promise.all([
+      this.configuracion(),
+      this.ejecuciones(),
+      this.registroEjecuciones.vigentes([SERVICIO_ANAC_ID]),
+    ]);
+    return {
+      credencial: null,
+      pausado,
+      parcial: false,
+      esperaCuotaMs: null,
+      ultimaCarga: cargas[0] ?? null,
+      ultimoPeriodo: periodos.at(-1) ?? null,
+    };
   }
 
   async muestras(id: string, intento?: number) {
@@ -336,7 +401,11 @@ export class AnacService implements OnModuleInit {
     return this.repository.revisiones(periodo);
   }
 
-  async correspondencias(dto: ConsultaActividadDto) {
+  opciones(periodo?: string) {
+    return this.repository.opciones(periodo);
+  }
+
+  async correspondencias(dto: ConsultaCorrespondenciasDto) {
     const { datos, total } = await this.repository.correspondencias(dto);
     return { datos, total, pagina: dto.pagina, limite: dto.limite };
   }
@@ -346,6 +415,7 @@ export class AnacService implements OnModuleInit {
     if (!airport)
       throw new BadRequestException('Aeropuerto inexistente o archivado');
     await this.repository.vincularIdentidad(dto.codigo, dto.aeropuertoId);
+    await avisarCambio('indicadores');
     return dto;
   }
 }

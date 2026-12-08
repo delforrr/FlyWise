@@ -3,10 +3,10 @@ import { computed } from 'vue';
 import { useServicioOperaciones } from '../composables/useServicioOperaciones';
 import type { ProcesoEtl } from '../types/etl';
 import type { ProveedorOperaciones } from '~/shared/types/ejecucion';
-import type { ValorServicio } from '../types/configuracionServicio';
+import type { ValorServicio } from '~/shared/types/configuracionServicio';
 import type { TramoOag } from './proveedores/ParametrosOag.vue';
 import { PROVEEDORES_OPERACIONES } from '../utils/proveedoresServicio';
-import ConfiguracionServicioModal from './ConfiguracionServicioModal.vue';
+import ConfiguracionServicioModal from '~/shared/components/servicio/ConfiguracionServicioModal.vue';
 
 /** Alta y edición de un servicio de operaciones (OAG o BTS) con el asistente común de configuración. */
 const props = defineProps<{ servicio: ProcesoEtl | null }>();

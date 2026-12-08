@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -15,6 +16,8 @@ import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { OagService } from './oag.service.js';
+import { ConsultasOag } from './consultas-oag.service.js';
+import { ConsultaMetricasDto } from '../../operaciones/otp/dto/consulta-metricas.dto.js';
 import { EstadoOagService } from './estado-oag.service.js';
 
 @ApiTags('OAG mensual')
@@ -27,7 +30,24 @@ export class OagController {
   constructor(
     private readonly oag: OagService,
     private readonly estado: EstadoOagService,
+    private readonly consultas: ConsultasOag,
   ) {}
+
+  @ApiOperation({
+    summary: 'OTP-15, cancelación y demora por tramo del mes, con su fuente',
+  })
+  @Get('puntualidad')
+  puntualidad(@Query() consulta: ConsultaMetricasDto) {
+    return this.consultas.puntualidad(consulta);
+  }
+
+  @ApiOperation({
+    summary: 'Códigos de aerolínea que la última carga no reconoció',
+  })
+  @Get('sin-reconocer')
+  sinReconocer() {
+    return this.consultas.sinReconocer();
+  }
 
   @ApiOperation({
     summary: 'Carga el último mes cerrado de los tramos configurados',

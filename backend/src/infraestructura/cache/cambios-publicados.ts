@@ -3,7 +3,7 @@
  * funciones sueltas (sin inyección), así que avisan por aquí y la caché se suscribe.
  * Sin suscriptores (pruebas, procesos sin caché) avisar no hace nada.
  */
-export type DominioCache = 'metricas' | 'catalogo';
+export type DominioCache = 'metricas' | 'catalogo' | 'indicadores';
 
 type Oyente = (dominio: DominioCache) => Promise<void>;
 

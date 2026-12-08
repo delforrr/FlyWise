@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SelectorAeropuerto from "~/shared/components/pickers/SelectorAeropuerto.vue";
 import { useAeropuertosConocidos } from "../../composables/useAeropuertosConocidos";
-import WizardCampoError from "../wizard/WizardCampoError.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
 import CampoPeriodo from "./CampoPeriodo.vue";
 
 export interface TramoOag {

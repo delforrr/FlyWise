@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TAMANOS_LOTE, type FormularioPipeline } from "../../utils/pipelineWizard";
-import EtlScheduleFields from "../EtlScheduleFields.vue";
+import EtlScheduleFields from "~/shared/components/servicio/EtlScheduleFields.vue";
 
 const form = defineModel<FormularioPipeline>("form", { required: true });
 defineProps<{ esArchivo: boolean; mostrarProgramacion: boolean; errorCron: string; creando: boolean }>();

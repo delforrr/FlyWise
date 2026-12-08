@@ -59,6 +59,18 @@ export class ConsultaActividadDto extends PeriodoAnacDto {
   @Max(100)
   limite = 20;
 }
+export class ConsultaCorrespondenciasDto extends ConsultaActividadDto {
+  @ApiPropertyOptional({ enum: ['pendiente', 'vinculada'] })
+  @IsOptional()
+  @IsIn(['pendiente', 'vinculada'])
+  estado?: 'pendiente' | 'vinculada';
+}
+export class OpcionesActividadDto {
+  @ApiPropertyOptional({ description: 'Por defecto, el último mes publicado' })
+  @IsOptional()
+  @Matches(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/)
+  periodo?: string;
+}
 export class ConfiguracionAnacDto {
   @ApiProperty({
     description:

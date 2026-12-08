@@ -3,6 +3,7 @@ import { crearValidationPipe } from './common/validacion/validation-pipe.js';
 import { FiltroExcepcionesHttp } from './common/filtros/http-exception.filter.js';
 import { InterceptorTiempoRespuesta } from './common/interceptores/performance.interceptor.js';
 import { OtpModule } from './operaciones/otp/otp.module.js';
+import { IndicadoresAeropuertoModule } from './operaciones/indicadores-aeropuerto/indicadores-aeropuerto.module.js';
 import {
   Module,
   type MiddlewareConsumer,
@@ -54,6 +55,7 @@ import { TurismoModule } from './turismo/turismo.module.js';
     BtsModule,
     VuelosModule,
     OtpModule,
+    IndicadoresAeropuertoModule,
     AnacModule,
     EurocontrolModule,
     TurismoModule,

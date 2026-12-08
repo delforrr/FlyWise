@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { RouteAirline } from "~/shared/types/route";
 import type { PuntoTendencia } from "../../types/map";
-import SparklineOtp from "./SparklineOtp.vue";
+import SparklineOtp from "~/shared/components/data/SparklineOtp.vue";
 import { textoCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
 import { PRESENTACION_NIVEL, tieneResultado } from "~/shared/utils/nivelOtp";
 

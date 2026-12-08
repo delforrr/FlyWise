@@ -1,184 +1,139 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
-import { LIMITE_PAGINA } from '~/shared/services/http';
+import { useCargasFuente } from '~/shared/composables/useCargasFuente';
+import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
+import type { ValorServicio } from '~/shared/types/configuracionServicio';
+import type { CargaFuente } from '~/shared/types/fuente';
+import { mensajeError } from '~/shared/utils/errores';
 import { createActividadService, type FiltrosActividad } from '../services/actividadService';
-import type { ValorServicio } from '~/features/etl/types/configuracionServicio';
-import type { Configuracion, Ejecucion, Identidad, Muestra, Resultado, Revision } from '../types/actividad';
+import type { Configuracion, EstadoVinculo, Identidad, Muestra, Opciones, Resultado } from '../types/actividad';
+import { mesAImportar } from '../utils/presentacionActividad';
 
-/** La actividad de ANAC se publica por mes cerrado: por defecto se consulta el mes anterior (UTC). */
-function mesAnteriorUtc(hoy = new Date()) {
-  return new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-}
-
-/** Consulta de movimientos ANAC, su importación, descartes y correspondencias de aeropuertos. */
+/** Datos publicados, cargas, descartes y correspondencias de aeropuertos de ANAC. */
 export function useActividadAnac() {
-  // Cada mutación presenta su propio error (`mutar`, o el modal de vínculo): sin toast duplicado.
+  // Cada mutación presenta su propio error: sin toast duplicado.
   const servicio = createActividadService(useBackendRequest({ notificarError: false }));
   const filtros = reactive<FiltrosActividad>({
-    periodo: mesAnteriorUtc(),
-    aeropuerto: '',
-    operador: '',
-    clasificacion: '',
-    calidad: '',
-    movimiento: 'todos',
+    periodo: '', aeropuerto: '', operador: '', clasificacion: '', calidad: '', movimiento: 'todos',
   });
   const conectividad = ref(false);
-  const pagina = ref(1);
-  const paginaIdentidades = ref(1);
-  /** Modo y mes de la última respuesta; los filtros pueden haber cambiado desde entonces. */
+  const opciones = shallowRef<Opciones>({ meses: [], clasificaciones: [], calidades: [] });
+  const resultado = shallowRef<Resultado | null>(null);
+  /** Modo de la última respuesta; el filtro puede haber cambiado desde entonces. */
   const vistaConectividad = ref(false);
-  const periodoConsultado = ref(filtros.periodo);
-
-  const resultado = ref<Resultado | null>(null);
-  const revisiones = ref<Revision[]>([]);
-  const ejecuciones = ref<Ejecucion[]>([]);
-  const identidades = ref<Identidad[]>([]);
-  const totalIdentidades = ref(0);
-  const configuracion = ref<Configuracion | null>(null);
-  const muestras = ref<Muestra[]>([]);
-  const ejecucionMuestras = ref<Ejecucion | null>(null);
-  const intentoMuestras = ref(1);
-
-  const cargando = ref(false);
-  const guardando = ref(false);
-  const error = ref('');
-  const aviso = ref('');
-  const totalPaginas = computed(() => Math.max(1, Math.ceil((resultado.value?.total ?? 0) / LIMITE_PAGINA)));
-
-  // Solo la última lectura aplica su respuesta (las cuatro consultas llegan juntas).
+  const pagina = ref(1);
+  const cargandoDatos = ref(true);
+  const errorDatos = ref('');
   const lectura = useSolicitudVigente();
+
+  const configuracion = shallowRef<Configuracion | null>(null);
+  const muestras = shallowRef<Muestra[] | null>(null);
+  const cargaMuestras = shallowRef<CargaFuente | null>(null);
+  const intentoMuestras = ref(1);
   const lecturaMuestras = useSolicitudVigente();
 
-  async function cargar() {
+  const estadoVinculo = ref<EstadoVinculo>('pendiente');
+  const identidades = useListadoPaginado<Identidad>({
+    automatico: false,
+    leer: ({ pagina: numero, signal }) => (filtros.periodo
+      ? servicio.correspondencias(filtros.periodo, estadoVinculo.value, numero, signal)
+      : Promise.resolve({ datos: [], total: 0, pagina: 1, limite: 20 })),
+    mensajeError: causa => mensajeError(causa, 'No se pudieron consultar las correspondencias'),
+  });
+
+  async function consultar(numero = 1) {
     const signal = lectura.iniciar();
+    pagina.value = numero;
+    cargandoDatos.value = true;
+    errorDatos.value = '';
     const modo = conectividad.value;
-    const mes = filtros.periodo;
-    cargando.value = true;
-    error.value = '';
-    resultado.value = null;
-    revisiones.value = [];
-    identidades.value = [];
-    totalIdentidades.value = 0;
-    muestras.value = [];
-    ejecucionMuestras.value = null;
-    lecturaMuestras.cancelar();
     try {
-      const [datos, revisionesMes, trabajos, correspondencias] = await Promise.all([
-        servicio.consultar({ ...filtros, periodo: mes }, modo, pagina.value, signal),
-        servicio.revisiones(mes, signal),
-        servicio.ejecuciones(signal),
-        servicio.correspondencias(mes, paginaIdentidades.value, signal),
-      ]);
+      const nuevas = await servicio.opciones(filtros.periodo, signal);
+      if (signal.aborted) return;
+      opciones.value = nuevas;
+      filtros.periodo ||= nuevas.meses[0] ?? '';
+      const datos = filtros.periodo ? await servicio.consultar({ ...filtros }, modo, numero, signal) : null;
       if (signal.aborted) return;
       resultado.value = datos;
       vistaConectividad.value = modo;
-      periodoConsultado.value = mes;
-      revisiones.value = revisionesMes;
-      ejecuciones.value = trabajos;
-      identidades.value = correspondencias.datos;
-      totalIdentidades.value = correspondencias.total;
-    } catch {
-      if (!signal.aborted) error.value = 'No pudimos consultar la actividad ANAC. Revisá el mes y volvé a intentar.';
+    } catch (causa) {
+      if (signal.aborted) return;
+      resultado.value = null;
+      errorDatos.value = mensajeError(causa, 'No pudimos consultar la actividad ANAC');
     } finally {
-      if (!signal.aborted) cargando.value = false;
+      if (!signal.aborted) cargandoDatos.value = false;
     }
   }
 
-  async function consultar() {
-    pagina.value = 1;
-    paginaIdentidades.value = 1;
-    await cargar();
+  /** Tras publicar un mes, los datos abren en el último publicado. */
+  async function releer() {
+    filtros.periodo = '';
+    await consultar();
+    await identidades.reiniciar();
   }
 
-  async function irAPagina(numero: number) {
-    pagina.value = numero;
-    await cargar();
-  }
+  const cargas = useCargasFuente({
+    estado: servicio.estado,
+    ejecuciones: servicio.ejecuciones,
+    ejecutar: periodo => servicio.importar(periodo!),
+    reintentar: servicio.reintentar,
+  }, 'ANAC', releer);
 
-  async function irACorrespondencias(numero: number) {
-    paginaIdentidades.value = numero;
-    await cargar();
-  }
-
-  /** Mutación con aviso de éxito y mensaje propio si falla. */
-  async function mutar(accion: () => Promise<void>, fallo: string) {
-    guardando.value = true;
-    error.value = '';
-    aviso.value = '';
-    try {
-      await accion();
-    } catch {
-      error.value = fallo;
-    } finally {
-      guardando.value = false;
-    }
-  }
+  const mesPropuesto = computed(() => mesAImportar(cargas.estado.value?.ultimoPeriodo ?? null));
 
   async function cargarConfiguracion() {
     try {
       configuracion.value = await servicio.configuracion();
-    } catch {
-      error.value = 'No se pudo consultar la configuración ANAC.';
+    } catch (causa) {
+      cargas.error.value = mensajeError(causa, 'No se pudo consultar la configuración ANAC');
     }
   }
 
-  /** Si falla, presenta el error y lo propaga para que el asistente de configuración quede abierto. */
+  /** Si falla, propaga el error para que el asistente quede abierto. */
   async function guardarConfiguracion({ nombre, parametros, expresionCron, zonaHoraria, pausado }: ValorServicio) {
-    guardando.value = true;
-    error.value = '';
-    aviso.value = '';
     try {
       configuracion.value = await servicio.guardarConfiguracion({
         nombre, expresionCron, zonaHoraria, pausado, fichaUrl: (parametros as { fichaUrl: string }).fichaUrl.trim(),
       });
-      aviso.value = 'Configuración guardada. La programación importa el mes anterior.';
     } catch (causa) {
-      error.value = 'No se pudo guardar la configuración ANAC.';
+      cargas.error.value = mensajeError(causa, 'No se pudo guardar la configuración ANAC');
       throw causa;
-    } finally {
-      guardando.value = false;
     }
+    await cargas.actualizar();
   }
 
-  /** Sin ejecución importa el mes elegido; con una, la reintenta. */
-  const ejecutar = (ejecucionId?: string) => mutar(async () => {
-    await (ejecucionId ? servicio.reintentar(ejecucionId) : servicio.importar(filtros.periodo));
-    aviso.value = 'Carga encolada. Actualizá para consultar el resultado y los descartes.';
-    await cargar();
-  }, 'No se pudo solicitar la carga ANAC.');
+  async function verMuestras(carga = cargaMuestras.value) {
+    if (!carga) return;
+    if (carga.id !== cargaMuestras.value?.id) {
+      cargaMuestras.value = carga;
+      intentoMuestras.value = carga.intento;
+    }
+    const signal = lecturaMuestras.iniciar();
+    muestras.value = null;
+    try {
+      const filas = await servicio.muestras(carga.id, intentoMuestras.value, signal);
+      if (!signal.aborted) muestras.value = filas;
+    } catch (causa) {
+      if (!signal.aborted) cargas.error.value = mensajeError(causa, 'No se pudieron consultar las muestras rechazadas');
+    }
+  }
 
   /** Si falla, propaga el error para que lo presente el modal de vínculo. */
   async function vincular(identidad: Identidad, aeropuertoId: string) {
     await servicio.vincular(identidad.codigo, aeropuertoId);
-    aviso.value = `${identidad.codigo} quedó vinculado. Reimportá el mes para aplicar la correspondencia.`;
-    await cargar();
+    await identidades.cargar();
   }
 
-  async function verMuestras(ejecucion?: Ejecucion) {
-    if (ejecucion) {
-      ejecucionMuestras.value = ejecucion;
-      intentoMuestras.value = ejecucion.intento;
-    }
-    if (!ejecucionMuestras.value) return;
-    const signal = lecturaMuestras.iniciar();
-    error.value = '';
-    aviso.value = '';
-    muestras.value = [];
-    try {
-      const filas = await servicio.muestras(ejecucionMuestras.value.id, intentoMuestras.value, signal);
-      if (signal.aborted) return;
-      muestras.value = filas;
-      if (!filas.length) aviso.value = 'Este intento no tiene muestras rechazadas.';
-    } catch {
-      if (!signal.aborted) error.value = 'No se pudieron consultar las muestras rechazadas.';
-    }
+  async function iniciar() {
+    await Promise.all([cargas.actualizar(), consultar(), cargarConfiguracion()]);
+    await identidades.reiniciar();
   }
 
   return {
-    filtros, conectividad, pagina, paginaIdentidades, vistaConectividad, periodoConsultado, totalPaginas,
-    resultado, revisiones, ejecuciones, identidades, totalIdentidades, configuracion, muestras, ejecucionMuestras, intentoMuestras,
-    cargando, guardando, error, aviso,
-    cargar, consultar, irAPagina, irACorrespondencias, cargarConfiguracion, guardarConfiguracion, ejecutar, vincular, verMuestras,
+    filtros, conectividad, opciones, resultado, vistaConectividad, pagina, cargandoDatos, errorDatos, consultar,
+    cargas, mesPropuesto, configuracion, guardarConfiguracion,
+    muestras, cargaMuestras, intentoMuestras, verMuestras,
+    estadoVinculo, identidades, vincular, iniciar,
   };
 }

@@ -1,8 +1,9 @@
 import { nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
-import { useConfiguracionServicio } from '~/features/etl/composables/useConfiguracionServicio';
-import { ANAC, BTS, EUROCONTROL, OAG } from '~/features/etl/utils/proveedoresServicio';
-import type { ValorServicio } from '~/features/etl/types/configuracionServicio';
+import { useConfiguracionServicio } from '~/shared/composables/useConfiguracionServicio';
+import { BTS, OAG } from '~/features/etl/utils/proveedoresServicio';
+import { ANAC, EUROCONTROL } from '~/shared/utils/proveedoresIndicadores';
+import type { ValorServicio } from '~/shared/types/configuracionServicio';
 
 const valorAnac = (cambios: Partial<ValorServicio> = {}): ValorServicio => ({
   proveedor: 'ANAC', nombre: 'ANAC mensual', parametros: { fichaUrl: 'https://anac.test/ficha' },

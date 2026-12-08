@@ -254,6 +254,7 @@ describe('Lectura pública del mapa por HTTP', () => {
         expect(resumen.body).toEqual({
           periodo: '2099-08',
           otp15: 75,
+          nivel: 'MEDIA',
           rutasConMetrica: 2,
           aerolineasConMetrica: 2,
         });

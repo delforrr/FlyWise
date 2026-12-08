@@ -46,6 +46,12 @@ const enlaceDestino = computed(() => {
   return { path: `/destinos/${destino}`, query: origen ? { origen } : {} };
 });
 
+/** El tooltip del mapa no admite clics: la ficha del aeropuerto elegido se enlaza acá. */
+const enlaceFicha = computed(() => {
+  const iata = (originAirport.value ?? destinationAirport.value)?.codigoIata;
+  return iata ? `/destinos/${iata}` : null;
+});
+
 // Las escalas se ofrecen cuando no hay directo o el directo tiene puntualidad baja.
 const mostrarEscalas = computed(() => !selectedRouteData.value
   || selectedRouteData.value.puntualidad.resultado.nivel === "BAJA");
@@ -199,6 +205,7 @@ function handleBackToHub() {
 
         <!-- CASO B: Un solo aeropuerto seleccionado (Hub multiruta) -->
         <template v-else-if="selectedOrigin || selectedDestination">
+          <UButton v-if="enlaceFicha" :to="enlaceFicha" icon="i-lucide-tower-control" variant="subtle" color="neutral" size="sm" block label="Ver ficha" />
           <RouteHubConnections
             v-if="matchingRoutes.length > 0"
             :selected-origin="selectedOrigin"

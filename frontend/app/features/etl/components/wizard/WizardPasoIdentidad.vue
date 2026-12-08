@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ENTIDADES_DESTINO, ICONOS_SERVICIO, type FormularioPipeline } from "../../utils/pipelineWizard";
-import WizardCampoError from "./WizardCampoError.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
 
 const form = defineModel<FormularioPipeline>("form", { required: true });
 defineProps<{ errores: { nombre: string } }>();

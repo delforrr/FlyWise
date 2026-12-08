@@ -1,3 +1,4 @@
+import { ErrorIngesta } from '../../../ingesta/aplicacion/causa-fallo.js';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -53,7 +54,10 @@ async function indexarEntradas(zip: Zip) {
       (fileName === 'xl/sharedStrings.xml' &&
         uncompressedSize > MAX_SHARED_STRINGS);
     if (excedeLimites || entry.isEncrypted() || entries.has(fileName))
-      throw new Error('Límite de descompresión XLSX o entrada duplicada');
+      throw new ErrorIngesta(
+        'FORMATO_INVALIDO',
+        'Límite de descompresión XLSX o entrada duplicada',
+      );
     entries.set(fileName, entry);
   }
   return entries;
@@ -65,7 +69,7 @@ async function leerAvisos(zip: Zip, entries: Map<string, Entry>) {
   for (const entry of entries.values()) {
     if (!/^xl\/drawings\/drawing\d+\.xml$/.test(entry.fileName)) continue;
     if (entry.uncompressedSize > MAX_AVISO)
-      throw new Error('Aviso XLSX demasiado grande');
+      throw new ErrorIngesta('FORMATO_INVALIDO', 'Aviso XLSX demasiado grande');
     const value = notice(await text(await zip.openReadStreamPromise(entry)));
     if (value) notices.push(value);
   }
@@ -128,7 +132,7 @@ export async function withWorkbookArchive<T>(
   read: (verifiedPath: string, notices: string[]) => Promise<T>,
 ): Promise<T> {
   if ((await stat(path)).size > MAX_SOURCE)
-    throw new Error('XLSX supera 32 MiB');
+    throw new ErrorIngesta('FORMATO_INVALIDO', 'XLSX supera 32 MiB');
   const directory = await mkdtemp(join(tmpdir(), 'flywise-xlsx-'));
   try {
     const verifiedPath = join(directory, 'verificado.xlsx');

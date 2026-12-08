@@ -2,7 +2,7 @@ import type { EstadoEjecucion } from '~/shared/types/ejecucion';
 import type { EventoEjecucion } from '../services/etlService';
 import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
 import type { EjecucionActiva } from '../types/monitoreo';
-import { describirProgramacion } from './programacion';
+import { describirProgramacion } from '~/shared/utils/programacion';
 
 const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
   running: 'Cargando datos…',

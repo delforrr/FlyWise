@@ -1,5 +1,5 @@
 import { computed, reactive, ref, watch } from 'vue';
-import type { DefinicionProveedor, ValorServicio } from '../types/configuracionServicio';
+import type { DefinicionProveedor, ValorServicio } from '~/shared/types/configuracionServicio';
 
 type Seccion = 'identidad' | 'parametros' | 'programacion';
 

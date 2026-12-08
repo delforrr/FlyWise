@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { describirProgramacion } from '../utils/programacion';
+import { describirProgramacion } from '~/shared/utils/programacion';
 
 export type Frecuencia = 'manual' | 'daily' | 'weekly' | 'monthly' | 'custom';
 

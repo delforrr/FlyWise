@@ -48,6 +48,11 @@ export interface TramoEscala { otp15: number | null; nivel: NivelOtp }
 export interface ConexionesEscala { periodo: string | null; conexiones: ConexionEscala[] }
 
 export interface ContextoRuta {
-  actividad: { despegues: number } | null
-  indicadores: { aeropuerto: string; desde: string; hasta: string; puntualidadLlegada: number }[]
+  actividad: {
+    periodo: string
+    despegues: number
+    promedioDiario: number
+    operadores: { nombre: string; despegues: number }[]
+  } | null
+  indicadores: { aeropuerto: string; desde: string; hasta: string; puntualidadLlegada: number; nombre: string; puntualidadSalida: number | null; llegadasPorDia: number | null; programacionOperada: number | null }[]
 }

@@ -5,6 +5,7 @@ import {
   EUROCONTROL_PRODUCTS,
   type ProductoEurocontrol,
 } from '../adaptador/fuente-eurocontrol.js';
+import { instantaneasADepurar } from '../aplicacion/retencion.js';
 import { filaDe } from '../../../ingesta/aplicacion/configuracion-proceso.js';
 import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
 import { publicarEjecucion } from '../../../ingesta/servicios/servicios.js';
@@ -54,7 +55,7 @@ export interface CambiosFuenteEurocontrol {
 }
 export const servicioDe = (producto: ProductoEurocontrol) =>
   SERVICIOS_EUROCONTROL[producto];
-const productoDe = (servicioId: string) =>
+export const productoDe = (servicioId: string) =>
   EUROCONTROL_PRODUCTS.find((p) => SERVICIOS_EUROCONTROL[p] === servicioId);
 
 /**
@@ -217,6 +218,85 @@ export class IndicadoresRepository {
     });
   }
 
+  /** Borra las filas de las instantáneas fuera de la retención; su historial queda. */
+  async depurar(producto: ProductoEurocontrol, vigente: string) {
+    const conservadas = await this.conDatos([servicioDe(producto)]);
+    const ids = instantaneasADepurar(
+      conservadas.map((fila) => fila.id),
+      vigente,
+    );
+    for (const id of ids)
+      await this.prisma.db.transaction(async (tx) => {
+        await tx.orm.public.IndicadorExterno.where({
+          ejecucionId: id,
+        }).deleteAndCount();
+        const { resultado } = conservadas.find((fila) => fila.id === id)!;
+        await tx.orm.public.Ejecucion.where({ id }).update({
+          resultado: { ...(resultado as object), depurada: true },
+        });
+      });
+    return ids.length;
+  }
+
+  /** Instantáneas completas que conservan sus filas, de la más reciente a la más antigua. */
+  private async conDatos(servicios: string[]) {
+    const completas = await this.prisma.models.Ejecucion.where({
+      estado: 'completed',
+    })
+      .where((e) => e.servicioId.in(servicios))
+      .select(
+        'id',
+        'servicioId',
+        'finalizadoEn',
+        'creadoEn',
+        'checksumFuente',
+        'resultado',
+      )
+      .orderBy([(e) => e.finalizadoEn.desc(), (e) => e.id.desc()])
+      .all();
+    return completas.filter(
+      (fila) => !(fila.resultado as { depurada?: boolean } | null)?.depurada,
+    );
+  }
+
+  /** Aeropuertos de las publicaciones vigentes que el catálogo no reconoce. */
+  async sinCorrespondencia() {
+    const publicadas = await this.prisma.models.Publicacion.where((p) =>
+      p.servicioId.in(EUROCONTROL_PRODUCTS.map(servicioDe)),
+    )
+      .select('ejecucionId')
+      .all();
+    if (!publicadas.length) return [];
+    const { db } = this.prisma;
+    const entidades = await db.query(
+      db.sql.public.indicadores_externos
+        .select('entidad', 'nombre')
+        .where((i, sql) =>
+          sql.and(
+            sql.eq(i.ambito, 'AIRPORT'),
+            sql.in(
+              i.ejecucion_id,
+              publicadas.map((p) => p.ejecucionId),
+            ),
+          ),
+        )
+        .groupBy('entidad', 'nombre')
+        .orderBy('entidad')
+        .build(),
+    );
+    if (!entidades.length) return [];
+    const conocidos = await this.prisma.models.Aeropuerto.where({
+      archivadoEn: null,
+    })
+      .where((a) => a.icao.in(entidades.map((e) => e.entidad)))
+      .select('icao')
+      .all();
+    const codigos = new Set(conocidos.map((a) => a.icao));
+    return entidades
+      .filter((e) => !codigos.has(e.entidad))
+      .map((e) => ({ codigo: e.entidad, nombre: e.nombre }));
+  }
+
   /**
    * Instantáneas a consultar: la vigente de cada producto, o la indicada
    * (cualquier ejecución completa, para revisar históricos).
@@ -304,34 +384,18 @@ export class IndicadoresRepository {
     };
   }
 
-  /** Instantáneas completas (publicadas alguna vez), de la más reciente a la más antigua. */
+  /** Instantáneas consultables, de la más reciente a la más antigua. */
   async instantaneas(query: FiltroIndicadores) {
     const servicios = query.producto
       ? [servicioDe(query.producto)]
       : EUROCONTROL_PRODUCTS.map(servicioDe);
-    const completas = this.prisma.models.Ejecucion.where({
-      estado: 'completed',
-    }).where((e) => e.servicioId.in(servicios));
-    const [pagina, { total }] = await Promise.all([
-      completas
-        .select(
-          'id',
-          'servicioId',
-          'finalizadoEn',
-          'creadoEn',
-          'checksumFuente',
-        )
-        .orderBy([(e) => e.finalizadoEn.desc(), (e) => e.id.desc()])
-        .offset(desplazamiento(query))
-        .limit(query.limite)
-        .all(),
-      completas.aggregate((e) => ({ total: e.count() })),
-    ]);
+    const completas = await this.conDatos(servicios);
+    const desde = desplazamiento(query);
     return {
-      total,
+      total: completas.length,
       pagina: query.pagina,
       limite: query.limite,
-      datos: pagina.map((fila) => ({
+      datos: completas.slice(desde, desde + query.limite).map((fila) => ({
         id: fila.id,
         producto: productoDe(fila.servicioId),
         checksum: fila.checksumFuente,

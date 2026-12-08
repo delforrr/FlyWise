@@ -6,7 +6,7 @@ import WizardPasoConexion from "./wizard/WizardPasoConexion.vue";
 import WizardPasoIdentidad from "./wizard/WizardPasoIdentidad.vue";
 import WizardPasoMapeo from "./wizard/WizardPasoMapeo.vue";
 import WizardPasoProgramacion from "./wizard/WizardPasoProgramacion.vue";
-import WizardModal from "./wizard/WizardModal.vue";
+import WizardModal from "~/shared/components/servicio/WizardModal.vue";
 
 const props = defineProps<{ isOpen: boolean; pipelineToEdit: ProcesoEtl | null }>();
 const emit = defineEmits<{ close: []; save: [data: Partial<ProcesoEtl>] }>();

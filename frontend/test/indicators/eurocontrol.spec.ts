@@ -1,6 +1,7 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, it, expect, vi } from "vitest";
 import EurocontrolPanel from "../../app/features/indicators/components/EurocontrolPanel.vue";
+import { carga, estadoFuente, stubsPanel } from "../fixtures/fuente";
 const fetcher = vi.hoisted(() => vi.fn());
 vi.mock("../../app/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => fetcher,
@@ -9,6 +10,7 @@ function mountPanel() {
   return mount(EurocontrolPanel, {
     global: {
       stubs: {
+        ...stubsPanel,
         UFormField: { template: "<div><slot /></div>" },
         UButton: { template: "<button><slot /></button>" },
         UInput: true,
@@ -41,7 +43,8 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     const red = new Promise((resolve) => { devolverRed = resolve; });
     const instantaneasRed = new Promise((resolve) => { devolverInstantaneas = resolve; });
     fetcher.mockImplementation((path: string, options: { query: { producto: string } }) => {
-      if (path.endsWith("/fuentes")) return Promise.resolve([]);
+      if (path.endsWith("/fuentes") || path.endsWith("/sin-correspondencia") || path.endsWith("/ejecuciones")) return Promise.resolve([]);
+      if (path.endsWith("/estado")) return Promise.resolve(estadoFuente());
       const esInstantanea = path.endsWith("/instantaneas");
       if (options.query.producto === "network") return esInstantanea ? instantaneasRed : red;
       return Promise.resolve({
@@ -69,8 +72,8 @@ describe("Indicadores EUROCONTROL en Admin", () => {
 
   it("muestra cero, fuente y contadores sin confundir indicadores con OTP de rutas", async () => {
     fetcher.mockImplementation(async (path: string) =>
-      path.endsWith("/fuentes")
-        ? []
+      /\/(fuentes|sin-correspondencia|ejecuciones|estado)$/.test(path)
+        ? path.endsWith("/estado") ? estadoFuente() : []
         : path.endsWith("/instantaneas")
           ? { total: 0, datos: [] }
           : {
@@ -119,7 +122,8 @@ describe("Indicadores EUROCONTROL en Admin", () => {
   it("restablece la granularidad de red y permite consultar revisiones anteriores a las primeras veinte", async () => {
     fetcher.mockImplementation(
       async (path: string, options?: { query?: { pagina?: number } }) => {
-        if (path.endsWith("/fuentes")) return [];
+        if (path.endsWith("/estado")) return estadoFuente();
+        if (/\/(fuentes|sin-correspondencia|ejecuciones)$/.test(path)) return [];
         if (path.endsWith("/instantaneas"))
           return {
             total: 21,
@@ -163,17 +167,20 @@ describe("Indicadores EUROCONTROL en Admin", () => {
   it("configura una fuente: abre el asistente con sus valores y guarda nombre, cron, zona y pausa", async () => {
     const fuente = {
       producto: "stakeholder", nombre: "EUROCONTROL: aeropuertos", pausado: true,
-      expresionCron: "0 4 1 * *", zonaHoraria: "UTC", ultimaEjecucion: null,
+      expresionCron: "0 4 1 * *", zonaHoraria: "UTC",
     };
     fetcher.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path.endsWith("/fuentes/stakeholder") && options?.method === "PATCH") return fuente;
       if (path.endsWith("/fuentes")) return [fuente];
+      if (path.endsWith("/estado")) return estadoFuente();
+      if (/\/(sin-correspondencia|ejecuciones)$/.test(path)) return [];
       return path.endsWith("/instantaneas") ? { total: 0, datos: [] } : { total: 0, datos: [] };
     });
     let guardar!: (valor: unknown) => Promise<void>;
     const wrapper = mount(EurocontrolPanel, {
       global: {
         stubs: {
+          ...stubsPanel,
           UFormField: { template: "<div><slot /></div>" },
           UButton: { template: "<button><slot /></button>" },
           UInput: true, UPagination: true, USelect: true,
@@ -191,7 +198,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     });
     await flushPromises();
     expect(wrapper.find("aside").exists()).toBe(false);
-    await wrapper.findAll("button").find((b) => b.text() === "Configurar")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "Puntualidad por país y aeropuerto")!.trigger("click");
     expect(wrapper.get("aside").text()).toBe("EUROCONTROL|EUROCONTROL: aeropuertos|0 4 1 * *");
     await guardar({
       proveedor: "EUROCONTROL", nombre: "Aeropuertos", parametros: {},
@@ -210,31 +217,31 @@ describe("Importación EUROCONTROL", () => {
     vi.useFakeTimers();
     const add = vi.fn();
     vi.stubGlobal("useToast", () => ({ add }));
-    let estado: string | null = null;
+    let estado: "running" | "completed" | null = null;
     fetcher.mockReset();
     fetcher.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (options?.method === "POST") {
         estado = "running";
         return { ejecucionId: "e1" };
       }
-      if (path.endsWith("/fuentes")) return [{
-        producto: "network", nombre: "Red", pausado: true, expresionCron: "0 4 1 * *", zonaHoraria: "UTC",
-        ultimaEjecucion: estado && { id: "e1", estado, filasProcesadas: 0, filasDescartadas: 0 },
-      }];
+      if (path.endsWith("/estado")) return estadoFuente();
+      if (path.endsWith("/ejecuciones")) return estado ? [carga({ estado })] : [];
+      if (/\/(fuentes|sin-correspondencia)$/.test(path)) return [];
       return { total: 0, datos: [] };
     });
     const wrapper = mountPanel();
     try {
       await flushPromises();
-      await wrapper.findAll("button").find((b) => b.text() === "Importar ahora")!.trigger("click");
+      await wrapper.get('[data-menu="Ambos productos"]').trigger("click");
       await flushPromises();
       expect(add).toHaveBeenCalledWith(expect.objectContaining({
         actions: [expect.objectContaining({ to: "/admin#actividad-reciente" })],
       }));
-      expect(wrapper.text()).toContain("running");
+      expect(fetcher.mock.calls.filter(([, opciones]) => opciones?.method === "POST")).toHaveLength(2);
+      expect(wrapper.text()).toContain("En curso");
       estado = "completed";
       await vi.advanceTimersByTimeAsync(3000);
-      expect(wrapper.text()).toContain("completed");
+      expect(wrapper.text()).toContain("Publicada");
       const llamadas = fetcher.mock.calls.length;
       await vi.advanceTimersByTimeAsync(9000);
       expect(fetcher.mock.calls.length).toBe(llamadas);

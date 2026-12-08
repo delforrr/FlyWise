@@ -269,6 +269,19 @@ export class EjecucionesRepository implements RegistroIntentos<Transaction> {
       .all();
   }
 
+  /** Ejecuciones cuyos datos son los publicados hoy en esos servicios. */
+  async vigentes(servicios: string[]) {
+    const filas = await this.prisma.models.Publicacion.where((p) =>
+      p.servicioId.in(servicios),
+    )
+      .select('ejecucionId', 'periodo')
+      .all();
+    return {
+      ids: new Set(filas.map((fila) => fila.ejecucionId)),
+      periodos: filas.flatMap((fila) => fila.periodo ?? []).sort(),
+    };
+  }
+
   private async anotar(tx: Transaction, evento: EventoNuevo) {
     await tx.orm.public.EventoEjecucion.create(evento);
   }

@@ -27,7 +27,7 @@ const telemetryCoordinates = computed<string | null>(() => {
 
 // Parámetros de colisión y márgenes de seguridad para pantalla
 const TOOLTIP_WIDTH = 288;
-const TOOLTIP_HEIGHT = 190;
+const TOOLTIP_HEIGHT = 240;
 const CURSOR_OFFSET = 16;
 const SCREEN_MARGIN = 12;
 

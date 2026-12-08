@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
 import EtlOperationsModal from '~/features/etl/components/EtlOperationsModal.vue';
 import type { ProcesoEtl } from '~/features/etl/types/etl';
-import type { ValorServicio } from '~/features/etl/types/configuracionServicio';
+import type { ValorServicio } from '~/shared/types/configuracionServicio';
 
 const guardarServicio = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());

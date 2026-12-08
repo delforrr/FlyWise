@@ -48,7 +48,9 @@ export class AcumuladorTramoOag {
     this.total += filas.length;
     this.progreso.total += filas.length;
     if (this.progreso.total > MAX_FILAS || this.progreso.paginas > MAX_PAGINAS)
-      throw new FalloOag('OAG excedió el límite de esta corrida');
+      throw new FalloOag('OAG excedió el límite de esta corrida', {
+        causa: 'CUOTA',
+      });
   }
 
   async procesarFila(fila: FilaOperacion<OperacionOag>) {
@@ -56,7 +58,12 @@ export class AcumuladorTramoOag {
     if (fila.tipo === 'descarte') return this.descartar();
     const { carrier, ...vuelo } = fila.operacion;
     const aerolineaId = await this.resolverAerolinea(carrier);
-    if (!aerolineaId) return this.descartar();
+    if (!aerolineaId) {
+      const codigo = [carrier.iata, carrier.icao].filter(Boolean).join('/');
+      const sinReconocer = (this.progreso.sinReconocer ??= {});
+      sinReconocer[codigo] = (sinReconocer[codigo] ?? 0) + 1;
+      return this.descartar();
+    }
     const clave = JSON.stringify([aerolineaId, fila.operacion.id]);
     this.candidatos.set(
       clave,

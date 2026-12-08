@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TextoDesplazable from "~/shared/components/data/TextoDesplazable.vue";
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { computed } from "vue";
 import type { Aeropuerto } from "~/shared/types/airport";
@@ -81,9 +82,7 @@ const distanciaNm = computed(() => selectedRouteData.value?.distanciaNm ?? null)
             </UButton>
           </div>
 
-          <p
-            class="text-xs text-text-muted leading-snug mt-0.5 wrap-break-word"
-          >
+          <TextoDesplazable class="mt-0.5 text-xs text-text-muted leading-snug">
             <template v-if="originAirport && destinationAirport">
               {{ originAirport.nombre }} ({{ originAirport.ciudad }}) ➔
               {{ destinationAirport.nombre }} ({{ destinationAirport.ciudad }})
@@ -96,7 +95,7 @@ const distanciaNm = computed(() => selectedRouteData.value?.distanciaNm ?? null)
               Llegadas a {{ destinationAirport.nombre }} ·
               {{ destinationAirport.ciudad }}
             </template>
-          </p>
+          </TextoDesplazable>
         </div>
       </div>
 

@@ -3,10 +3,13 @@ import { computed, ref, watch } from "vue";
 import type { TabsItem } from "@nuxt/ui";
 import { useRouteContext } from "../../composables/useRouteContext";
 import { useTendenciaRuta } from "../../composables/useTendenciaRuta";
-import SparklineOtp from "./SparklineOtp.vue";
+import GraficoTendencia from "~/shared/components/data/GraficoTendencia.vue";
+import SparklineOtp from "~/shared/components/data/SparklineOtp.vue";
 import type { FlightRoute } from "~/shared/types/route";
+import RouteActividad from "./RouteActividad.vue";
+import RoutePuntualidadAeropuertos from "./RoutePuntualidadAeropuertos.vue";
 import RouteMetricDetails from "./RouteMetricDetails.vue";
-import { textoCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
+import { resumenCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
 import { PRESENTACION_NIVEL } from "~/shared/utils/nivelOtp";
 import { useFiltroPuntualidad } from "~/features/map/composables/useFiltroPuntualidad";
 
@@ -16,18 +19,31 @@ const props = defineProps<{
 
 const context = useRouteContext(() => props.route);
 const { delPar, serie } = useTendenciaRuta(() => props.route);
-const hayTendencia = computed(() => delPar.value.some((p) => p.otp15 !== null));
+const mesesConDato = computed(() => delPar.value.filter((p) => p.otp15 !== null));
+// Con un solo mes no hay tendencia que mostrar.
+const hayTendencia = computed(() => mesesConDato.value.length > 1);
+/** Puntos porcentuales entre los dos últimos meses publicados. */
+const variacion = computed(() => {
+  const [previo, ultimo] = mesesConDato.value.slice(-2);
+  const puntos = Math.round((ultimo?.otp15 ?? 0) - (previo?.otp15 ?? 0));
+  return puntos ? `${puntos > 0 ? "▲" : "▼"} ${Math.abs(puntos)} pts` : "= sin cambio";
+});
 const selectedTab = ref<string | number>("otp");
-const numero = new Intl.NumberFormat("es-AR");
+const hayPuntualidad = computed(() => {
+  const { otp15, tasaCancelacion } = props.route.puntualidad.resultado;
+  return otp15 !== null || tasaCancelacion !== null || delPar.value.some((p) => p.otp15 !== null);
+});
 const tabs = computed<TabsItem[]>(() => {
-  const items: TabsItem[] = [{ label: "Puntualidad OTP-15", value: "otp", slot: "otp" }];
+  const items: TabsItem[] = [];
   if (context.value?.actividad) items.push({ label: "Actividad ANAC", value: "actividad", slot: "actividad" });
   if (context.value?.indicadores.length) items.push({ label: "EUROCONTROL", value: "indicadores", slot: "indicadores" });
+  // Sin OTP-15 propio la pestaña solo aparece si no hay otro dato que mostrar.
+  if (hayPuntualidad.value || !items.length) items.unshift({ label: "Puntualidad OTP-15", value: "otp", slot: "otp" });
   return items;
 });
 watch(tabs, (items) => {
-  if (!items.some(item => item.value === selectedTab.value)) selectedTab.value = "otp";
-});
+  if (!items.some(item => item.value === selectedTab.value)) selectedTab.value = String(items[0]!.value);
+}, { immediate: true });
 
 // Las aerolíneas con OTP publicado se pueden elegir; la elección filtra el mapa completo.
 // Las opciones las carga el selector de mes del encabezado.
@@ -124,33 +140,40 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
           />
           <dl v-if="resultado.otp15 !== null || resultado.tasaCancelacion !== null" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-text-muted" data-testid="metricas-tramo">
             <dt>Cancelación</dt>
-            <dd class="text-right text-text-main tabular-nums">{{ textoCancelacion(resultado.tasaCancelacion) }}</dd>
+            <dd class="text-right text-text-main tabular-nums">{{ resumenCancelacion(resultado.tasaCancelacion) }}</dd>
             <dt>Demora promedio</dt>
             <dd class="text-right text-text-main tabular-nums">{{ textoDemora(resultado.demoraPromedioMin) }}</dd>
           </dl>
-          <div v-if="hayTendencia" class="flex items-center justify-between gap-2 pt-1" data-testid="tendencia-tramo">
-            <span class="text-2xs font-mono text-text-dim">Tendencia 12 meses</span>
-            <SparklineOtp :puntos="delPar" />
-          </div>
+          <!-- Resumen compacto; el gráfico con ejes se abre al tocarlo (sirve con teclado y táctil). -->
+          <UPopover v-if="hayTendencia" :content="{ side: 'top' }">
+            <button
+              type="button"
+              class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg pt-1 text-2xs font-mono text-text-dim hover:text-text-main"
+              aria-label="Ver tendencia mensual"
+              data-testid="tendencia-tramo"
+            >
+              <span>Tendencia</span>
+              <span class="flex items-center gap-2">
+                <SparklineOtp :puntos="delPar" :ancho="64" :alto="18" />
+                <span class="tabular-nums">{{ variacion }}</span>
+                <UIcon name="i-lucide-maximize-2" class="size-3" />
+              </span>
+            </button>
+            <template #content>
+              <div class="w-80 max-w-[90vw] p-3">
+                <p class="mb-1 text-xs font-semibold text-text-main">OTP-15 mensual</p>
+                <GraficoTendencia :puntos="delPar" />
+              </div>
+            </template>
+          </UPopover>
           <RouteMetricDetails v-if="route.puntualidad.periodo" :puntualidad="route.puntualidad" />
         </div>
       </template>
       <template #actividad>
-        <dl v-if="context?.actividad" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-text-muted">
-          <dt>Período</dt>
-          <dd class="text-text-main tabular-nums">{{ context.periodo }}</dd>
-          <dt>Despegues del tramo</dt>
-          <dd class="text-text-main tabular-nums">{{ numero.format(context.actividad.despegues) }}</dd>
-        </dl>
+        <RouteActividad v-if="context?.actividad" :actividad="context.actividad" />
       </template>
       <template #indicadores>
-        <p class="mb-1.5 text-xs font-semibold text-text-main">Puntualidad de llegada por aeropuerto</p>
-        <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-xs text-text-muted">
-          <template v-for="indicador in context?.indicadores" :key="`${indicador.aeropuerto}/${indicador.desde}/${indicador.hasta}`">
-            <dt>{{ indicador.aeropuerto }} · {{ indicador.desde }} al {{ indicador.hasta }}</dt>
-            <dd class="text-text-main tabular-nums">{{ numero.format(indicador.puntualidadLlegada) }} %</dd>
-          </template>
-        </dl>
+        <RoutePuntualidadAeropuertos :indicadores="context?.indicadores ?? []" />
       </template>
     </UTabs>
 

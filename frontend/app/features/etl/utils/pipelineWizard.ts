@@ -2,7 +2,7 @@ import type { ZodSafeParseResult } from 'zod';
 import type {
   FieldMappingRule, IngestionDataFormat, IngestionSourceType, PipelineConnectionConfig, ProcesoEtl, StoredPipeline, TargetEntity,
 } from '../types/etl';
-import { describirProgramacion } from './programacion';
+import { describirProgramacion } from '~/shared/utils/programacion';
 
 /** Valores editables del asistente de servicios ETL. */
 export interface FormularioPipeline {

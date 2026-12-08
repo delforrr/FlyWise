@@ -44,6 +44,12 @@ Parámetros de `GET /api/rutas/explorar` y `GET /api/rutas/globales`:
 
 El módulo turístico (RF-04, `/api/destinos`) se describe en la sección 4.5.
 
+### Indicadores por aeropuerto
+
+`GET /api/metricas/aeropuertos/:id/indicadores` (público, cacheado) devuelve `puntualidad` (llegadas de EUROCONTROL: semana, acumulado anual y tendencia) y `actividad` (despegues, aterrizajes y destinos del último mes ANAC); cada bloque es `null` si la fuente no publicó nada. Se muestra en la ficha de destino y en el tooltip del aeropuerto. `GET /api/metricas/mapa/contexto?origenId&destinoId[&periodo]` agrega a la tarjeta del tramo despegues por día y operadores; sin mes usa lo último publicado. La puntualidad de llegada de EUROCONTROL no es OTP-15: no se mezcla con él ni colorea arcos.
+
+**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL y OAG comparten las pestañas Datos, Cargas y Vinculaciones. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
+
 ### Codificación Semántica de Rutas
 
 La representación visual de los arcos de vuelo refleja el desempeño histórico del tramo:
@@ -242,7 +248,7 @@ La página no funciona sin conexión: la PWA no guarda `/destinos`, y la API nun
 │   │   │   ├── auth/          # Sesión y formulario de acceso administrativo
 │   │   │   ├── catalog/       # Administración de aeropuertos, aerolíneas y rutas
 │   │   │   ├── etl/           # Servicios ETL, asistente y supervisión de colas
-│   │   │   ├── indicators/    # Indicadores externos de EUROCONTROL
+│   │   │   ├── indicators/    # Paneles de indicadores ANAC y EUROCONTROL
 │   │   │   ├── map/           # Canvas WebGL (MapLibre + Deck.gl), HUD, búsqueda y paneles de rutas
 │   │   │   └── otp/           # Puntualidad OTP-15 y su lectura
 │   │   ├── layouts/           # Plantillas de diseño (hero-split, admin)

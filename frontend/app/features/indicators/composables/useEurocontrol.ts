@@ -1,24 +1,21 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
-import { useSondeo } from '~/shared/composables/useSondeo';
-import { createEurocontrolService, type AccionFuente, type CambiosFuente } from '../services/eurocontrolService';
-import type { FiltrosEurocontrol, Fuente, Indicador, Instantanea, ProductoEurocontrol } from '../types/eurocontrol';
+import { useCargasFuente } from '~/shared/composables/useCargasFuente';
+import { createEurocontrolService, type CambiosFuente } from '../services/eurocontrolService';
+import type { FiltrosEurocontrol, Fuente, Indicador, Instantanea, ProductoEurocontrol, SinCorrespondencia } from '../types/eurocontrol';
 import { mensajeError } from '~/shared/utils/errores';
-
-const INTERVALO_SONDEO_MS = 3000;
-const ESTADOS_EN_CURSO = ['pending', 'running', 'ready'];
 
 /**
  * Consulta de indicadores EUROCONTROL, sus instantáneas y la programación de cargas. Cambiar
  * de producto puede dejar respuestas en vuelo: cada listado aplica solo su última lectura.
  */
 export function useEurocontrol() {
-  const servicio = createEurocontrolService(useBackendRequest());
-  const toast = useToast();
+  // Cada lectura y mutación presenta su propio error: sin toast duplicado.
+  const servicio = createEurocontrolService(useBackendRequest({ notificarError: false }));
   const filtros = reactive<FiltrosEurocontrol>({
-    producto: 'network', ambito: '', granularidad: 'DY', mes: '', entidad: '', instantaneaId: '',
+    producto: 'network', ambito: '', granularidad: 'DY', entidad: '', instantaneaId: '',
   });
   const listado = useListadoPaginado<Indicador>({
     automatico: false,
@@ -34,6 +31,8 @@ export function useEurocontrol() {
   const fuentes = ref<Fuente[]>([]);
   const errorFuentes = ref('');
   const aviso = ref('');
+  const sinCorrespondencia = shallowRef<SinCorrespondencia[]>([]);
+  const errorVinculos = ref('');
   const lecturaFuentes = useSolicitudVigente();
   /** Un solo aviso de error para el panel: el de la última lectura o acción que falló. */
   const error = computed(() => listado.error.value || listadoInstantaneas.error.value || errorFuentes.value);
@@ -58,20 +57,25 @@ export function useEurocontrol() {
   }
 
   const cargarResultados = () => Promise.all([listadoInstantaneas.cargar(), listado.cargar()]);
-  const hayCargaEnCurso = () =>
-    fuentes.value.some(fuente => ESTADOS_EN_CURSO.includes(fuente.ultimaEjecucion?.estado ?? ''));
 
-  /** Sigue las cargas en curso; al terminar trae los indicadores que publicaron. */
-  const sondeo = useSondeo(async () => {
-    await cargarFuentes();
-    if (hayCargaEnCurso()) return true;
-    await cargarResultados();
-    return false;
-  }, INTERVALO_SONDEO_MS);
+  async function cargarVinculos() {
+    errorVinculos.value = '';
+    try {
+      sinCorrespondencia.value = await servicio.sinCorrespondencia();
+    } catch (causa) {
+      errorVinculos.value = mensajeError(causa, 'No se pudieron consultar las entidades sin correspondencia');
+    }
+  }
+
+  const cargas = useCargasFuente({
+    estado: servicio.estado,
+    ejecuciones: servicio.ejecuciones,
+    ejecutar: producto => servicio.importar(producto as ProductoEurocontrol | undefined),
+    reintentar: servicio.reintentar,
+  }, 'EUROCONTROL', () => Promise.all([cargarResultados(), cargarVinculos()]));
 
   async function actualizar() {
-    await Promise.all([cargarFuentes(), cargarResultados()]);
-    if (hayCargaEnCurso()) void sondeo.ejecutar();
+    await Promise.all([cargas.actualizar(), cargarFuentes(), cargarResultados(), cargarVinculos()]);
   }
 
   /** Cada producto tiene sus ámbitos, entidades e instantáneas: cambiarlo reinicia la consulta. */
@@ -85,26 +89,8 @@ export function useEurocontrol() {
     await Promise.all([listadoInstantaneas.reiniciar(), listado.reiniciar()]);
   }
 
-  async function accionFuente(fuente: Fuente, accion: AccionFuente) {
-    errorFuentes.value = '';
-    aviso.value = '';
-    try {
-      await servicio.accion(fuente, accion);
-      if (accion === 'pausar') aviso.value = 'Programación actualizada';
-      else toast.add({
-        title: 'Carga EUROCONTROL en cola',
-        description: 'El panel se actualiza solo. El resultado y los descartes se auditan en Monitoreo.',
-        color: 'success',
-        actions: [{ label: 'Ver en Monitoreo', to: '/admin#actividad-reciente', color: 'neutral', variant: 'outline' }],
-      });
-      await actualizar();
-    } catch (causa) {
-      errorFuentes.value = mensajeError(causa, 'No se pudo completar la acción');
-    }
-  }
-
   /** Si falla, propaga el error y el asistente de configuración queda abierto. */
-  async function guardarFuente(producto: ProductoEurocontrol, cambios: CambiosFuente) {
+  async function guardarFuente(producto: ProductoEurocontrol, cambios: Partial<CambiosFuente>) {
     errorFuentes.value = '';
     aviso.value = '';
     try {
@@ -114,8 +100,12 @@ export function useEurocontrol() {
       throw causa;
     }
     aviso.value = 'Configuración guardada';
-    await cargarFuentes();
+    await Promise.all([cargarFuentes(), cargas.actualizar()]);
   }
+
+  /** El fallo ya queda en el aviso del panel. */
+  const alternarPausa = (fuente: Fuente) =>
+    guardarFuente(fuente.producto, { pausado: !fuente.pausado }).catch(() => undefined);
 
   return {
     filtros,
@@ -136,7 +126,10 @@ export function useEurocontrol() {
     cargarInstantaneas: listadoInstantaneas.irAPagina,
     actualizar,
     cambiarProducto,
-    accionFuente,
+    alternarPausa,
+    cargas,
+    sinCorrespondencia,
+    errorVinculos,
     guardarFuente,
   };
 }

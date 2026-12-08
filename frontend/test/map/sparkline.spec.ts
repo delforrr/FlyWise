@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
-import { geometriaSparkline } from "../../app/features/map/utils/sparkline";
-import SparklineOtp from "../../app/features/map/components/results/SparklineOtp.vue";
+import { geometriaSparkline } from "../../app/shared/utils/sparkline";
+import SparklineOtp from "../../app/shared/components/data/SparklineOtp.vue";
 import type { PuntoTendencia } from "../../app/features/map/types/map";
 
 describe("geometriaSparkline", () => {
@@ -55,5 +55,20 @@ describe("SparklineOtp", () => {
   it("avisa cuando no hay meses publicados", () => {
     const wrapper = mount(SparklineOtp, { props: { puntos: [punto("2026-01", null)] } });
     expect(wrapper.get("svg").attributes("aria-label")).toContain("Sin OTP-15 publicado");
+  });
+});
+
+describe("SparklineOtp con un solo dato", () => {
+  it("no dibuja una tendencia", () => {
+    const wrapper = mount(SparklineOtp, { props: { puntos: [{ periodo: "2026-11", otp15: 65 }] } });
+    expect(wrapper.find("svg").exists()).toBe(false);
+  });
+});
+
+describe("SparklineOtp con meses vacíos alrededor", () => {
+  it("usa todo el ancho para lo publicado", () => {
+    const puntos = [null, null, 70, 65].map((otp15, i) => ({ periodo: `2026-0${i + 1}`, otp15 }));
+    const wrapper = mount(SparklineOtp, { props: { puntos, ancho: 100 } });
+    expect(wrapper.get("path").attributes("d")).toMatch(/^M0 .* L100 /);
   });
 });

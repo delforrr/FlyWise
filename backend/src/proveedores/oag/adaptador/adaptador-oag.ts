@@ -38,7 +38,9 @@ export class AdaptadorOag implements AdaptadorOperaciones<
   }: LecturaOag) {
     const clave = this.obtenerClave()?.trim();
     if (!clave)
-      throw new FalloOag('OAG no cuenta con una credencial configurada');
+      throw new FalloOag('OAG no cuenta con una credencial configurada', {
+        causa: 'FUENTE_NO_DISPONIBLE',
+      });
     const limite =
       limitePagina ?? (cursores.length ? OAG_LIMITE_PREVIO : this.limitePagina);
     for await (const pagina of paginasOag(consulta, clave, {

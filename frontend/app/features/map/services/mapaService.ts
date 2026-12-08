@@ -14,7 +14,7 @@ export function createMapaService(request: BackendRequest) {
     explorar: (query: Consulta) => request<LecturaMapa>('/rutas/explorar', { query }),
     paises: () => request<PaisRef[]>('/paises'),
     opcionesPuntualidad: () => request<OpcionesPuntualidad>('/metricas/mapa/opciones'),
-    contexto: (query: { origenId: string; destinoId: string; periodo: string }, signal?: AbortSignal) =>
+    contexto: (query: { origenId: string; destinoId: string; periodo?: string }, signal?: AbortSignal) =>
       request<ContextoRuta>('/metricas/mapa/contexto', { query, signal }),
     /** Evolución mensual de la puntualidad del par en los últimos doce meses cerrados. */
     tendencia: (query: { origenId: string; destinoId: string }, signal?: AbortSignal) =>

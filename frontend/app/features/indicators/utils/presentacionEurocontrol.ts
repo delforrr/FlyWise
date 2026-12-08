@@ -1,8 +1,8 @@
-import type { Indicador, ProductoEurocontrol } from '../types/eurocontrol';
+import type { ProductoEurocontrol } from '../types/eurocontrol';
 
 export const NOMBRE_PRODUCTO: Record<ProductoEurocontrol, string> = {
   network: 'Red europea',
-  stakeholder: 'Países y aeropuertos',
+  stakeholder: 'Puntualidad por país y aeropuerto',
 };
 
 export const OPCIONES_PRODUCTO = (Object.keys(NOMBRE_PRODUCTO) as ProductoEurocontrol[])
@@ -36,9 +36,4 @@ const porcentual = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 1, ma
 /** Proporción publicada (0–1) como porcentaje con un decimal; «—» si falta. */
 export function porcentaje(valor: number | null | undefined) {
   return valor == null ? '—' : `${porcentual.format(valor * 100)} %`;
-}
-
-/** Contador nativo; algunos productos lo publican con sufijo `_FLIGHTS`. */
-export function contador(indicador: Indicador, clave: string) {
-  return indicador.valores[clave] ?? indicador.valores[`${clave}_FLIGHTS`] ?? '—';
 }

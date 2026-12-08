@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import {
   correspondenciasAnac,
+  identidadesAnac,
+  traficoPorCodigo,
+  type FiltroCorrespondencias,
+} from './correspondencias.repository.js';
+import {
   leerPublicacionAnac,
   revisionDe,
   type FiltroActividad,
@@ -272,10 +277,94 @@ export class ActividadRepository {
 
   // --- Identidades y correspondencias ---
 
-  correspondencias(
-    dto: Pick<FiltroActividad, 'periodo' | 'pagina' | 'limite'>,
-  ) {
-    return correspondenciasAnac(this.prisma, dto);
+  correspondencias(filtro: FiltroCorrespondencias) {
+    return correspondenciasAnac(this.prisma, filtro);
+  }
+
+  async codigosPublicados(periodo: string) {
+    return [...(await traficoPorCodigo(this.prisma, periodo)).keys()];
+  }
+
+  async codigosResueltos(codigos: string[]) {
+    if (!codigos.length) return new Set<string>();
+    const identidades = await identidadesAnac(this.prisma, codigos);
+    return new Set(
+      identidades
+        .filter((i) => i.aeropuertoId !== null || i.rechazadoEn !== null)
+        .map((i) => i.identificador),
+    );
+  }
+
+  async aeropuertosActivos(oaci: string[]) {
+    const filas = await this.prisma.models.Aeropuerto.where({
+      archivadoEn: null,
+    })
+      .where((a) => a.icao.in(oaci))
+      .select('id', 'icao')
+      .all();
+    return filas.flatMap(({ id, icao }) => (icao ? [{ id, icao }] : []));
+  }
+
+  /** Vínculo automático: solo crea o completa identidades todavía pendientes. */
+  async vincular(vinculos: { codigo: string; aeropuertoId: string }[]) {
+    await this.prisma.db.transaction(async (tx) => {
+      for (const { codigo, aeropuertoId } of vinculos) {
+        await tx.orm.public.IdentidadAeropuerto.createAndCount(
+          [
+            {
+              proveedor: 'ANAC',
+              identificador: codigo,
+              aeropuertoId,
+              observacion: { origen: 'automatico' },
+            },
+          ],
+          { onConflict: 'skip' },
+        );
+        await tx.orm.public.IdentidadAeropuerto.where({
+          proveedor: 'ANAC',
+          identificador: codigo,
+          aeropuertoId: null,
+          rechazadoEn: null,
+        }).update({ aeropuertoId });
+      }
+    });
+  }
+
+  /** Meses publicados (del más reciente al más antiguo) y valores filtrables del mes. */
+  async opciones(periodo?: string) {
+    const publicaciones = await this.prisma.models.Publicacion.where({
+      servicioId: SERVICIO_ANAC_ID,
+    })
+      .select('ejecucionId', 'periodo')
+      .all();
+    const meses = publicaciones
+      .flatMap((p) => p.periodo ?? [])
+      .sort()
+      .reverse();
+    const elegido = periodo ?? meses[0];
+    const publicacion = publicaciones.find((p) => p.periodo === elegido);
+    if (!publicacion) return { meses, clasificaciones: [], calidades: [] };
+    const { db } = this.prisma;
+    const delMes = db.sql.public.movimientos_aeropuerto
+      .select()
+      .where((m, sql) => sql.eq(m.ejecucion_id, publicacion.ejecucionId));
+    const [clasificaciones, calidades] = await Promise.all([
+      db.query(
+        delMes
+          .select('clasificacion')
+          .groupBy('clasificacion')
+          .orderBy('clasificacion')
+          .build(),
+      ),
+      db.query(
+        delMes.select('calidad').groupBy('calidad').orderBy('calidad').build(),
+      ),
+    ]);
+    return {
+      meses,
+      clasificaciones: clasificaciones.map((f) => f.clasificacion),
+      calidades: calidades.map((f) => f.calidad),
+    };
   }
 
   aeropuertoActivo(id: string) {

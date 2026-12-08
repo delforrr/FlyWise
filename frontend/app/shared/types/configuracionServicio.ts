@@ -1,5 +1,5 @@
 import type { Component } from "vue";
-import type { Frecuencia } from "../components/EtlScheduleFields.vue";
+import type { Frecuencia } from "~/shared/components/servicio/EtlScheduleFields.vue";
 
 /** Parámetros propios de un proveedor; cada definición sabe qué contiene. */
 export type ParametrosServicio = Record<string, unknown>;

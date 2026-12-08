@@ -1,3 +1,5 @@
+import { ConsultasOagRepository } from './infraestructura/consultas-oag.repository.js';
+import { ConsultasOag } from './consultas-oag.service.js';
 import { ResolverAlcanceOag } from './resolver-alcance-oag.js';
 import { ADAPTADOR_OAG, AdaptadorOag } from './adaptador/adaptador-oag.js';
 import { soloWorker } from '../../config/rol.js';
@@ -67,6 +69,8 @@ export const proveedoresOag = [
   ColaOag,
   ListadoOag,
   EstadoOagService,
+  ConsultasOag,
+  ConsultasOagRepository,
   SolicitudesOag,
   RecuperacionOag,
   ProcesarOag,

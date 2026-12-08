@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import WizardCampoError from "../wizard/WizardCampoError.vue";
+import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
 
 export interface ParametrosAnac {
   fichaUrl: string;

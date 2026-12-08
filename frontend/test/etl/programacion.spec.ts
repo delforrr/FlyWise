@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describirProgramacion, nombreZona } from '../../app/features/etl/utils/programacion';
+import { describirProgramacion, nombreZona } from '~/shared/utils/programacion';
 
 describe('describirProgramacion', () => {
   it.each([

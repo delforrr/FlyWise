@@ -176,9 +176,12 @@ describe('Global connections (PostgreSQL)', () => {
           destinoId: destinations[0].id,
           limit: 1,
         });
-        expect(outbound).toHaveLength(1);
-        expect(outbound[0].origen.id).toBe(origen.id);
-        expect(outbound[0].destino.id).toBe(destinations[0].id);
+        // El límite cuenta enlaces: el único elegido conserva sus dos operadores.
+        expect(outbound).toHaveLength(2);
+        for (const oferta of outbound) {
+          expect(oferta.origen.id).toBe(origen.id);
+          expect(oferta.destino.id).toBe(destinations[0].id);
+        }
         throw rollback;
       });
     } catch (error) {

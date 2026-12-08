@@ -1,3 +1,7 @@
+import {
+  ErrorIngesta,
+  type CausaFallo,
+} from '../../../ingesta/aplicacion/causa-fallo.js';
 import type {
   HorariosOperacion,
   ObservacionVuelo,
@@ -38,7 +42,17 @@ export type VueloResuelto = Omit<OperacionOag, 'carrier'> & {
   aerolineaId: string;
 };
 
-export class FalloOag extends Error {}
+export class FalloOag extends ErrorIngesta {
+  constructor(
+    mensaje: string,
+    {
+      causa = 'FORMATO_INVALIDO',
+      ...opciones
+    }: { causa?: CausaFallo; cause?: unknown } = {},
+  ) {
+    super(causa, mensaje, opciones);
+  }
+}
 
 export type ParametrosTramoOag = {
   origenId: string;
@@ -57,6 +71,8 @@ export type ProgresoOag = {
   total: number;
   descartadas: number;
   paginas: number;
+  /** Filas descartadas por aerolínea que el catálogo no reconoce. */
+  sinReconocer?: Record<string, number>;
 };
 export type CheckpointOag = {
   cursores: string[];

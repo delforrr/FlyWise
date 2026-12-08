@@ -3,6 +3,8 @@
  * el intento, procesar, publicar y, si algo falla, registrar el fallo.
  */
 
+import type { CausaFallo } from './causa-fallo.js';
+
 export type EstadoEjecucion =
   'pending' | 'running' | 'ready' | 'completed' | 'failed' | 'omitted';
 
@@ -16,6 +18,8 @@ export interface CambiosEjecucion {
   filasInsertadas?: number;
   filasDescartadas?: number;
   filasExcluidas?: number;
+  /** Detalle propio de la fuente; en un fallo guarda `{ causa }`. */
+  resultado?: { causa: CausaFallo };
 }
 
 export const CONTADORES_EN_CERO = Object.freeze({

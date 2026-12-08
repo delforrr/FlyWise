@@ -34,7 +34,7 @@ function mountCard(fetch: ReturnType<typeof vi.fn>, selectedRoute: FlightRoute =
     url === '/api/metricas/tendencia' ? Promise.resolve(tendencia) : fetch(url, opciones));
   const wrapper = mount(RouteDirectCard, {
     props: { route: selectedRoute },
-    global: { stubs: { UTabs: Tabs, UIcon: true, OtpBadge: true, UProgress: true, RouteAirlineRow: true } },
+    global: { stubs: { UTabs: Tabs, UPopover: { template: '<div><slot /><slot name="content" /></div>' }, UIcon: true, OtpBadge: true, UProgress: true, RouteAirlineRow: true } },
   });
   return { wrapper };
 }
@@ -43,7 +43,7 @@ enableAutoUnmount(afterEach);
 
 it('muestra el OTP-15 de la ruta y presenta la actividad ANAC en su propia pestaña', async () => {
   const fetch = vi.fn().mockResolvedValue({
-    actividad: { despegues: 17 },
+    actividad: { periodo: '2026-08', despegues: 17, promedioDiario: 0.5, operadores: [{ nombre: 'Aerolíneas', despegues: 17 }] },
     indicadores: [],
   });
   const { wrapper } = mountCard(fetch);
@@ -64,9 +64,9 @@ it('muestra el OTP-15 de la ruta y presenta la actividad ANAC en su propia pesta
 
 it('muestra el aeropuerto y el período EUROCONTROL aunque el tramo no tenga OTP-15', async () => {
   const fetch = vi.fn().mockResolvedValue({
-    actividad: { despegues: 17 },
+    actividad: { periodo: '2026-08', despegues: 17, promedioDiario: 0.5, operadores: [{ nombre: 'Aerolíneas', despegues: 17 }] },
     indicadores: [
-      { aeropuerto: 'LEMD', desde: '2026-08-01', hasta: '2026-08-31', puntualidadLlegada: 83.5 },
+      { aeropuerto: 'LEMD', desde: '2026-08-01', hasta: '2026-08-31', puntualidadLlegada: 83.5, nombre: 'Madrid', puntualidadSalida: 76.2, llegadasPorDia: 400, programacionOperada: 97 },
     ],
   });
   const { wrapper } = mountCard(fetch, {
@@ -75,7 +75,7 @@ it('muestra el aeropuerto y el período EUROCONTROL aunque el tramo no tenga OTP
   });
   await flushPromises();
 
-  expect(wrapper.text()).toContain('Sin datos');
+  expect(wrapper.text()).not.toContain('Puntualidad OTP-15');
   const actividad = wrapper.findAll('button').find(button => button.text() === 'Actividad ANAC')!;
   await actividad.trigger('click');
   expect(wrapper.text()).toContain('Despegues del tramo');
@@ -83,10 +83,10 @@ it('muestra el aeropuerto y el período EUROCONTROL aunque el tramo no tenga OTP
   const indicadores = wrapper.findAll('button').find(button => button.text() === 'EUROCONTROL')!;
   await indicadores.trigger('click');
 
-  expect(wrapper.text()).toContain('Puntualidad de llegada por aeropuerto');
+  expect(wrapper.text()).toContain('Llegadas puntuales');
   expect(wrapper.text()).toContain('LEMD');
   expect(wrapper.text()).toContain('2026-08-01 al 2026-08-31');
-  expect(wrapper.text()).toContain('83,5 %');
+  expect(wrapper.text()).toContain('84 %');
   expect(wrapper.text()).not.toContain('Despegues del tramo');
 });
 
@@ -105,7 +105,7 @@ it('al cambiar el período publicado vuelve a OTP-15 y descarta las respuestas e
     indicadores: { aeropuerto: string; desde: string; hasta: string; puntualidadLlegada: number }[];
   }>();
   const fetch = vi.fn()
-    .mockResolvedValueOnce({ actividad: { despegues: 17 }, indicadores: [] })
+    .mockResolvedValueOnce({ actividad: { periodo: '2026-08', despegues: 17, promedioDiario: 0.5, operadores: [{ nombre: 'Aerolíneas', despegues: 17 }] }, indicadores: [] })
     .mockReturnValueOnce(anterior.promise)
     .mockResolvedValueOnce({ actividad: null, indicadores: [] });
   const { wrapper } = mountCard(fetch);
@@ -121,7 +121,7 @@ it('al cambiar el período publicado vuelve a OTP-15 y descarta las respuestas e
   await flushPromises();
   anterior.resolve({
     actividad: null,
-    indicadores: [{ aeropuerto: 'LEMD', desde: '2026-09-01', hasta: '2026-09-30', puntualidadLlegada: 84 }],
+    indicadores: [{ aeropuerto: 'LEMD', desde: '2026-09-01', hasta: '2026-09-30', puntualidadLlegada: 84, nombre: 'Madrid', puntualidadSalida: null, llegadasPorDia: null, programacionOperada: null }],
   });
   await flushPromises();
 
@@ -149,8 +149,8 @@ it('muestra la tendencia de doce meses del par cuando hay OTP publicado', async 
   );
   await flushPromises();
   const tendencia = wrapper.get('[data-testid="tendencia-tramo"]');
-  expect(tendencia.text()).toContain('Tendencia 12 meses');
-  expect(tendencia.get('svg').attributes('aria-label')).toContain('80.0% en 2026-08');
+  expect(tendencia.text()).toContain('▲ 10 pts');
+  expect(wrapper.get('[data-testid="grafico-tendencia"]').attributes('aria-label')).toContain('ago 26 80%');
 });
 
 it('sin meses publicados no muestra la tendencia', async () => {

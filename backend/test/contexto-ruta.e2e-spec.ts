@@ -140,20 +140,33 @@ describe('Contexto público de una ruta', () => {
             .get(path)
             .query(query)
             .expect(200, {
-              actividad: { despegues: 1 },
+              actividad: {
+                periodo: '2026-10',
+                despegues: 1,
+                promedioDiario: 0,
+                operadores: [{ nombre: '', despegues: 1 }],
+              },
               indicadores: [
                 {
                   aeropuerto: 'ZZZZ',
                   desde: '2026-10-14',
                   hasta: '2026-10-20',
                   puntualidadLlegada: 82,
+                  nombre: 'Destino prueba',
+                  puntualidadSalida: null,
+                  llegadasPorDia: null,
+                  programacionOperada: null,
                 },
               ],
             });
+          // Sin datos de ese mes, cada fuente informa lo último que publicó.
           await api
             .get(path)
             .query({ ...query, periodo: '2026-09' })
-            .expect(200, { actividad: null, indicadores: [] });
+            .expect(200)
+            .expect(({ body }: { body: { actividad: object } }) =>
+              expect(body.actividad).toMatchObject({ periodo: '2026-10' }),
+            );
           await api
             .get(path)
             .query({ ...query, origenId: destino.id, destinoId: origen.id })

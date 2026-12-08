@@ -193,19 +193,29 @@ export class ExploracionRutas {
    * entonces se carga el detalle de las elegidas. Ver docs/redis-bullmq-baseline.md.
    */
   private async ofertasOrdenadas(
-    candidatas: { id: string; ruta?: { origenId: string } | null }[],
+    candidatas: {
+      id: string;
+      ruta?: { origenId: string; destinoId: string } | null;
+    }[],
     { incluirRegreso, limit = 100 }: ExplorarRutasDto,
   ) {
     const cantidades = await this.repository.cantidadesDeRutas([
       ...new Set(candidatas.map(({ ruta }) => ruta?.origenId ?? '')),
     ]);
-    return candidatas
+    const ordenadas = candidatas
       .map(({ id, ruta }) => ({
         id,
+        enlace: `${ruta?.origenId}/${ruta?.destinoId}`,
         cantidad: cantidades.get(ruta?.origenId ?? '') ?? 0,
       }))
-      .sort((a, b) => b.cantidad - a.cantidad || (a.id < b.id ? -1 : 1))
-      .slice(0, incluirRegreso ? undefined : limit)
+      .sort((a, b) => b.cantidad - a.cantidad || (a.id < b.id ? -1 : 1));
+    // El límite cuenta enlaces: cortar por oferta dejaba destinos fuera de un hub.
+    const enlaces = new Set(ordenadas.map(({ enlace }) => enlace));
+    const elegidos = new Set(
+      [...enlaces].slice(0, incluirRegreso ? undefined : limit),
+    );
+    return ordenadas
+      .filter(({ enlace }) => elegidos.has(enlace))
       .map(({ id }) => id);
   }
 

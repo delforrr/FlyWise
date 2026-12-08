@@ -1,16 +1,27 @@
-import type { EjecucionEtl } from '~/shared/types/ejecucion';
+import type { Periodo } from '~/shared/types/periodo';
 
-/** Ejecución OAG (`GET /administracion/oag/ejecuciones`) con el tramo con el que se pidió. */
-export type EjecucionOag = EjecucionEtl & {
-  periodo: string | null;
-  origenCodigo?: string;
-  destinoCodigo?: string;
-};
+/** Métricas de un tramo y mes (`GET /administracion/oag/puntualidad`), de cualquier fuente. */
+export interface PuntualidadTramo {
+  origenId: string;
+  destinoId: string;
+  origen: string | null;
+  destino: string | null;
+  otp15: number | null;
+  tasaCancelacion: number | null;
+  demoraPromedioMin: number | null;
+  vuelosTotales: number;
+  fuentes: string[];
+}
 
-/** `GET /administracion/oag/estado`: lo que impide o demora una carga. */
-export interface EstadoOag {
-  credencialConfigurada: boolean;
-  pausado: boolean;
-  /** Espera vigente de la cuota compartida, en milisegundos. */
-  esperaCuotaMs: number;
+/** Código de aerolínea que la última carga no encontró en el catálogo. */
+export interface CodigoSinReconocer {
+  codigo: string;
+  filas: number;
+}
+
+export interface FiltrosOag {
+  periodo: Periodo;
+  origenId: string | null;
+  destinoId: string | null;
+  aerolineaId: string | null;
 }
