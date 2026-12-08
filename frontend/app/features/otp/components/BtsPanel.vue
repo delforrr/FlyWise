@@ -25,6 +25,7 @@ onMounted(actualizar);
 <template>
   <PanelFuente
     nombre="BTS"
+    ocultar-exito
     :pestana-inicial="pestanaInicial"
     :estado="estado"
     :error="error"
@@ -41,14 +42,15 @@ onMounted(actualizar);
       <UAlert v-if="errorMeses" color="error" variant="subtle" :description="errorMeses" role="alert" />
       <ul v-else-if="meses.length" class="divide-y divide-border-subtle text-sm" aria-label="Meses publicados de BTS">
         <li v-for="mes in meses" :key="mes.periodo" class="flex flex-wrap justify-between gap-2 py-2">
-          <span class="font-medium">{{ mes.periodo }}</span>
+          <ULink :to="{ path: '/admin/vuelos', query: { periodo: mes.periodo } }" class="font-medium underline underline-offset-4" :aria-label="`Ver vuelos de ${mes.periodo}`">
+            {{ mes.periodo }}
+          </ULink>
           <span class="text-text-muted">
             {{ formatearCantidad(mes.filas) }} operaciones · {{ formatearCantidad(mes.descartadas) }} descartadas · publicado {{ formatearFechaHora(mes.publicadoEn) }}
           </span>
         </li>
       </ul>
       <UEmpty v-else variant="naked" icon="i-lucide-calendar-x" title="Todavía no hay meses publicados" />
-      <UButton to="/admin/vuelos" color="neutral" variant="outline" size="sm" icon="i-lucide-plane">Consultar vuelos</UButton>
     </template>
 
     <template #cargas>

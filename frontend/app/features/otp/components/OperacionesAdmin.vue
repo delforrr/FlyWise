@@ -9,10 +9,11 @@ import { colorDemora, etiquetasEstado, fuentesOperacion } from "../utils/present
 import DetalleOperacionModal from "./DetalleOperacionModal.vue";
 import SelectorMesOperaciones from "./SelectorMesOperaciones.vue";
 
+const props = defineProps<{ periodoInicial?: string }>();
 const {
   registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina,
   abierta, detalle, cargandoDetalle, errorDetalle, abrir, cerrar,
-} = useOperacionesAdmin();
+} = useOperacionesAdmin(props.periodoInicial);
 const resultados = [
   { label: "Todos los resultados", value: "todos" },
   ...(Object.keys(etiquetasEstado) as EstadoOperacion[]).map((value) => ({ label: etiquetasEstado[value], value })),

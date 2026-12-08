@@ -10,10 +10,10 @@ import { mensajeError } from '~/shared/utils/errores';
 const mensaje = (causa: unknown) => mensajeError(causa, 'No pudimos completar la consulta.');
 
 /** Consulta de operaciones con filtros, paginación y el detalle de una operación elegida. */
-export function useOperacionesAdmin() {
+export function useOperacionesAdmin(periodoInicial?: Periodo) {
   const servicio = createVuelosService(useBackendRequest());
   const filtros = reactive<FiltrosOperaciones>({
-    periodo: new Date().toISOString().slice(0, 7),
+    periodo: periodoInicial ?? new Date().toISOString().slice(0, 7),
     origenId: null,
     destinoId: null,
     aerolineaId: null,

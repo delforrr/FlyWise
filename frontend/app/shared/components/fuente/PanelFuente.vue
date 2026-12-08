@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import ChipsEstadoServicio from "../data/ChipsEstadoServicio.vue";
 import type { EstadoFuente } from "../../types/fuente";
 import EstadoCarga from "./EstadoCarga.vue";
+import { presentarCarga } from "../../utils/presentacionCarga";
 
 /**
  * Estructura común de una fuente: chips y acciones, última carga y las pestañas
@@ -15,6 +16,8 @@ const props = defineProps<{
   cargando?: boolean;
   guardando?: boolean;
   pestanaInicial?: "datos" | "cargas" | "vinculaciones";
+  /** Una carga que salió bien no se anuncia: la pestaña Datos ya la muestra. */
+  ocultarExito?: boolean;
 }>();
 const emit = defineEmits<{ actualizar: []; reintentar: [id: string] }>();
 defineSlots<{
@@ -30,6 +33,10 @@ const PESTANAS = [
   { label: "Cargas", value: "cargas", slot: "cargas" as const },
   { label: "Vinculaciones", value: "vinculaciones", slot: "vinculaciones" as const },
 ];
+const cargaVisible = computed(() => {
+  const carga = props.estado?.ultimaCarga;
+  return carga && !(props.ocultarExito && presentarCarga(carga).color === "success") ? carga : null;
+});
 const pestana = ref<string>(props.pestanaInicial ?? "datos");
 const espera = computed(() => {
   const ms = props.estado?.esperaCuotaMs;
@@ -54,7 +61,7 @@ const espera = computed(() => {
       </div>
     </div>
     <UAlert v-if="error" color="error" variant="subtle" :description="error" role="alert" />
-    <EstadoCarga v-if="estado?.ultimaCarga" :carga="estado.ultimaCarga" :guardando="guardando" @reintentar="emit('reintentar', $event)" />
+    <EstadoCarga v-if="cargaVisible" :carga="cargaVisible" :guardando="guardando" @reintentar="emit('reintentar', $event)" />
     <UTabs v-model="pestana" :items="PESTANAS" variant="link" color="neutral">
       <template #datos><div class="space-y-5 pt-2"><slot name="datos" /></div></template>
       <template #cargas><div class="space-y-5 pt-2"><slot name="cargas" /></div></template>
