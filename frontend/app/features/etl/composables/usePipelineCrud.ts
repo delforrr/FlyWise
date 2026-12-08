@@ -2,6 +2,7 @@ import { ref, computed } from 'vue';
 import { pipelineSchema } from '../schemas/pipelineSchemas';
 import { useEtlData } from './useEtlData';
 import { ORDEN_CARGA, pasosPausados } from '../utils/ordenCarga';
+import { tieneProblema } from '../utils/estadoEtl';
 import type { ProcesoEtl, PipelineConnectionConfig, TargetEntity } from '../types/etl';
 export interface PipelineValidationResult {
   isValid: boolean;
@@ -55,7 +56,7 @@ export function usePipelineCrud() {
     customCount: pipelines.value.filter(p => !p.esSistema).length,
     activeCount: pipelines.value.filter(p => !p.pausado).length,
     pausedCount: pipelines.value.filter(p => p.pausado).length,
-    errorCount: pipelines.value.filter(p => p.estado === 'error').length,
+    problemCount: pipelines.value.filter(tieneProblema).length,
   }));
   const catalogosPausados = computed(() => pasosPausados(pipelines.value));
   function loadPipeline(id: string, signal: AbortSignal) {

@@ -2,6 +2,7 @@
 import type { ProcesoEtl, TargetEntity } from "~/features/etl/types/etl";
 import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
+import { tieneProblema } from "~/features/etl/utils/estadoEtl";
 import EtlPuestaEnMarcha from "~/features/etl/components/EtlPuestaEnMarcha.vue";
 import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistema";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
@@ -40,7 +41,7 @@ onMounted(() => {
 
 const fallidas = computed(() => pipelines.value.filter((pipeline) => pipeline.estado === "error"));
 
-const conProblemas = computed(() => pipelines.value.filter((p) => p.estado === "error" || p.estado === "advertencia").length);
+const conProblemas = computed(() => pipelines.value.filter(tieneProblema).length);
 
 const catalogosCargando = computed(() => pipelines.value.flatMap((p) => (p.estado === "running" && p.entidadDestino ? [p.entidadDestino] : [])));
 const iniciando = ref<TargetEntity>();

@@ -3,12 +3,13 @@ import EtlOrdenCarga from "./EtlOrdenCarga.vue";
 import type { TargetEntity } from "../types/etl";
 
 interface Props {
-  stats: {
+  /** Sin datos todavía: no se muestra el resumen para no afirmar «0 fuentes». */
+  stats?: {
     total: number;
     systemCount: number;
     customCount: number;
     activeCount: number;
-    errorCount: number;
+    problemCount: number;
     pausedCount?: number;
   };
   /** Pasos del orden de carga sin ningún servicio activo. */
@@ -42,14 +43,14 @@ function confirmar() {
         <USeparator orientation="vertical" class="hidden h-6 sm:block" />
         <!-- Acciones masivas: lo principal de la pantalla; sincronizar con el color primario -->
         <div class="flex gap-2">
-          <UButton v-if="stats.pausedCount" color="neutral" variant="soft" size="md" icon="i-lucide-play-circle" @click="emit('resume-all')">Reanudar todo</UButton>
+          <UButton v-if="stats?.pausedCount" color="neutral" variant="soft" size="md" icon="i-lucide-play-circle" @click="emit('resume-all')">Reanudar todo</UButton>
           <UButton color="neutral" variant="soft" size="md" icon="i-lucide-pause" @click="confirmando = 'pause-all'">Pausar todo</UButton>
           <UButton color="primary" size="md" icon="i-lucide-play" @click="confirmando = 'sync-all'">Cargar todo</UButton>
         </div>
       </div>
     </header>
-    <p class="text-sm text-text-muted tabular-nums">
-      {{ stats.total }} fuentes · {{ stats.activeCount }} activas · {{ stats.pausedCount ?? 0 }} pausadas · {{ stats.errorCount }} con error
+    <p v-if="stats" class="text-sm text-text-muted tabular-nums">
+      {{ stats.total }} fuentes · {{ stats.activeCount }} activas · {{ stats.pausedCount ?? 0 }} pausadas · {{ stats.problemCount }} con problemas
     </p>
     <UModal
       :open="!!confirmando"

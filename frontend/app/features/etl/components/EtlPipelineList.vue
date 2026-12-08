@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import type { ProcesoEtl } from "../types/etl";
+import { tieneProblema } from "../utils/estadoEtl";
 import EtlPipelineCard from "./EtlPipelineCard.vue";
 import EtlPipelineTable from "./EtlPipelineTable.vue";
 import EtlPipelineNavigator from "./EtlPipelineNavigator.vue";
@@ -30,12 +31,7 @@ const filteredPipelines = computed(() => {
       return false;
     if (currentFilter.value === "success" && p.estado !== "success")
       return false;
-    if (
-      currentFilter.value === "has_issues" &&
-      p.filasDescartadas === 0 &&
-      !["error", "advertencia"].includes(p.estado)
-    )
-      return false;
+    if (currentFilter.value === "has_issues" && !tieneProblema(p)) return false;
 
     if (searchQuery.value.trim() !== "") {
       const q = searchQuery.value.toLowerCase();
@@ -53,9 +49,7 @@ const counts = computed(() => ({
   all: props.pipelines.length,
   running: props.pipelines.filter((p) => p.estado === "running").length,
   success: props.pipelines.filter((p) => p.estado === "success").length,
-  has_issues: props.pipelines.filter(
-    (p) => p.filasDescartadas > 0 || ["error", "advertencia"].includes(p.estado),
-  ).length,
+  has_issues: props.pipelines.filter(tieneProblema).length,
 }));
 
 const filterTabs = computed(() => [
@@ -63,7 +57,7 @@ const filterTabs = computed(() => [
   { label: "En ejecución", value: "running", count: counts.value.running },
   { label: "Al día", value: "success", count: counts.value.success },
   {
-    label: "Incidencias",
+    label: "Con problemas",
     value: "has_issues",
     count: counts.value.has_issues,
   },

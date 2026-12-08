@@ -29,6 +29,8 @@ export function useEtlData() {
   const logs = useState<EtlLogEntry[]>('etl_logs', () => []);
   const error = useState<string | null>('etl_error', () => null);
   const isRefreshing = useState('etl_is_refreshing', () => false);
+  /** Hubo al menos una respuesta correcta; antes de eso no hay estado que mostrar. */
+  const cargado = useState('etl_cargado', () => false);
   const latencyMs = useState('etl_latency', () => 0);
   /** Los eventos anteriores a «Limpiar» no vuelven con la siguiente consulta. */
   const limpiadoHasta = useState('etl_log_limpiado', () => '');
@@ -57,6 +59,7 @@ export function useEtlData() {
       const registros = await Promise.all(recientes.map(async job => registrosDeEjecucion(job, await eventosDe(job), guardados)));
       logs.value = registros.flat().filter(r => r.timestamp > limpiadoHasta.value).sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, MAXIMO_REGISTROS);
       error.value = null;
+      cargado.value = true;
       latencyMs.value = Math.round(performance.now() - start);
     } catch (err) {
       error.value = mensajeBackend(err) ?? ERROR_MONITOREO;
@@ -76,5 +79,5 @@ export function useEtlData() {
     logs.value = [];
   }
 
-  return { limpiarRegistro, pipelines, ejecuciones, logs, error, isRefreshing, latencyMs, refresh, loadSamples, servicio };
+  return { limpiarRegistro, cargado, pipelines, ejecuciones, logs, error, isRefreshing, latencyMs, refresh, loadSamples, servicio };
 }

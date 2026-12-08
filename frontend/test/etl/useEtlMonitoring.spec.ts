@@ -166,6 +166,18 @@ describe('Real ETL monitoring', () => {
     expect(monitor.error.value).toBe('No se pudo consultar el monitoreo. Se reintentará en unos segundos.'); expect(monitor.globalMetrics.value.systemHealth).toBe('attention_needed');
     await monitor.refresh(); expect(monitor.error.value).toBeNull();
   });
+  it('no afirma «Al día» antes de la primera respuesta', () => {
+    const monitor = useEtlMonitoring();
+    expect(monitor.globalMetrics.value.systemHealth).toBe('loading');
+  });
+  it('una fuente con advertencias requiere atención', async () => {
+    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] :
+      url === '/api/etl/historial' ? [{ ...job, conAdvertencias: true }] : []);
+    const monitor = useEtlMonitoring();
+    await monitor.refresh();
+    expect(monitor.pipelines.value[0]?.estado).toBe('advertencia');
+    expect(monitor.globalMetrics.value.systemHealth).toBe('attention_needed');
+  });
   it('keeps failures in the history after a successful retry without flagging the source', async () => {
     fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] :
       url === '/api/etl/historial' ? [job, { ...job, id: 'previous', estado: 'failed' }] : []);

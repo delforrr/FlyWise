@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { EtlGlobalMetrics } from "../types/etl";
 
-defineProps<{ metricas: EtlGlobalMetrics; conProblemas?: number }>();
+const props = defineProps<{ metricas: EtlGlobalMetrics; conProblemas?: number }>();
+
+const ESTADO_GENERAL: Record<EtlGlobalMetrics["systemHealth"], string> = {
+  loading: "Consultando…",
+  optimal: "Al día",
+  syncing: "En ejecución",
+  attention_needed: "Requiere atención",
+};
+const cargando = computed(() => props.metricas.systemHealth === "loading");
 </script>
 
 <template>
@@ -16,19 +25,19 @@ defineProps<{ metricas: EtlGlobalMetrics; conProblemas?: number }>();
       <dl class="grid grid-cols-2 lg:grid-cols-4">
         <div class="p-4 border-b border-r border-border-subtle lg:border-b-0">
           <dt class="text-sm text-text-muted">Estado general</dt>
-          <dd class="mt-1 font-semibold">{{ metricas.systemHealth === "optimal" ? "Al día" : metricas.systemHealth === "syncing" ? "En ejecución" : "Requiere atención" }}</dd>
+          <dd class="mt-1 font-semibold" :class="{ 'text-warning': metricas.systemHealth === 'attention_needed' }">{{ ESTADO_GENERAL[metricas.systemHealth] }}</dd>
         </div>
         <div class="p-4 border-b border-border-subtle lg:border-b-0 lg:border-r">
           <dt class="text-sm text-text-muted">Cargas en curso</dt>
-          <dd class="mt-1 text-xl font-semibold tabular-nums">{{ metricas.activeJobsCount }}</dd>
+          <dd class="mt-1 text-xl font-semibold tabular-nums"><USkeleton v-if="cargando" class="h-7 w-10" /><template v-else>{{ metricas.activeJobsCount }}</template></dd>
         </div>
         <div class="p-4 border-r border-border-subtle">
           <dt class="text-sm text-text-muted">Filas cargadas</dt>
-          <dd class="mt-1 text-xl font-semibold tabular-nums">{{ metricas.totalAeroRecords.toLocaleString("es-AR") }}</dd>
+          <dd class="mt-1 text-xl font-semibold tabular-nums"><USkeleton v-if="cargando" class="h-7 w-24" /><template v-else>{{ metricas.totalAeroRecords.toLocaleString("es-AR") }}</template></dd>
         </div>
         <div class="p-4">
           <dt class="text-sm text-text-muted">Fuentes con problemas</dt>
-          <dd class="mt-1 text-xl font-semibold tabular-nums" :class="conProblemas ? 'text-warning' : ''">{{ conProblemas ?? 0 }}</dd>
+          <dd class="mt-1 text-xl font-semibold tabular-nums" :class="conProblemas ? 'text-warning' : ''"><USkeleton v-if="cargando" class="h-7 w-10" /><template v-else>{{ conProblemas ?? 0 }}</template></dd>
         </div>
       </dl>
     </UCard>

@@ -12,7 +12,7 @@ import { usePipelineCrud } from './usePipelineCrud';
  */
 export function useServiciosPagina() {
   const crud = usePipelineCrud();
-  const { triggerSync } = useEtlMonitoring();
+  const { triggerSync, cargado, error, refresh } = useEtlMonitoring();
   const toast = useToast();
 
   const isWizardModalOpen = ref(false);
@@ -163,5 +163,7 @@ export function useServiciosPagina() {
     handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
     handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
     limpiarFiltros,
+    /** Sin la primera respuesta no se puede decir «ninguna coincide»: la página distingue cargando y error. */
+    cargado, errorCarga: error, reintentarCarga: refresh,
   };
 }

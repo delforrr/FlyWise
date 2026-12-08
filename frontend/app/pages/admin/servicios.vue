@@ -30,7 +30,7 @@ const {
   isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
   handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
   handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
-  limpiarFiltros,
+  limpiarFiltros, cargado, errorCarga, reintentarCarga,
 } = useServiciosPagina();
 
 /** El alta empieza eligiendo la categoría: catálogo (asistente) u OTP-15 (servicio de operaciones). */
@@ -46,7 +46,7 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
   <div class="space-y-6">
     <!-- 1. Cabecera y Resumen de Servicios -->
     <EtlServiceManagementHeader
-      :stats="serviceStats"
+      :stats="cargado ? serviceStats : undefined"
       :pausados="catalogosPausados"
       @create="eligiendoCategoria = true"
       @sync-all="handleSyncAll"
@@ -79,8 +79,22 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
       </UFormField>
     </div>
 
+    <UAlert
+      v-if="errorCarga"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-circle-alert"
+      title="No se pudieron consultar las fuentes"
+      :description="errorCarga"
+      :actions="[{ label: 'Reintentar', color: 'neutral', variant: 'outline', onClick: () => void reintentarCarga() }]"
+    />
+
+    <div v-if="!cargado && !errorCarga" class="space-y-2" role="status" aria-label="Cargando fuentes">
+      <USkeleton v-for="fila in 4" :key="fila" class="h-14 w-full" />
+    </div>
+
     <!-- 3. Tabla CRUD de Servicios -->
-    <div v-if="filteredServices.length > 0">
+    <div v-else-if="filteredServices.length > 0">
       <EtlServiceTable
         :services="filteredServices"
         @edit="handleOpenEdit"
@@ -94,7 +108,7 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
 
     <!-- Estado Vacío -->
     <UEmpty
-      v-else
+      v-else-if="cargado"
       icon="i-lucide-database-zap"
       title="No se encontraron fuentes"
       description="Ninguna coincide con los filtros."

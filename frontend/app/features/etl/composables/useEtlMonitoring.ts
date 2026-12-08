@@ -3,6 +3,7 @@ import { useSondeo } from '~/shared/composables/useSondeo';
 import { useEtlData } from './useEtlData';
 import { useMonitoreoEnVivo } from './useMonitoreoEnVivo';
 import { aplicarAvanceVivo } from '../utils/mapeoProcesos';
+import { tieneProblema } from '../utils/estadoEtl';
 import type { EtlGlobalMetrics, TargetEntity, TriggerSyncOptions } from '../types/etl';
 
 export function useEtlMonitoring() {
@@ -31,9 +32,11 @@ export function useEtlMonitoring() {
     const totalDiscarded = ejecuciones.value.reduce((sum,j) => sum + j.filasDescartadas, 0);
     const activa = ejecuciones.value.filter(j => j.estado === 'running' || j.estado === 'pending').length;
     const healthyStatus = activa ? 'syncing' : 'optimal';
+    const atencion = data.error.value || pipelines.value.some(tieneProblema);
+    const salud = atencion ? 'attention_needed' : data.cargado.value ? healthyStatus : 'loading';
     return { totalAeroRecords: totalRecords, totalDiscardedCount: totalDiscarded, activeJobsCount: activa,
       successRatePercent: totalRecords + totalDiscarded ? 100 * totalRecords / (totalRecords + totalDiscarded) : 0,
-      systemHealth: data.error.value || pipelines.value.some(p => p.estado === 'error') ? 'attention_needed' : healthyStatus,
+      systemHealth: salud,
       lastGlobalSync: ejecuciones.value.find(j => j.finalizadoEn)?.finalizadoEn ?? 'Sin ejecuciones',
     };
   });

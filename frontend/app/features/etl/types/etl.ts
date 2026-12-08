@@ -147,7 +147,8 @@ export interface EtlGlobalMetrics {
   activeJobsCount: number;
   totalDiscardedCount: number;
   successRatePercent: number;
-  systemHealth: 'optimal' | 'syncing' | 'attention_needed';
+  /** `loading` hasta la primera respuesta: no se afirma «Al día» sin haber consultado. */
+  systemHealth: 'loading' | 'optimal' | 'syncing' | 'attention_needed';
   lastGlobalSync: string;
 }
 

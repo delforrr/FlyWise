@@ -35,6 +35,14 @@ export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
   idle: 'En espera',
 };
 
+/**
+ * Única definición de «fuente con problemas» para el KPI, la pestaña y los contadores de Fuentes de datos.
+ * Las filas descartadas de una carga que terminó bien no cuentan: la carga decidió publicarse.
+ */
+export function tieneProblema(proceso: { estado: PipelineStatus }): boolean {
+  return proceso.estado === 'error' || proceso.estado === 'advertencia';
+}
+
 /** El detalle muestra la última ejecución si la hay; si no, el estado del servicio. */
 export function estadoDeEjecucion(estado: EstadoEjecucion | PipelineStatus): EstadoVisible {
   if (estado === 'completed') return 'success';
