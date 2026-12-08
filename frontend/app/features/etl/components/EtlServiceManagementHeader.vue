@@ -38,7 +38,7 @@ function confirmar() {
       <h1 class="text-2xl font-semibold">Fuentes de datos</h1>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <!-- Alta: secundaria, a la izquierda -->
-        <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-plus" @click="emit('create')">Nueva fuente</UButton>
+        <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" @click="emit('create')">Nueva fuente</UButton>
         <USeparator orientation="vertical" class="hidden h-6 sm:block" />
         <!-- Acciones masivas: lo principal de la pantalla; sincronizar con el color primario -->
         <div class="flex gap-2">

@@ -106,7 +106,10 @@ describe('Global connections (PostgreSQL)', () => {
         ).toBe(true);
         expect(top[0].destinoId).toBe(destinations[0].id);
         const empatados = top.slice(1).map((c) => c.destinoId);
-        expect(empatados).toEqual([...empatados].sort());
+        // Empatadas en aerolíneas y conexiones, deciden los códigos.
+        expect(empatados).toEqual(
+          destinations.slice(1, 10).map(({ id }) => id),
+        );
         expect((await service.globales(filter)).map((c) => c.id)).toEqual(
           top.map((c) => c.id),
         );

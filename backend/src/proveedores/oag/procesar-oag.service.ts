@@ -17,11 +17,14 @@ import {
 import {
   alcanceDe,
   FalloOag,
+  type AlcanceOag,
+  type AvanceOag,
   type ProgresoOag,
 } from './aplicacion/alcance-oag.js';
-import { CargarOag } from './aplicacion/cargar-oag.js';
+import { CargarOag, type AccionAnteFalloOag } from './aplicacion/cargar-oag.js';
 import { INTENTOS_OAG, type TrabajoOag } from './cola-oag.js';
 import { ServiciosOagRepository } from './infraestructura/servicios-oag.repository.js';
+import { ReanudacionOagService } from './reanudacion-oag.service.js';
 
 interface IntentoOag {
   trabajo: Job<TrabajoOag>;
@@ -29,6 +32,37 @@ interface IntentoOag {
   intento: number;
   progreso: ProgresoOag;
 }
+
+const esUltimoIntento = ({
+  trabajo,
+  intento,
+}: Pick<IntentoOag, 'trabajo' | 'intento'>) =>
+  intento >= INTENTOS_OAG ||
+  trabajo.attemptsMade + 1 >= (trabajo.opts.attempts ?? 1);
+
+/**
+ * Una respuesta ilegible afecta a un tramo; un fallo transitorio se reintenta mientras
+ * queden intentos; sin credencial o ante un fallo interno la ejecución falla.
+ */
+export function accionAnteFallo(
+  error: unknown,
+  ultimoIntento: boolean,
+): AccionAnteFalloOag {
+  if (!(error instanceof FalloOag) || error instanceof CredencialOagRechazada)
+    return 'propagar';
+  if (error instanceof FalloTransitorioOag)
+    return ultimoIntento ? 'cortar' : 'propagar';
+  return error.causa === 'FORMATO_INVALIDO' ? 'saltar' : 'cortar';
+}
+
+/**
+ * En la carga mensual, una espera larga de OAG no se aguarda: se publica lo leído y
+ * una tanda posterior toma lo que falte.
+ */
+const cortaLaTanda = (alcance: AlcanceOag | undefined, error: unknown) =>
+  Boolean(alcance?.campania) &&
+  error instanceof FalloTransitorioOag &&
+  error.reintentarDesde !== undefined;
 
 /** Un intento de una ejecución OAG: lee las páginas, las guarda y deja la ejecución lista para publicar. */
 @Injectable()
@@ -39,6 +73,7 @@ export class ProcesarOag {
     private readonly servicios: ServiciosOagRepository,
     private readonly carga: CargarOag,
     private readonly ciclo: CicloEjecucion<Transaction>,
+    private readonly reanudacion: ReanudacionOagService,
   ) {}
 
   async importar(trabajo: Job<TrabajoOag>) {
@@ -72,12 +107,8 @@ export class ProcesarOag {
     );
   }
 
-  private async leerYGuardar({
-    trabajo,
-    ejecucion,
-    intento,
-    progreso,
-  }: IntentoOag) {
+  private async leerYGuardar(actual: IntentoOag) {
+    const { trabajo, ejecucion, intento, progreso } = actual;
     const id = ejecucion.id;
     if (
       ejecucion.servicioId === PROCESO_OAG_ID &&
@@ -88,16 +119,26 @@ export class ProcesarOag {
     if (!alcance)
       throw new FalloOag('Falta el alcance del tramo', { causa: 'INTERNO' });
 
-    const { avance, checkpoint } = trabajo.data;
+    const guardar = (avance: AvanceOag) =>
+      trabajo.updateData({ ejecucionId: id, avance });
+    let anterior = trabajo.data.avance;
+    if (!anterior) {
+      anterior = await this.reanudacion.avanceHeredado(alcance);
+      // Queda en este trabajo antes de leer: otro reintento también lo hereda.
+      if (anterior) await guardar(anterior);
+    }
     await this.carga.ejecutar({ id, intento }, alcance, progreso, {
-      anterior:
-        avance ??
-        (checkpoint && {
-          preparados: [],
-          progreso: { ...progreso },
-          pagina: checkpoint,
-        }),
-      guardar: (avance) => trabajo.updateData({ ejecucionId: id, avance }),
+      anterior,
+      guardar,
+      alFallar: (error) =>
+        accionAnteFallo(
+          error,
+          esUltimoIntento(actual) || cortaLaTanda(alcance, error),
+        ),
+      vencida: () => Date.now() > (alcance.campania?.hasta ?? Infinity),
+      detenida: () => this.reanudacion.detencionPedida(id),
+      // El progreso de BullMQ es solo para mostrar; reanudar usa el avance de `data`.
+      informar: (vista) => trabajo.updateProgress(vista),
     });
   }
 
@@ -116,11 +157,10 @@ export class ProcesarOag {
         ...trabajo.data,
         reintentarDesde: error.reintentarDesde,
       });
-      if (
-        intento < INTENTOS_OAG &&
-        trabajo.attemptsMade + 1 < (trabajo.opts.attempts ?? 1)
-      )
-        return { lanzar: error };
+      const sigueIntentando =
+        !esUltimoIntento({ trabajo, intento }) &&
+        !cortaLaTanda(alcanceDe(ejecucion.instantaneaConfiguracion), error);
+      if (sigueIntentando) return { lanzar: error };
     }
     const mensaje =
       error instanceof FalloOag

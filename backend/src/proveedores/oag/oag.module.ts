@@ -13,6 +13,7 @@ import type {
 } from './aplicacion/alcance-oag.js';
 import { CargarOag } from './aplicacion/cargar-oag.js';
 import { OagController } from './oag.controller.js';
+import { PlanMensualOagController } from './plan-mensual-oag.controller.js';
 import { OagService } from './oag.service.js';
 import { ColaOag } from './cola-oag.service.js';
 import { ListadoOag } from './listado-oag.service.js';
@@ -32,6 +33,24 @@ import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../infraestructura/redis/redis.service.js';
 import { EstadoOagService } from './estado-oag.service.js';
 import { cuotaOag } from './cuota-oag.js';
+import { presupuestoOag } from './presupuesto-oag.js';
+import { ReanudacionOagService } from './reanudacion-oag.service.js';
+import { CampaniaOag } from './campania-oag.service.js';
+import { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
+import { PopularidadRutasRepository } from '../../catalogo/rutas/popularidad-rutas.repository.js';
+import {
+  RutasSinDatos,
+  RutasSinDatosModule,
+} from '../../catalogo/rutas/rutas-sin-datos.js';
+import {
+  ConsumoOagService,
+  intervaloMinimoOag,
+  planOag,
+} from './consumo-oag.service.js';
+import {
+  LecturaProgresoOag,
+  SeguimientoOagService,
+} from './seguimiento-oag.service.js';
 import {
   OAG_CLAVE_ENTORNO,
   OAG_LIMITE_PREVIO,
@@ -45,12 +64,14 @@ export const proveedoresOag = [
       new AdaptadorOag(
         () => config.get<string>(OAG_CLAVE_ENTORNO),
         Number(config.get('OAG_PAGE_SIZE', OAG_LIMITE_PREVIO)),
-        (clave) =>
-          cuotaOag(
+        (clave) => ({
+          cuota: cuotaOag(redis.getClient(), clave, intervaloMinimoOag(config)),
+          presupuesto: presupuestoOag(
             redis.getClient(),
             clave,
-            Number(config.get('OAG_MIN_REQUEST_INTERVAL_MS', 6100)),
+            planOag(config),
           ),
+        }),
       ),
   },
   PublicacionOagRepository,
@@ -69,6 +90,13 @@ export const proveedoresOag = [
   ColaOag,
   ListadoOag,
   EstadoOagService,
+  ConsumoOagService,
+  CampaniaOag,
+  CampaniaOagRepository,
+  PopularidadRutasRepository,
+  ReanudacionOagService,
+  LecturaProgresoOag,
+  SeguimientoOagService,
   ConsultasOag,
   ConsultasOagRepository,
   SolicitudesOag,
@@ -81,10 +109,15 @@ export const proveedoresOag = [
   imports: [
     EjecucionesModule,
     EjecutoresModule,
+    RutasSinDatosModule,
     BullModule.registerQueue({ name: COLA_OAG }),
   ],
   exports: [OagService, ResolverAlcanceOag],
-  controllers: [OagController],
+  controllers: [OagController, PlanMensualOagController],
   providers: [...proveedoresOag, EjecutorOag, ...soloWorker(OagProcessor)],
 })
-export class OagModule {}
+export class OagModule {
+  constructor(sinDatos: RutasSinDatos, campania: CampaniaOag) {
+    sinDatos.registrar(() => campania.rutasSinDatos());
+  }
+}

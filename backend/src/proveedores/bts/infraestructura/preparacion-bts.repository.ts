@@ -49,13 +49,16 @@ export class PreparacionBtsRepository {
     return new Set(preparadas.map(({ numeroFila }) => numeroFila));
   }
 
-  actualizarProgreso({ ejecucionId, intento, progreso }: ContextoBts) {
+  actualizarProgreso(
+    { ejecucionId, intento, progreso }: ContextoBts,
+    filasTotales = progreso.totalEstimado(),
+  ) {
     return this.prisma.models.Ejecucion.where({
       id: ejecucionId,
       intento,
       estado: 'running',
     }).update({
-      filasTotales: progreso.total,
+      filasTotales,
       filasProcesadas: progreso.procesadas,
       filasDescartadas: progreso.descartadas,
     });

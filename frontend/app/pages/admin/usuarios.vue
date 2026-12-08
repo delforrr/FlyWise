@@ -60,7 +60,7 @@ onMounted(load);
                 Directorio
                 <span v-if="!loading && !error" class="ml-2 text-sm font-normal text-text-muted tabular-nums">{{ usuarios.length }} cuentas</span>
               </h2>
-              <UButton color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :loading="loading" :disabled="saving" @click="load">
+              <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="loading" :disabled="saving" @click="load">
                 Actualizar
               </UButton>
             </div>

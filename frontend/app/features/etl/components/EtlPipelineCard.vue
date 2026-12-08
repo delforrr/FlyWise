@@ -83,7 +83,7 @@ const emit = defineEmits<{
         <div class="flex items-center gap-1.5">
           <UButton
             size="xs"
-            variant="ghost"
+            variant="outline"
             color="neutral"
             icon="i-lucide-eye"
             class="text-xs font-medium cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
@@ -97,7 +97,7 @@ const emit = defineEmits<{
           <UButton
             v-if="proceso.filasDescartadas > 0"
             size="xs"
-            variant="ghost"
+            variant="outline"
             color="neutral"
             icon="i-lucide-file-text"
             class="text-xs font-medium cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"

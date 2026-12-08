@@ -102,8 +102,8 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
         <span class="text-xs font-semibold text-text-main">Cabeceras HTTP Personalizadas (Tokens / API Keys)</span>
         <UButton
           size="xs"
-          variant="ghost"
-          color="primary"
+          variant="outline"
+          color="neutral"
           icon="i-lucide-plus"
           class="cursor-pointer text-2xs font-bold"
           @click="form.headers.push({ key: '', referenciaCredencial: '' })"

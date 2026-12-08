@@ -5,6 +5,7 @@ import {
 import { CargasVuelosController } from '../src/ingesta/procesos/cargas-vuelos.controller.js';
 import { periodosCerradosMapa } from '../src/operaciones/dominio/periodos.js';
 import { PROCESO_OAG_ID } from '../src/ingesta/servicios/servicios.constants.js';
+import { CampaniaOag } from '../src/proveedores/oag/campania-oag.service.js';
 import { SERVICIO_OAG } from '../src/proveedores/oag/servicio-oag.js';
 import { proveedoresEjecuciones } from '../src/ingesta/ejecuciones/ejecuciones.module.js';
 import { proveedoresOag } from '../src/proveedores/oag/oag.module.js';
@@ -178,6 +179,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
               inject: [OagService],
               useFactory: (oag: OagService): CargasVuelos => ({
                 coberturaMensual: 'Fixture mensual',
+                ultimoPeriodoMensual: () => Promise.resolve('2026-09'),
                 mensual: () => Promise.resolve({ ejecucionId: 'fixture' }),
                 tramo: (consulta, actor) => oag.ejecutarTramo(consulta, actor),
               }),
@@ -246,7 +248,10 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           }),
         );
         await app.init();
-        const procesador = new OagProcessor(app.get(OagService));
+        const procesador = new OagProcessor(
+          app.get(OagService),
+          app.get(CampaniaOag),
+        );
         const worker = new Worker<TrabajoOag>(
           queue.name,
           (job, token) =>
@@ -727,6 +732,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           await api.get(entrada).expect(200, {
             ultimoMesCerrado: periodo,
             coberturaMensual: 'Fixture mensual',
+            ultimoMesMensual: '2026-09',
           });
           await api
             .post(entrada)

@@ -17,7 +17,7 @@ describe('ExploracionRutas.explorar', () => {
       distanciasKm: () => Promise.resolve(new Map()),
     } as unknown as ExploracionRutasRepository;
 
-    await new ExploracionRutas(repository).explorar({
+    await new ExploracionRutas(repository, {} as never).explorar({
       origenId: 'eze',
       limit: 2,
     });

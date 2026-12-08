@@ -1,0 +1,89 @@
+import { jest } from '@jest/globals';
+import type { PopularidadRutasRepository } from '../../catalogo/rutas/popularidad-rutas.repository.js';
+import { CampaniaOag } from './campania-oag.service.js';
+import type { ConsumoOagService } from './consumo-oag.service.js';
+import type { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
+import type { SolicitudesOag } from './solicitudes-oag.service.js';
+
+const aeropuerto = (id: string) => ({
+  id,
+  codigo: id,
+  iata: id,
+  paisId: 'ar',
+  codigoIso: 'AR',
+  conexiones: 1,
+});
+
+function armar({ restantes = 1000, ultima = {} } = {}) {
+  const historial = {
+    servicioSistema: () => Promise.resolve({ pausado: false, periodo: '' }),
+    coberturas: () => Promise.resolve([]),
+    ultimaEjecucion: () => Promise.resolve(ultima),
+    servicioActivo: () => Promise.resolve({ id: 's', actualizadoEn: 'a' }),
+  } as unknown as CampaniaOagRepository;
+  const popularidad = {
+    leerPares: () =>
+      Promise.resolve([
+        {
+          a: aeropuerto('AEP'),
+          b: aeropuerto('COR'),
+          aerolineas: 1,
+          ida: true,
+          vuelta: true,
+        },
+      ]),
+  } as PopularidadRutasRepository;
+  const consumo = {
+    leer: () => Promise.resolve({ restantes }),
+  } as unknown as ConsumoOagService;
+  const ejecutarMuestra = jest.fn<SolicitudesOag['ejecutarMuestra']>(() =>
+    Promise.resolve({ ejecucionId: 'e' }),
+  );
+  const campania = new CampaniaOag(historial, popularidad, consumo, {
+    ejecutarMuestra,
+  } as unknown as SolicitudesOag);
+  return { campania, ejecutarMuestra };
+}
+
+const servicio = { id: 's', actualizadoEn: 'a' };
+
+describe('CampaniaOag', () => {
+  it('abre una tanda con la ida y la vuelta, cada una con sus fechas', async () => {
+    const { campania, ejecutarMuestra } = armar();
+    await campania.abrirTanda('2026-12', servicio);
+
+    expect(ejecutarMuestra.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ origenId: 'AEP', destinoId: 'COR' }),
+      expect.objectContaining({ origenId: 'COR', destinoId: 'AEP' }),
+    ]);
+    expect(ejecutarMuestra.mock.calls[0][0][0].fechas).toHaveLength(3);
+  });
+
+  it('no abre una tanda si solo queda la reserva de llamadas', async () => {
+    const { campania, ejecutarMuestra } = armar({ restantes: 100 });
+    await expect(campania.abrirTanda('2026-12', servicio)).rejects.toThrow(
+      'No hay nada para cargar',
+    );
+    expect(ejecutarMuestra).not.toHaveBeenCalled();
+  });
+
+  it('encadena el lote siguiente una sola vez', async () => {
+    const { campania, ejecutarMuestra } = armar({
+      ultima: {
+        id: 'anterior',
+        estado: 'completed',
+        resultado: { tramos: [{ estado: 'completo' }] },
+        instantaneaConfiguracion: {
+          conexion: {
+            periodo: '2026-12',
+            campania: { hasta: Date.now() + 60_000 },
+          },
+        },
+      },
+    });
+    await campania.continuar();
+    await campania.continuar();
+
+    expect(ejecutarMuestra).toHaveBeenCalledTimes(1);
+  });
+});

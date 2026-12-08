@@ -8,17 +8,15 @@ import {
 } from '@prisma/orm-postgres/orm-client';
 import type { Contract } from '../../infraestructura/postgres/generated/contract.d.js';
 import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';
-import {
-  conCantidadesRutas,
-  consultaCantidadesRutas,
-} from '../compartido/cantidades-rutas.js';
+import { conCantidadesRutas } from '../compartido/cantidades-rutas.js';
 import { ofertaVigente } from '../compartido/ofertas-visibles.js';
-import { COUNTRY_CONTINENTS } from '../dominio/continentes.js';
+import {
+  claveDirigida,
+  type TramoDirigido,
+} from '../dominio/popularidad-rutas.js';
 import type { ExplorarRutasDto } from './dto/explorar-rutas.dto.js';
-import type { RutasGlobalesDto } from './dto/rutas-globales.dto.js';
 import {
   paresDentroDeRiesgo,
-  parametrosRiesgo,
   type FiltroRiesgo,
 } from './riesgo-rutas.repository.js';
 
@@ -55,33 +53,6 @@ function includeRouteDetails(prisma: PrismaService) {
 export type RouteWithRelations = CollectionRowOf<
   ReturnType<typeof includeRouteDetails>
 >;
-
-const FILA_CONEXION = {
-  id: 'pg/text@1',
-  origenId: 'pg/text@1',
-  destinoId: 'pg/text@1',
-} as const;
-
-/** Códigos ISO (JSON) de los países admitidos en un extremo: todos, salvo en modo continentes. */
-function codigosDePaises(dto: RutasGlobalesDto, continente?: string) {
-  return JSON.stringify(
-    Object.entries(COUNTRY_CONTINENTS)
-      .filter(
-        ([, continent]) =>
-          dto.mode !== 'continents' || continent === continente,
-      )
-      .map(([iso]) => iso),
-  );
-}
-
-function parametrosConexiones(dto: RutasGlobalesDto) {
-  return {
-    originCodes: codigosDePaises(dto, dto.continenteOrigen),
-    destinationCodes: codigosDePaises(dto, dto.continenteDestino),
-    symmetric: dto.mode === 'global' || dto.mode === 'domestic',
-    limit: dto.limit ?? 50,
-  };
-}
 
 type OfertaFiltrable = ModelAccessor<Contract, 'OfertaRuta'>;
 
@@ -139,67 +110,35 @@ function condicionesDeExploracion(
 export class ExploracionRutasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  // The global query ranks pairs in PostgreSQL before loading their offers.
-  // Keep its visibility predicates aligned with includeRouteDetails; integration tests cover both.
-  async seleccionarConexiones(dto: RutasGlobalesDto, riesgo?: FiltroRiesgo) {
-    const { prisma } = this;
-    const filtro = parametrosRiesgo(riesgo);
-    const { originCodes, destinationCodes, symmetric, limit } =
-      parametrosConexiones(dto);
-    return await prisma.db.query(
-      prisma.db.raw.sql`
-        WITH cantidades AS MATERIALIZED (${consultaCantidadesRutas(prisma.db)}), riesgo_ok AS (
-          SELECT m.origen_id, m.destino_id FROM metricas_ruta m
-          WHERE ${filtro.activo} AND m.periodo = ${filtro.fecha}::date AND m.actualizado_en IS NOT NULL AND m.vuelos_totales > 0
-          GROUP BY m.origen_id, m.destino_id HAVING SUM(m.vuelos_totales - m.vuelos_cancelados - m.vuelos_sin_evidencia) > 0 AND 100 * SUM(m.vuelos_puntuales) >= (100 - ${filtro.maximo}::int) * SUM(m.vuelos_totales - m.vuelos_cancelados - m.vuelos_sin_evidencia)
-        ), candidates AS (
-          SELECT
-            CASE WHEN ${symmetric} AND (COALESCE(o.iata, o.icao, o.nombre), o.id) > (COALESCE(d.iata, d.icao, d.nombre), d.id) THEN d.id ELSE o.id END AS "origenId",
-            CASE WHEN ${symmetric} AND (COALESCE(o.iata, o.icao, o.nombre), o.id) > (COALESCE(d.iata, d.icao, d.nombre), d.id) THEN o.id ELSE d.id END AS "destinoId",
-            COALESCE(ocount.cantidad,0) + COALESCE(dcount.cantidad,0) AS score
-          FROM rutas conexion
-          JOIN aeropuertos o ON o.id = conexion.origen_id
-          JOIN aeropuertos d ON d.id = conexion.destino_id
-          LEFT JOIN cantidades ocount ON ocount.aeropuerto_id=o.id
-          LEFT JOIN cantidades dcount ON dcount.aeropuerto_id=d.id
-          LEFT JOIN paises oc ON oc.id = o.pais_id
-          LEFT JOIN paises dc ON dc.id = d.pais_id
-          WHERE conexion.archivado_en IS NULL AND o.archivado_en IS NULL AND d.archivado_en IS NULL
-            AND EXISTS (
-              SELECT 1 FROM ofertas_ruta r
-              LEFT JOIN aerolineas a ON a.id = r.aerolinea_id
-              WHERE r.ruta_id = conexion.id AND r.archivado_en IS NULL AND r.escalas = 0
-                AND (r.aerolinea_id IS NULL OR (a.id IS NOT NULL AND a.archivado_en IS NULL))
-            ) AND (NOT ${filtro.activo} OR (conexion.origen_id, conexion.destino_id) IN (SELECT origen_id, destino_id FROM riesgo_ok)) AND (
-            ${dto.mode === 'global'} OR (
-              UPPER(TRIM(oc.codigo_iso)) IN (SELECT jsonb_array_elements_text(${originCodes}::jsonb))
-              AND UPPER(TRIM(dc.codigo_iso)) IN (SELECT jsonb_array_elements_text(${destinationCodes}::jsonb))
-              AND (
-                (${dto.mode === 'domestic'} AND oc.id = ${dto.paisOrigenId ?? ''}::text AND dc.id = oc.id)
-                OR (${dto.mode === 'paises'} AND oc.id = ${dto.paisOrigenId ?? ''}::text AND dc.id = ${dto.paisDestinoId ?? ''}::text)
-                OR ${dto.mode === 'continents'}
-              )
-            )
-          )
-          -- Each pair has at most two directed routes, so this bound preserves the top unique pairs.
-          ORDER BY score DESC, "origenId", "destinoId" LIMIT ${symmetric ? 2 * limit : limit}
-        ), pairs AS (
-          SELECT DISTINCT * FROM candidates ORDER BY score DESC, "origenId", "destinoId" LIMIT ${limit}
-        ), directions AS (
-          SELECT p.*, p."origenId" AS origin, p."destinoId" AS destination FROM pairs p
-          UNION ALL
-          SELECT p.*, p."destinoId" AS origin, p."origenId" AS destination FROM pairs p
-        )
-        SELECT r.id, p."origenId", p."destinoId"
-        FROM directions p
-        JOIN rutas conexion ON conexion.origen_id = p.origin AND conexion.destino_id = p.destination
-          AND (NOT ${filtro.activo} OR (conexion.origen_id, conexion.destino_id) IN (SELECT origen_id, destino_id FROM riesgo_ok))
-        JOIN ofertas_ruta r ON r.ruta_id = conexion.id AND r.escalas = 0
-        ORDER BY p.score DESC, p."origenId", p."destinoId", r.id
-      `
-        .returnsRow(FILA_CONEXION)
-        .build(),
+  tramosDentroDeRiesgo(tramos: TramoDirigido[], riesgo: FiltroRiesgo) {
+    return paresDentroDeRiesgo(this.prisma, tramos, riesgo);
+  }
+
+  /** Ofertas directas de esas rutas dirigidas, con la ruta a la que pertenecen. */
+  async ofertasDeTramos(tramos: TramoDirigido[]) {
+    if (!tramos.length) return [];
+    const pedidos = new Set(tramos.map(claveDirigida));
+    const rutas = await this.prisma.models.Ruta.where((r) =>
+      and(
+        r.origenId.in(tramos.map(({ origenId }) => origenId)),
+        r.destinoId.in(tramos.map(({ destinoId }) => destinoId)),
+      ),
+    )
+      .select('id', 'origenId', 'destinoId')
+      .all();
+    const porId = new Map(
+      rutas
+        .filter((ruta) => pedidos.has(claveDirigida(ruta)))
+        .map((ruta) => [ruta.id, claveDirigida(ruta)]),
     );
+    if (!porId.size) return [];
+    const ofertas = await this.prisma.models.OfertaRuta.where((o) =>
+      and(o.rutaId.in([...porId.keys()]), o.escalas.eq(0)),
+    )
+      .select('id', 'rutaId')
+      .orderBy((o) => o.id.asc())
+      .all();
+    return ofertas.map(({ id, rutaId }) => ({ id, tramo: porId.get(rutaId)! }));
   }
 
   /** Ofertas visibles con sus extremos y aerolínea, en el orden en que las devuelva la base. */

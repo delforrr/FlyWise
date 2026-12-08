@@ -5,7 +5,7 @@ import {
   clasificarOtp,
   demoraPromedioMin,
   elegiblesOtp,
-  porcentajeOtp,
+  otpDeAerolinea,
   tasaCancelacion,
 } from '../dominio/otp.js';
 import {
@@ -41,6 +41,7 @@ function filasDelLote(
         origenId: m.origen_id,
         destinoId: m.destino_id,
         aerolineaId: m.aerolinea_id,
+        fuentes: m.fuentes,
         vuelosTotales: m.vuelos_totales,
         vuelosCancelados: m.vuelos_cancelados,
         vuelosPuntuales: m.vuelos_puntuales,
@@ -84,7 +85,7 @@ export async function leerPuntualidadPorAerolinea(
       fila.vuelosCancelados,
       fila.vuelosSinEvidencia,
     );
-    const otp15 = porcentajeOtp(fila.vuelosPuntuales, elegibles);
+    const otp15 = otpDeAerolinea(fila.vuelosPuntuales, elegibles, fila.fuentes);
     const clave = clavePar(fila);
     const mapa =
       resultado.get(clave) ?? new Map<string, PuntualidadAerolinea>();

@@ -1,23 +1,43 @@
 <script setup lang="ts">
 import { useFiltroPuntualidad } from "~/features/map/composables/useFiltroPuntualidad";
+import SelectorMesPopover from "~/shared/components/ui/SelectorMesPopover.vue";
 import { nombreMes } from "~/shared/utils/mesObservado";
 
 /**
- * Fecha de viaje, que puede ser futura: el backend la lleva al mismo mes del último año con
- * datos publicados y el mes efectivamente usado se muestra debajo. Vacía, se ve el último mes publicado.
+ * Mes del viaje, que puede ser futuro: el backend lo lleva al mismo mes del último año con
+ * datos publicados y el mes efectivamente usado se muestra al lado. Vacío, se ve el último publicado.
  * `hud` es compacto para la barra; `hero` es la versión destacada de la bienvenida.
  */
 const props = withDefaults(defineProps<{ variante?: "hud" | "hero" }>(), { variante: "hud" });
 
-const { filtro, periodoVigente, cargarOpciones } = useFiltroPuntualidad();
+const { filtro, periodoVigente, opciones, cargarOpciones } = useFiltroPuntualidad();
+const idCampo = useId();
 onMounted(() => { void cargarOpciones(); });
 
-const idCampo = useId();
+/** La API recibe una fecha de viaje; como los datos son mensuales, va el día 1. */
+const mes = computed({
+  get: () => filtro.value.fecha.slice(0, 7),
+  set: (valor: string) => { filtro.value.fecha = valor ? `${valor}-01` : ""; },
+});
+const anio = new Date().getFullYear();
+const mesElegido = computed(() => (mes.value ? nombreMes(mes.value) : "Elegir mes"));
+
+/** Meses del año con alguna publicación: son los que van a mostrar datos. */
+const conDatos = computed(() => new Set((opciones.value?.publicados ?? []).map((periodo) => periodo.slice(5))));
+const marcados = computed(() => new Set(
+  [anio - 1, anio, anio + 1, anio + 2].flatMap((a) => [...conDatos.value].map((m) => `${a}-${m}`)),
+));
+const describir = (valor: string) => (conDatos.value.has(valor.slice(5)) ? "con datos" : "sin datos publicados");
+
 const periodoUsado = computed(() => (periodoVigente.value ? nombreMes(periodoVigente.value).toLowerCase() : null));
 const leyenda = computed(() => {
-  if (!periodoUsado.value) return filtro.value.fecha ? "Sin datos publicados para ese mes" : "Sin datos publicados";
-  return filtro.value.fecha ? `Datos de ${periodoUsado.value}` : `Último mes publicado: ${periodoUsado.value}`;
+  if (!periodoUsado.value) return mes.value ? "Sin datos publicados para ese mes" : "Sin datos publicados";
+  return mes.value ? `Datos de ${periodoUsado.value}` : `Último mes publicado: ${periodoUsado.value}`;
 });
+const calendario = computed(() => ({
+  minAnio: anio - 1, maxAnio: anio + 2, habilitado: () => true,
+  marcados: marcados.value, describir, etiqueta: "Mes del viaje",
+}));
 </script>
 
 <template>
@@ -28,7 +48,7 @@ const leyenda = computed(() => {
         class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono text-2xs sm:text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/25"
       >
         <UIcon name="i-lucide-calendar-days" class="size-3.5 shrink-0" />
-        <span>Fecha de viaje</span>
+        <span>Mes del viaje</span>
       </label>
     </div>
     <div
@@ -41,21 +61,20 @@ const leyenda = computed(() => {
         <UIcon name="i-lucide-calendar-days" class="size-4 sm:size-5 opacity-60" />
       </div>
       <div class="flex flex-col flex-1 min-w-0">
-        <UInput
-          :id="idCampo" v-model="filtro.fecha" type="date" size="xl"
-          min="2000-01-01" max="2100-12-31" class="w-full" aria-describedby="fecha-viaje-leyenda"
-          :ui="{
-            base: 'bg-transparent! hover:bg-transparent! focus:bg-transparent! border-0! ring-0! shadow-none! focus-visible:ring-0! text-text-main font-semibold text-sm sm:text-base ps-1 sm:ps-2.5 pe-9',
-            trailing: 'pe-2 sm:pe-3',
-          }"
-        >
-          <template v-if="filtro.fecha" #trailing>
+        <div class="flex items-center gap-1">
+          <SelectorMesPopover v-model="mes" v-bind="calendario">
             <UButton
-              icon="i-lucide-x" color="neutral" variant="link" size="sm"
-              class="text-text-muted hover:text-text-main transition-colors" aria-label="Quitar la fecha" @click="filtro.fecha = ''"
-            />
-          </template>
-        </UInput>
+              :id="idCampo" color="neutral" variant="ghost" size="xl" trailing-icon="i-lucide-chevron-down"
+              class="flex-1 justify-between ps-1 sm:ps-2.5 text-sm sm:text-base font-semibold" aria-describedby="fecha-viaje-leyenda"
+            >
+              {{ mesElegido }}
+            </UButton>
+          </SelectorMesPopover>
+          <UButton
+            v-if="mes" icon="i-lucide-x" color="neutral" variant="link" size="sm"
+            class="text-text-muted hover:text-text-main" aria-label="Quitar el mes" @click="mes = ''"
+          />
+        </div>
         <p
           id="fecha-viaje-leyenda"
           class="text-2xs sm:text-xs text-text-muted px-1 sm:px-2.5 pt-0.5 truncate flex items-center gap-1.5 font-mono"
@@ -71,20 +90,23 @@ const leyenda = computed(() => {
     <div
       class="group flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card/80 px-2 py-0.5 shadow-2xs transition-all duration-200 hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40"
     >
-      <UInput
-        v-model="filtro.fecha" type="date" size="xs" icon="i-lucide-calendar-days"
-        min="2000-01-01" max="2100-12-31" aria-label="Fecha de viaje" :aria-description="leyenda"
-        :ui="{ base: 'bg-transparent! hover:bg-transparent! focus:bg-transparent! border-0! ring-0! shadow-none! focus-visible:ring-0! font-mono font-semibold text-xs sm:text-sm text-text-main', leadingIcon: 'text-primary' }"
-      />
+      <SelectorMesPopover v-model="mes" v-bind="calendario">
+        <UButton
+          color="neutral" variant="ghost" size="xs" icon="i-lucide-calendar-days"
+          class="font-mono font-semibold text-xs sm:text-sm" aria-label="Mes del viaje" :aria-description="leyenda"
+        >
+          {{ mesElegido }}
+        </UButton>
+      </SelectorMesPopover>
       <span
         class="hidden whitespace-nowrap rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-2xs font-semibold capitalize text-primary xl:inline"
         aria-live="polite"
       >{{ periodoUsado ?? "Sin datos" }}</span>
     </div>
     <UButton
-      v-if="filtro.fecha" icon="i-lucide-x" color="neutral" variant="ghost" size="xs"
+      v-if="mes" icon="i-lucide-x" color="neutral" variant="ghost" size="xs"
       class="rounded-full text-text-muted hover:bg-surface-accent hover:text-text-main"
-      aria-label="Quitar la fecha" @click="filtro.fecha = ''"
+      aria-label="Quitar el mes" @click="mes = ''"
     />
   </div>
 </template>

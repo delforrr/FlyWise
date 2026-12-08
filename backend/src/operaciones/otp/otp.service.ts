@@ -57,41 +57,65 @@ export class OtpService {
 
   /**
    * Puntualidad publicada de cada par dirigido para el mes pedido, el de la fecha
-   * de viaje o, si viene vacío, para el último publicado de la ventana. Un mes
-   * explícito no se sustituye.
+   * de viaje o, si viene vacío, para el último publicado de la ventana. Un par sin
+   * datos ese mes usa los de uno anterior cercano, y lo declara en `datosDe`.
    */
   async leerPuntualidad(filtro: FiltroPuntualidadDto, pares: ParRutaDto[]) {
     const { aerolineaId } = filtro;
     const seleccionado = await this.resolverPeriodo(filtro);
-    const [aerolinea, metricas, porAerolinea] = await Promise.all([
+    const [aerolinea, lectura] = await Promise.all([
       aerolineaId ? this.aerolineaFiltrada(aerolineaId) : null,
-      seleccionado
-        ? this.metricasDePares(seleccionado, aerolineaId, pares)
-        : new Map<string, MetricaPublicada>(),
-      seleccionado
-        ? this.puntualidadPorAerolinea(seleccionado, pares)
-        : new Map<string, Map<string, PuntualidadAerolinea>>(),
+      this.leerPares(seleccionado, aerolineaId, pares),
     ]);
     return {
       periodo: seleccionado,
       aerolinea,
       /** OTP de cada aerolínea (por IATA) en el par, sin importar el filtro de aerolínea. */
       deAerolineas: (par?: ParRutaDto) =>
-        (par && porAerolinea.get(clavePar(par))) ||
+        (par && lectura.porAerolinea.get(clavePar(par))) ||
         new Map<string, PuntualidadAerolinea>(),
       /** Sin par, la ruta no tiene muestra propia (por ejemplo, con escalas). */
-      de: (par?: ParRutaDto) =>
-        puntualidadRuta(
+      de: (par?: ParRutaDto) => {
+        const clave = par && clavePar(par);
+        return puntualidadRuta(
           seleccionado,
           aerolinea,
-          par && metricas.get(clavePar(par)),
-        ),
+          clave ? lectura.metricas.get(clave) : undefined,
+          clave ? lectura.datosDe.get(clave) : undefined,
+        );
+      },
     };
   }
 
-  /** Resultado publicado por aerolínea de cada par: clave del par → IATA → OTP-15. */
-  private puntualidadPorAerolinea(periodo: string, pares: ParRutaDto[]) {
-    return this.repository.puntualidadPorAerolinea(periodo, pares);
+  /** Métricas de cada par leídas del mes del que salen sus datos. */
+  private async leerPares(
+    periodo: string | null,
+    aerolineaId: string | undefined,
+    pares: ParRutaDto[],
+  ) {
+    const metricas = new Map<string, MetricaPublicada>();
+    const porAerolinea = new Map<string, Map<string, PuntualidadAerolinea>>();
+    const datosDe = new Map<string, string>();
+    if (!periodo) return { metricas, porAerolinea, datosDe };
+    const porMes = await this.repository.paresPorMesDeDatos(
+      periodo,
+      pares,
+      aerolineaId,
+    );
+    await Promise.all(
+      [...porMes].map(async ([mes, delMes]) => {
+        const [deRutas, deAerolineas] = await Promise.all([
+          this.metricasDePares(mes, aerolineaId, delMes),
+          this.repository.puntualidadPorAerolinea(mes, delMes),
+        ]);
+        for (const [clave, metrica] of deRutas) metricas.set(clave, metrica);
+        for (const [clave, valor] of deAerolineas)
+          porAerolinea.set(clave, valor);
+        if (mes !== periodo)
+          for (const par of delMes) datosDe.set(clavePar(par), mes);
+      }),
+    );
+    return { metricas, porAerolinea, datosDe };
   }
 
   private async periodoDelMapa(periodo?: string) {

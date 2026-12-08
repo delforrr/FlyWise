@@ -21,6 +21,12 @@ import { PreparacionBtsRepository } from './infraestructura/preparacion-bts.repo
 import { urlBts } from './periodo-bts.js';
 import { ProgresoBts, type ContextoBts } from './progreso-bts.js';
 
+export interface OpcionesIntento {
+  quedanIntentos?: boolean;
+  /** Lo completa quien abre la fuente con el tamaño del CSV. */
+  progreso?: ProgresoBts;
+}
+
 /** Un intento de importar un mes: descarga la fuente y corre el ciclo de la ejecución. */
 @Injectable()
 export class ProcesarBts {
@@ -39,6 +45,7 @@ export class ProcesarBts {
   ) {
     let download: Awaited<ReturnType<typeof descargarBts>> | undefined;
     let csvSource: Awaited<ReturnType<typeof abrirCsvBts>> | undefined;
+    const progreso = new ProgresoBts();
     try {
       return await this.procesar(
         ejecucionId,
@@ -49,9 +56,10 @@ export class ProcesarBts {
             path = download.path;
           }
           csvSource = await abrirCsvBts(path);
+          progreso.bytesTotales = csvSource.bytes;
           return csvSource.stream;
         },
-        quedanIntentos,
+        { quedanIntentos, progreso },
       );
     } finally {
       csvSource?.close();
@@ -63,7 +71,10 @@ export class ProcesarBts {
     ejecucionId: string,
     periodo: string,
     source: FuenteMesBts,
-    quedanIntentos = false,
+    {
+      quedanIntentos = false,
+      progreso = new ProgresoBts(),
+    }: OpcionesIntento = {},
   ) {
     const job = await this.ejecuciones.buscar(ejecucionId);
     if (!job) throw new NotFoundException('Ejecución BTS inexistente');
@@ -80,7 +91,7 @@ export class ProcesarBts {
       ejecucionId,
       intento,
       periodo,
-      progreso: new ProgresoBts(),
+      progreso,
     };
     return this.ciclo.ejecutar(
       {

@@ -6,6 +6,15 @@ import type {
   VueloResuelto,
 } from '../src/proveedores/oag/aplicacion/alcance-oag.js';
 import {
+  periodoFacturacionOag,
+  PresupuestoOagAgotado,
+} from '../src/proveedores/oag/aplicacion/presupuesto-oag.js';
+import {
+  fijarConsumoOag,
+  leerConsumoOag,
+  presupuestoOag,
+} from '../src/proveedores/oag/presupuesto-oag.js';
+import {
   RETENCION_OAG,
   RETENCION_PERIODICA,
   RETENCION_TRABAJO,
@@ -84,6 +93,44 @@ describe('Redis y BullMQ: política, retención y tamaño del checkpoint', () =>
       await cola.close();
     }
     await redis.quit();
+  });
+
+  it('el presupuesto OAG se reserva atómicamente hasta el límite del mes', async () => {
+    const clave = `presupuesto-${randomUUID()}`;
+    const ahora = new Date('2026-12-07T12:00:00Z');
+    const presupuesto = presupuestoOag(
+      redis,
+      clave,
+      { limite: 5 },
+      () => ahora,
+    );
+    await fijarConsumoOag(redis, clave, 2, periodoFacturacionOag(ahora));
+    const reservas = await Promise.allSettled(
+      Array.from({ length: 6 }, () => presupuesto.reservar()),
+    );
+    expect(reservas.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+    expect(
+      reservas.filter(
+        (r) =>
+          r.status === 'rejected' && r.reason instanceof PresupuestoOagAgotado,
+      ),
+    ).toHaveLength(3);
+    await expect(
+      leerConsumoOag(redis, clave, { limite: 5 }, ahora),
+    ).resolves.toMatchObject({ usadas: 5, restantes: 0 });
+    const enero = new Date('2027-01-01T00:00:00Z');
+    await expect(
+      leerConsumoOag(redis, clave, { limite: 5 }, enero),
+    ).resolves.toMatchObject({ periodo: '2027-01', usadas: 0 });
+    const otra = presupuestoOag(
+      redis,
+      `${clave}-b`,
+      { limite: 5 },
+      () => ahora,
+    );
+    await otra.reservar();
+    await otra.agotar();
+    await expect(otra.reservar()).rejects.toBeInstanceOf(PresupuestoOagAgotado);
   });
 
   it('Redis rechaza escrituras en lugar de expulsar colas o sesiones', async () => {

@@ -16,6 +16,7 @@ import {
 import { mesCalendarioAnterior } from '../../operaciones/dominio/periodos.js';
 import { ProgramacionProcesos } from './programacion-procesos.service.js';
 import { RegistroEjecutores } from './registro-ejecutores.js';
+import type { EjecutorOperaciones } from './ejecutor-proceso.js';
 import {
   ENTIDAD_OPERACIONES,
   ServiciosRepository,
@@ -37,6 +38,17 @@ function exigirNombreYMes(
   // El mes cierra en la zona horaria del servicio, igual que el disparo programado.
   if (periodo > mesCalendarioAnterior(zonaHoraria))
     throw new BadRequestException('Seleccioná un mes finalizado');
+}
+
+/** Mes que carga un disparo programado: el que indique el proveedor o el último cerrado. */
+function periodoDelDisparo(
+  ejecutor: EjecutorOperaciones,
+  zonaHoraria: string,
+): Promise<string> {
+  return (
+    ejecutor.periodoProgramado?.(zonaHoraria) ??
+    Promise.resolve(mesCalendarioAnterior(zonaHoraria))
+  );
 }
 
 @Injectable()
@@ -106,7 +118,11 @@ export class ServiciosOperacionesService {
   private async validarDatos(
     dto: ServicioOperacionesDto,
     id: string | undefined,
-    actual: { expresionCron: string; zonaHoraria: string } | null,
+    actual: {
+      expresionCron: string;
+      zonaHoraria: string;
+      esSistema: boolean;
+    } | null,
   ) {
     const { nombre, pausado, tramos, expresionCron, zonaHoraria, ...config } =
       dto;
@@ -121,7 +137,9 @@ export class ServiciosOperacionesService {
     };
     exigirNombreYMes(nombre, conexion.periodo, programacion.zonaHoraria);
 
-    await this.ejecutores.operaciones(conexion.proveedor).validar(conexion);
+    await this.ejecutores
+      .operaciones(conexion.proveedor)
+      .validar(conexion, { esSistema: actual?.esSistema });
     const datos = {
       nombre: nombre.trim(),
       pausado: id ? pausado : true,
@@ -194,7 +212,7 @@ export class ServiciosOperacionesService {
     const ejecutor = this.ejecutores.operaciones(config.proveedor);
     try {
       if (disparo) {
-        config.periodo = mesCalendarioAnterior(disparo.zonaHoraria);
+        config.periodo = await periodoDelDisparo(ejecutor, disparo.zonaHoraria);
         if (
           !(await this.servicios.admitirDisparo(
             { ...referencia, disparo },

@@ -14,7 +14,10 @@ import { RutasController } from '../src/catalogo/rutas/rutas.controller.js';
 import { proveedoresRutas } from '../src/catalogo/rutas/proveedores-rutas.js';
 import { LecturaMapaService } from '../src/operaciones/otp/lectura-mapa.service.js';
 import { crearOfertaFixture } from './helpers/oferta-fixture.js';
-import { crearAeropuertoFixture } from './helpers/esquema-fixture.js';
+import {
+  crearAeropuertoFixture,
+  servicioFixture,
+} from './helpers/esquema-fixture.js';
 
 describe('Lectura pública del mapa por HTTP', () => {
   const db = createDatabase();
@@ -54,9 +57,26 @@ describe('Lectura pública del mapa por HTTP', () => {
             codigoAerolinea: par === vuelta ? 'VU' : 'ID',
           });
         const periodo = '2099-08-01';
+        // La ejecución leyó el tramo solo en parte: el mapa no lo aclara.
+        const parcial = await tx.orm.public.Ejecucion.create({
+          servicioId: await servicioFixture(tx, 'OAG'),
+          estado: 'ready',
+          resultado: {
+            tramos: [
+              {
+                ...ida,
+                estado: 'parcial',
+                filas: 4,
+                filasEsperadas: 10,
+                hasta: '2099-08-12',
+              },
+            ],
+          },
+        });
         await tx.orm.public.MetricaRuta.create({
           ...ida,
           periodo,
+          ejecucionId: parcial.id,
           aerolineaId: operador.id,
           vuelosTotales: 11,
           vuelosCancelados: 1,
@@ -263,10 +283,19 @@ describe('Lectura pública del mapa por HTTP', () => {
         for (const explicito of ['2099-09', '2098-10']) {
           const vacio = await explorar({ periodo: explicito }).expect(200);
           expect(vacio.body).toMatchObject({ periodo: explicito });
-          expect(porPar(vacio.body)(ida)?.puntualidad).toMatchObject({
-            periodo: explicito,
-            resultado: { otp15: null, nivel: 'SIN_DATOS' },
-          });
+          // Sin datos ese mes, la ruta muestra los de uno cercano anterior y lo declara.
+          expect(porPar(vacio.body)(ida)?.puntualidad).toMatchObject(
+            explicito > '2099'
+              ? {
+                  periodo: explicito,
+                  datosDe: '2099-08',
+                  resultado: { otp15: 75, nivel: 'MEDIA' },
+                }
+              : {
+                  periodo: explicito,
+                  resultado: { otp15: null, nivel: 'SIN_DATOS' },
+                },
+          );
         }
         // Una fecha futura se lleva al mismo mes del último año publicado (2099-08).
         const porFecha = await explorar({ fecha: '2130-08-20' }).expect(200);

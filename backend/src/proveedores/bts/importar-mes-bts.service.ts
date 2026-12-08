@@ -55,6 +55,7 @@ export class ImportarMesBts {
         source,
         registrarBytes: (chunk: Buffer | string) => {
           progreso.hash.update(chunk);
+          progreso.bytesLeidos += Buffer.byteLength(chunk);
         },
       },
       {
@@ -85,7 +86,12 @@ export class ImportarMesBts {
     return progreso.hash.copy().digest('hex');
   }
 
-  guardar(contexto: ContextoBts, checksumFuente: string) {
+  async guardar(contexto: ContextoBts, checksumFuente: string) {
+    // Pasar a vuelos es una sola transacción, sin avance observable.
+    await this.preparacion.actualizarProgreso(
+      contexto,
+      contexto.progreso.total,
+    );
     return this.preparacion.pasarAVuelos(contexto, checksumFuente);
   }
 

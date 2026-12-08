@@ -4,10 +4,14 @@ import type {
 } from '../../../ingesta/aplicacion/adaptador-operaciones.js';
 import {
   FalloOag,
+  type AerolineasTramoOag,
   type CheckpointOag,
   type CursorOag,
+  type EstadoTramoOag,
+  type InformeTramoOag,
   type OperacionOag,
   type ProgresoOag,
+  type TramoOag,
   type VueloResuelto,
 } from './alcance-oag.js';
 import type { RepositorioCargaOag } from './repositorio-carga-oag.js';
@@ -15,6 +19,16 @@ import { combinarRevision } from './combinar-revision-oag.js';
 
 const MAX_FILAS = 10_000;
 const MAX_PAGINAS = 1000;
+
+const SIN_CHECKPOINT: CheckpointOag = {
+  cursores: [],
+  total: 0,
+  descartadas: 0,
+  candidatos: [],
+};
+
+const codigoDe = ({ iata, icao }: OperacionOag['carrier']) =>
+  [iata, icao].filter(Boolean).join('/');
 
 /**
  * Consumidor de los lotes de un tramo: cuenta filas y descartes, resuelve cada aerolínea
@@ -26,6 +40,10 @@ export class AcumuladorTramoOag {
   readonly candidatos: Map<string, VueloResuelto>;
   private total: number;
   private descartadas: number;
+  private paginas: number;
+  private totalEsperado?: number;
+  private paginasEsperadas?: number;
+  private readonly porAerolinea: AerolineasTramoOag;
   private readonly aerolineas = new Map<string, Promise<string | null>>();
 
   constructor(
@@ -34,20 +52,45 @@ export class AcumuladorTramoOag {
     private readonly checkpoint: CheckpointOag | undefined,
     private readonly continuar: (checkpoint: CheckpointOag) => Promise<void>,
   ) {
-    this.cursores = [...(checkpoint?.cursores ?? [])];
-    this.total = checkpoint?.total ?? 0;
-    this.descartadas = checkpoint?.descartadas ?? 0;
-    this.candidatos = new Map(checkpoint?.candidatos);
+    const previo = checkpoint ?? SIN_CHECKPOINT;
+    this.cursores = [...previo.cursores];
+    this.total = previo.total;
+    this.descartadas = previo.descartadas;
+    this.paginas = this.cursores.length;
+    this.totalEsperado = previo.totalEsperado;
+    this.paginasEsperadas = previo.paginasEsperadas;
+    this.candidatos = new Map(previo.candidatos);
+    this.porAerolinea = structuredClone(previo.aerolineas ?? {});
     progreso.total += this.total;
     progreso.descartadas += this.descartadas;
     progreso.paginas += this.cursores.length;
   }
 
+  /** Si se leyó alguna página del tramo (también en un intento anterior). */
+  get leyoAlgo() {
+    return this.paginas > 0;
+  }
+
+  /** Llegaron vuelos y ninguno informa qué pasó: no se puede medir la puntualidad. */
+  get sinEvidencia() {
+    return (
+      this.total > 0 &&
+      ![...this.candidatos.values()].some(
+        ({ estado }) => estado && estado !== 'UNKNOWN',
+      )
+    );
+  }
+
   iniciarLote({ filas }: LoteOperaciones<OperacionOag, CursorOag>) {
+    this.paginas++;
     this.progreso.paginas++;
     this.total += filas.length;
     this.progreso.total += filas.length;
-    if (this.progreso.total > MAX_FILAS || this.progreso.paginas > MAX_PAGINAS)
+    const { heredado = { filas: 0, paginas: 0 } } = this.progreso;
+    if (
+      this.progreso.total - heredado.filas > MAX_FILAS ||
+      this.progreso.paginas - heredado.paginas > MAX_PAGINAS
+    )
       throw new FalloOag('OAG excedió el límite de esta corrida', {
         causa: 'CUOTA',
       });
@@ -58,12 +101,14 @@ export class AcumuladorTramoOag {
     if (fila.tipo === 'descarte') return this.descartar();
     const { carrier, ...vuelo } = fila.operacion;
     const aerolineaId = await this.resolverAerolinea(carrier);
+    const codigo = codigoDe(carrier);
     if (!aerolineaId) {
-      const codigo = [carrier.iata, carrier.icao].filter(Boolean).join('/');
       const sinReconocer = (this.progreso.sinReconocer ??= {});
       sinReconocer[codigo] = (sinReconocer[codigo] ?? 0) + 1;
+      this.contar(codigo, 'descartadas');
       return this.descartar();
     }
+    this.contar(codigo, 'filas');
     const clave = JSON.stringify([aerolineaId, fila.operacion.id]);
     this.candidatos.set(
       clave,
@@ -74,6 +119,8 @@ export class AcumuladorTramoOag {
   async terminarLote({ cursor }: LoteOperaciones<OperacionOag, CursorOag>) {
     if (!cursor) return;
     this.cursores.push(cursor.valor);
+    this.totalEsperado = cursor.totalEsperado ?? this.totalEsperado;
+    this.paginasEsperadas = cursor.paginasEsperadas ?? this.paginasEsperadas;
     await this.continuar({
       cursores: this.cursores,
       totalEsperado: cursor.totalEsperado,
@@ -82,7 +129,41 @@ export class AcumuladorTramoOag {
       total: this.total,
       descartadas: this.descartadas,
       candidatos: [...this.candidatos],
+      aerolineas: this.porAerolinea,
     });
+  }
+
+  /** Estado de la lectura del tramo; completo, el total leído es el esperado. */
+  informe(alcance: TramoOag, estado: EstadoTramoOag): InformeTramoOag {
+    const completo = estado === 'completo';
+    return {
+      origenId: alcance.origenId,
+      destinoId: alcance.destinoId,
+      origenCodigo: alcance.origenCodigo,
+      destinoCodigo: alcance.destinoCodigo,
+      estado,
+      paginas: this.paginas,
+      paginasEsperadas: completo
+        ? this.paginas
+        : (this.paginasEsperadas ?? null),
+      filas: this.total,
+      filasEsperadas: completo ? this.total : (this.totalEsperado ?? null),
+      descartadas: this.descartadas,
+      hasta: this.ultimaFecha(),
+      aerolineas: structuredClone(this.porAerolinea),
+    };
+  }
+
+  private ultimaFecha() {
+    let hasta: string | null = null;
+    for (const { fechaVuelo } of this.candidatos.values())
+      if (!hasta || fechaVuelo > hasta) hasta = fechaVuelo;
+    return hasta;
+  }
+
+  private contar(codigo: string, campo: 'filas' | 'descartadas') {
+    const fila = (this.porAerolinea[codigo] ??= { filas: 0, descartadas: 0 });
+    fila[campo]++;
   }
 
   private descartar() {

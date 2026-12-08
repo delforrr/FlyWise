@@ -29,7 +29,8 @@ const motivo = computed(() => motivoSinEdicion(props.registro));
     </UTooltip>
     <UButton
       v-if="recurso !== 'rutas' && registro.protegidoManualmente && !registro.archivadoEn"
-      variant="ghost"
+      icon="i-lucide-lock-open"
+      variant="outline"
       color="neutral"
       :disabled="guardando"
       @click="emit('liberar')"

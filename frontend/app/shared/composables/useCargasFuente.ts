@@ -76,6 +76,8 @@ export function useCargasFuente(adaptador: AdaptadorFuente, nombre: string, alPu
 
   return {
     estado, cargas, cargando, guardando, error, enCurso, actualizar,
+    /** Encola una carga propia de la fuente, con el mismo aviso y seguimiento. */
+    pedir,
     ejecutar: (opcion?: string) => pedir(() => adaptador.ejecutar(opcion)),
     reintentar: (ejecucionId: string) => pedir(() => adaptador.reintentar(ejecucionId)),
   };

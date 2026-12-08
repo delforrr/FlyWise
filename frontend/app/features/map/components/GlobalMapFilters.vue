@@ -88,7 +88,7 @@ function apply() {
         </UFormField>
         <div v-if="countriesError" role="alert" class="sm:col-span-2 text-sm text-error">
           <p>{{ countriesError }}</p>
-          <UButton label="Reintentar países" variant="ghost" color="neutral" @click="loadCountries" />
+          <UButton icon="i-lucide-refresh-cw" label="Reintentar países" variant="outline" color="neutral" @click="loadCountries" />
         </div>
       </div>
       <div v-if="draft.mode === 'continents'" class="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-border-subtle bg-surface-accent/40 p-4">
@@ -111,7 +111,7 @@ function apply() {
             <span class="flex min-h-11 items-center justify-center rounded-lg border border-border-subtle text-sm font-semibold tabular-nums transition-colors motion-reduce:transition-none hover:border-primary/60 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">{{ limit.label }}</span>
           </label>
         </div>
-        <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por conectividad de sus aeropuertos, no por cantidad de vuelos. Solo verás los aeropuertos de esas conexiones.</p>
+        <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por cuántas aerolíneas las operan y repartidas entre regiones. Solo verás los aeropuertos de esas conexiones.</p>
       </fieldset>
       <fieldset aria-describedby="map-riesgo-help" class="border-t border-border-subtle pt-5">
         <legend class="pr-3 text-sm font-semibold">Riesgo de retraso</legend>

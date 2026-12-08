@@ -50,7 +50,7 @@ export interface EjecutorOperaciones {
   /** Rechaza con 400 una configuración que el proveedor no admite. */
   validar: (
     config: ConfiguracionOperaciones,
-    zonaHoraria?: string,
+    opciones?: { esSistema?: boolean },
   ) => Promise<void> | void;
   admitir: (
     config: ConfiguracionOperaciones,
@@ -66,9 +66,16 @@ export interface EjecutorOperaciones {
   tramosEnCambios: (
     config: ConfiguracionOperaciones,
   ) => { origenId: string; destinoId: string }[] | null;
+  /**
+   * Mes que carga un disparo programado. Sin implementación, el último mes cerrado en la
+   * zona del servicio; un proveedor que publica con demora devuelve su último mes publicado.
+   */
+  periodoProgramado?: (zonaHoraria: string) => Promise<string>;
   /** Carga de un mes completo, si el proveedor la ofrece. */
   readonly cargaMensual?: {
     cobertura: string;
+    /** Último mes que la fuente ya publicó; null si no se pudo determinar. */
+    ultimoPeriodo: () => Promise<string | null>;
     ejecutar: (
       periodo: string,
       solicitanteId: string,

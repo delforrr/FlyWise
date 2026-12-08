@@ -64,7 +64,7 @@ const fecha = (valor: string | null) => (valor ? valor.replace("T", " ").slice(0
       </UCard>
 
       <UCollapsible>
-        <UButton color="neutral" variant="ghost" trailing-icon="i-lucide-chevron-down" label="Detalle técnico: velocidad de respuesta" />
+        <UButton color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down" label="Detalle técnico: velocidad de respuesta" />
         <template #content>
       <UCard variant="subtle" :ui="{ body: 'p-0 sm:p-0 overflow-x-auto' }">
         <table class="w-full text-sm">

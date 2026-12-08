@@ -70,7 +70,7 @@ describe('ResumenPuntualidadMapa', () => {
     const wrapper = await montar({ rutas: rutas([null, 'SIN_DATOS']) });
 
     expect(wrapper.get('h2').text()).toBe('Octubre de 2026');
-    expect(wrapper.text()).toContain('Para el viaje del 05/10/2026');
+    expect(wrapper.text()).toContain('Para viajar en octubre de 2026');
     expect(wrapper.text()).toContain('Octubre de 2026 no tiene puntualidad publicada para estas conexiones. Se ven en gris.');
     await wrapper.findAll('button').find((b) => b.text() === 'Ver último mes publicado')!.trigger('click');
     expect(filtro.value.fecha).toBe('');
@@ -100,11 +100,11 @@ describe('ResumenPuntualidadMapa', () => {
     filtro.value = { fecha: '2026-08-10', aerolineaId: '', riesgoMaximo: 100 };
     const cargando = await montar({ rutas: rutas([90, 'ALTA']), cargando: true });
     expect(cargando.get('h2').text()).toBe('Septiembre de 2026');
-    expect(cargando.text()).toContain('Cargando los datos para el 10/08/2026…');
+    expect(cargando.text()).toContain('Cargando los datos de agosto de 2026…');
 
     const fallido = await montar({ rutas: rutas([90, 'ALTA']), error: 'No se pudieron cargar las conexiones. Intentá de nuevo.' });
     expect(fallido.get('h2').text()).toBe('Septiembre de 2026');
-    expect(fallido.text()).toContain('No se pudo cargar los datos para el 10/08/2026');
+    expect(fallido.text()).toContain('No se pudo cargar los datos de agosto de 2026');
     expect(fallido.text()).not.toContain('Para el viaje');
   });
 

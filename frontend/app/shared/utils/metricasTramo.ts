@@ -15,3 +15,4 @@ export function textoDemora(demoraMin: number | null) {
   const redondeada = Math.round(demoraMin);
   return redondeada < 0 ? `${minutos.format(-redondeada)} min antes` : `${minutos.format(redondeada)} min`;
 }
+

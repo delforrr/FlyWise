@@ -48,7 +48,7 @@ El módulo turístico (RF-04, `/api/destinos`) se describe en la sección 4.5.
 
 `GET /api/metricas/aeropuertos/:id/indicadores` (público, cacheado) devuelve `puntualidad` (llegadas de EUROCONTROL: semana, acumulado anual y tendencia) y `actividad` (despegues, aterrizajes y destinos del último mes ANAC); cada bloque es `null` si la fuente no publicó nada. Se muestra en la ficha de destino y en el tooltip del aeropuerto. `GET /api/metricas/mapa/contexto?origenId&destinoId[&periodo]` agrega a la tarjeta del tramo despegues por día y operadores; sin mes usa lo último publicado. La puntualidad de llegada de EUROCONTROL no es OTP-15: no se mezcla con él ni colorea arcos.
 
-**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL y OAG comparten las pestañas Datos, Cargas y Vinculaciones. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
+**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL, BTS y OAG (en Indicadores) comparten las pestañas Datos, Cargas y Vinculaciones. Un mes de BTS se importa desde su panel y un tramo suelto de OAG desde el suyo; Vuelos solo consulta. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
 
 ### Codificación Semántica de Rutas
 
@@ -321,6 +321,48 @@ de la ejecución. Reducirlo solo con un plan que permita más; 0 lo desactiva. L
 pausa compartida por `Retry-After` ante un 429 se aplica siempre. Si la espera es
 de hasta 2 minutos, se repite la misma página (hasta 3 veces) sin consumir un
 intento de la ejecución.
+
+`OAG_MONTHLY_CALL_LIMIT` (1000 por defecto, el plan gratuito; 0 no limita) es el
+presupuesto de llamadas por período de facturación. Cada petición enviada lo consume,
+aunque OAG la rechace, y el contador vive en Redis por suscripción. Un 403 de OAG
+por cuota agotada ("Out of call volume quota") marca el presupuesto como agotado
+en lugar de tratarse como credencial rechazada. Si se usaron llamadas fuera del
+sistema, corregir el consumo del mes con `PATCH /api/administracion/oag/consumo`
+(`{ "usadas": 212 }`, solo ADMIN); `GET` en la misma ruta lo informa.
+
+Si el presupuesto se agota a mitad de una carga, se publica lo leído: el tramo en
+curso queda **parcial** y los siguientes, **sin cuota**. La carga solo falla si no llegó a
+leer ningún tramo.
+
+Ante otros fallos se publican los tramos completos y los demás quedan
+**interrumpidos**: una respuesta ilegible salta solo ese tramo (tres seguidas cortan
+la carga) y un fallo transitorio corta cuando se agotan los intentos. **Detener y
+publicar lo leído** (Indicadores → OAG → Cargas) deja de llamar a OAG y publica,
+aunque la carga esté esperando que se renueve la cuota. **Reintentar**
+una carga incompleta retoma el avance guardado, sin volver a gastar cuota en lo ya
+leído, mientras el trabajo siga en la cola. Una publicación BTS u otra fuente no se
+pisa sin autorizar el cambio de fuente.
+
+**Carga mensual.** El servicio OAG de sistema muestrea el último mes cerrado en
+lugar de leerlo entero: hasta 300 rutas dirigidas con una página en cada una de
+tres fechas (3 llamadas, unos 30 vuelos). Las elige por popularidad (aerolíneas
+que operan la ruta y conexiones de sus aeropuertos), de ida y vuelta, con 20 % de
+rutas entre regiones y el resto América 30, Europa 25, Asia 20, África 15 y Oceanía
+10; omite los domésticos de EE. UU., que publica el BTS. Los tramos guardados en el
+servicio son rutas fijas: se cargan primero. Una ruta sin ningún vuelo con estado se
+abandona en la primera página, no se reintenta por tres meses y la reemplaza la
+siguiente.
+
+Cada lote de 10 rutas es una ejecución que se publica al terminar, y se encadenan
+durante tandas de 30 minutos: el día 7 a la 1, 2, 3, 4, 5 y 6 h de Argentina
+(`0 1-6 7 * *`; en una base existente, ajustar la programación desde Servicios).
+«Importar ahora» abre una tanda con lo que falta. La tanda se corta al detenerla, si
+OAG pide una espera larga (publica lo leído) o al llegar a las 100 llamadas de
+reserva para pedidos manuales. `OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
+que se renueva la cuota. `GET /api/administracion/oag/campania` (solo ADMIN)
+informa lo cubierto del mes. Un tramo pedido a mano se sigue leyendo entero.
+
+El top de rutas del mapa usa el mismo orden de popularidad y proporciones.
 
 1. Crear o actualizar el esquema (usa `DATABASE_URL` de `.env`, o la URL que se pase como argumento):
 

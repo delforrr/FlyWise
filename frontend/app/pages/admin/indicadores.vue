@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import ActividadAnac from "~/features/indicators/components/ActividadAnac.vue";
+import BtsPanel from "~/features/otp/components/BtsPanel.vue";
 import OagPanel from "~/features/oag/components/OagPanel.vue";
 import EurocontrolPanel from "~/features/indicators/components/EurocontrolPanel.vue";
 
 definePageMeta({ layout: "admin" });
 useSeoMeta({ title: "FlyWise — Indicadores" });
+
+/** `?fuente=oag` llega desde Servicios para ver la carga en curso. */
+const enlazada = useRoute().query.fuente;
+const pestanaDe = (id: string) => (enlazada === id ? "cargas" : undefined);
 
 const fuentes = [
   {
@@ -19,6 +24,13 @@ const fuentes = [
     nombre: "EUROCONTROL — Puntualidad",
     descripcion: "Puntualidad publicada por red, país y aeropuerto.",
     icono: "i-lucide-chart-line",
+    disponible: true,
+  },
+  {
+    id: "bts",
+    nombre: "BTS — Operaciones de EE. UU.",
+    descripcion: "Vuelos domésticos y su puntualidad, un mes completo por carga.",
+    icono: "i-lucide-plane",
     disponible: true,
   },
   {
@@ -48,6 +60,7 @@ const fuentes = [
         v-for="fuente in fuentes"
         :key="fuente.id"
         :disabled="!fuente.disponible"
+        :default-open="enlazada === fuente.id"
       >
         <template #default="{ open }">
           <button
@@ -88,7 +101,8 @@ const fuentes = [
           <div class="border-t border-border-subtle px-4 pb-6 pt-5 sm:px-5">
             <ActividadAnac v-if="fuente.id === 'anac'" />
             <EurocontrolPanel v-else-if="fuente.id === 'eurocontrol'" />
-            <OagPanel v-else-if="fuente.id === 'oag'" />
+            <BtsPanel v-else-if="fuente.id === 'bts'" :pestana-inicial="pestanaDe('bts')" />
+            <OagPanel v-else-if="fuente.id === 'oag'" :pestana-inicial="pestanaDe('oag')" />
           </div>
         </template>
       </UCollapsible>

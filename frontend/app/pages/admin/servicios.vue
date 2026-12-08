@@ -10,14 +10,9 @@ import EtlCategoriaServicio from "~/features/etl/components/EtlCategoriaServicio
 import EtlOperationsModal from "~/features/etl/components/EtlOperationsModal.vue";
 import EtlServiceHistoryModal from "~/features/etl/components/EtlServiceHistoryModal.vue";
 import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
-import CorrespondenciasBts from "~/features/otp/components/CorrespondenciasBts.vue";
 
 const sinVincular = ref(0);
 
-const pestanasCorrespondencias = [
-  { label: "Catálogos", slot: "catalogos" as const },
-  { label: "Puntualidad (BTS)", slot: "bts" as const },
-];
 
 definePageMeta({
   layout: "admin",
@@ -124,12 +119,9 @@ function elegirCategoria(categoria: "catalogo" | "operaciones") {
     <section aria-labelledby="correspondencias-titulo" class="space-y-3">
       <div>
         <h2 id="correspondencias-titulo" class="text-lg font-semibold">Datos sin vincular</h2>
-        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden.</p>
+        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden. Los códigos de BTS se vinculan en Indicadores.</p>
       </div>
-      <UTabs :items="pestanasCorrespondencias" variant="link" :unmount-on-hide="false">
-        <template #catalogos><SourceIdentities class="mt-3" @pendientes="sinVincular = $event" /></template>
-        <template #bts><UCard class="mt-3"><CorrespondenciasBts /></UCard></template>
-      </UTabs>
+      <SourceIdentities @pendientes="sinVincular = $event" />
     </section>
 
     <!-- Modales Operativos -->

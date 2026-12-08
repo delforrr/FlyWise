@@ -32,6 +32,14 @@ export function mesesCerrados(
   );
 }
 
+/** `cantidad` períodos consecutivos desde `desde` (incluido) hacia atrás. */
+export function periodosHaciaAtras(desde: string, cantidad: number) {
+  const [anio, mes] = desde.split('-').map(Number);
+  return Array.from({ length: cantidad }, (_, indice) =>
+    new Date(Date.UTC(anio, mes - 1 - indice, 1)).toISOString().slice(0, 7),
+  );
+}
+
 export function mesCalendarioAnterior(zonaHoraria: string, ahora = new Date()) {
   return mesesCerrados(zonaHoraria, 1, ahora)[0];
 }

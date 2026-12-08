@@ -2,7 +2,6 @@ import { EsPeriodo } from '../../../operaciones/dto/es-periodo.js';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -20,6 +19,9 @@ class TramoServicioDto {
   @IsUUID() destinoId!: string;
 }
 
+/** Tramos de un servicio OAG; en el de sistema son rutas fijas y la lista puede ir vacía. */
+export const MAXIMO_TRAMOS_SERVICIO = 100;
+
 export class ServicioOperacionesDto {
   @IsString() @Length(1, 120) nombre!: string;
   @IsIn(['OAG', 'BTS']) proveedor!: 'OAG' | 'BTS';
@@ -31,8 +33,7 @@ export class ServicioOperacionesDto {
   @IsOptional() @IsUUID() destinoId?: string;
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(20)
+  @ArrayMaxSize(MAXIMO_TRAMOS_SERVICIO)
   @ValidateNested({ each: true })
   @Type(() => TramoServicioDto)
   tramos?: TramoServicioDto[];

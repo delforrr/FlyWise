@@ -30,10 +30,11 @@ export class CargasVuelosController {
 
   @ApiOperation({ summary: 'Informa las opciones de carga de vuelos' })
   @Get()
-  opciones() {
+  async opciones() {
     return {
       ultimoMesCerrado: periodosCerradosMapa()[0],
       coberturaMensual: this.cargas.coberturaMensual,
+      ultimoMesMensual: await this.cargas.ultimoPeriodoMensual(),
     };
   }
 
@@ -43,18 +44,23 @@ export class CargasVuelosController {
     @Body() dto: CargarVuelosDto,
     @UsuarioActual() user: UsuarioDto,
   ) {
-    const periodo = dto.periodo ?? periodosCerradosMapa()[0];
     const { alcance, origenId, destinoId } = dto;
     if (alcance === 'mensual') {
       if (origenId != null || destinoId != null)
         throw new BadRequestException(
           'La carga mensual utiliza toda la cobertura disponible',
         );
+      // Sin mes elegido, la carga mensual toma el último que la fuente ya publicó.
+      const periodo =
+        dto.periodo ??
+        (await this.cargas.ultimoPeriodoMensual()) ??
+        periodosCerradosMapa()[0];
       return {
         ...(await this.cargas.mensual({ alcance, periodo }, user.id)),
         periodo,
       };
     }
+    const periodo = dto.periodo ?? periodosCerradosMapa()[0];
     if (!origenId || !destinoId || origenId === destinoId)
       throw new BadRequestException('Seleccioná dos aeropuertos distintos');
     return {

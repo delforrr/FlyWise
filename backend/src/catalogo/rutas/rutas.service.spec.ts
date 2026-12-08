@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { createDatabase } from '../../infraestructura/postgres/db.js';
 import {
   mockCollection,
@@ -6,6 +7,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { RutasService } from './rutas.service.js';
 import { proveedoresRutas } from './proveedores-rutas.js';
+import { PopularidadRutasRepository } from './popularidad-rutas.repository.js';
 import { PrismaService } from '../../infraestructura/postgres/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 
@@ -70,6 +72,7 @@ describe('RutasService', () => {
     };
   }
   const mockRoute = oferta(flatRoute);
+  const leerPares = jest.fn<PopularidadRutasRepository['leerPares']>();
 
   const { raw, sql, toSql } = createDatabase(
     'postgresql://localhost/flywise_test',
@@ -102,7 +105,10 @@ describe('RutasService', () => {
           useValue: prismaService,
         },
       ],
-    }).compile();
+    })
+      .overrideProvider(PopularidadRutasRepository)
+      .useValue({ leerPares })
+      .compile();
 
     service = module.get<RutasService>(RutasService);
   });
@@ -201,23 +207,41 @@ describe('RutasService', () => {
       origen: mockRoute.destino,
       destino: mockRoute.origen,
     };
-    prismaService.models.OfertaRuta.all.mockResolvedValue([
-      oferta(back),
-      mockRoute,
-      secondOperator,
+    const aeropuerto = (id: string) => ({
+      id,
+      codigo: id,
+      iata: id,
+      paisId: 'ar',
+      codigoIso: 'AR',
+      conexiones: 1,
+    });
+    leerPares.mockResolvedValue([
+      {
+        a: aeropuerto('airport-a'),
+        b: aeropuerto('airport-b'),
+        aerolineas: 2,
+        ida: true,
+        vuelta: true,
+      },
     ]);
-    prismaService.db.query
+    prismaService.models.Ruta.all.mockResolvedValue([
+      { id: 'ida', origenId: 'airport-a', destinoId: 'airport-b' },
+      { id: 'vuelta', origenId: 'airport-b', destinoId: 'airport-a' },
+    ]);
+    prismaService.models.OfertaRuta.all
+      .mockReset()
       .mockResolvedValueOnce([
-        { id: mockRoute.id, origenId: 'airport-a', destinoId: 'airport-b' },
-        { id: 'operator2', origenId: 'airport-a', destinoId: 'airport-b' },
-        { id: 'back', origenId: 'airport-a', destinoId: 'airport-b' },
+        { id: mockRoute.id, rutaId: 'ida' },
+        { id: 'operator2', rutaId: 'ida' },
+        { id: 'back', rutaId: 'vuelta' },
       ])
-      .mockResolvedValueOnce(
-        [mockRoute, secondOperator, back].map((r) => ({
-          id: r.id,
-          distanciaKm: 100,
-        })),
-      );
+      .mockResolvedValueOnce([oferta(back), mockRoute, secondOperator]);
+    prismaService.db.query.mockResolvedValue(
+      [mockRoute, secondOperator, back].map((r) => ({
+        id: r.id,
+        distanciaKm: 100,
+      })),
+    );
     const result = await service.globales({ mode: 'global', limit: 10 });
     expect(result).toHaveLength(1);
     expect(result[0].ida.map((r) => r.aerolinea.iata)).toEqual(['AR', 'ZZ']);
@@ -225,10 +249,10 @@ describe('RutasService', () => {
   });
 
   it('returns an empty global result without fetching offers or distances', async () => {
-    prismaService.db.query.mockResolvedValue([]);
+    leerPares.mockResolvedValue([]);
     expect(await service.globales({ mode: 'global', limit: 50 })).toEqual([]);
     expect(prismaService.models.OfertaRuta.all).not.toHaveBeenCalled();
-    expect(prismaService.db.query).toHaveBeenCalledTimes(1);
+    expect(prismaService.db.query).not.toHaveBeenCalled();
   });
 
   it('rejects identical paises and continents for directional filters', async () => {

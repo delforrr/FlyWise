@@ -48,10 +48,10 @@ const instantanea = computed({
     </div>
     <!-- Las instantáneas llegan de a veinte, de la más reciente a la más antigua. -->
     <div v-if="total > LIMITE_PAGINA" class="flex items-center gap-2 text-xs">
-      <UButton color="neutral" variant="ghost" :disabled="cargandoInstantaneas || pagina <= 1" @click="emit('instantaneas', pagina - 1)">
+      <UButton icon="i-lucide-chevron-left" color="neutral" variant="outline" :disabled="cargandoInstantaneas || pagina <= 1" @click="emit('instantaneas', pagina - 1)">
         Más recientes
       </UButton>
-      <UButton color="neutral" variant="ghost" :disabled="cargandoInstantaneas || pagina * LIMITE_PAGINA >= total" @click="emit('instantaneas', pagina + 1)">
+      <UButton trailing-icon="i-lucide-chevron-right" color="neutral" variant="outline" :disabled="cargandoInstantaneas || pagina * LIMITE_PAGINA >= total" @click="emit('instantaneas', pagina + 1)">
         Más antiguas
       </UButton>
     </div>

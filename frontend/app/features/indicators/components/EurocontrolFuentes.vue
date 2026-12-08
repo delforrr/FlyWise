@@ -25,10 +25,10 @@ const columnas: TableColumn<Fuente>[] = [
     <template #programacion-cell="{ row: { original: fuente } }">{{ fuente.pausado ? "Pausada" : `${fuente.expresionCron} · ${fuente.zonaHoraria}` }}</template>
     <template #acciones-cell="{ row: { original: fuente } }">
       <div class="flex flex-wrap gap-2">
-        <UButton color="neutral" variant="ghost" class="underline" @click="emit('pausar', fuente)">
+        <UButton :icon="fuente.pausado ? 'i-lucide-calendar-clock' : 'i-lucide-pause'" color="neutral" variant="outline" @click="emit('pausar', fuente)">
           {{ fuente.pausado ? "Programar" : "Pausar" }}
         </UButton>
-        <UButton color="neutral" variant="ghost" class="underline" @click="emit('configurar', fuente)">Configurar</UButton>
+        <UButton icon="i-lucide-settings" color="neutral" variant="outline" @click="emit('configurar', fuente)">Configurar</UButton>
       </div>
     </template>
   </UTable>

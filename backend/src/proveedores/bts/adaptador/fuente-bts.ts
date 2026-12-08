@@ -128,6 +128,7 @@ async function leerEntradaCsv(zip: ZipFile, entry: Entry) {
   );
   return {
     stream,
+    bytes: entry.uncompressedSize,
     close: () => {
       input.destroy();
       stream.destroy();
@@ -138,7 +139,7 @@ async function leerEntradaCsv(zip: ZipFile, entry: Entry) {
 
 export async function abrirCsvBts(
   path: string,
-): Promise<{ stream: Readable; close: () => void }> {
+): Promise<{ stream: Readable; bytes: number; close: () => void }> {
   if ((await stat(path)).size > MAX_ZIP)
     throw new Error('ZIP BTS supera 128 MiB');
   const zip = await abrirZip(path);

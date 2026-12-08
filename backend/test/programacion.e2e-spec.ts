@@ -7,12 +7,14 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import { ADAPTADOR_BTS } from '../src/proveedores/bts/adaptador/adaptador-bts.js';
+import { CampaniaOag } from '../src/proveedores/oag/campania-oag.service.js';
 import { ResolverAlcanceOag } from '../src/proveedores/oag/resolver-alcance-oag.js';
 import { EjecutorOag } from '../src/proveedores/oag/ejecutor-oag.js';
 import { EjecutorBts } from '../src/proveedores/bts/ejecutor-bts.js';
 import { OagService } from '../src/proveedores/oag/oag.service.js';
 import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { proveedoresBts } from '../src/proveedores/bts/bts.module.js';
+import { CONSULTA_PUBLICACION_BTS } from '../src/proveedores/bts/publicacion-bts.service.js';
 import { FiltroExcepcionesHttp } from '../src/common/filtros/http-exception.filter.js';
 import { proveedoresImportacionCatalogo } from '../src/proveedores/catalogos/proveedores-catalogos.js';
 import { ImportadorCatalogo } from '../src/proveedores/catalogos/importador-catalogo.service.js';
@@ -63,12 +65,18 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
         ImportadorCatalogo,
         EjecucionCatalogoService,
         ...proveedoresBts,
+        // Todo mes figura publicado: el disparo carga el último mes cerrado, sin red.
+        {
+          provide: CONSULTA_PUBLICACION_BTS,
+          useValue: () => Promise.resolve(true),
+        },
         EjecutorBts,
         EjecutorOag,
         VuelosService,
         VuelosRepository,
         { provide: OagService, useValue: {} },
         { provide: ResolverAlcanceOag, useValue: {} },
+        { provide: CampaniaOag, useValue: {} },
         { provide: ADAPTADOR_BTS, useValue: {} },
         { provide: getQueueToken('etl-queue'), useValue: cola },
         { provide: getQueueToken('bts-queue'), useValue: bts },

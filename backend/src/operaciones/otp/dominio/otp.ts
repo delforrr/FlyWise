@@ -45,6 +45,25 @@ export function porcentajeOtp(puntuales: number, elegibles: number) {
   return elegibles === 0 ? null : (100 * puntuales) / elegibles;
 }
 
+/** Con menos vuelos medibles, el porcentaje de una muestra engaña más de lo que informa. */
+const MINIMO_MEDIBLES_MUESTRA = 5;
+
+/**
+ * OTP-15 que se publica de una aerolínea. Lo que solo aporta OAG es una muestra: con
+ * muy pocos vuelos medibles se lista sin porcentaje.
+ */
+export function otpDeAerolinea(
+  puntuales: number,
+  elegibles: number,
+  fuentes: unknown,
+) {
+  const soloMuestra =
+    Array.isArray(fuentes) && fuentes.length === 1 && fuentes[0] === 'OAG';
+  return soloMuestra && elegibles < MINIMO_MEDIBLES_MUESTRA
+    ? null
+    : porcentajeOtp(puntuales, elegibles);
+}
+
 /** Base del OTP-15: operaciones con evidencia de arribo. */
 export function elegiblesOtp(
   vuelosTotales: number,

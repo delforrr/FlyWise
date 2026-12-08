@@ -62,7 +62,7 @@ async function verDescartes(trabajo: EjecucionHistorial) {
           >
             Reintentar
           </UButton>
-          <UButton v-if="trabajo.filasDescartadas > 0" size="sm" color="neutral" variant="link" @click="verDescartes(trabajo)">
+          <UButton v-if="trabajo.filasDescartadas > 0" icon="i-lucide-file-text" size="sm" color="neutral" variant="outline" @click="verDescartes(trabajo)">
             Ver descartes
           </UButton>
         </li>

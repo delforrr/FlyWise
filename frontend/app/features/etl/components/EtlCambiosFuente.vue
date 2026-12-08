@@ -30,8 +30,8 @@ function seleccionar({ origenId, destinoId, aerolineaId }: CambioFuente, activa:
       @update:model-value="valor => seleccionar(cambio, valor === true)"
     />
     <div v-if="total > limite" class="flex gap-2">
-      <UButton type="button" size="sm" variant="ghost" :disabled="pagina === 1 || cargando" @click="cargar(pagina - 1)">Anterior</UButton>
-      <UButton type="button" size="sm" variant="ghost" :disabled="pagina * limite >= total || cargando" @click="cargar(pagina + 1)">Siguiente</UButton>
+      <UButton icon="i-lucide-chevron-left" type="button" size="sm" color="neutral" variant="outline" :disabled="pagina === 1 || cargando" @click="cargar(pagina - 1)">Anterior</UButton>
+      <UButton trailing-icon="i-lucide-chevron-right" type="button" size="sm" color="neutral" variant="outline" :disabled="pagina * limite >= total || cargando" @click="cargar(pagina + 1)">Siguiente</UButton>
     </div>
     <p v-if="autorizadas.length" role="status">{{ autorizadas.length }} cambios autorizados para esta ejecución.</p>
   </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RIESGO_SIN_FILTRO, useFiltroPuntualidad } from "../composables/useFiltroPuntualidad";
 import { GRUPOS_NIVEL, PRESENTACION_NIVEL, resumirNiveles, type GrupoNivel } from "~/shared/utils/nivelOtp";
-import { fechaDiaMesAnio, nombreMes } from "~/shared/utils/mesObservado";
+import { nombreMes } from "~/shared/utils/mesObservado";
 import type { FlightRoute } from "~/shared/types/route";
 
 /**
@@ -41,10 +41,11 @@ const ultimoPublicado = computed(() => opciones.value?.periodoInicial ?? null);
 const alDia = computed(() =>
   fechaElegida.value ? !props.cargando && !props.error : !opciones.value || mes.value === ultimoPublicado.value,
 );
-const pedido = computed(() => (fechaElegida.value ? `los datos para el ${fechaDiaMesAnio(fechaElegida.value)}` : "el último mes publicado"));
+const mesViaje = computed(() => (fechaElegida.value ? nombreMes(fechaElegida.value.slice(0, 7)).toLowerCase() : ""));
+const pedido = computed(() => (mesViaje.value ? `los datos de ${mesViaje.value}` : "el último mes publicado"));
 const subtitulo = computed(() => {
   if (!alDia.value) return props.error ? `No se pudo cargar ${pedido.value}` : `Cargando ${pedido.value}…`;
-  if (fechaElegida.value) return `Para el viaje del ${fechaDiaMesAnio(fechaElegida.value)}`;
+  if (fechaElegida.value) return `Para viajar en ${mesViaje.value}`;
   if (mes.value) return "Último mes publicado";
   return esperando.value && !total.value ? "" : "Últimos doce meses cerrados";
 });
@@ -142,9 +143,9 @@ function verUltimoPublicado() {
           label="Ver último mes publicado"
           icon="i-lucide-history"
           color="primary"
-          variant="link"
+          variant="outline"
           size="sm"
-          class="mt-1 px-0"
+          class="mt-1"
           @click="verUltimoPublicado"
         />
       </div>
@@ -152,7 +153,7 @@ function verUltimoPublicado() {
 
     <div v-if="error" class="mt-3">
       <p role="alert" class="text-error">{{ error }}</p>
-      <UButton label="Reintentar" icon="i-lucide-refresh-cw" color="neutral" variant="ghost" class="mt-2 min-h-11" @click="emit('reintentar')" />
+      <UButton label="Reintentar" icon="i-lucide-refresh-cw" color="neutral" variant="outline" class="mt-2 min-h-11" @click="emit('reintentar')" />
     </div>
 
     <UButton

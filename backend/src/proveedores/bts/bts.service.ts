@@ -81,11 +81,8 @@ export class BtsService implements OnModuleInit {
     source: FuenteMesBts,
     quedanIntentos = false,
   ) {
-    return this.importador.procesar(
-      ejecucionId,
-      periodo,
-      source,
+    return this.importador.procesar(ejecucionId, periodo, source, {
       quedanIntentos,
-    );
+    });
   }
 }

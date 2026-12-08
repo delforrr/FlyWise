@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { coberturasDe } from '../../operaciones/dominio/cobertura.js';
 import { encolarORecuperar } from '../../ingesta/ejecuciones/encolado.js';
 import type { ServicioAdmitido } from '../../ingesta/servicios/admision-operaciones.js';
 import {
@@ -16,13 +17,11 @@ import { OAG_CLAVE_ENTORNO } from './adaptador/flight-info.js';
 import {
   alcanceDe,
   type AlcanceOag,
-  type TramoOag,
+  type ParametrosTramoOag,
 } from './aplicacion/alcance-oag.js';
 import { ColaOag } from './cola-oag.service.js';
-import type { TrabajoOag } from './cola-oag.js';
 import {
   SolicitudesOagRepository,
-  type ReanudacionOag,
   type TramoAutorizado,
 } from './infraestructura/solicitudes-oag.repository.js';
 import {
@@ -30,16 +29,17 @@ import {
   type ParametrosOag,
 } from './resolver-alcance-oag.js';
 
-export type { ReanudacionOag };
-
 /** Qué se pide cargar y desde dónde: sin alcance, se usa el del servicio OAG del sistema. */
 export interface SolicitudOag {
   alcance?: AlcanceOag;
-  reanudacion?: ReanudacionOag;
+  reanudaDe?: string;
   autorizarCambioFuente?: string[];
   servicio?: ServicioAdmitido;
   programacionOriginal?: ProgramacionServicio;
+  campania?: AlcanceOag['campania'];
 }
+
+type TramoMuestra = ParametrosTramoOag & { fechas: string[] };
 
 /** Solicitud, reintento y consulta de las ejecuciones OAG. */
 @Injectable()
@@ -65,6 +65,42 @@ export class SolicitudesOag {
     return this.ejecutar(solicitanteId, { alcance });
   }
 
+  /**
+   * Lote de muestra de la carga mensual. Los tramos que OAG no puede consultar por
+   * código se omiten.
+   */
+  async ejecutarMuestra(
+    tramos: TramoMuestra[],
+    campania: { hasta: number },
+    origen: Pick<SolicitudOag, 'servicio'> & { solicitanteId?: string },
+  ) {
+    const consultables = await this.consultables(tramos);
+    if (!consultables.length) return null;
+    const [alcance, ...otrosTramos] = consultables;
+    return this.ejecutar(origen.solicitanteId, {
+      alcance: { ...alcance, otrosTramos },
+      servicio: origen.servicio,
+      campania,
+    });
+  }
+
+  private async consultables(tramos: TramoMuestra[]) {
+    const resueltos = await Promise.all(
+      tramos.map(async ({ fechas, ...tramo }) => {
+        try {
+          return { ...(await this.resolver.resolverAlcance(tramo)), fechas };
+        } catch (error) {
+          if (!(error instanceof BadRequestException)) throw error;
+          this.logger.warn(
+            `Tramo ${tramo.origenId} → ${tramo.destinoId} omitido: ${error.message}`,
+          );
+          return null;
+        }
+      }),
+    );
+    return resueltos.flatMap((tramo) => tramo ?? []);
+  }
+
   async ejecutar(solicitanteId?: string, solicitud: SolicitudOag = {}) {
     const { servicio, programacionOriginal } = solicitud;
     const sistema = servicio ? undefined : await this.leerSistema();
@@ -73,12 +109,12 @@ export class SolicitudesOag {
       solicitud,
       sistema,
     );
-    const reanudacion = reanudacionVigente(solicitud, alcance);
     const ejecucion = await this.solicitudes.registrarSolicitud({
       alcance,
       otrosTramos,
       autorizarCambioFuente: solicitud.autorizarCambioFuente ?? [],
-      reanudacion,
+      reanudaDe: solicitud.reanudaDe,
+      campania: solicitud.campania,
       servicio,
       solicitanteId,
       programacion: servicio?.disparo ?? programacionOriginal ?? {},
@@ -103,7 +139,7 @@ export class SolicitudesOag {
       );
     return this.ejecutar(solicitanteId, {
       alcance,
-      reanudacion: reanudacionDe(ejecucion, alcance, trabajo?.data),
+      reanudaDe: quedoIncompleta(ejecucion) ? id : undefined,
       servicio: proceso
         ? { id: proceso.id, actualizadoEn: proceso.actualizadoEn }
         : undefined,
@@ -121,6 +157,8 @@ export class SolicitudesOag {
     if (!original) throw new BadRequestException('Falta el alcance del tramo');
     const alcance = {
       ...original,
+      reanudaDe: undefined,
+      campania: undefined,
       otrosTramos: original.otrosTramos?.map((tramo) => ({
         ...tramo,
         autorizarCambioFuente: [],
@@ -157,42 +195,40 @@ export class SolicitudesOag {
       servicio?.disparo?.zonaHoraria ?? programacionOriginal?.zonaHoraria;
     return Promise.all(
       [alcance, ...(alcance.otrosTramos ?? [])].map(
-        async ({ origenId, destinoId, periodo, autorizarCambioFuente }) => ({
+        async ({
+          origenId,
+          destinoId,
+          periodo,
+          autorizarCambioFuente,
+          fechas,
+        }) => ({
           ...(await this.resolver.resolverAlcance(
             { origenId, destinoId, periodo },
             zonaHoraria,
             programacionOriginal !== undefined,
           )),
           autorizarCambioFuente,
+          ...(fechas && { fechas }),
         }),
       ),
     );
   }
 }
 
-/** Solo se reanuda una carga de un único tramo, desde la página que dejó guardada la cola. */
-function reanudacionDe(
-  ejecucion: { iniciadoEn: string | null },
-  alcance: AlcanceOag,
-  trabajo: TrabajoOag | undefined,
-): ReanudacionOag | undefined {
-  const checkpoint = trabajo?.avance?.pagina ?? trabajo?.checkpoint;
-  return checkpoint && !alcance.otrosTramos?.length && ejecucion.iniciadoEn
-    ? { pagina: checkpoint, iniciadoEn: ejecucion.iniciadoEn }
-    : undefined;
-}
-
-/** Una reanudación solo vale si la carga resuelve al mismo tramo que la interrumpida. */
-function reanudacionVigente(
-  { alcance: anterior, reanudacion }: SolicitudOag,
-  resuelto: TramoOag,
-) {
-  const mismoTramo =
-    !anterior ||
-    (resuelto.origenCodigo === anterior.origenCodigo &&
-      resuelto.destinoCodigo === anterior.destinoCodigo &&
-      resuelto.tipoCodigo === anterior.tipoCodigo);
-  return mismoTramo ? reanudacion : undefined;
+/** Una carga completa se relee entera; una cortada retoma donde quedó. */
+function quedoIncompleta({
+  estado,
+  resultado,
+}: {
+  estado: string;
+  resultado: unknown;
+}) {
+  return (
+    estado === 'failed' ||
+    coberturasDe(resultado).some(
+      ({ estado }) => !['completo', 'sin-datos'].includes(estado),
+    )
+  );
 }
 
 function programacionOriginalDe(ejecucion: {

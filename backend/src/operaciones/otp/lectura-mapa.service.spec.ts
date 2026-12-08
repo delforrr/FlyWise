@@ -187,6 +187,27 @@ describe('LecturaMapaService', () => {
     expect(lectura.rutas.map((r) => r.id)).toEqual(['a/b/0', 'd/c/0']);
   });
 
+  it.each([
+    ['global', 'a/z/0'],
+    ['domestic', 'a/z/0'],
+    ['paises', 'z/a/0'],
+  ] as const)(
+    'en modo %s, con datos solo en la vuelta, muestra %s',
+    async (mode, id) => {
+      routes.globales.mockResolvedValue([
+        {
+          id: 'a/z',
+          origenId: 'z',
+          destinoId: 'a',
+          ida: [oferta('1', 'z', 'a')],
+          vuelta: [oferta('2', 'a', 'z')],
+        },
+      ]);
+      const lectura = await service.globales({ mode, limit: 50 });
+      expect(lectura.rutas.map((r) => r.id)).toEqual([id]);
+    },
+  );
+
   it('pasa al catálogo el período resuelto junto con el riesgo máximo', async () => {
     resolverPeriodo.mockResolvedValue('2026-08');
     routes.explorar.mockResolvedValue([oferta('1', 'a', 'b')]);

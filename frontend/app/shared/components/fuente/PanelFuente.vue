@@ -14,6 +14,7 @@ const props = defineProps<{
   error?: string;
   cargando?: boolean;
   guardando?: boolean;
+  pestanaInicial?: "datos" | "cargas" | "vinculaciones";
 }>();
 const emit = defineEmits<{ actualizar: []; reintentar: [id: string] }>();
 defineSlots<{
@@ -29,7 +30,7 @@ const PESTANAS = [
   { label: "Cargas", value: "cargas", slot: "cargas" as const },
   { label: "Vinculaciones", value: "vinculaciones", slot: "vinculaciones" as const },
 ];
-const pestana = ref("datos");
+const pestana = ref<string>(props.pestanaInicial ?? "datos");
 const espera = computed(() => {
   const ms = props.estado?.esperaCuotaMs;
   return ms == null ? null : Math.ceil(ms / 1000);

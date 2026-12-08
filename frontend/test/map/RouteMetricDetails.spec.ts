@@ -1,3 +1,4 @@
+import RouteMetricDetails from '../../app/features/map/components/results/RouteMetricDetails.vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import RouteTooltipContent from '../../app/features/map/components/tooltips/RouteTooltipContent.vue';
@@ -29,5 +30,23 @@ describe('Detalle de puntualidad de un arco', () => {
     } finally {
       wrapper.unmount();
     }
+  });
+});
+
+describe('Datos de un mes anterior', () => {
+  const puntualidad = {
+    periodo: '2026-11' as const,
+    aerolinea: null,
+    resultado: { otp15: 80, nivel: 'MEDIA' as const, tasaCancelacion: 1, demoraPromedioMin: 4 },
+  };
+
+  it('dice de qué mes son los datos cuando no son del pedido', () => {
+    const wrapper = mount(RouteMetricDetails, { props: { puntualidad: { ...puntualidad, datosDe: '2026-09' as const } } });
+    expect(wrapper.get('[data-testid="datos-de-otro-mes"]').text()).toMatch(/Datos de septiembre/i);
+  });
+
+  it('sin respaldo no agrega nada', () => {
+    const wrapper = mount(RouteMetricDetails, { props: { puntualidad } });
+    expect(wrapper.find('[data-testid="datos-de-otro-mes"]').exists()).toBe(false);
   });
 });

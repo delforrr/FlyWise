@@ -190,7 +190,7 @@ function resetFilters() {
       icon="i-lucide-filter-x"
       title="Sin rutas con los filtros aplicados"
       description="No encontramos conexiones que coincidan con la búsqueda o filtro activo."
-      :actions="[{ icon: 'i-lucide-rotate-ccw', label: 'Restablecer filtros', variant: 'link', size: 'xs', onClick: resetFilters }]"
+      :actions="[{ icon: 'i-lucide-rotate-ccw', label: 'Restablecer filtros', color: 'neutral', variant: 'outline', size: 'xs', onClick: resetFilters }]"
     />
   </div>
 </template>

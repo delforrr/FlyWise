@@ -15,15 +15,20 @@ export interface ResultadoOtp {
   demoraPromedioMin: number | null
 }
 
+/** OTP-15 de una aerolínea en la ruta. */
+export type PuntualidadAerolinea = ResultadoOtp
+
 /** Puntualidad publicada de una ruta dirigida tal como la devuelve la API. */
 export interface PuntualidadRuta {
   periodo: Periodo | null
   aerolinea: Pick<AerolineaRef, 'id' | 'nombre'> | null
   resultado: ResultadoOtp
+  /** Mes anterior del que salen los datos, si el pedido no tiene. */
+  datosDe?: Periodo
 }
 
 /** Aerolínea que opera una ruta del mapa, con su OTP-15 individual. */
-export type AerolineaDeRuta = Pick<AerolineaRef, 'iata' | 'nombre'> & { puntualidad: ResultadoOtp }
+export type AerolineaDeRuta = Pick<AerolineaRef, 'iata' | 'nombre'> & { puntualidad: PuntualidadAerolinea }
 
 /** Ruta del mapa compuesta por el backend: ofertas agrupadas y puntualidad. */
 export interface RutaMapaApi {
@@ -47,7 +52,7 @@ export interface RouteAirline {
   codigoAerolinea: string
   nombreAerolinea: string
   /** OTP-15 individual de la aerolínea en la ruta y el mes elegidos. */
-  puntualidad?: ResultadoOtp
+  puntualidad?: PuntualidadAerolinea
 }
 
 export interface FlightRoute {

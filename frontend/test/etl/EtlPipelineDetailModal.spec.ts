@@ -70,6 +70,13 @@ describe('detalle de un servicio ETL', () => {
     expect(texto).not.toContain('Ver descartes');
   });
 
+  it('en curso no da la carga por buena y enlaza al avance real', () => {
+    const wrapper = montar({ isOpen: true, proceso: proceso({ proveedor: 'OAG', estado: 'running', filasDescartadas: 0 }) });
+    expect(wrapper.text()).toContain('En proceso');
+    expect(wrapper.text()).not.toContain('Todo en orden');
+    expect(wrapper.find('a[href="/admin/indicadores?fuente=oag"]').text()).toBe('Ver progreso');
+  });
+
   it('emite ver descartes y cerrar', async () => {
     const actual = proceso();
     const wrapper = montar({ isOpen: true, proceso: actual });

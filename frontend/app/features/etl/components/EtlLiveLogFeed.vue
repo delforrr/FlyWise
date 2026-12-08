@@ -157,7 +157,7 @@ watch(
           <!-- Botón Limpiar -->
           <UButton
             size="xs"
-            variant="ghost"
+            variant="outline"
             color="neutral"
             icon="i-lucide-trash-2"
             class="text-2xs cursor-pointer text-text-muted hover:text-rose-500"

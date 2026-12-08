@@ -1,33 +1,78 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
+import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
+import type { SolicitudCargaVuelos } from "~/shared/services/cargasVuelos";
+import type { CargaFuente } from "~/shared/types/fuente";
 import { formatearCantidad } from "~/shared/utils/formato";
 import { useOag } from "../composables/useOag";
+import { useProgresoOag } from "../composables/useProgresoOag";
+import OagCampania from "./OagCampania.vue";
+import OagConsumo from "./OagConsumo.vue";
 import OagDatos from "./OagDatos.vue";
+import OagProgreso from "./OagProgreso.vue";
 
-const { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, iniciar, actualizar } = useOag();
+/** Con qué pestaña abrir, p. ej. al llegar para ver una carga en curso. */
+defineProps<{ pestanaInicial?: "cargas" }>();
+const { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, campania, iniciar, actualizar, cargarTramo, detener } = useOag();
 const { registros, total, pagina, cargando: cargandoDatos, error: errorDatos } = listado;
-const { estado, cargas: historial, cargando, guardando, error, ejecutar, reintentar } = cargas;
+const { estado: estadoFuente, cargas: cargasFuente, cargando, guardando, error, ejecutar } = cargas;
+// OAG no ofrece reintentar: «Importar» toma solo lo que falta y no repite llamadas.
+const sinReintento = (carga: CargaFuente) => ({ ...carga, reintentable: false });
+const historial = computed(() => cargasFuente.value.map(sinReintento));
+const estado = computed(() => {
+  const actual = estadoFuente.value;
+  return actual?.ultimaCarga ? { ...actual, ultimaCarga: sinReintento(actual.ultimaCarga) } : actual;
+});
 
+const seguimiento = useProgresoOag();
+const { vista: progreso, error: errorProgreso, enCurso, errorConsumo, guardandoConsumo, fijarConsumo } = seguimiento;
+
+/** Tras encolar o reintentar, el avance se vuelve a leer y se sigue mientras dure. */
+async function importar() {
+  await ejecutar();
+  await seguimiento.actualizar();
+}
+/** La carga que todavía se puede detener. */
+const activa = computed(() => {
+  const carga = estado.value?.ultimaCarga;
+  return carga && (carga.estado === "pending" || carga.estado === "running") ? carga : null;
+});
+const confirmando = ref(false);
+async function confirmarDetencion() {
+  const id = activa.value?.id;
+  confirmando.value = false;
+  if (!id) return;
+  await detener(id);
+  await seguimiento.actualizar();
+}
+
+const eligiendoTramo = ref(false);
+async function importarTramo(solicitud: SolicitudCargaVuelos) {
+  eligiendoTramo.value = false;
+  await cargarTramo(solicitud);
+  await seguimiento.actualizar();
+}
 onMounted(iniciar);
 </script>
 
 <template>
   <PanelFuente
     nombre="OAG"
+    :pestana-inicial="pestanaInicial"
     :estado="estado"
     :error="error"
     :cargando="cargando"
     :guardando="guardando"
     @actualizar="actualizar"
-    @reintentar="reintentar"
   >
     <template #configurar>
       <UButton color="neutral" variant="outline" to="/admin/servicios">Configurar</UButton>
     </template>
     <template #importar>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="ejecutar()">Importar</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
+      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
     </template>
 
     <template #datos>
@@ -44,9 +89,18 @@ onMounted(iniciar);
     </template>
 
     <template #cargas>
-      <p class="text-sm text-text-muted">Importar carga el último mes cerrado de los tramos configurados en Servicios.</p>
+      <p class="text-sm text-text-muted">Importar muestrea las rutas más populares que faltan del mes; los tramos configurados en Servicios van primero.</p>
+      <OagCampania v-if="campania" :campania="campania" />
       <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
-      <HistorialCargas :cargas="historial" :cargando="cargando" :guardando="guardando" @reintentar="reintentar" />
+      <UAlert v-if="errorProgreso" color="error" variant="subtle" :description="errorProgreso" role="alert" />
+      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" @click="confirmando = true">
+        Detener y publicar lo leído
+      </UButton>
+      <template v-if="progreso">
+        <OagConsumo :consumo="progreso.consumo" :guardando="guardandoConsumo" :error="errorConsumo" @fijar="fijarConsumo" />
+        <OagProgreso :vista="progreso" :en-curso="enCurso" />
+      </template>
+      <HistorialCargas :cargas="historial" :cargando="cargando" :guardando="guardando" por-mes />
     </template>
 
     <template #vinculaciones>
@@ -60,4 +114,11 @@ onMounted(iniciar);
       <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay códigos sin reconocer" />
     </template>
   </PanelFuente>
+  <UModal v-model:open="confirmando" title="¿Detener la carga?" description="No se harán más llamadas a OAG y se publicará lo leído. Los tramos sin leer quedan pendientes para la próxima tanda.">
+    <template #footer>
+      <UButton color="warning" data-testid="confirmar-detener" @click="confirmarDetencion">Detener y publicar</UButton>
+      <UButton color="neutral" variant="ghost" @click="confirmando = false">Seguir cargando</UButton>
+    </template>
+  </UModal>
+  <CargaVuelosModal v-if="eligiendoTramo" alcance="tramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
 </template>

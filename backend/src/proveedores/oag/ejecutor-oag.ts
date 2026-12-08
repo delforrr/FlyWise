@@ -4,6 +4,8 @@ import type {
   EjecutorOperaciones,
 } from '../../ingesta/procesos/ejecutor-proceso.js';
 import { RegistroEjecutores } from '../../ingesta/procesos/registro-ejecutores.js';
+import { PROCESO_OAG_ID } from '../../ingesta/servicios/servicios.constants.js';
+import { CampaniaOag } from './campania-oag.service.js';
 import { SERVICIO_OAG } from './servicio-oag.js';
 import { OagService } from './oag.service.js';
 import { ResolverAlcanceOag } from './resolver-alcance-oag.js';
@@ -24,6 +26,7 @@ export class EjecutorOag implements EjecutorOperaciones {
     registro: RegistroEjecutores,
     private readonly oag: OagService,
     private readonly alcance: ResolverAlcanceOag,
+    private readonly campania: CampaniaOag,
   ) {
     registro.registrarOperaciones(this);
     registro.registrarServicios([SERVICIO_OAG]);
@@ -34,8 +37,12 @@ export class EjecutorOag implements EjecutorOperaciones {
     solicitanteId,
   ) => this.oag.ejecutarTramo(consulta, solicitanteId);
 
-  async validar(config: ConfiguracionOperaciones, zonaHoraria?: string) {
-    await this.alcances(config, zonaHoraria);
+  /** El servicio de sistema admite no tener tramos: la carga mensual elige las rutas. */
+  async validar(
+    config: ConfiguracionOperaciones,
+    { esSistema }: { esSistema?: boolean } = {},
+  ) {
+    if (!esSistema || tramosDe(config).length) await this.alcances(config);
   }
 
   async admitir(
@@ -44,6 +51,9 @@ export class EjecutorOag implements EjecutorOperaciones {
     autorizadas: { origenId: string; destinoId: string; aerolineaId: string }[],
     servicio: Parameters<EjecutorOperaciones['admitir']>[3],
   ) {
+    // En el servicio de sistema los tramos son las rutas fijas de la carga mensual.
+    if (servicio.id === PROCESO_OAG_ID)
+      return this.campania.abrirTanda(config.periodo, servicio, solicitanteId);
     const alcances = await this.alcances(config, servicio.disparo?.zonaHoraria);
     const tramos = new Map(
       alcances.map((tramo) => [

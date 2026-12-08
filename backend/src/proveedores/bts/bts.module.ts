@@ -5,6 +5,7 @@ import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { BtsController } from './bts.controller.js';
 import { BtsService } from './bts.service.js';
+import { ListadoBts } from './listado-bts.service.js';
 import { ColaBts } from './cola-bts.js';
 import { EjecucionesBtsRepository } from './infraestructura/ejecuciones-bts.repository.js';
 import { ConsultasBts } from './consultas-bts.service.js';
@@ -17,6 +18,11 @@ import { RecuperacionBts } from './recuperacion-bts.service.js';
 import { BtsProcessor } from './bts.processor.js';
 import { EjecutoresModule } from '../../ingesta/procesos/ejecutores.module.js';
 import { EjecutorBts } from './ejecutor-bts.js';
+import { consultarTranstats } from './publicacion-bts.js';
+import {
+  CONSULTA_PUBLICACION_BTS,
+  PublicacionBts,
+} from './publicacion-bts.service.js';
 import { EjecucionesModule } from '../../ingesta/ejecuciones/ejecuciones.module.js';
 import { VuelosModule } from '../../operaciones/vuelos/vuelos.module.js';
 
@@ -32,6 +38,9 @@ export const proveedoresBts = [
   ConsultasBts,
   ProcesarBts,
   BtsService,
+  ListadoBts,
+  { provide: CONSULTA_PUBLICACION_BTS, useValue: consultarTranstats },
+  PublicacionBts,
 ];
 
 @Module({

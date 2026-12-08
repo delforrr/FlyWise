@@ -3,6 +3,7 @@ import {
   esPeriodo,
   mesesCerrados,
   periodoParaFecha,
+  periodosHaciaAtras,
 } from './periodos.js';
 import { esFechaIso } from './fechas.js';
 
@@ -22,6 +23,13 @@ describe('Periodos y fechas', () => {
     expect(
       mesesCerrados('America/Argentina/Buenos_Aires', 1, instante),
     ).toEqual(['2026-01']);
+  });
+  it('enumera períodos hacia atrás cruzando el año', () => {
+    expect(periodosHaciaAtras('2026-02', 3)).toEqual([
+      '2026-02',
+      '2026-01',
+      '2025-12',
+    ]);
   });
   it('rechaza fechas inexistentes', () => {
     expect(esFechaIso('2026-02-29')).toBe(false);

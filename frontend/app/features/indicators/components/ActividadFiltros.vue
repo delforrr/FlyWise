@@ -36,7 +36,7 @@ const meses = computed(() => props.opciones.meses.map((value) => ({ label: value
       <UFormField label="Clasificación"><USelect v-model="clasificacion" class="w-full" :items="conTodas(opciones.clasificaciones)" /></UFormField>
     </div>
     <UCollapsible>
-      <UButton type="button" variant="link" color="neutral" class="p-0" trailing-icon="i-lucide-chevron-down">Más filtros</UButton>
+      <UButton icon="i-lucide-sliders-horizontal" type="button" variant="outline" color="neutral" trailing-icon="i-lucide-chevron-down">Más filtros</UButton>
       <template #content>
         <div class="grid gap-4 pt-3 sm:grid-cols-3">
           <UFormField label="Operador"><UInput v-model="filtros.operador" class="w-full" placeholder="Nombre en la fuente" /></UFormField>

@@ -45,4 +45,12 @@ export class ConsultasOagRepository {
       )
       .sort((a, b) => b.filas - a.filas);
   }
+
+  /** Resultado guardado de la ejecución: el informe por tramo al terminar de leer. */
+  async resultado(ejecucionId: string) {
+    const fila = await this.prisma.models.Ejecucion.select('resultado').first({
+      id: ejecucionId,
+    });
+    return fila?.resultado ?? null;
+  }
 }

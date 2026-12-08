@@ -3,8 +3,9 @@ import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useCargasFuente } from '~/shared/composables/useCargasFuente';
 import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { mensajeError } from '~/shared/utils/errores';
+import { createCargasVuelosService, type SolicitudCargaVuelos } from '~/shared/services/cargasVuelos';
 import { createOagService } from '../services/oagService';
-import type { CodigoSinReconocer, FiltrosOag, PuntualidadTramo } from '../types/oag';
+import type { CampaniaOag, CodigoSinReconocer, FiltrosOag, PuntualidadTramo } from '../types/oag';
 
 /** Panel OAG: cada lectura y acción presenta su propio error (`notificarError: false`). */
 export function useOag() {
@@ -29,10 +30,16 @@ export function useOag() {
     }
   }
 
+  const campania = shallowRef<CampaniaOag | null>(null);
+  /** El resumen es informativo: si no se puede leer, el panel sigue sin él. */
+  async function cargarCampania() {
+    campania.value = await servicio.campania().catch(() => null);
+  }
+
   /** Tras publicar, los datos abren en el último mes cargado. */
   async function releer() {
     filtros.periodo = cargas.estado.value?.ultimoPeriodo ?? '';
-    await Promise.all([listado.reiniciar(), cargarVinculos()]);
+    await Promise.all([listado.reiniciar(), cargarVinculos(), cargarCampania()]);
   }
 
   const cargas = useCargasFuente({
@@ -51,6 +58,20 @@ export function useOag() {
     return null;
   });
 
+  /** Carga puntual de un tramo, aparte de los configurados en el servicio. */
+  const vuelos = createCargasVuelosService(useBackendRequest({ notificarError: false }));
+  const cargarTramo = (solicitud: SolicitudCargaVuelos) => cargas.pedir(() => vuelos.iniciar(solicitud));
+
+  async function detener(ejecucionId: string) {
+    cargas.error.value = '';
+    try {
+      await servicio.detener(ejecucionId);
+      await cargas.actualizar();
+    } catch (causa) {
+      cargas.error.value = mensajeError(causa, 'No se pudo detener la carga OAG');
+    }
+  }
+
   async function iniciar() {
     await cargas.actualizar();
     await releer();
@@ -60,8 +81,8 @@ export function useOag() {
   async function actualizar() {
     await cargas.actualizar();
     filtros.periodo ||= cargas.estado.value?.ultimoPeriodo ?? '';
-    await Promise.all([listado.cargar(), cargarVinculos()]);
+    await Promise.all([listado.cargar(), cargarVinculos(), cargarCampania()]);
   }
 
-  return { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, iniciar, actualizar };
+  return { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, campania, iniciar, actualizar, cargarTramo, detener };
 }

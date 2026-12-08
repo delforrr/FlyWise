@@ -26,7 +26,9 @@ export function progresoDe(ejecucion: EjecucionHistorial | undefined): number | 
   if (ejecucion.estado === 'completed') return 100;
   if (ejecucion.progresoPercent !== undefined) return ejecucion.progresoPercent;
   const { filasProcesadas, filasDescartadas, filasTotales } = ejecucion;
-  return filasTotales > 0 ? Math.min(100, Math.round(1000 * (filasProcesadas + filasDescartadas) / filasTotales) / 10) : null;
+  const hechas = filasProcesadas + filasDescartadas;
+  // Sin total conocido, el backend guarda como total las filas leídas: eso no es 100 %.
+  return hechas < filasTotales ? Math.round(1000 * hechas / filasTotales) / 10 : null;
 }
 
 /** Próxima ejecución real del cron en la zona del navegador; sin cron, la descripción de la programación. */

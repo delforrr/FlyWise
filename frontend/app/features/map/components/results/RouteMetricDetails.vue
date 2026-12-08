@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PuntualidadRuta } from '~/shared/types/route';
+import { nombreMes } from '~/shared/utils/mesObservado';
 
 defineProps<{ puntualidad: PuntualidadRuta }>();
 </script>
@@ -10,5 +11,6 @@ defineProps<{ puntualidad: PuntualidadRuta }>();
       <dt>Período</dt>
       <dd class="text-text-main">{{ puntualidad.periodo }} · {{ puntualidad.aerolinea?.nombre ?? 'Todas las aerolíneas' }}</dd>
     </dl>
+    <p v-if="puntualidad.datosDe" data-testid="datos-de-otro-mes">Datos de {{ nombreMes(puntualidad.datosDe) }}</p>
   </div>
 </template>

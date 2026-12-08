@@ -3,6 +3,7 @@ import {
   demoraPromedioMin,
   resumirPuntualidad,
   tasaCancelacion,
+  otpDeAerolinea,
 } from './otp.js';
 
 describe('OTP FlyWise v1', () => {
@@ -70,5 +71,13 @@ describe('demoraPromedioMin', () => {
     expect(demoraPromedioMin(-20, 4, 0)).toBe(-5);
     expect(demoraPromedioMin(0, 3, 3)).toBeNull();
     expect(demoraPromedioMin(0, 0, 0)).toBeNull();
+  });
+});
+
+describe('otpDeAerolinea', () => {
+  it('no publica el porcentaje de una muestra de OAG con menos de 5 vuelos', () => {
+    expect(otpDeAerolinea(4, 4, ['OAG'])).toBeNull();
+    expect(otpDeAerolinea(4, 5, ['OAG'])).toBe(80);
+    expect(otpDeAerolinea(1, 1, ['BTS'])).toBe(100);
   });
 });

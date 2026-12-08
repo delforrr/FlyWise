@@ -1,28 +1,18 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
-import { useAuth } from "~/features/auth/composables/useAuth";
-import { esAdministrador } from "~/features/auth/utils/permisos";
 import SelectorAeropuerto from "~/shared/components/pickers/SelectorAeropuerto.vue";
 import SelectorCatalogo from "~/shared/components/pickers/SelectorCatalogo.vue";
-import { useCargaVuelos } from "../composables/useCargaVuelos";
 import { useOperacionesAdmin } from "../composables/useOperacionesAdmin";
 import TablaPaginada from "~/shared/components/data/TablaPaginada.vue";
 import type { EstadoOperacion, Vuelo } from "../types/operaciones";
 import { colorDemora, etiquetasEstado, fuentesOperacion } from "../utils/presentacionOperaciones";
-import CargaVuelosModal from "./CargaVuelosModal.vue";
 import DetalleOperacionModal from "./DetalleOperacionModal.vue";
-import EstadoCargaVuelos from "./EstadoCargaVuelos.vue";
 import SelectorMesOperaciones from "./SelectorMesOperaciones.vue";
 
 const {
-  registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina, mostrarPeriodo,
+  registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina,
   abierta, detalle, cargandoDetalle, errorDetalle, abrir, cerrar,
 } = useOperacionesAdmin();
-const { user } = useAuth();
-// La carga es ETL: solo un ADMIN la ve, y la API la rechaza para el resto.
-const puedeCargar = computed(() => esAdministrador(user.value?.rol));
-const mostrarCarga = ref(false);
-const { estadoCarga, cargaActiva, iniciarCarga, consultarCarga, consultando } = useCargaVuelos(mostrarPeriodo);
 const resultados = [
   { label: "Todos los resultados", value: "todos" },
   ...(Object.keys(etiquetasEstado) as EstadoOperacion[]).map((value) => ({ label: etiquetasEstado[value], value })),
@@ -45,15 +35,10 @@ onMounted(cargar);
       <div>
         <h1 id="operaciones-titulo" class="text-2xl font-semibold">Vuelos</h1>
         <p class="mt-1 text-sm text-text-muted">
-          Operaciones del mes elegido, de la más reciente a la más antigua. El OTP se calcula al publicar; aquí solo se consulta.
+          Operaciones del mes elegido, de la más reciente a la más antigua. El OTP se calcula al publicar; aquí solo se consulta. Las cargas se piden en Indicadores.
         </p>
       </div>
-      <UButton v-if="puedeCargar" icon="i-lucide-download" :disabled="cargaActiva" @click="mostrarCarga = true">Cargar vuelos y OTP</UButton>
     </header>
-    <template v-if="puedeCargar">
-      <CargaVuelosModal v-if="mostrarCarga" @cerrar="mostrarCarga = false" @iniciar="mostrarCarga = false; iniciarCarga($event)" />
-      <EstadoCargaVuelos v-if="estadoCarga" :estado="estadoCarga" :consultando="consultando" @consultar="consultarCarga" />
-    </template>
     <form aria-label="Filtrar operaciones" class="space-y-4 rounded-lg bg-surface-card p-4 sm:p-5" @submit.prevent="buscar">
       <div class="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <UFormField label="Mes UTC"><SelectorMesOperaciones v-model="filtros.periodo" /></UFormField>
@@ -66,7 +51,7 @@ onMounted(cargar);
         <UButton
           type="button"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           icon="i-lucide-sliders-horizontal"
           trailing-icon="i-lucide-chevron-down"
           class="group"

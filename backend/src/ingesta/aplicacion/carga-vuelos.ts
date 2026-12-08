@@ -9,6 +9,8 @@ type EjecutarCarga<Alcance extends ConsultaCargaVuelos['alcance']> = (
 
 export interface CargasVuelos {
   coberturaMensual: string;
+  /** Último mes que publicó la fuente de la carga mensual; null si no se pudo determinar. */
+  ultimoPeriodoMensual: () => Promise<string | null>;
   mensual: EjecutarCarga<'mensual'>;
   tramo: EjecutarCarga<'tramo'>;
 }

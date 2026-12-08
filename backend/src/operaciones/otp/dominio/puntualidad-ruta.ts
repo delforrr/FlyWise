@@ -18,6 +18,8 @@ export interface PuntualidadRuta {
   periodo: string | null;
   aerolinea: AerolineaFiltrada | null;
   resultado: ResultadoPuntualidad;
+  /** Mes anterior del que salen los datos, si el pedido no tiene. */
+  datosDe?: string;
 }
 
 /** Resultado de una aerolínea en una ruta y mes; sin métrica, nivel SIN_DATOS. */
@@ -41,12 +43,14 @@ export function puntualidadRuta(
   periodo: string | null,
   aerolinea: AerolineaFiltrada | null,
   metrica?: MetricaPublicada,
+  datosDe?: string,
 ): PuntualidadRuta {
   const observados = metrica?.vuelosTotales ?? 0;
   const otp15 = metrica?.otp15 ?? null;
   return {
     periodo,
     aerolinea,
+    ...(datosDe && { datosDe }),
     resultado: {
       otp15,
       nivel: clasificarOtp(otp15, observados),

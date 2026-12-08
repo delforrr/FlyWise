@@ -15,6 +15,7 @@ import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { BtsService } from './bts.service.js';
+import { ListadoBts } from './listado-bts.service.js';
 import {
   ConsultaBtsDto,
   ConsultaDescartesBtsDto,
@@ -29,7 +30,10 @@ import {
 @Roles('ADMIN')
 @Controller('administracion/bts')
 export class BtsController {
-  constructor(private readonly bts: BtsService) {}
+  constructor(
+    private readonly bts: BtsService,
+    private readonly listado: ListadoBts,
+  ) {}
   @ApiOperation({ summary: 'Importa un mes cerrado de BTS' })
   @Post('ejecutar')
   ejecutar(@UsuarioActual() usuario: UsuarioDto, @Body() dto: EjecutarBtsDto) {
@@ -38,6 +42,18 @@ export class BtsController {
       usuario.id,
       dto.autorizarCambioFuente,
     );
+  }
+  @ApiOperation({
+    summary: 'Estado de BTS: última carga y último mes publicado',
+  })
+  @Get('estado')
+  estado() {
+    return this.listado.estado();
+  }
+  @ApiOperation({ summary: 'Lista las cargas recientes para el panel de BTS' })
+  @Get('cargas')
+  cargas() {
+    return this.listado.cargas();
   }
   @ApiOperation({ summary: 'Informa la cobertura publicada por mes' })
   @Get('cobertura')

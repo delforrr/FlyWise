@@ -4,13 +4,16 @@ import type {
   EjecutorOperaciones,
 } from '../../ingesta/procesos/ejecutor-proceso.js';
 import { RegistroEjecutores } from '../../ingesta/procesos/registro-ejecutores.js';
+import { mesCalendarioAnterior } from '../../operaciones/dominio/periodos.js';
 import { BtsService } from './bts.service.js';
+import { PublicacionBts } from './publicacion-bts.service.js';
 
 @Injectable()
 export class EjecutorBts implements EjecutorOperaciones {
   readonly proveedor = 'BTS';
   readonly cargaMensual = {
     cobertura: 'Vuelos domésticos de Estados Unidos',
+    ultimoPeriodo: () => this.publicacion.ultimoPeriodo(),
     ejecutar: (periodo: string, solicitanteId: string) =>
       this.bts.ejecutar(periodo, solicitanteId),
   };
@@ -18,9 +21,15 @@ export class EjecutorBts implements EjecutorOperaciones {
   constructor(
     registro: RegistroEjecutores,
     private readonly bts: BtsService,
+    private readonly publicacion: PublicacionBts,
   ) {
     registro.registrarOperaciones(this);
   }
+
+  /** BTS publica con meses de demora: el disparo carga el último mes ya publicado. */
+  periodoProgramado = async (zonaHoraria: string) =>
+    (await this.publicacion.ultimoPeriodo(zonaHoraria)) ??
+    mesCalendarioAnterior(zonaHoraria);
 
   validar({ origenId, destinoId, tramos }: ConfiguracionOperaciones) {
     if (origenId || destinoId || tramos)

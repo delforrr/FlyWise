@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../infraestructura/postgres/prisma.service.js';
+import { paresPorMesDeDatos } from '../../operaciones/otp/infraestructura/mes-de-datos.repository.js';
 
 /** Filtro de riesgo ya resuelto: período efectivo y riesgo máximo (100 − OTP-15) admitido. */
 export interface FiltroRiesgo {
@@ -23,12 +24,11 @@ const FILA_PAR = { origenId: 'pg/text@1', destinoId: 'pg/text@1' } as const;
  * sobre suma de elegibles) y se compara sin dividir: 100·puntuales ≥ (100 − máximo)·elegibles.
  * Un par sin métrica publicada o sin vuelos elegibles queda fuera.
  */
-export async function paresDentroDeRiesgo(
+async function dentroEnElMes(
   prisma: PrismaService,
   pares: { origenId: string; destinoId: string }[],
   filtro: FiltroRiesgo,
 ) {
-  if (!pares.length) return new Set<string>();
   const { fecha, maximo } = parametrosRiesgo(filtro);
   const filas = await prisma.db.query(
     prisma.db.raw.sql`
@@ -49,4 +49,19 @@ export async function paresDentroDeRiesgo(
   return new Set(
     filas.map(({ origenId, destinoId }) => `${origenId}/${destinoId}`),
   );
+}
+
+/** Pares dentro del riesgo máximo, cada uno juzgado con el mes del que salen sus datos. */
+export async function paresDentroDeRiesgo(
+  prisma: PrismaService,
+  pares: { origenId: string; destinoId: string }[],
+  filtro: FiltroRiesgo,
+) {
+  const porMes = await paresPorMesDeDatos(prisma, filtro.periodo, pares);
+  const grupos = await Promise.all(
+    [...porMes].map(([periodo, delMes]) =>
+      dentroEnElMes(prisma, delMes, { ...filtro, periodo }),
+    ),
+  );
+  return new Set(grupos.flatMap((grupo) => [...grupo]));
 }

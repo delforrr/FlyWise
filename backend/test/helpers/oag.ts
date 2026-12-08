@@ -3,6 +3,7 @@ import type { Queue } from 'bullmq';
 import { CicloEjecucion } from '../../src/ingesta/aplicacion/ciclo-ejecucion.js';
 import { EjecucionesRepository } from '../../src/ingesta/ejecuciones/ejecuciones.repository.js';
 import { RecuperacionEjecuciones } from '../../src/ingesta/ejecuciones/recuperacion.js';
+import type { RedisService } from '../../src/infraestructura/redis/redis.service.js';
 import type { PrismaService } from '../../src/infraestructura/postgres/prisma.service.js';
 import { AdaptadorOag } from '../../src/proveedores/oag/adaptador/adaptador-oag.js';
 import { CargarOag } from '../../src/proveedores/oag/aplicacion/cargar-oag.js';
@@ -15,6 +16,7 @@ import { PublicacionOagRepository } from '../../src/proveedores/oag/infraestruct
 import { ListadoOag } from '../../src/proveedores/oag/listado-oag.service.js';
 import { OagService } from '../../src/proveedores/oag/oag.service.js';
 import { ProcesarOag } from '../../src/proveedores/oag/procesar-oag.service.js';
+import { ReanudacionOagService } from '../../src/proveedores/oag/reanudacion-oag.service.js';
 import { RecuperacionOag } from '../../src/proveedores/oag/recuperacion-oag.service.js';
 import { ResolverAlcanceOag } from '../../src/proveedores/oag/resolver-alcance-oag.js';
 import { SolicitudesOag } from '../../src/proveedores/oag/solicitudes-oag.service.js';
@@ -45,6 +47,14 @@ export function crearOag(prisma: PrismaService, queue: Queue<TrabajoOag>) {
         publicacion,
       ),
       new CicloEjecucion(registro),
+      new ReanudacionOagService(
+        cola,
+        new SolicitudesOagRepository(prisma, servicios),
+        // Ninguna prueba que usa este armado pide detener una carga.
+        {
+          getClient: () => ({ get: () => Promise.resolve(null) }),
+        } as unknown as RedisService,
+      ),
     ),
     new ListadoOag(servicios, registro),
   );

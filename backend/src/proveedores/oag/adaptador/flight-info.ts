@@ -1,6 +1,6 @@
 import { diasDelMes } from '../../../operaciones/dominio/periodos.js';
 import { FalloOag, type ConsultaOag } from '../aplicacion/alcance-oag.js';
-import { descargarPagina, type CuotaOag } from './descarga-oag.js';
+import { descargarPagina, type ControlesDescargaOag } from './descarga-oag.js';
 import { FalloTransitorioOag } from './errores-oag.js';
 
 export {
@@ -8,7 +8,7 @@ export {
   describirCausaOag,
   FalloTransitorioOag,
 } from './errores-oag.js';
-export type { CuotaOag } from './descarga-oag.js';
+export type { ControlesDescargaOag, CuotaOag } from './descarga-oag.js';
 export { normalizarVueloOag } from './normalizar-vuelo-oag.js';
 
 export const OAG_ENDPOINT = 'https://api.oag.com/flight-instances';
@@ -52,13 +52,20 @@ async function leerPagina(respuesta: Response): Promise<PaginaOag> {
   return pagina;
 }
 
-function urlConsulta(consulta: ConsultaOag, limitePagina: number) {
+const mesDe = ({ periodo }: ConsultaOag) =>
+  `${periodo}-01/${periodo}-${diasDelMes(periodo)}`;
+
+function urlConsulta(
+  consulta: ConsultaOag,
+  limitePagina: number,
+  salida = mesDe(consulta),
+) {
   const url = new URL(OAG_ENDPOINT);
   url.search = new URLSearchParams({
     version: 'v2',
     DepartureAirport: consulta.origenCodigo,
     ArrivalAirport: consulta.destinoCodigo,
-    DepartureDateTime: `${consulta.periodo}-01/${consulta.periodo}-${diasDelMes(consulta.periodo)}`,
+    DepartureDateTime: salida,
     CodeType: consulta.tipoCodigo,
     Content: 'Status',
     Codeshare: 'Operating',
@@ -163,13 +170,37 @@ function cursorSiguiente(
 }
 
 /** Desde dónde seguir una lectura interrumpida y con qué límites. */
-export interface ContinuacionPaginas {
+export interface ContinuacionPaginas extends ControlesDescargaOag {
   cursores?: string[];
   filas?: number;
   totalEsperado?: number;
   paginasEsperadas?: number;
   limitePagina?: number;
-  cuota?: CuotaOag;
+}
+
+/**
+ * Primera página de cada fecha de la muestra, sin seguir la paginación. El cursor es la
+ * fecha ya leída: reanudar sigue por la siguiente.
+ */
+export async function* paginasMuestraOag(
+  consulta: ConsultaOag & { fechas: string[] },
+  clave: string,
+  continuacion: ContinuacionPaginas = {},
+) {
+  const { fechas } = consulta;
+  const { cursores = [], limitePagina = OAG_LIMITE_PREVIO } = continuacion;
+  for (let indice = cursores.length; indice < fechas.length; indice++) {
+    const url = urlConsulta(consulta, limitePagina, fechas[indice]);
+    const pagina = await leerPagina(
+      await descargarPagina(url, clave, continuacion),
+    );
+    yield {
+      filas: pagina.data,
+      cursor: indice + 1 < fechas.length ? fechas[indice] : null,
+      totalEsperado: undefined,
+      paginasEsperadas: fechas.length,
+    };
+  }
 }
 
 export async function* paginasOag(
@@ -191,7 +222,7 @@ export async function* paginasOag(
   for (;;) {
     const numeroPagina = cursores.size + 1;
     const pagina = await leerPagina(
-      await descargarPagina(url, clave, continuacion.cuota),
+      await descargarPagina(url, clave, continuacion),
     );
     if (control.registrar(pagina, numeroPagina)) {
       yield { filas: pagina.data, cursor: null };

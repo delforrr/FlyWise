@@ -1,18 +1,19 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
-import CargaVuelosModal from "~/features/otp/components/CargaVuelosModal.vue";
+import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("~/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 
-function montarModal() {
+function montarModal(alcance: "mensual" | "tramo") {
   return mount(CargaVuelosModal, {
+    props: { alcance },
     global: {
       stubs: {
         UModal: { template: '<div><slot name="body" /></div>' },
-        UFormField: { template: "<div><slot /></div>" },
+        UFormField: { props: ["description"], template: "<div><small>{{ description }}</small><slot /></div>" },
         USelect: {
           props: ["modelValue", "items"],
           emits: ["update:modelValue"],
@@ -39,16 +40,13 @@ function montarModal() {
   });
 }
 
-it("solicita la cobertura mensual sin elegir fuente ni período", async () => {
-  request.mockImplementation(async (path: string) => {
-    if (path === "/administracion/aeropuertos") return { datos: [] };
-    return { ultimoMesCerrado: "2026-10", coberturaMensual: "Cobertura de prueba" };
-  });
-  const wrapper = montarModal();
+it("solicita el mes publicado sin enviar período", async () => {
+  request.mockResolvedValue({ ultimoMesCerrado: "2026-10", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: "2026-08" });
+  const wrapper = montarModal("mensual");
   try {
     await flushPromises();
     expect(wrapper.text()).toContain("Cobertura de prueba");
-    await wrapper.get("select").setValue("mensual");
+    expect(wrapper.text()).toContain("último mes publicado (2026-08)");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(wrapper.emitted("iniciar")).toEqual([[{ alcance: "mensual" }]]);
@@ -68,9 +66,9 @@ it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", asy
   };
   request.mockImplementation(async (path: string, opciones?: { query?: { q: string } }) => {
     if (path === "/aeropuertos/buscar") return [aeropuertos[opciones?.query?.q ?? ""]].filter(Boolean);
-    return { ultimoMesCerrado: "2024-02", coberturaMensual: "Cobertura de prueba" };
+    return { ultimoMesCerrado: "2024-02", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: null };
   });
-  const wrapper = montarModal();
+  const wrapper = montarModal("tramo");
   try {
     await flushPromises();
     const origen = wrapper.get('[aria-label="Origen de la carga"]');

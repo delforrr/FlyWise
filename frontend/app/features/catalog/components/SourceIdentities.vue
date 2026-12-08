@@ -67,10 +67,10 @@ watch(total, (cantidad) => { if (!verRechazadas.value) emit('pendientes', cantid
         </h2>
         <div class="flex flex-wrap items-center gap-2">
           <UButton v-if="!verRechazadas && identities.length" color="error" variant="outline" :disabled="loading || saving" @click="confirmandoMasivo = true">Descartar todo</UButton>
-          <UButton color="neutral" variant="ghost" :disabled="loading || saving" @click="toggleVista">
+          <UButton icon="i-lucide-eye" color="neutral" variant="outline" :disabled="loading || saving" @click="toggleVista">
             {{ verRechazadas ? 'Ver sin vincular' : 'Ver descartados' }}
           </UButton>
-          <UButton variant="ghost" color="neutral" :loading="loading" @click="load">Actualizar</UButton>
+          <UButton icon="i-lucide-refresh-cw" variant="outline" color="neutral" :loading="loading" @click="load">Actualizar</UButton>
         </div>
       </div>
     </template>
@@ -95,7 +95,7 @@ watch(total, (cantidad) => { if (!verRechazadas.value) emit('pendientes', cantid
       >
         <template #acciones="{ fila }">
           <UButton v-if="verRechazadas" color="neutral" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, false)">Restaurar</UButton>
-          <UButton v-else color="error" variant="ghost" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Descartar</UButton>
+          <UButton v-else icon="i-lucide-x" color="error" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Descartar</UButton>
         </template>
       </VincularCorrespondencias>
     </div>

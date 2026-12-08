@@ -126,8 +126,8 @@ function handleSearch() {
             </TarjetaCampo>
           </div>
 
-          <!-- Fecha de viaje -->
-          <SelectorFecha variante="hero" />
+          <!-- Mes del viaje -->
+          <SelectorMesViaje variante="hero" />
 
         </div>
       </template>

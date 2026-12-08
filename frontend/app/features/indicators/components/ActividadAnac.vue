@@ -82,7 +82,7 @@ onMounted(iniciar);
     <template #cargas>
       <HistorialCargas :cargas="historial" :cargando="cargando" :guardando="guardando" @reintentar="reintentar">
         <template #acciones="{ carga }">
-          <UButton color="neutral" variant="ghost" size="sm" @click="verMuestras(carga)">Ver descartes</UButton>
+          <UButton icon="i-lucide-file-text" color="neutral" variant="outline" size="sm" @click="verMuestras(carga)">Ver descartes</UButton>
         </template>
       </HistorialCargas>
       <section v-if="cargaMuestras" class="space-y-2 border-t border-border-subtle pt-3 text-sm" aria-label="Descartes de la carga">

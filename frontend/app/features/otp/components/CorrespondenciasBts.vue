@@ -22,7 +22,7 @@ const describir = (fila: CorrespondenciaBts): CorrespondenciaPendiente => ({
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <USelect v-model="tipo" :items="tipos" aria-label="Tipo de código BTS" class="w-56" :disabled="cargando" />
-      <UButton variant="ghost" color="neutral" :loading="cargando" @click="cargar">Actualizar</UButton>
+      <UButton icon="i-lucide-refresh-cw" variant="outline" color="neutral" :loading="cargando" @click="cargar">Actualizar</UButton>
     </div>
     <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
     <UAlert v-if="error" color="error" variant="subtle" :description="error" role="alert" />

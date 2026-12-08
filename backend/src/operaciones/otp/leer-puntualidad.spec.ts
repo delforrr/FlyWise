@@ -3,7 +3,6 @@ import { OtpService } from './otp.service.js';
 import { OtpRepository } from './infraestructura/otp.repository.js';
 import { periodosCerradosMapa } from '../dominio/periodos.js';
 import type { PrismaService } from '../../infraestructura/postgres/prisma.service.js';
-import type { PuntualidadAerolinea } from './dominio/puntualidad-ruta.js';
 
 const metrica = (origenId: string, destinoId: string, otp15: number) => ({
   origenId,
@@ -31,16 +30,15 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
     .spyOn(repository, 'periodosPublicados')
     .mockResolvedValue([]);
   const service = new OtpService(repository);
+  // Por defecto cada par tiene datos del mes pedido.
+  const porMes = jest
+    .spyOn(repository, 'paresPorMesDeDatos')
+    .mockImplementation((periodo, pares) =>
+      Promise.resolve(new Map([[periodo, pares]])),
+    );
   // La lectura por aerolínea consulta la tabla directamente; aquí se controla su resultado.
   const porAerolinea = jest
-    .spyOn(
-      service as unknown as {
-        puntualidadPorAerolinea: () => Promise<
-          Map<string, Map<string, PuntualidadAerolinea>>
-        >;
-      },
-      'puntualidadPorAerolinea',
-    )
+    .spyOn(repository, 'puntualidadPorAerolinea')
     .mockResolvedValue(
       new Map([
         [
@@ -71,7 +69,7 @@ function servicio(aerolinea: { id: string; nombre: string } | null = null) {
         limite: 100,
       } as unknown as Awaited<ReturnType<OtpService['consultar']>>),
     );
-  return { service, consultar, porAerolinea, publicados };
+  return { service, consultar, porAerolinea, publicados, porMes };
 }
 
 describe('OtpService.leerPuntualidad', () => {
@@ -115,6 +113,19 @@ describe('OtpService.leerPuntualidad', () => {
     expect(lectura.deAerolineas({ origenId: 'x', destinoId: 'y' }).size).toBe(
       0,
     );
+  });
+
+  it('usa el mes anterior con datos y lo declara', async () => {
+    const { service, consultar, porMes } = servicio();
+    const par = { origenId: 'a', destinoId: 'b' };
+    porMes.mockResolvedValue(new Map([[anterior, [par]]]));
+    const lectura = await service.leerPuntualidad({ periodo: ultimo }, [par]);
+
+    expect(consultar.mock.calls[0][0].periodo).toBe(anterior);
+    expect(lectura.de(par)).toMatchObject({
+      periodo: ultimo,
+      datosDe: anterior,
+    });
   });
 
   it('conserva un mes explícito de la ventana sin sustituirlo', async () => {

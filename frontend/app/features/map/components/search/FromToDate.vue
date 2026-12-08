@@ -61,8 +61,8 @@ function handleSearch() {
 
     <USeparator orientation="vertical" class="h-4 shrink-0" size="sm" />
 
-    <!-- Fecha de viaje: mismo filtro que el mapa y la bienvenida -->
-    <SelectorFecha variante="hud" />
+    <!-- Mes del viaje: mismo filtro que el mapa y la bienvenida -->
+    <SelectorMesViaje variante="hud" />
 
     <USeparator
       v-if="mostrarContador"

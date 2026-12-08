@@ -10,15 +10,9 @@ import { PROCESO_OAG_ID } from '../../../ingesta/servicios/servicios.constants.j
 import type { Transaction } from '../../../infraestructura/postgres/db.js';
 import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
 import { OAG_ENDPOINT } from '../adaptador/flight-info.js';
-import type { CheckpointOag, TramoOag } from '../aplicacion/alcance-oag.js';
+import { claveTramoOag, type TramoOag } from '../aplicacion/alcance-oag.js';
 import { hayPublicacionPosterior } from './publicacion-oag.repository.js';
 import { ServiciosOagRepository } from './servicios-oag.repository.js';
-
-/** Reanuda una carga desde la página en la que se interrumpió. */
-export interface ReanudacionOag {
-  pagina: CheckpointOag;
-  iniciadoEn: string;
-}
 
 export type TramoAutorizado = TramoOag & { autorizarCambioFuente?: string[] };
 
@@ -27,7 +21,8 @@ export interface NuevaEjecucionOag {
   alcance: TramoOag;
   otrosTramos: TramoAutorizado[];
   autorizarCambioFuente: string[];
-  reanudacion: ReanudacionOag | undefined;
+  reanudaDe: string | undefined;
+  campania?: { hasta: number };
   servicio: ServicioAdmitido | undefined;
   solicitanteId: string | undefined;
   programacion: ProgramacionServicio;
@@ -53,30 +48,34 @@ export class SolicitudesOagRepository {
     return this.servicios.buscarEjecucion(id);
   }
 
+  /** Tramos que otra carga publicó con OAG después de iniciarse la que se reanuda. */
+  async tramosSuperados(ejecucionId: string, tramos: TramoOag[]) {
+    const anterior = await this.servicios.buscarEjecucion(ejecucionId);
+    const desde = anterior?.iniciadoEn;
+    if (!desde) return new Set(tramos.map(claveTramoOag));
+    return this.prisma.db.transaction(async (tx) => {
+      const superados = new Set<string>();
+      for (const tramo of tramos)
+        if (await hayPublicacionPosterior(tx, tramo, { ejecucionId, desde }))
+          superados.add(claveTramoOag(tramo));
+      return superados;
+    });
+  }
+
   /**
-   * Abre la transacción de la solicitud: admite la carga, vigila que la reanudación siga siendo
-   * válida y crea la ejecución con su evento. Devuelve la ejecución o null si el disparo se omitió.
+   * Abre la transacción de la solicitud: admite la carga y crea la ejecución con su
+   * evento. Devuelve la ejecución o null si el disparo se omitió.
    */
   registrarSolicitud(datos: NuevaEjecucionOag) {
     return this.prisma.db.transaction(async (tx) => {
       if (!(await admitir(tx, datos.servicio, datos.alcance.periodo)))
         return null;
-      return this.crear(tx, {
-        ...datos,
-        checkpoint: await checkpointVigente(
-          tx,
-          datos.alcance,
-          datos.reanudacion,
-        ),
-      });
+      return this.crear(tx, datos);
     });
   }
 
-  private async crear(
-    tx: Transaction,
-    datos: NuevaEjecucionOag & { checkpoint: CheckpointOag | undefined },
-  ) {
-    const { alcance, otrosTramos, checkpoint, servicio } = datos;
+  private async crear(tx: Transaction, datos: NuevaEjecucionOag) {
+    const { alcance, otrosTramos, servicio } = datos;
     const record = await tx.orm.public.Ejecucion.create({
       estado: 'pending',
       solicitanteId: datos.solicitanteId ?? null,
@@ -85,12 +84,7 @@ export class SolicitudesOagRepository {
       periodo: alcance.periodo,
       uriFuente: OAG_ENDPOINT,
       instantaneaConfiguracion: {
-        conexion: {
-          ...alcance,
-          autorizarCambioFuente: datos.autorizarCambioFuente,
-          ...(otrosTramos.length && { otrosTramos }),
-          ...(checkpoint && { checkpoint }),
-        },
+        conexion: conexionDe(datos),
         mapeoEsquema: [],
         configuracionProgramacion: datos.programacion,
       },
@@ -104,16 +98,16 @@ export class SolicitudesOagRepository {
   }
 }
 
-/** La reanudación solo vale para el mismo tramo y si nadie publicó otra carga mientras tanto. */
-async function checkpointVigente(
-  tx: Transaction,
-  alcance: TramoOag,
-  reanudacion: ReanudacionOag | undefined,
-) {
-  if (!reanudacion) return undefined;
-  return (await hayPublicacionPosterior(tx, alcance, reanudacion.iniciadoEn))
-    ? undefined
-    : reanudacion.pagina;
+/** Lo que la ejecución leerá, tal como queda en su instantánea. */
+function conexionDe(datos: NuevaEjecucionOag) {
+  const { alcance, otrosTramos, reanudaDe, campania } = datos;
+  return {
+    ...alcance,
+    autorizarCambioFuente: datos.autorizarCambioFuente,
+    ...(otrosTramos.length && { otrosTramos }),
+    ...(reanudaDe && { reanudaDe }),
+    ...(campania && { campania }),
+  };
 }
 
 /** Un disparo programado compite por el cupo; una carga manual exige que la ingesta esté disponible. */

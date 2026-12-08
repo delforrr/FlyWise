@@ -71,6 +71,12 @@ class EnvironmentVariables {
   @IsOptional()
   OAG_MIN_REQUEST_INTERVAL_MS: number = 6100;
 
+  // Llamadas por mes calendario UTC del plan de OAG (gratuito: 1.000); 0 no limita.
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  OAG_MONTHLY_CALL_LIMIT: number = 1000;
+
   @IsString()
   @IsOptional()
   OAG_SUBSCRIPTION_KEY?: string;

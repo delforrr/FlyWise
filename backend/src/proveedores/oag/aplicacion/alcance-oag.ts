@@ -7,6 +7,10 @@ import type {
   ObservacionVuelo,
 } from '../../../operaciones/dominio/operacion.js';
 import type { EvidenciaOperacion } from '../../../ingesta/aplicacion/adaptador-operaciones.js';
+import type {
+  CoberturaTramo,
+  EstadoCobertura,
+} from '../../../operaciones/dominio/cobertura.js';
 
 export type Codigos = { iata?: string; icao?: string };
 export type ConsultaOag = {
@@ -14,6 +18,8 @@ export type ConsultaOag = {
   origenCodigo: string;
   destinoCodigo: string;
   tipoCodigo: 'IATA' | 'ICAO';
+  /** Con fechas se lee una muestra (una página por fecha); sin ellas, el mes entero. */
+  fechas?: string[];
 };
 export type LecturaOag = {
   consulta: ConsultaOag;
@@ -22,6 +28,8 @@ export type LecturaOag = {
   totalEsperado?: number;
   paginasEsperadas?: number;
   limitePagina?: number;
+  /** Aviso de que se repitió una página porque OAG pidió esperar. */
+  alRepetirPagina?: () => void;
 };
 export type CursorOag = {
   valor: string;
@@ -65,7 +73,10 @@ export type TramoOag = ParametrosTramoOag &
   };
 export type AlcanceOag = TramoOag & {
   otrosTramos?: TramoOag[];
-  checkpoint?: CheckpointOag;
+  /** Ejecución cuyo avance se retoma. */
+  reanudaDe?: string;
+  /** Lote de la carga mensual: hasta cuándo (epoch ms) se leen tramos en esta tanda. */
+  campania?: { hasta: number };
 };
 export type ProgresoOag = {
   total: number;
@@ -73,7 +84,16 @@ export type ProgresoOag = {
   paginas: number;
   /** Filas descartadas por aerolínea que el catálogo no reconoce. */
   sinReconocer?: Record<string, number>;
+  /** Páginas repetidas porque OAG pidió esperar (HTTP 429). */
+  repeticiones?: number;
+  /** Lo leído por la ejecución que se reanuda: no cuenta para los topes de esta. */
+  heredado?: { filas: number; paginas: number };
 };
+/** Filas recibidas y descartadas de un tramo por código de aerolínea (`IATA/ICAO`). */
+export type AerolineasTramoOag = Record<
+  string,
+  { filas: number; descartadas: number }
+>;
 export type CheckpointOag = {
   cursores: string[];
   totalEsperado?: number;
@@ -82,16 +102,41 @@ export type CheckpointOag = {
   total: number;
   descartadas: number;
   candidatos: [string, VueloResuelto][];
+  aerolineas?: AerolineasTramoOag;
+};
+/** Cómo va o cómo terminó la lectura de un tramo. */
+export type EstadoTramoOag =
+  | EstadoCobertura
+  | 'pendiente'
+  | 'leyendo'
+  /** Un fallo impidió terminarlo: no se publica y reintentar lo completa. */
+  | 'interrumpido';
+// Alias y no interfaz: se guarda como JSON en el resultado de la ejecución.
+export type InformeTramoOag = Omit<CoberturaTramo, 'estado'> & {
+  estado: EstadoTramoOag;
+  origenCodigo: string;
+  destinoCodigo: string;
+  paginas: number;
+  paginasEsperadas: number | null;
+  descartadas: number;
+  aerolineas: AerolineasTramoOag;
 };
 export type TramoLeido = {
   alcance: TramoOag;
   observaciones: ObservacionVuelo[];
+  informe: InformeTramoOag;
 };
 export type AvanceOag = {
+  /** Solo los tramos completos: el resto se vuelve a leer. */
   preparados: TramoLeido[];
   progreso: ProgresoOag;
+  /** Última página guardada del tramo que quedó a medias, identificado por `tramoPagina`. */
   pagina?: CheckpointOag;
+  tramoPagina?: string;
 };
+
+export const claveTramoOag = (tramo: { origenId: string; destinoId: string }) =>
+  `${tramo.origenId}|${tramo.destinoId}`;
 
 export function alcanceDe(snapshot: unknown) {
   return (snapshot as { conexion?: AlcanceOag } | null)?.conexion;

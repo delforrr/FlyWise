@@ -60,6 +60,7 @@ import { HistorialController } from './historial.controller.js';
         get coberturaMensual() {
           return registro.cargaMensual().cobertura;
         },
+        ultimoPeriodoMensual: () => registro.cargaMensual().ultimoPeriodo(),
         mensual: ({ periodo }, actor) =>
           registro.cargaMensual().ejecutar(periodo, actor),
         tramo: (consulta, actor) => registro.cargaPorTramo()(consulta, actor),

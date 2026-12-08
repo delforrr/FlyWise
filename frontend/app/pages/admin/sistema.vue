@@ -32,7 +32,7 @@ onUnmounted(() => enVivo.detener());
 
     <div class="space-y-3">
       <div class="flex justify-end">
-        <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :loading="metricas.cargando.value" @click="metricas.cargar()">
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="metricas.cargando.value" @click="metricas.cargar()">
           Actualizar datos
         </UButton>
       </div>

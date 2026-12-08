@@ -1,4 +1,5 @@
 import { proveedoresEtl } from './helpers/proveedores-etl.js';
+import { CampaniaOag } from '../src/proveedores/oag/campania-oag.service.js';
 import { ResolverAlcanceOag } from '../src/proveedores/oag/resolver-alcance-oag.js';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe, type ExecutionContext } from '@nestjs/common';
@@ -59,6 +60,7 @@ describe('Servicios de operaciones', () => {
             VuelosRepository,
             { provide: OagService, useValue: {} },
             { provide: ResolverAlcanceOag, useValue: {} },
+            { provide: CampaniaOag, useValue: {} },
             { provide: ADAPTADOR_BTS, useValue: {} },
             {
               provide: getQueueToken('etl-queue'),

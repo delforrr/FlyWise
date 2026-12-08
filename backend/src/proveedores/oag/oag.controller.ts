@@ -19,6 +19,7 @@ import { OagService } from './oag.service.js';
 import { ConsultasOag } from './consultas-oag.service.js';
 import { ConsultaMetricasDto } from '../../operaciones/otp/dto/consulta-metricas.dto.js';
 import { EstadoOagService } from './estado-oag.service.js';
+import { ReanudacionOagService } from './reanudacion-oag.service.js';
 
 @ApiTags('OAG mensual')
 @ApiBearerAuth()
@@ -31,6 +32,7 @@ export class OagController {
     private readonly oag: OagService,
     private readonly estado: EstadoOagService,
     private readonly consultas: ConsultasOag,
+    private readonly reanudacion: ReanudacionOagService,
   ) {}
 
   @ApiOperation({
@@ -50,7 +52,7 @@ export class OagController {
   }
 
   @ApiOperation({
-    summary: 'Carga el último mes cerrado de los tramos configurados',
+    summary: 'Carga el mes y los tramos configurados en el servicio OAG',
   })
   @Post('ejecutar')
   ejecutar(@Body() dto: EjecutarOagDto, @UsuarioActual() user: UsuarioDto) {
@@ -80,5 +82,13 @@ export class OagController {
     @UsuarioActual() user: UsuarioDto,
   ) {
     return this.oag.reintentar(id, user.id);
+  }
+
+  @ApiOperation({
+    summary: 'Detiene una carga OAG activa y publica lo que ya leyó',
+  })
+  @Post('ejecuciones/:id/detener')
+  detener(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reanudacion.detener(id);
   }
 }

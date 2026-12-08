@@ -37,6 +37,12 @@ function esCacheable(dto: RutasGlobalesDto) {
   );
 }
 
+/** Modos en los que el usuario no elige el sentido: el arco puede representar cualquiera. */
+const SENTIDO_LIBRE: RutasGlobalesDto['mode'][] = ['global', 'domestic'];
+
+const conDatos = (ruta: LecturaMapa['rutas'][number]) =>
+  ruta.puntualidad.resultado.nivel !== 'SIN_DATOS';
+
 const parDe = ({ origen, destino }: RutaAgrupada) => ({
   origenId: origen.id,
   destinoId: destino.id,
@@ -61,7 +67,10 @@ export class LecturaMapaService {
     );
   }
 
-  /** Una ruta por conexión: la ida si existe y, si no, la vuelta. */
+  /**
+   * Una ruta por conexión: la ida si existe y, si no, la vuelta. Con sentido libre,
+   * la vuelta reemplaza a una ida sin datos cuando ella sí los tiene.
+   */
   globales(dto: RutasGlobalesDto): Promise<LecturaMapa> {
     if (!this.cache || !esCacheable(dto)) return this.leerGlobales(dto);
     return this.cache.leer(
@@ -96,12 +105,25 @@ export class LecturaMapaService {
     const riesgo = await this.filtroRiesgo(dto);
     if (riesgo === null) return this.conPuntualidad(dto, []);
     const conexiones = await this.routes.globales(dto, riesgo);
-    return this.conPuntualidad(
-      dto,
-      conexiones.flatMap(({ ida, vuelta }) =>
-        agruparOfertas(ida.length ? ida : vuelta).slice(0, 1),
-      ),
+    const libre = SENTIDO_LIBRE.includes(dto.mode);
+    const sentidos = conexiones.map(({ ida, vuelta }) =>
+      [ida, vuelta]
+        .flatMap((ofertas) => agruparOfertas(ofertas).slice(0, 1))
+        .slice(0, libre ? 2 : 1),
     );
+    const lectura = await this.conPuntualidad(dto, sentidos.flat());
+    let siguiente = 0;
+    return {
+      ...lectura,
+      rutas: sentidos.flatMap(({ length }) => {
+        const candidatas = lectura.rutas.slice(
+          siguiente,
+          (siguiente += length),
+        );
+        const elegida = candidatas.find(conDatos) ?? candidatas[0];
+        return elegida ? [elegida] : [];
+      }),
+    };
   }
 
   private async conPuntualidad(

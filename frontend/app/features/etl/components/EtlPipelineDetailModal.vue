@@ -14,6 +14,11 @@ interface Props {
 const props = defineProps<Props>();
 const estado = computed(() => props.proceso?.estado === 'advertencia' ? 'advertencia' : props.proceso?.estadoEjecucion ?? props.proceso?.estado);
 const enCurso = computed(() => estado.value === 'pending' || estado.value === 'running');
+/** BTS y OAG muestran su avance en Indicadores; el resto, en Monitoreo. */
+const enlaceProgreso = computed(() => {
+  const fuente = props.proceso?.proveedor?.toLowerCase();
+  return fuente === 'oag' || fuente === 'bts' ? `/admin/indicadores?fuente=${fuente}` : '/admin#actividad-reciente';
+});
 const estadoBadge = computed(() => estadoDeEjecucion(estado.value ?? 'idle'));
 // El detalle habla de la última ejecución: una terminada se informa como completada o fallida.
 const etiquetaBadge = computed(() => ({ success: 'Completada', error: 'Fallida' } as Partial<Record<EstadoVisible, string>>)[estadoBadge.value]);
@@ -168,6 +173,7 @@ const errorRateFormatted = computed<string>(() => {
                   >Filas descartadas</span
                 >
                 <UIcon
+                  v-if="!enCurso || proceso.filasDescartadas > 0"
                   :name="
                     proceso.filasDescartadas > 0
                       ? 'i-lucide-alert-circle'
@@ -201,6 +207,7 @@ const errorRateFormatted = computed<string>(() => {
                   {{ resumenFilas(proceso.filasProcesadas, proceso.filasDescartadas, proceso.filasExcluidas) }}
                 </span>
                 <span
+                  v-if="!enCurso || proceso.filasDescartadas > 0"
                   class="text-3xs font-mono block mt-1"
                   :class="
                     proceso.filasDescartadas > 0
@@ -220,13 +227,25 @@ const errorRateFormatted = computed<string>(() => {
               <div
                 class="pt-2 border-t border-border-subtle/60 flex items-center justify-between text-3xs font-mono"
               >
-                <span class="text-text-muted">Motivos:</span>
+                <span class="text-text-muted">{{ enCurso ? "En proceso" : "Motivos:" }}</span>
                 <UButton
-                  v-if="proceso.filasDescartadas > 0"
-                  variant="link"
+                  v-if="enCurso"
+                  :to="enlaceProgreso"
+                  icon="i-lucide-activity"
+                  variant="outline"
+                  color="info"
+                  size="xs"
+                  class="text-3xs font-bold"
+                >
+                  Ver progreso
+                </UButton>
+                <UButton
+                  v-else-if="proceso.filasDescartadas > 0"
+                  icon="i-lucide-file-text"
+                  variant="outline"
                   color="warning"
                   size="xs"
-                  class="p-0 text-3xs font-bold cursor-pointer underline"
+                  class="text-3xs font-bold cursor-pointer"
                   @click="emit('view-discarded', proceso)"
                 >
                   Ver descartes

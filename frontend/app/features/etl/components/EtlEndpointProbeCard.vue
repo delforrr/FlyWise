@@ -158,7 +158,7 @@ function copyEndpointUrl() {
           <UButton
             size="xs"
             color="success"
-            variant="ghost"
+            variant="outline"
             icon="i-lucide-wand-2"
             class="cursor-pointer font-bold text-2xs shrink-0"
             @click="emit('apply-detected-columns', probeResult.detectedColumns)"

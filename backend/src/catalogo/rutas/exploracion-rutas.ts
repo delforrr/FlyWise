@@ -1,4 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import {
+  conexionesPorPopularidad,
+  type ConexionElegible,
+} from './seleccion-conexiones.js';
+import { claveDirigida } from '../dominio/popularidad-rutas.js';
+import { PopularidadRutasRepository } from './popularidad-rutas.repository.js';
+import { RutasSinDatos } from './rutas-sin-datos.js';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   BadRequestException,
   ConflictException,
@@ -136,7 +143,12 @@ function resumenDeAeropuerto(aeropuerto: AeropuertoDeOferta) {
 
 @Injectable()
 export class ExploracionRutas {
-  constructor(private readonly repository: ExploracionRutasRepository) {}
+  constructor(
+    private readonly repository: ExploracionRutasRepository,
+    private readonly popularidad: PopularidadRutasRepository,
+    // Opcional como la caché: sin el módulo nadie declara rutas sin datos.
+    @Optional() private readonly sinDatos?: RutasSinDatos,
+  ) {}
 
   /** Distancia ortodrómica de cada oferta, calculada por PostGIS entre los aeropuertos de su ruta. */
   private async conDistancias(
@@ -158,7 +170,7 @@ export class ExploracionRutas {
     riesgo?: FiltroRiesgo,
   ): Promise<GlobalConnection[]> {
     exigirLugaresDistintos(dto);
-    const selected = await this.repository.seleccionarConexiones(dto, riesgo);
+    const selected = await this.seleccionar(dto, riesgo);
     if (!selected.length) return [];
     const rows = await this.repository.ofertasConDetalle(
       selected.map(({ id }) => id),
@@ -184,6 +196,47 @@ export class ExploracionRutas {
       );
     }
     return [...connections.values()];
+  }
+
+  /** Ofertas de las `limit` conexiones más populares que cumplen el filtro. */
+  private async seleccionar(dto: RutasGlobalesDto, riesgo?: FiltroRiesgo) {
+    const [pares, sinDatos] = await Promise.all([
+      this.popularidad.leerPares(),
+      this.sinDatos?.leer() ?? new Set<string>(),
+    ]);
+    const conexiones = conexionesPorPopularidad(pares, dto, sinDatos);
+    const elegidas = (
+      riesgo ? await this.dentroDeRiesgo(conexiones, riesgo) : conexiones
+    ).slice(0, dto.limit);
+    const ofertas = await this.repository.ofertasDeTramos(
+      elegidas.flatMap(({ sentidos }) => sentidos),
+    );
+    const porTramo = new Map<string, string[]>();
+    for (const { id, tramo } of ofertas)
+      porTramo.set(tramo, [...(porTramo.get(tramo) ?? []), id]);
+    return elegidas.flatMap(({ origenId, destinoId, sentidos }) =>
+      sentidos
+        .flatMap((sentido) => porTramo.get(claveDirigida(sentido)) ?? [])
+        .map((id) => ({ id, origenId, destinoId })),
+    );
+  }
+
+  /** Con filtro de riesgo solo quedan los sentidos con métrica dentro del máximo. */
+  private async dentroDeRiesgo(
+    conexiones: ConexionElegible[],
+    riesgo: FiltroRiesgo,
+  ) {
+    const dentro = await this.repository.tramosDentroDeRiesgo(
+      conexiones.flatMap(({ sentidos }) => sentidos),
+      riesgo,
+    );
+    return conexiones.flatMap((conexion) => {
+      const sentidos = conexion.sentidos.filter((t) =>
+        dentro.has(claveDirigida(t)),
+      );
+      // El sentido que se muestra como origen → destino debe cumplir.
+      return sentidos.length ? [{ ...conexion, sentidos }] : [];
+    });
   }
 
   /**

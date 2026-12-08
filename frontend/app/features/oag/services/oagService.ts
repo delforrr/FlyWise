@@ -1,7 +1,7 @@
 import { consulta, LIMITE_PAGINA, type BackendRequest } from '~/shared/services/http';
 import type { CargaFuente, EstadoFuente } from '~/shared/types/fuente';
 import type { Pagina } from '~/shared/types/paginacion';
-import type { CodigoSinReconocer, FiltrosOag, PuntualidadTramo } from '../types/oag';
+import type { CampaniaOag, CodigoSinReconocer, ConsumoOag, FiltrosOag, ProgresoOag, PuntualidadTramo } from '../types/oag';
 
 const BASE = '/administracion/oag';
 
@@ -23,7 +23,13 @@ export function createOagService(request: BackendRequest) {
         signal,
       }),
     sinReconocer: () => request<CodigoSinReconocer[]>(`${BASE}/sin-reconocer`),
+    progreso: (signal?: AbortSignal) => request<ProgresoOag>(`${BASE}/progreso`, { signal }),
+    campania: () => request<CampaniaOag>(`${BASE}/campania`),
+    fijarConsumo: (usadas: number) => request<ConsumoOag>(`${BASE}/consumo`, { method: 'PATCH', body: { usadas } }),
     ejecutar: () => request<{ ejecucionId: string }>(`${BASE}/ejecutar`, { method: 'POST', body: {} }),
+    /** Deja de llamar a OAG y publica lo leído. */
+    detener: (ejecucionId: string) =>
+      request<{ ejecucionId: string }>(`${BASE}/ejecuciones/${ejecucionId}/detener`, { method: 'POST' }),
     reintentar: (ejecucionId: string) =>
       request<{ ejecucionId: string }>(`${BASE}/ejecuciones/${ejecucionId}/reintentar`, { method: 'POST' }),
   };

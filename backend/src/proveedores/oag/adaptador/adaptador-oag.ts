@@ -4,9 +4,10 @@ import type {
 } from '../../../ingesta/aplicacion/adaptador-operaciones.js';
 import {
   normalizarVueloOag,
+  paginasMuestraOag,
   paginasOag,
   OAG_LIMITE_PREVIO,
-  type CuotaOag,
+  type ControlesDescargaOag,
 } from './flight-info.js';
 import {
   FalloOag,
@@ -25,7 +26,8 @@ export class AdaptadorOag implements AdaptadorOperaciones<
   constructor(
     private readonly obtenerClave: () => string | undefined,
     private readonly limitePagina = OAG_LIMITE_PREVIO,
-    private readonly obtenerCuota?: (clave: string) => CuotaOag,
+    /** Ritmo y presupuesto de la suscripción: los comparten todas las lecturas con esa clave. */
+    private readonly obtenerControles?: (clave: string) => ControlesDescargaOag,
   ) {}
 
   async *leerLotes({
@@ -35,6 +37,7 @@ export class AdaptadorOag implements AdaptadorOperaciones<
     totalEsperado,
     paginasEsperadas,
     limitePagina,
+    alRepetirPagina,
   }: LecturaOag) {
     const clave = this.obtenerClave()?.trim();
     if (!clave)
@@ -43,14 +46,20 @@ export class AdaptadorOag implements AdaptadorOperaciones<
       });
     const limite =
       limitePagina ?? (cursores.length ? OAG_LIMITE_PREVIO : this.limitePagina);
-    for await (const pagina of paginasOag(consulta, clave, {
+    const continuacion = {
       cursores,
       filas: filasPrevias,
       totalEsperado,
       limitePagina: limite,
       paginasEsperadas,
-      cuota: this.obtenerCuota?.(clave),
-    })) {
+      ...this.obtenerControles?.(clave),
+      alRepetir: alRepetirPagina,
+    };
+    const { fechas } = consulta;
+    const paginas = fechas
+      ? paginasMuestraOag({ ...consulta, fechas }, clave, continuacion)
+      : paginasOag(consulta, clave, continuacion);
+    for await (const pagina of paginas) {
       const { filas, cursor, totalEsperado: total } = pagina;
       yield {
         cursor: cursor

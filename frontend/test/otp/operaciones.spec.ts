@@ -144,44 +144,7 @@ describe("Consulta de operaciones", () => {
     expect(wrapper.find('nav[aria-label="Páginas de operaciones"]').exists()).toBe(false);
   });
 
-  it.each([
-    { estado: "failed", mensajeError: "OAG devolvió un cursor de paginación inválido", filasProcesadas: 0, mensaje: "OAG devolvió un cursor de paginación inválido" },
-    { estado: "completed", mensajeError: null, filasProcesadas: 15, mensaje: "15 operaciones procesadas." },
-  ])("un ADMIN carga vuelos y ve el resultado $estado en la página", async ({ mensaje, ...resultado }) => {
-    vi.useFakeTimers();
-    let consultas = 0;
-    request.mockImplementation(async (path: string, options?: { method?: string }) => {
-      if (path === "/administracion/cargas-vuelos") return options?.method === "POST"
-        ? { ejecucionId: "carga-1", periodo: "2026-10" }
-        : { ultimoMesCerrado: "2026-10", coberturaMensual: "Cobertura de prueba" };
-      if (path === "/etl/ejecuciones/carga-1") return consultas++ === 0
-        ? { estado: "running", filasProcesadas: 0, mensajeError: null }
-        : resultado;
-      return { datos: [], total: 0 };
-    });
-    const wrapper = montar();
-    try {
-      await wrapper.get('button[icon="i-lucide-download"]').trigger("click");
-      await flushPromises();
-      const modal = wrapper.get('[role="dialog"]');
-      await modal.get("select").setValue("mensual");
-      await modal.get("form").trigger("submit");
-      await flushPromises();
-      expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-      expect(wrapper.get('[role="status"]').text()).toContain("Carga de vuelos en curso");
-      await vi.advanceTimersByTimeAsync(2000);
-      expect(wrapper.text()).toContain(mensaje);
-      if (resultado.estado === "completed")
-        expect(request).toHaveBeenLastCalledWith("/administracion/vuelos", expect.objectContaining({
-          query: expect.objectContaining({ periodo: "2026-10" }),
-        }));
-    } finally {
-      wrapper.unmount();
-      vi.useRealTimers();
-    }
-  });
-
-  it("un OPERATOR consulta sin acceso a la carga ETL", async () => {
+  it("solo consulta: no ofrece cargas y oculta al OPERATOR el detalle técnico", async () => {
     sesion.value = { id: "op", correo: "op@flywise.aero", rol: "OPERATOR" };
     const wrapper = montar();
     await flushPromises();

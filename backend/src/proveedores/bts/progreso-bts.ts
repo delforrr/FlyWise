@@ -7,9 +7,22 @@ export class ProgresoBts {
   descartadas = 0;
   sinCorrespondencia = 0;
   muestras = 0;
+  /** Tamaño del CSV sin comprimir (0 si no se conoce) y cuánto se leyó. */
+  bytesTotales = 0;
+  bytesLeidos = 0;
   readonly dias = new Set<string>();
   readonly hash = createHash('sha256');
   readonly porCausa = { identidad: 0, formato: 0, elegibilidad: 0 };
+
+  /**
+   * Filas que tendría el mes según la porción leída del CSV. Sin tamaño conocido son
+   * las leídas, que el avance trata como total desconocido.
+   */
+  totalEstimado() {
+    if (!this.bytesTotales || !this.bytesLeidos) return this.total;
+    const leido = Math.min(1, this.bytesLeidos / this.bytesTotales);
+    return Math.ceil(this.total / leido);
+  }
 
   resumenDescartes() {
     const { identidad, formato, elegibilidad } = this.porCausa;

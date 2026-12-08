@@ -105,7 +105,8 @@ function guardar(evento: FormSubmitEvent<z.output<typeof ofertaRutaSchema>>) {
                   !oferta.archivadoEn &&
                   !ruta.archivadoEn
                 "
-                variant="ghost"
+                icon="i-lucide-lock-open"
+                variant="outline"
                 color="neutral"
                 :disabled="guardando"
                 @click="
