@@ -23,7 +23,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx prisma contract emit
-      - run: npx jest src/migraciones.spec.ts
+      - run: npm test -- src/migraciones.spec.ts
 
   imagen:
     needs: migraciones
