@@ -30,7 +30,7 @@ describe('useConfiguracionServicio', () => {
   it('crea pausado, con zona UTC y los parámetros iniciales del primer proveedor', () => {
     const { form } = useConfiguracionServicio([OAG, BTS], null);
     expect(form).toMatchObject({ proveedor: 'OAG', nombre: '', expresionCron: '', zonaHoraria: 'UTC', pausado: true });
-    expect(form.parametros).toEqual({ periodo: '', tramos: [{ id: 0 }] });
+    expect(form.parametros).toEqual({ tramos: [{ id: 0 }] });
   });
 
   it('no avanza de la identidad sin nombre y muestra el error recién después de intentarlo', () => {
@@ -57,11 +57,9 @@ describe('useConfiguracionServicio', () => {
   });
 
   it('valida los tramos OAG: origen y destino distintos en cada uno', () => {
-    expect(OAG.validar({ periodo: '2026-10', tramos: [{ id: 0, origenId: 'a', destinoId: 'a' }] }))
+    expect(OAG.validar({ tramos: [{ id: 0, origenId: 'a', destinoId: 'a' }] }))
       .toEqual({ tramos: 'Cada tramo necesita un origen y un destino distintos.' });
-    expect(OAG.validar({ periodo: '', tramos: [{ id: 0, origenId: 'a', destinoId: 'b' }] }))
-      .toEqual({ periodo: 'Este dato es obligatorio.' });
-    expect(OAG.validar({ periodo: '2026-10', tramos: [{ id: 0, origenId: 'a', destinoId: 'b' }] })).toEqual({});
+    expect(OAG.validar({ tramos: [{ id: 0, origenId: 'a', destinoId: 'b' }] })).toEqual({});
   });
 
   it('exige una programación de cinco campos solo si el proveedor no admite "manual"', () => {
@@ -71,7 +69,7 @@ describe('useConfiguracionServicio', () => {
     expect(mensual.errores.value.cron).toBe('Indicá una programación válida de cinco campos.');
     expect(mensual.valorParaGuardar()).toBeNull();
 
-    const libre = useConfiguracionServicio([BTS], { ...valorAnac({ proveedor: 'BTS', expresionCron: '' }), parametros: { periodo: '2026-10' } });
+    const libre = useConfiguracionServicio([BTS], { ...valorAnac({ proveedor: 'BTS', expresionCron: '' }), parametros: {} });
     expect(libre.valorParaGuardar()).toMatchObject({ expresionCron: '' });
   });
 
@@ -102,12 +100,12 @@ describe('useConfiguracionServicio', () => {
     form.nombre = 'Servicio';
     siguiente();
     siguiente();
-    expect(errores.value.parametros).toHaveProperty('periodo');
-    form.parametros = { periodo: '2026-10', tramos: [] };
+    expect(errores.value.parametros).toHaveProperty('tramos');
+    form.parametros = { tramos: [] };
     form.proveedor = 'BTS';
     await nextTick();
-    expect(form.parametros).toEqual({ periodo: '' });
+    expect(form.parametros).toEqual({});
     expect(errores.value.parametros).toEqual({});
-    expect(pasos.value.map((p) => p.label)).toEqual(['Identidad', 'Período', 'Planificación']);
+    expect(pasos.value.map((p) => p.label)).toEqual(['Identidad', 'Planificación']);
   });
 });

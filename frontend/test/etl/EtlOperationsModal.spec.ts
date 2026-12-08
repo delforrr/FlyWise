@@ -34,13 +34,13 @@ it('ofrece OAG y BTS y arranca sin valor inicial al crear', () => {
 it('traduce un servicio OAG existente a los valores del asistente, con cada tramo identificado', () => {
   const servicio = {
     id: 'p1', nombre: 'OAG', pausado: false, esSistema: true,
-    operacion: { proveedor: 'OAG', periodo: '2026-10', tramos: [{ origenId: 'eze', destinoId: 'cor' }, { origenId: 'cor', destinoId: 'eze' }] },
+    operacion: { proveedor: 'OAG', tramos: [{ origenId: 'eze', destinoId: 'cor' }, { origenId: 'cor', destinoId: 'eze' }] },
     configuracionProgramacion: { expresionCron: '0 4 1 * *', zonaHoraria: 'UTC' },
   } as unknown as ProcesoEtl;
   const modal = montar(servicio).getComponent(ModalGenerico);
   expect(modal.props('servicio')).toEqual({
     proveedor: 'OAG', nombre: 'OAG', pausado: false, expresionCron: '0 4 1 * *', zonaHoraria: 'UTC',
-    parametros: { periodo: '2026-10', tramos: [{ id: 0, origenId: 'eze', destinoId: 'cor' }, { id: 1, origenId: 'cor', destinoId: 'eze' }] },
+    parametros: { tramos: [{ id: 0, origenId: 'eze', destinoId: 'cor' }, { id: 1, origenId: 'cor', destinoId: 'eze' }] },
   });
   expect(modal.props('fijarProveedor')).toBe(true);
 });
@@ -49,12 +49,12 @@ it('al guardar envía los tramos sin identificadores internos y refresca la list
   const wrapper = montar({ id: 'p1', nombre: 'OAG', pausado: true } as unknown as ProcesoEtl);
   const valor: ValorServicio = {
     proveedor: 'OAG', nombre: 'OAG nuevo', pausado: true, expresionCron: '', zonaHoraria: 'UTC',
-    parametros: { periodo: '2026-10', tramos: [{ id: 3, origenId: 'eze', destinoId: 'cor' }] },
+    parametros: { tramos: [{ id: 3, origenId: 'eze', destinoId: 'cor' }] },
   };
   await wrapper.getComponent(ModalGenerico).props('guardar')(valor);
   await flushPromises();
   expect(guardarServicio).toHaveBeenCalledWith({
-    nombre: 'OAG nuevo', pausado: true, proveedor: 'OAG', periodo: '2026-10', expresionCron: '', zonaHoraria: 'UTC',
+    nombre: 'OAG nuevo', pausado: true, proveedor: 'OAG', expresionCron: '', zonaHoraria: 'UTC',
     tramos: [{ origenId: 'eze', destinoId: 'cor' }],
   }, 'p1');
   expect(refresh).toHaveBeenCalled();

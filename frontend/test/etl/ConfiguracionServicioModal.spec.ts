@@ -71,7 +71,7 @@ describe('ConfiguracionServicioModal', () => {
     const varios = montar({ proveedores: [OAG, BTS] });
     expect(varios.text()).toContain('Tramos');
     await varios.findAll('button').find((b) => b.text().includes('BTS ·'))!.trigger('click');
-    expect(varios.text()).toContain('Período');
+    // BTS no tiene parámetros: el mes se elige al ejecutar la carga.
     expect(varios.text()).not.toContain('Tramos');
 
     const uno = montar({ proveedores: [EUROCONTROL] });

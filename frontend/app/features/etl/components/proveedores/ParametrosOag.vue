@@ -2,7 +2,6 @@
 import SelectorAeropuerto from "~/shared/components/pickers/SelectorAeropuerto.vue";
 import { useAeropuertosConocidos } from "../../composables/useAeropuertosConocidos";
 import WizardCampoError from "~/shared/components/servicio/WizardCampoError.vue";
-import CampoPeriodo from "./CampoPeriodo.vue";
 import type { ReferenciaCatalogo } from "~/shared/types/referencia";
 
 export interface TramoOag {
@@ -14,7 +13,6 @@ export interface TramoOag {
   destino?: ReferenciaCatalogo;
 }
 export interface ParametrosOag {
-  periodo: string;
   tramos: TramoOag[];
 }
 
@@ -32,7 +30,6 @@ const agregar = () => parametros.value.tramos.push({ id: siguiente++ });
 
 <template>
   <div class="space-y-4">
-    <CampoPeriodo v-model="parametros.periodo" :error="errores.periodo" />
     <p class="text-2xs text-text-muted">
       En el servicio OAG del sistema estos tramos son rutas fijas: se cargan primero y el resto del mes se elige por popularidad. Puede quedar vacío.
     </p>

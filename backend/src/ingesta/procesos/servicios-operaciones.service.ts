@@ -28,20 +28,41 @@ import {
   type FilaServicio,
 } from '../aplicacion/configuracion-proceso.js';
 
-function exigirNombreYMes(
-  nombre: string,
-  periodo: string,
-  zonaHoraria: string,
-) {
+function exigirNombre(nombre: string) {
   if (!nombre.trim())
     throw new BadRequestException('Indicá el nombre del servicio');
+}
+
+function exigirMesCerrado(periodo: string, zonaHoraria: string) {
   // El mes cierra en la zona horaria del servicio, igual que el disparo programado.
   if (periodo > mesCalendarioAnterior(zonaHoraria))
     throw new BadRequestException('Seleccioná un mes finalizado');
 }
 
-/** Mes que carga un disparo programado: el que indique el proveedor o el último cerrado. */
-function periodoDelDisparo(
+/** Un disparo obsoleto o de un servicio pausado se ignora; a mano, la pausa se informa. */
+function admiteEjecucion(
+  servicio: FilaServicio & { pausado: boolean },
+  disparo?: DisparoServicio,
+) {
+  if (disparo)
+    return !servicio.pausado && coincideProgramacion(servicio, disparo);
+  if (servicio.pausado) throw new ConflictException('Servicio pausado');
+  return true;
+}
+
+/** Zona en la que se decide si un mes cerró; rechaza el elegido que sigue en curso. */
+function zonaDeCarga(
+  servicio: FilaServicio,
+  disparo?: DisparoServicio,
+  elegido?: string,
+) {
+  const zonaHoraria = disparo?.zonaHoraria ?? servicio.zonaHoraria;
+  if (elegido) exigirMesCerrado(elegido, zonaHoraria);
+  return zonaHoraria;
+}
+
+/** Mes cuando no se elige uno: el que indique el proveedor o el último cerrado. */
+function periodoPorDefecto(
   ejecutor: EjecutorOperaciones,
   zonaHoraria: string,
 ): Promise<string> {
@@ -62,13 +83,11 @@ export class ServiciosOperacionesService {
 
   private presentar<T extends FilaServicio & { id: string }>(servicio: T) {
     const { conexion, ...datos } = vistaServicio(servicio);
-    const { periodo, origenId, destinoId, tramos } =
-      alcanceOperaciones(conexion);
+    const { origenId, destinoId, tramos } = alcanceOperaciones(conexion);
     return {
       ...datos,
       operacion: {
         proveedor: servicio.proveedor as 'OAG' | 'BTS',
-        periodo,
         origenId,
         destinoId,
         tramos,
@@ -131,15 +150,19 @@ export class ServiciosOperacionesService {
       zonaHoraria: zonaHoraria ?? actual?.zonaHoraria ?? 'UTC',
     };
     validarProgramacion(programacion);
+    exigirNombre(nombre);
     const conexion = {
       ...config,
       ...(tramos && { tramos: tramos.map((tramo) => ({ ...tramo })) }),
     };
-    exigirNombreYMes(nombre, conexion.periodo, programacion.zonaHoraria);
 
-    await this.ejecutores
-      .operaciones(conexion.proveedor)
-      .validar(conexion, { esSistema: actual?.esSistema });
+    await this.ejecutores.operaciones(conexion.proveedor).validar(
+      {
+        ...conexion,
+        periodo: mesCalendarioAnterior(programacion.zonaHoraria),
+      },
+      { esSistema: actual?.esSistema },
+    );
     const datos = {
       nombre: nombre.trim(),
       pausado: id ? pausado : true,
@@ -170,17 +193,33 @@ export class ServiciosOperacionesService {
     return this.presentar(row);
   }
 
-  async cambiosDisponibles(id: string, pagina: number, limite: number) {
+  async cambiosDisponibles(
+    id: string,
+    {
+      pagina,
+      limite,
+      periodo: elegido,
+    }: { pagina: number; limite: number; periodo?: string },
+  ) {
     const servicio = await this.detalle(id);
     if (!servicio)
       throw new NotFoundException('Servicio de operaciones no encontrado');
-    const { proveedor, periodo, tramos, origenId, destinoId } =
-      servicio.operacion;
+    const { proveedor, tramos, origenId, destinoId } = servicio.operacion;
     const vacio = { datos: [], total: 0, pagina, limite };
-    if (!periodo) return vacio;
-    const tramosEnCambios = this.ejecutores
-      .operaciones(proveedor)
-      .tramosEnCambios({ proveedor, periodo, origenId, destinoId, tramos });
+    const ejecutor = this.ejecutores.operaciones(proveedor);
+    const periodo =
+      elegido ??
+      (await periodoPorDefecto(
+        ejecutor,
+        servicio.configuracionProgramacion.zonaHoraria ?? 'UTC',
+      ));
+    const tramosEnCambios = ejecutor.tramosEnCambios({
+      proveedor,
+      periodo,
+      origenId,
+      destinoId,
+      tramos,
+    });
     if (tramosEnCambios && !tramosEnCambios.length) return vacio;
     const { datos, total } = await this.cambios.listar({
       periodo,
@@ -197,22 +236,21 @@ export class ServiciosOperacionesService {
     id: string,
     solicitanteId: string | undefined,
     autorizadas: PoblacionBtsDto[],
-    disparo?: DisparoServicio,
+    { disparo, periodo }: { disparo?: DisparoServicio; periodo?: string } = {},
   ) {
     const servicio = await this.buscar(id);
     if (!servicio) return null;
-    if (
-      disparo &&
-      (servicio.pausado || !coincideProgramacion(servicio, disparo))
-    )
-      return null;
-    if (servicio.pausado) throw new ConflictException('Servicio pausado');
-    const { operacion: config } = this.presentar(servicio);
+    if (!admiteEjecucion(servicio, disparo)) return null;
+    const zonaHoraria = zonaDeCarga(servicio, disparo, periodo);
+    const { operacion } = this.presentar(servicio);
     const referencia = { id, actualizadoEn: servicio.actualizadoEn, disparo };
-    const ejecutor = this.ejecutores.operaciones(config.proveedor);
+    const ejecutor = this.ejecutores.operaciones(operacion.proveedor);
     try {
+      const config = {
+        ...operacion,
+        periodo: periodo ?? (await periodoPorDefecto(ejecutor, zonaHoraria)),
+      };
       if (disparo) {
-        config.periodo = await periodoDelDisparo(ejecutor, disparo.zonaHoraria);
         if (
           !(await this.servicios.admitirDisparo(
             { ...referencia, disparo },

@@ -102,7 +102,6 @@ export interface ProbeEndpointResult {
 
 export interface ServicioOperaciones {
   proveedor: ProveedorOperaciones;
-  periodo: Periodo;
   origenId?: string;
   destinoId?: string;
   tramos?: { origenId: string; destinoId: string }[];
@@ -171,6 +170,8 @@ export interface PoblacionOperacion {
 }
 
 export interface TriggerSyncOptions {
+  /** Mes a cargar en un servicio de operaciones. */
+  periodo?: Periodo;
   procesoId: PipelineId;
   autorizarCambioFuente?: PoblacionOperacion[];
   /** Solo servicios de tipo archivo: el CSV que se sube y se ejecuta. */

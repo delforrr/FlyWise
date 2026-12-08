@@ -39,9 +39,9 @@ export function useEtlMonitoring() {
   });
   async function triggerSync(options: TriggerSyncOptions | string) {
     const id = typeof options === 'string' ? options : options.procesoId;
-    const autorizadas = typeof options === 'string' ? undefined : options.autorizarCambioFuente;
+    const eleccion = typeof options === 'string' ? {} : { autorizarCambioFuente: options.autorizarCambioFuente, periodo: options.periodo };
     const archivo = typeof options === 'string' ? undefined : options.archivo;
-    await (archivo ? servicio.subirArchivo(id, archivo) : servicio.ejecutar(id, autorizadas));
+    await (archivo ? servicio.subirArchivo(id, archivo) : servicio.ejecutar(id, eleccion));
     await refresh();
   }
   /** Primera carga de un catálogo con su fuente incluida; la reanuda si estaba pausada. */

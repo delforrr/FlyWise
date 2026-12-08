@@ -5,7 +5,7 @@ import type { MuestraDescartada, ProveedorOperaciones } from '~/shared/types/eje
 import type { AerolineaRef } from '~/shared/types/aerolinea';
 import type { AeropuertoRef } from '~/shared/types/airport';
 import type {
-  CambiosProceso, EjecucionHistorial, EtlLogEntry, PipelineConnectionConfig, PoblacionOperacion, ProbeEndpointResult, ProcesoEtl, StoredPipeline,
+  CambiosProceso, EjecucionHistorial, EtlLogEntry, PipelineConnectionConfig, PoblacionOperacion, ProbeEndpointResult, ProcesoEtl, StoredPipeline, TriggerSyncOptions,
 } from '../types/etl';
 
 export interface EventoEjecucion { id: string; creadoEn: string; nivel: EtlLogEntry['nivel']; mensaje: string }
@@ -23,7 +23,6 @@ export interface DatosServicioOperaciones {
   nombre: string;
   pausado: boolean;
   proveedor: ProveedorOperaciones;
-  periodo: Periodo;
   expresionCron: string;
   zonaHoraria: string;
   tramos?: { origenId?: string; destinoId?: string }[];
@@ -48,11 +47,10 @@ export function createEtlService(request: BackendRequest) {
       request<ProbeEndpointResult>('/etl/procesos/probar', { method: 'POST', body: conexion }),
 
     /** Encola una ejecución; con `autorizarCambioFuente` acepta reemplazar la fuente de esas poblaciones. */
-    ejecutar: (id: string, autorizarCambioFuente?: PoblacionOperacion[]) =>
-      request<{ ejecucionId: string }>(proceso(id, '/ejecutar'), {
-        method: 'POST',
-        ...(autorizarCambioFuente?.length && { body: { autorizarCambioFuente } }),
-      }),
+    ejecutar(id: string, { autorizarCambioFuente, periodo }: Pick<TriggerSyncOptions, 'autorizarCambioFuente' | 'periodo'> = {}) {
+      const body = { ...(periodo && { periodo }), ...(autorizarCambioFuente?.length && { autorizarCambioFuente }) };
+      return request<{ ejecucionId: string }>(proceso(id, '/ejecutar'), { method: 'POST', ...(Object.keys(body).length && { body }) });
+    },
     /** Sube el CSV de un servicio de tipo archivo y lo ejecuta. */
     subirArchivo(id: string, archivo: File) {
       const body = new FormData();
@@ -61,8 +59,8 @@ export function createEtlService(request: BackendRequest) {
     },
     historialProceso: (id: string, signal?: AbortSignal) => request<EjecucionHistorial[]>(proceso(id, '/historial'), { signal }),
     disparosOmitidos: (id: string, signal?: AbortSignal) => request<DisparoOmitido[]>(proceso(id, '/disparos-omitidos'), { signal }),
-    cambiosDeFuente: (id: string, pagina: number, limite: number, signal?: AbortSignal) =>
-      request<Pagina<CambioFuente>>(proceso(id, '/cambios-de-fuente'), { query: { pagina, limite }, signal }),
+    cambiosDeFuente: (id: string, query: { periodo: Periodo; pagina: number; limite: number }, signal?: AbortSignal) =>
+      request<Pagina<CambioFuente>>(proceso(id, '/cambios-de-fuente'), { query, signal }),
     guardarServicioOperaciones: (datos: DatosServicioOperaciones, id?: string) =>
       guardar<StoredPipeline>(request, '/etl/procesos/operaciones', id, datos),
   };

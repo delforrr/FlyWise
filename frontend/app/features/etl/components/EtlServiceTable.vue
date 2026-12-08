@@ -114,7 +114,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
 
       <!-- 3. Origen -->
       <template #endpoint-cell="{ row }">
-        <span v-if="row.original.operacion">{{ row.original.operacion.proveedor }} · {{ row.original.operacion.periodo || 'Sin mes' }}</span>
+        <span v-if="row.original.operacion">{{ row.original.operacion.proveedor }}</span>
         <span v-else-if="row.original.conexion?.tipoFuente === 'archivo'">Archivo que subís</span>
         <span v-else :title="row.original.conexion?.urlEndpoint">Descarga automática</span>
       </template>

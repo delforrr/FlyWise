@@ -343,6 +343,10 @@ una carga incompleta retoma el avance guardado, sin volver a gastar cuota en lo 
 leído, mientras el trabajo siga en la cola. Una publicación BTS u otra fuente no se
 pisa sin autorizar el cambio de fuente.
 
+**Mes de una carga manual.** El servicio no guarda un mes: se elige al ejecutarlo
+(`periodo` en `POST /api/etl/procesos/:id/ejecutar`). Sin elegirlo, y en los disparos
+programados, BTS toma el último mes publicado y OAG el último mes cerrado.
+
 **Carga mensual.** El servicio OAG de sistema muestrea el último mes cerrado en
 lugar de leerlo entero: hasta 300 rutas dirigidas con una página en cada una de
 tres fechas (3 llamadas, unos 30 vuelos). Las elige por popularidad (aerolíneas

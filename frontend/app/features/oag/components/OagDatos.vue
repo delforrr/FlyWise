@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
 import TablaPaginada from "~/shared/components/data/TablaPaginada.vue";
+import SelectorMes from "~/shared/components/fuente/SelectorMes.vue";
 import SelectorAeropuerto from "~/shared/components/pickers/SelectorAeropuerto.vue";
 import SelectorCatalogo from "~/shared/components/pickers/SelectorCatalogo.vue";
 import { textoCancelacion, textoDemora } from "~/shared/utils/metricasTramo";
@@ -23,7 +24,7 @@ const columnas: TableColumn<PuntualidadTramo>[] = [
 <template>
   <form class="grid gap-4 rounded-lg bg-surface-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Consultar puntualidad" @submit.prevent="emit('consultar')">
     <UFormField label="Mes" required>
-      <UInput v-model="filtros.periodo" type="month" required class="w-full" />
+      <SelectorMes v-model="filtros.periodo" label="Mes" />
     </UFormField>
     <UFormField label="Origen">
       <SelectorAeropuerto v-model="filtros.origenId" label="Origen" />

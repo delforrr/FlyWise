@@ -124,7 +124,6 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
       const base = '/etl/procesos';
       const datos = {
         proveedor: 'BTS',
-        periodo: '2025-01',
         expresionCron: '0 8 15 * *',
         zonaHoraria: 'Asia/Tokyo',
         pausado: false,
@@ -180,7 +179,7 @@ describe('Programación de servicios con PostgreSQL y Redis', () => {
       };
       const manual = await api
         .post(`${base}/${segundo}/ejecutar`)
-        .send({})
+        .send({ periodo: '2025-01' })
         .expect(201);
       const { ejecucionId: activa } = manual.body as { ejecucionId: string };
       expect(

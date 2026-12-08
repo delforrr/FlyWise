@@ -104,13 +104,13 @@ describe("Consulta de operaciones", () => {
     expect(chips.map((chip) => chip.attributes("data-color"))).toEqual(["success", "error"]);
   });
 
-  it("elige el mes con el selector nativo y no ofrece meses futuros", async () => {
+  it("elige el mes de una lista que no ofrece meses futuros", async () => {
     const mesActual = new Date().toISOString().slice(0, 7);
     const anio = mesActual.slice(0, 4);
     const wrapper = montar();
     await flushPromises();
-    const campo = wrapper.get('input[aria-label="Mes UTC"]');
-    expect(campo.attributes("max")).toBe(mesActual);
+    const campo = wrapper.get('select[aria-label="Mes UTC"]');
+    expect(campo.find("option").attributes("value")).toBe(mesActual);
     await campo.setValue(`${anio}-01`);
     await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
     await flushPromises();

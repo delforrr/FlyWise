@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { triggerSyncSchema } from '../schemas/pipelineSchemas';
 import EtlCambiosFuente from './EtlCambiosFuente.vue';
 import EtlOrdenCarga from './EtlOrdenCarga.vue';
+import SelectorMes from '~/shared/components/fuente/SelectorMes.vue';
+import { useOpcionesCargaVuelos } from '~/shared/composables/useOpcionesCargaVuelos';
 import { ORDEN_CARGA } from '../utils/ordenCarga';
 import type { PoblacionOperacion, ProcesoEtl, TriggerSyncOptions } from '../types/etl';
 
@@ -14,10 +16,25 @@ const autorizadas = ref<PoblacionOperacion[]>([]);
 /** Un servicio de archivo se ejecuta subiendo el CSV; los demás leen su fuente configurada. */
 const esArchivo = computed(() => props.proceso?.conexion?.tipoFuente === 'archivo');
 const archivo = ref<File | null>(null);
+const { opciones, error: errorOpciones, cargarOpciones } = useOpcionesCargaVuelos();
+const elegido = ref('');
+/** BTS publica con demora: por defecto su último mes publicado; OAG, el último cerrado. */
+const mes = computed({
+  get: () => {
+    if (elegido.value || !opciones.value) return elegido.value;
+    const { ultimoMesCerrado, ultimoMesMensual } = opciones.value;
+    return props.proceso?.operacion?.proveedor === 'BTS' ? ultimoMesMensual ?? ultimoMesCerrado : ultimoMesCerrado;
+  },
+  set: (valor: string) => { elegido.value = valor; },
+});
 watch(() => [props.isOpen, props.proceso?.id] as const, () => {
   autorizadas.value = [];
   archivo.value = null;
-});
+  elegido.value = '';
+  if (props.isOpen && props.proceso?.operacion) void cargarOpciones();
+}, { immediate: true });
+// Los cambios autorizados valen para el mes con el que se consultaron.
+watch(mes, () => { autorizadas.value = []; });
 
 function elegirArchivo(event: Event) {
   archivo.value = (event.target as HTMLInputElement).files?.[0] ?? null;
@@ -28,6 +45,7 @@ function confirm() {
   if (!result.success || (esArchivo.value && !archivo.value)) return;
   emit('confirm', {
     ...result.data,
+    ...(props.proceso?.operacion && mes.value && { periodo: mes.value }),
     ...(autorizadas.value.length && { autorizarCambioFuente: autorizadas.value }),
     ...(esArchivo.value && archivo.value && { archivo: archivo.value }),
   });
@@ -41,9 +59,11 @@ function confirm() {
         v-if="proceso?.entidadDestino && ORDEN_CARGA.includes(proceso.entidadDestino)"
         :actual="proceso.entidadDestino" class="mb-3" />
       <div v-if="proceso?.operacion" class="space-y-3">
-        <p v-if="proceso.operacion.periodo" class="text-sm text-text-muted">Carga de {{ proceso.operacion.proveedor }} para {{ proceso.operacion.periodo }}.</p>
-        <p v-else class="text-sm text-text-muted">{{ proceso.operacion.proveedor }} todavía no tiene un período configurado.</p>
-        <EtlCambiosFuente v-if="isOpen" :key="proceso.id" v-model="autorizadas" :proceso-id="proceso.id" :proveedor="proceso.operacion.proveedor" />
+        <UFormField :label="`Mes de ${proceso.operacion.proveedor} a cargar`">
+          <SelectorMes v-model="mes" :max="opciones?.ultimoMesCerrado" label="Mes de la carga" />
+        </UFormField>
+        <p v-if="errorOpciones" role="alert" class="text-sm text-warning">{{ errorOpciones }} Si no elegís un mes, se usa el predeterminado.</p>
+        <EtlCambiosFuente v-if="isOpen && mes" :key="`${proceso.id}:${mes}`" v-model="autorizadas" :proceso-id="proceso.id" :periodo="mes" :proveedor="proceso.operacion.proveedor" />
       </div>
       <div v-else-if="esArchivo" class="space-y-2">
         <label for="etl-archivoCarga" class="block text-sm font-semibold text-text-main">Archivo a importar</label>
