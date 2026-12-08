@@ -67,6 +67,10 @@ services:
       TRUST_PROXY: 1
       PORT: 3001
       ETL_UPLOAD_DIR: /datos/cargas
+      # Opcional: sin clave, OAG queda deshabilitado y el resto funciona.
+      OAG_SUBSCRIPTION_KEY: ${OAG_SUBSCRIPTION_KEY:-}
+      OAG_MONTHLY_CALL_LIMIT: ${OAG_MONTHLY_CALL_LIMIT:-1000}
+      OAG_QUOTA_RENEWAL_DAY: ${OAG_QUOTA_RENEWAL_DAY:-1}
     volumes:
       - cargas:/datos/cargas
 
