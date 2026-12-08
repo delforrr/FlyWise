@@ -31,8 +31,9 @@ function encuadrar() {
   mapa.fitBounds(limites, { padding: 40, maxZoom: 14, duration: 0 });
 }
 
+/** Idempotente: «style.load» llega antes que «load» y ambos la invocan. */
 function agregarCapas() {
-  if (!mapa) return;
+  if (!mapa || mapa.getSource("atracciones")) return;
   mapa.addSource("atracciones", { type: "geojson", data: datos() });
   mapa.addLayer({
     id: "atracciones",
@@ -59,7 +60,7 @@ onMounted(() => {
   });
   // Cambiar el estilo borra las capas propias: se vuelven a agregar.
   mapa.on("style.load", () => {
-    if (mapa && !mapa.getSource("atracciones")) agregarCapas();
+    agregarCapas();
   });
   mapa.on("click", "atracciones", (evento) => {
     const [rasgo] = evento.features ?? [];

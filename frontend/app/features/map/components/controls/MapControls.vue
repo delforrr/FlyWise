@@ -2,6 +2,12 @@
 import { useMapPerformance } from "../../composables/useMapPerformance";
 
 const performance = useMapPerformance();
+/**
+ * El servidor no conoce el dispositivo: el control 3D se decide recién al montar,
+ * así el HTML del servidor y el primer render del cliente coinciden (sin desajuste de hidratación).
+ */
+const montado = ref(false);
+onMounted(() => { montado.value = true; });
 </script>
 
 <template>
@@ -69,7 +75,7 @@ const performance = useMapPerformance();
     >
       <legend class="sr-only">Controles de orientación y encuadre</legend>
       <UTooltip
-        v-if="performance.allow3D.value"
+        v-if="montado && performance.allow3D.value"
         text="Alternar perspectiva 2D / 3D"
         :content="{ side: 'left' }"
       >

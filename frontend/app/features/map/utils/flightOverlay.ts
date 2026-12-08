@@ -33,6 +33,9 @@ export function createFlightOverlay(
 ): MapboxOverlay {
   const overlay = new MapboxOverlay({
     interleaved: false,
+    // luma.gl envuelve el contexto WebGL en modo depuración fuera de producción y baja los FPS;
+    // en desarrollo queremos medir el rendimiento real del mapa.
+    deviceProps: { debug: false },
     ...getOverlayRenderProps(profile),
     layers,
     getCursor: ({ isHovering }) => (isHovering ? "pointer" : "default"),
