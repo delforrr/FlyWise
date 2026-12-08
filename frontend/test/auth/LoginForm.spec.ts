@@ -134,16 +134,12 @@ describe("LoginForm.vue — Suite de Pruebas Unitarias del Módulo de Autenticac
       );
     });
 
-    it("renderiza el enlace de recuperación de contraseña y el de regreso al inicio", () => {
+    it("ofrece volver al inicio y no un enlace de recuperación sin destino", () => {
       const wrapper = mountLoginForm();
       const links = wrapper.findAllComponents(ULinkStub);
 
-      expect(links.length).toBeGreaterThanOrEqual(2);
-
-      const forgotPasswordLink = links.find((l) =>
-        l.text().includes("¿Olvidaste tu contraseña?"),
-      );
-      expect(forgotPasswordLink?.exists()).toBe(true);
+      // No existe un flujo de recuperación: el enlace apuntaba a «#» y no era alcanzable con teclado.
+      expect(links.some((l) => l.text().includes("¿Olvidaste tu contraseña?"))).toBe(false);
 
       const homeLink = links.find((l) => l.props("to") === "/");
       expect(homeLink?.exists()).toBe(true);

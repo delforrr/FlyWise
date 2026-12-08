@@ -78,16 +78,6 @@ async function onSubmit({ data }: FormSubmitEvent<Schema>) {
         FlyWise.
       </template>
 
-      <template #password-hint>
-        <ULink
-          to="#"
-          class="text-xs text-primary hover:underline font-semibold"
-          tabindex="-1"
-        >
-          ¿Olvidaste tu contraseña?
-        </ULink>
-      </template>
-
       <template #validation>
         <UAlert
           v-if="hasError || error"

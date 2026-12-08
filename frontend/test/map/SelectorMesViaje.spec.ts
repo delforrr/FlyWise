@@ -17,7 +17,7 @@ const UButton = { props: ['ariaLabel'], emits: ['click'], template: '<button :ar
 function montar(variante: 'hud' | 'hero', fecha = '', periodo: string | null = '2026-03') {
   estado.filtro = ref({ fecha, aerolineaId: '', riesgoMaximo: 100 });
   estado.periodoVigente = ref(periodo);
-  estado.opciones = ref({ publicados: ['2026-03'] });
+  estado.opciones = ref({ periodoInicial: '2026-03', publicados: ['2026-03'] });
   return mount(SelectorMesViaje, { props: { variante }, global: { stubs: { SelectorMesPopover, UButton, UIcon: true } } });
 }
 
@@ -45,5 +45,18 @@ describe('SelectorMesViaje', () => {
     const wrapper = montar('hud', '2027-03-01');
     expect(wrapper.find('button[aria-label="Mes del viaje"]').text()).toBe('Marzo de 2027');
     expect(wrapper.text()).toContain('marzo de 2026');
+  });
+
+  it('el sello compacto dice de qué mes son los datos, sin título en mayúsculas', () => {
+    const wrapper = montar('hud');
+    const sello = wrapper.get('[aria-live="polite"]');
+    expect(sello.text()).toBe('Datos de marzo de 2026');
+    expect(sello.classes()).not.toContain('capitalize');
+  });
+
+  it('en la bienvenida, antes de leer el mapa, muestra el último mes publicado y no «sin datos»', () => {
+    const wrapper = montar('hero', '', null);
+    expect(wrapper.text()).toContain('Último mes publicado: marzo de 2026');
+    expect(wrapper.text()).not.toContain('Sin datos publicados');
   });
 });

@@ -8,7 +8,7 @@ const par = { origenId: 'a', destinoId: 'b', periodo: '2026-08', origenIata: 'EZ
 
 function montar(fetch: ReturnType<typeof vi.fn>, props = par) {
   vi.stubGlobal('$fetch', fetch);
-  return mount(ConexionesConEscala, { props, global: { stubs: { UIcon: true } } });
+  return mount(ConexionesConEscala, { props, global: { stubs: { UIcon: true, UButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' } } } });
 }
 
 it('lista las conexiones con su OTP combinado y la advertencia de aproximación', async () => {
@@ -48,8 +48,13 @@ it('sin período no lo envía y avisa cuando no hay conexiones', async () => {
   expect(wrapper.text()).toContain('No hay conexiones con una escala');
 });
 
-it('muestra el error sin romper el panel', async () => {
-  const wrapper = montar(vi.fn().mockRejectedValue(new Error('caída')));
+it('muestra el error sin romper el panel y permite reintentar', async () => {
+  const fetch = vi.fn().mockRejectedValueOnce(new Error('caída')).mockResolvedValue({ periodo: null, conexiones: [] });
+  const wrapper = montar(fetch);
   await flushPromises();
   expect(wrapper.get('[role="alert"]').text()).toContain('No se pudieron consultar');
+  await wrapper.get('[role="alert"] button').trigger('click');
+  await flushPromises();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(wrapper.text()).toContain('No hay conexiones con una escala');
 });

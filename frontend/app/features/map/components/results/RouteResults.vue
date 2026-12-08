@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useCatalog } from "~/features/map/composables/useCatalog";
 import { useFiltroPuntualidad } from "~/features/map/composables/useFiltroPuntualidad";
 import ConexionesConEscala from "./ConexionesConEscala.vue";
-const { aeropuertos } = useCatalog();
+const { aeropuertos, loadRoutes } = useCatalog();
 const { periodoVigente } = useFiltroPuntualidad();
 
 const {
@@ -121,9 +121,15 @@ function handleBackToHub() {
           <UIcon name="i-lucide-loader-circle" class="size-4 motion-safe:animate-spin text-primary" aria-hidden="true" />
           Cargando rutas…
         </p>
-        <p v-else-if="routeSearchStatus === 'error'" role="alert" class="text-sm text-error">
+        <div v-else-if="routeSearchStatus === 'error'" role="alert" class="flex flex-wrap items-center gap-2 text-sm text-error">
           No se pudieron consultar las rutas.
-        </p>
+          <UButton
+            size="xs" color="neutral" variant="outline" icon="i-lucide-rotate-cw"
+            @click="loadRoutes(selectedOrigin, selectedDestination)"
+          >
+            Reintentar
+          </UButton>
+        </div>
         <!-- CASO A: Par Origen - Destino seleccionado -->
         <template v-else-if="selectedOrigin && selectedDestination">
           <!-- Subcaso A.1: Existe la ida, la vuelta o ambas -->

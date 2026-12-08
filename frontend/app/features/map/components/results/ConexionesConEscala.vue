@@ -4,7 +4,7 @@ import { PRESENTACION_NIVEL, tieneResultado } from "~/shared/utils/nivelOtp";
 import type { TramoEscala } from "../../types/map";
 
 const props = defineProps<ParEscalas & { origenIata?: string | null; destinoIata?: string | null }>();
-const { resultado, estado } = useConexionesEscala(() => props);
+const { resultado, estado, reintentar } = useConexionesEscala(() => props);
 const numero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
 const textoTramo = (tramo: TramoEscala) =>
@@ -20,9 +20,10 @@ const claseTramo = (tramo: TramoEscala) =>
       <UIcon name="i-lucide-loader-circle" class="size-4 motion-safe:animate-spin text-primary" aria-hidden="true" />
       Buscando conexiones…
     </p>
-    <p v-else-if="estado === 'error'" role="alert" class="text-xs text-error">
+    <div v-else-if="estado === 'error'" role="alert" class="flex flex-wrap items-center gap-2 text-xs text-error">
       No se pudieron consultar las conexiones con escala.
-    </p>
+      <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-rotate-cw" @click="reintentar">Reintentar</UButton>
+    </div>
     <p v-else-if="!resultado?.conexiones.length" class="text-xs text-text-muted">
       No hay conexiones con una escala y vuelo directo en ambos tramos.
     </p>
