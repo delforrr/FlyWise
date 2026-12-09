@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   estadoBloque,
   indiceFicha,
+  limitesNavegacion,
   mensajeErrorFicha,
   normalizarIata,
   periodoEvento,
@@ -26,6 +27,17 @@ describe('presentación del módulo turístico', () => {
       { nombre: 'Cabildo', descripcion: null, seccion: 'Ver', lat: -34.6, lon: -58.37 },
     ]);
     expect(puntosAtracciones(null)).toEqual([]);
+  });
+
+  it('el mapa solo se recorre alrededor de lo que muestra, con un margen mínimo', () => {
+    expect(limitesNavegacion([])).toBeNull();
+    // Un solo punto: el margen mínimo de 0,2° evita un mapa que no se pueda mover.
+    const [[oeste, sur], [este, norte]] = limitesNavegacion([{ lat: -34.6, lon: -58.4 }])!;
+    expect([oeste, sur, este, norte].map((v) => Number(v.toFixed(2)))).toEqual([-58.6, -34.8, -58.2, -34.4]);
+    // Puntos separados: el margen es la mitad del tamaño en cada eje.
+    expect(limitesNavegacion([{ lat: 48, lon: 2 }, { lat: 49, lon: 3 }])).toEqual([[1.5, 47.5], [3.5, 49.5]]);
+    // Nunca sale del mundo que MapLibre puede proyectar.
+    expect(limitesNavegacion([{ lat: 84.9, lon: 179.9 }])![1]).toEqual([180, 85]);
   });
 
   it('cada bloque distingue carga, error de su fuente, vacío y listo', () => {
