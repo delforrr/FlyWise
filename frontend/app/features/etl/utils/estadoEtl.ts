@@ -18,6 +18,7 @@ interface TonoEstado {
 export const TONO_ESTADO: Record<EstadoVisible, TonoEstado> = {
   success: { color: 'success', punto: 'bg-emerald-500', halo: 'bg-emerald-400 opacity-25', borde: 'border-emerald-500/30 dark:border-emerald-500/40' },
   advertencia: { color: 'warning', punto: 'bg-amber-500', borde: 'border-amber-500/30 dark:border-amber-500/40' },
+  espera: { color: 'warning', punto: 'bg-amber-500', borde: 'border-amber-500/30 dark:border-amber-500/40' },
   running: { color: 'info', punto: 'bg-sky-500', halo: 'bg-sky-400 opacity-75', borde: 'border-sky-500/30 dark:border-sky-500/40', late: true },
   pending: { color: 'info', punto: 'bg-sky-500', halo: 'bg-sky-400 opacity-75', borde: 'border-sky-500/30 dark:border-sky-500/40', late: true },
   pausado: { color: 'warning', punto: 'bg-amber-500', borde: 'border-amber-500/30 dark:border-amber-500/40' },
@@ -29,6 +30,7 @@ export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
   success: 'Al día',
   advertencia: 'Con advertencias',
   running: 'Sincronizando',
+  espera: 'Esperando cuota',
   pending: 'En cola',
   pausado: 'Pausado',
   error: 'Error',

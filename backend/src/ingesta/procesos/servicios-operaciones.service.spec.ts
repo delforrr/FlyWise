@@ -47,3 +47,45 @@ describe('ServiciosOperacionesService.ejecutar: mes de la carga', () => {
     expect(admitir).not.toHaveBeenCalled();
   });
 });
+
+describe('ServiciosOperacionesService.listar: espera de cuota', () => {
+  const fila = (id: string, proveedor: string) => ({
+    id,
+    proveedor,
+    pausado: false,
+    expresionCron: '',
+    zonaHoraria: 'UTC',
+    configuracion: { conexion: {} },
+  });
+
+  it('informa hasta cuándo espera cada servicio, consultando una vez por proveedor', async () => {
+    const esperaCuotaHasta = jest
+      .fn()
+      .mockResolvedValue('2026-12-13T21:27:00.000Z');
+    const service = new ServiciosOperacionesService(
+      {
+        listarOperaciones: () =>
+          Promise.resolve([
+            fila('oag', 'OAG'),
+            fila('oag-2', 'OAG'),
+            fila('bts', 'BTS'),
+          ]),
+      } as never,
+      {} as never,
+      {
+        buscarOperaciones: (proveedor: string) =>
+          proveedor === 'OAG' ? { esperaCuotaHasta } : {},
+      } as never,
+      {} as never,
+    );
+
+    const servicios = await service.listar();
+
+    expect(servicios.map((s) => [s.id, s.esperaCuotaHasta])).toEqual([
+      ['oag', '2026-12-13T21:27:00.000Z'],
+      ['oag-2', '2026-12-13T21:27:00.000Z'],
+      ['bts', null],
+    ]);
+    expect(esperaCuotaHasta).toHaveBeenCalledTimes(1);
+  });
+});

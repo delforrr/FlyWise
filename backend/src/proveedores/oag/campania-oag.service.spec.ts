@@ -87,3 +87,25 @@ describe('CampaniaOag', () => {
     expect(ejecutarMuestra).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CampaniaOag.esperaCuotaHasta', () => {
+  const conEspera = (ms: number) =>
+    new CampaniaOag(
+      {} as CampaniaOagRepository,
+      {} as PopularidadRutasRepository,
+      { esperaMs: () => Promise.resolve(ms) } as unknown as ConsumoOagService,
+      {} as SolicitudesOag,
+    );
+
+  beforeEach(() =>
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-09T21:00:00Z')),
+  );
+  afterEach(() => jest.useRealTimers());
+
+  it('devuelve el fin de la espera que pidió OAG, o null si puede llamarse ya', async () => {
+    await expect(conEspera(3_600_000).esperaCuotaHasta()).resolves.toBe(
+      '2026-12-09T22:00:00.000Z',
+    );
+    await expect(conEspera(0).esperaCuotaHasta()).resolves.toBeNull();
+  });
+});

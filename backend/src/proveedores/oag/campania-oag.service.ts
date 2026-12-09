@@ -50,6 +50,12 @@ export class CampaniaOag {
     private readonly solicitudes: SolicitudesOag,
   ) {}
 
+  /** Hasta cuándo OAG pidió no llamarlo (ISO 8601); null si se puede ya. La tanda abierta espera hasta entonces. */
+  async esperaCuotaHasta() {
+    const ms = await this.consumo.esperaMs();
+    return ms > 0 ? new Date(Date.now() + ms).toISOString() : null;
+  }
+
   /** Abre una tanda de media hora con lo que falta del mes. */
   async abrirTanda(
     periodo: string,

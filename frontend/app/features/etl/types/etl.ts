@@ -1,6 +1,7 @@
 import type { EjecucionEtl, EstadoEjecucion, ProveedorOperaciones } from '~/shared/types/ejecucion';
 import type { Periodo } from '~/shared/types/periodo';
-export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success' | 'advertencia';
+/** `espera`: hay una carga abierta, pero el proveedor pidió esperar por su cuota y no avanza. */
+export type PipelineStatus = 'idle' | 'running' | 'espera' | 'pausado' | 'error' | 'success' | 'advertencia';
 
 export type PipelineId = string;
 
@@ -135,6 +136,8 @@ export interface ProcesoEtl {
   nextScheduledSync: string;
   /** Próxima ejecución del cron en ISO 8601, para ordenar. */
   proximaEjecucion?: string | null;
+  /** Hasta cuándo el proveedor pidió esperar por su cuota (ISO 8601); null o ausente si no hay espera. */
+  esperaCuotaHasta?: string | null;
   scheduleDescription: string;
   averageSpeedRowsPerSec: number;
   currentStepMessage?: string;
@@ -185,4 +188,5 @@ export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'slug' | 'operacion' | 'nom
   pausado: boolean;
   /** Próxima ejecución real del cron (ISO 8601); null si no está programado. */
   proximaEjecucion?: string | null;
+  esperaCuotaHasta?: string | null;
 };

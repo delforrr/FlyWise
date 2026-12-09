@@ -14,6 +14,10 @@ it.each([
   expect(accionPrincipal(proceso(cambios))).toMatchObject({ tipo, etiqueta });
 });
 
+it('una carga que espera la cuota ofrece verla, no lanzar otra', () => {
+  expect(accionPrincipal(proceso({ estado: 'espera' }))).toMatchObject({ tipo: 'avance', etiqueta: 'Ver espera' });
+});
+
 it('con una carga en curso ofrece ver su avance, no lanzar otra', () => {
   expect(accionPrincipal(proceso({ estado: 'running' }))).toMatchObject({ tipo: 'avance', etiqueta: 'Ver avance' });
 });

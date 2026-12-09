@@ -20,12 +20,14 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
 
 // Vista por defecto: "table", opcionalmente "cards"
 const viewMode = useState<"table" | "cards">("etl_view_mode", () => "table");
+/** Una carga que espera la cuota sigue abierta: cuenta como en ejecución. */
+const enEjecucion = (p: ProcesoEtl) => p.estado === "running" || p.estado === "espera";
 const currentFilter = ref<"all" | "running" | "success" | "has_issues">(props.filtroInicial ?? "all");
 const searchQuery = ref("");
 
 const filteredPipelines = computed(() => {
   return props.pipelines.filter((p) => {
-    if (currentFilter.value === "running" && p.estado !== "running")
+    if (currentFilter.value === "running" && !enEjecucion(p))
       return false;
     if (currentFilter.value === "success" && p.estado !== "success")
       return false;
@@ -45,7 +47,7 @@ const filteredPipelines = computed(() => {
 
 const counts = computed(() => ({
   all: props.pipelines.length,
-  running: props.pipelines.filter((p) => p.estado === "running").length,
+  running: props.pipelines.filter(enEjecucion).length,
   success: props.pipelines.filter((p) => p.estado === "success").length,
   has_issues: props.pipelines.filter(tieneProblema).length,
 }));

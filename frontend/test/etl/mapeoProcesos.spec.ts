@@ -47,3 +47,18 @@ describe('próxima ejecución', () => {
 it('una carga completada con descarte excesivo no figura al día', () => {
   expect(procesoDesdeApi(guardado, [ejecucion({ estado: 'completed', conAdvertencias: true })]).estado).toBe('advertencia');
 });
+
+describe('carga en espera de cuota', () => {
+  const enEspera = { ...guardado, esperaCuotaHasta: '2026-12-13T21:27:00.000Z' };
+  const viva = { id: 'j1', servicioId: 'p1', servicioNombre: null, proveedor: null, estado: 'running' as const, periodo: null, intento: 0, filasProcesadas: 0, filasTotales: 0, progresoPercent: null, iniciadoEn: null };
+
+  it('una carga abierta que espera la cuota no figura como sincronizando, ni la reactiva el stream', () => {
+    const proceso = procesoDesdeApi(enEspera, [ejecucion({ estado: 'running' })]);
+    expect(proceso.estado).toBe('espera');
+    expect(aplicarAvanceVivo(proceso, [viva]).estado).toBe('espera');
+  });
+
+  it('sin carga abierta, la espera de cuota no cambia el estado', () => {
+    expect(procesoDesdeApi(enEspera, [ejecucion({ estado: 'completed' })]).estado).toBe('success');
+  });
+});

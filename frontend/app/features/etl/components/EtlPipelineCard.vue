@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearFechaHora } from "~/shared/utils/formato";
 import type { ProcesoEtl } from "../types/etl";
 import AccionesFuente from "./AccionesFuente.vue";
 import { rutaFuente } from "../utils/accionFuente";
@@ -74,6 +75,10 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
           {{ proceso.currentStepMessage }}
         </p>
       </div>
+      <p v-if="proceso.estado === 'espera'" class="mt-4 flex items-center gap-1.5 border-t border-border-subtle/60 pt-3 text-xs text-warning">
+        <UIcon name="i-lucide-hourglass" class="size-3.5 shrink-0" />
+        La fuente pidió esperar por su cuota: sigue sola el {{ formatearFechaHora(proceso.esperaCuotaHasta) }}
+      </p>
     </div>
 
     <template #footer>

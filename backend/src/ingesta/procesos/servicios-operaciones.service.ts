@@ -96,9 +96,25 @@ export class ServiciosOperacionesService {
     };
   }
 
+  /** Servicios con la espera de cuota de su proveedor, consultada una vez por proveedor. */
   async listar() {
     const servicios = await this.servicios.listarOperaciones();
-    return servicios.map((servicio) => this.presentar(servicio));
+    const esperas = new Map<string, Promise<string | null>>();
+    const esperaDe = (proveedor: string) => {
+      let espera = esperas.get(proveedor);
+      if (!espera) {
+        const ejecutor = this.ejecutores.buscarOperaciones(proveedor);
+        espera = ejecutor?.esperaCuotaHasta?.() ?? Promise.resolve(null);
+        esperas.set(proveedor, espera);
+      }
+      return espera;
+    };
+    return Promise.all(
+      servicios.map(async (servicio) => ({
+        ...this.presentar(servicio),
+        esperaCuotaHasta: await esperaDe(servicio.proveedor),
+      })),
+    );
   }
 
   private buscar(id: string) {

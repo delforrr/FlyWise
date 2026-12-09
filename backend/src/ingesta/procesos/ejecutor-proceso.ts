@@ -71,6 +71,11 @@ export interface EjecutorOperaciones {
    * zona del servicio; un proveedor que publica con demora devuelve su último mes publicado.
    */
   periodoProgramado?: (zonaHoraria: string) => Promise<string>;
+  /**
+   * Hasta cuándo el proveedor pidió no llamarlo por su cuota (ISO 8601); null si se puede ya.
+   * Una carga en curso queda en espera hasta entonces y así se muestra.
+   */
+  esperaCuotaHasta?: () => Promise<string | null>;
   /** Carga de un mes completo, si el proveedor la ofrece. */
   readonly cargaMensual?: {
     cobertura: string;

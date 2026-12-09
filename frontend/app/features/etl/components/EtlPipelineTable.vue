@@ -105,6 +105,10 @@ const columns: TableColumn<ProcesoEtl>[] = [
             class="h-1 rounded-full"
           />
         </div>
+        <span v-else-if="row.original.estado === 'espera'" class="flex items-center gap-1 text-xs text-warning">
+          <UIcon name="i-lucide-hourglass" class="size-3.5 shrink-0" />
+          Sigue el {{ formatearFechaHora(row.original.esperaCuotaHasta) }}
+        </span>
         <span
           v-else-if="row.original.estado === 'success'"
           class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
