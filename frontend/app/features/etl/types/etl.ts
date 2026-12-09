@@ -152,18 +152,6 @@ export interface EtlGlobalMetrics {
   lastGlobalSync: string;
 }
 
-export interface EtlLogEntry {
-  intento?: number;
-  fuente?: string;
-  id: string;
-  timestamp: string;
-  procesoId: PipelineId;
-  pipelineName: string;
-  nivel: 'info' | 'success' | 'warn' | 'error';
-  mensaje: string;
-  detail?: string;
-}
-
 export interface PoblacionOperacion {
   origenId: string;
   destinoId: string;

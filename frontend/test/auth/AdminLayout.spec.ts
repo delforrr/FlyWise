@@ -45,7 +45,7 @@ describe('Identidad en la cabecera administrativa', () => {
   });
 
   it.each([
-    ['ADMIN', ['Resumen', 'Fuentes de datos', 'Indicadores', 'Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos', 'Estado del sistema', 'Usuarios']],
+    ['ADMIN', ['Cargas', 'Indicadores', 'Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos', 'Estado del sistema', 'Usuarios']],
     ['OPERATOR', ['Aeropuertos', 'Aerolíneas', 'Países', 'Rutas y ofertas', 'Vuelos']],
   ] as const)('muestra a %s solo las secciones que puede usar', async (rol, esperadas) => {
     user.value = { id: '1', correo: 'cuenta@flywise.aero', rol };

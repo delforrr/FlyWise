@@ -6,7 +6,7 @@ import { useEtlMonitoring } from './useEtlMonitoring';
 import { usePipelineCrud } from './usePipelineCrud';
 
 /**
- * Orquesta la gestión de servicios ETL: filtros, acciones masivas y los modales de alta,
+ * Orquesta la gestión de servicios ETL: acciones masivas y los modales de alta,
  * edición, pausa, borrado, ejecución e historial. El asistente valida antes de emitir el
  * guardado, así que aquí no se vuelve a validar.
  */
@@ -144,25 +144,14 @@ export function useServiciosPagina() {
     if (copia) toast.add({ title: `Se creó «${original.nombre} (Copia)»`, color: 'success' });
   }
 
-  function limpiarFiltros() {
-    crud.selectedEntityFilter.value = 'all';
-    crud.selectedSourceTypeFilter.value = 'all';
-    crud.searchQuery.value = '';
-  }
-
   return {
-    filteredServices: crud.filteredServices,
     serviceStats: crud.serviceStats,
     catalogosPausados: crud.catalogosPausados,
-    selectedEntityFilter: crud.selectedEntityFilter,
-    selectedSourceTypeFilter: crud.selectedSourceTypeFilter,
-    searchQuery: crud.searchQuery,
     handleResumeAll, pipelineToDuplicate, isDuplicateModalOpen, handleOpenDuplicate, handleConfirmDuplicate,
     isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
     isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
     handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
     handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
-    limpiarFiltros,
     /** Sin la primera respuesta no se puede decir «ninguna coincide»: la página distingue cargando y error. */
     cargado, errorCarga: error, reintentarCarga: refresh,
   };

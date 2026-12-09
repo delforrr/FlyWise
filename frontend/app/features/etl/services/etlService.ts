@@ -5,10 +5,9 @@ import type { MuestraDescartada, ProveedorOperaciones } from '~/shared/types/eje
 import type { AerolineaRef } from '~/shared/types/aerolinea';
 import type { AeropuertoRef } from '~/shared/types/airport';
 import type {
-  CambiosProceso, EjecucionHistorial, EtlLogEntry, PipelineConnectionConfig, PoblacionOperacion, ProbeEndpointResult, ProcesoEtl, StoredPipeline, TriggerSyncOptions,
+  CambiosProceso, EjecucionHistorial, PipelineConnectionConfig, PoblacionOperacion, ProbeEndpointResult, ProcesoEtl, StoredPipeline, TriggerSyncOptions,
 } from '../types/etl';
 
-export interface EventoEjecucion { id: string; creadoEn: string; nivel: EtlLogEntry['nivel']; mensaje: string }
 /** Disparo programado que no corrió porque otra ejecución del mismo servicio seguía activa. */
 export interface DisparoOmitido { id: string; periodo: Periodo; ejecucionActivaId: string }
 /** Población de operaciones que cambiaría de fuente al ejecutar el servicio. */
@@ -34,7 +33,6 @@ export function createEtlService(request: BackendRequest) {
   return {
     procesos: () => request<StoredPipeline[]>('/etl/procesos'),
     historial: () => request<EjecucionHistorial[]>('/etl/historial'),
-    eventos: (ejecucionId: string) => request<EventoEjecucion[]>(`/etl/ejecuciones/${ejecucionId}/eventos`),
     muestras: (ejecucionId: string, intento: number) =>
       request<MuestraDescartada[]>(`/etl/ejecuciones/${ejecucionId}/muestras`, { query: { intento } }),
     reintentar: (ejecucionId: string) => request<{ ejecucionId: string }>(`/etl/ejecuciones/${ejecucionId}/reintentar`, { method: 'POST' }),

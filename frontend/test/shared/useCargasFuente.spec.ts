@@ -26,7 +26,7 @@ describe('useCargasFuente', () => {
     await api.ejecutar('2026-08');
     await flushPromises();
     expect(adaptador.ejecutar).toHaveBeenCalledWith('2026-08');
-    expect(add).toHaveBeenCalledWith(expect.objectContaining({ actions: [expect.objectContaining({ to: '/admin#actividad-reciente' })] }));
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ actions: [expect.objectContaining({ to: '/admin' })] }));
     expect(api.enCurso.value).toBe(true);
     expect(alPublicar).not.toHaveBeenCalled();
     filas = [carga()];

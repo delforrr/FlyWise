@@ -14,10 +14,10 @@ interface Props {
 const props = defineProps<Props>();
 const estado = computed(() => props.proceso?.estado === 'advertencia' ? 'advertencia' : props.proceso?.estadoEjecucion ?? props.proceso?.estado);
 const enCurso = computed(() => estado.value === 'pending' || estado.value === 'running');
-/** BTS y OAG muestran su avance en Indicadores; el resto, en Monitoreo. */
+/** BTS y OAG muestran su avance en Indicadores; el resto se sigue desde el historial de Cargas. */
 const enlaceProgreso = computed(() => {
   const fuente = props.proceso?.proveedor?.toLowerCase();
-  return fuente === 'oag' || fuente === 'bts' ? `/admin/indicadores?fuente=${fuente}` : '/admin#actividad-reciente';
+  return fuente === 'oag' || fuente === 'bts' ? `/admin/indicadores?fuente=${fuente}` : null;
 });
 const estadoBadge = computed(() => estadoDeEjecucion(estado.value ?? 'idle'));
 // El detalle habla de la última ejecución: una terminada se informa como completada o fallida.
@@ -229,7 +229,7 @@ const errorRateFormatted = computed<string>(() => {
               >
                 <span class="text-text-muted">{{ enCurso ? "En proceso" : "Motivos:" }}</span>
                 <UButton
-                  v-if="enCurso"
+                  v-if="enCurso && enlaceProgreso"
                   :to="enlaceProgreso"
                   icon="i-lucide-activity"
                   variant="outline"
@@ -333,18 +333,6 @@ const errorRateFormatted = computed<string>(() => {
             @click="emit('close')"
           >
             Cerrar
-          </UButton>
-
-          <!-- Monitoreo es de lectura: las acciones viven en Servicios. -->
-          <UButton
-            to="/admin/servicios"
-            variant="link"
-            color="neutral"
-            size="sm"
-            icon="i-lucide-settings"
-            class="text-xs"
-          >
-            Gestionar fuentes
           </UButton>
         </div>
       </div>

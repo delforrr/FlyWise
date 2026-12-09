@@ -44,7 +44,6 @@ describe('detalle de un servicio ETL', () => {
     for (const esperado of ['OurAirports', 'Catálogo mundial', 'Completada', '300', 'de 400 leídas',
       '(25,0\u00a0%)', 'No se cargaron', '28/11/26', 'Duró unos 1m 15s',
       '29/11/2026 04:00', 'Todos los días a las 04:00']) expect(texto).toContain(esperado);
-    expect(wrapper.get('a').attributes('href')).toBe('/admin/servicios');
   });
 
   it.each([

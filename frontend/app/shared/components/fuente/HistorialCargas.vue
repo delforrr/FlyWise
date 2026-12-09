@@ -61,7 +61,7 @@ const grupos = computed(() => {
           >
             <template v-if="carga.estado === 'failed'">Reintentar</template>
           </UButton>
-          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-activity" :to="ENLACE_MONITOREO" aria-label="Ver en Monitoreo" title="Ver en Monitoreo" />
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-activity" :to="ENLACE_MONITOREO" aria-label="Ver en Cargas" title="Ver en Cargas" />
         </div>
       </li>
       </ul>

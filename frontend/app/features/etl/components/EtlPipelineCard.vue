@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { ProcesoEtl } from "../types/etl";
+import AccionesFuente from "./AccionesFuente.vue";
+import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
 interface Props {
@@ -8,10 +10,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  "view-discarded": [proceso: ProcesoEtl];
-  "view-detail": [proceso: ProcesoEtl];
-}>();
+const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>();
 </script>
 
 <template>
@@ -76,48 +75,8 @@ const emit = defineEmits<{
       </div>
     </div>
 
-    <!-- Botones de Acción Operativa Directa -->
     <template #footer>
-      <div class="flex items-center justify-between gap-2 w-full">
-        <!-- Acciones secundarias: Ver detalle y ver descartes -->
-        <div class="flex items-center gap-1.5">
-          <UButton
-            size="xs"
-            variant="outline"
-            color="neutral"
-            icon="i-lucide-eye"
-            class="text-xs font-medium cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
-            title="Ver detalle del proceso"
-            aria-label="Ver detalle del proceso"
-            @click="emit('view-detail', proceso)"
-          >
-            Detalle
-          </UButton>
-
-          <UButton
-            v-if="proceso.filasDescartadas > 0"
-            size="xs"
-            variant="outline"
-            color="neutral"
-            icon="i-lucide-file-text"
-            class="text-xs font-medium cursor-pointer transform-gpu transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card"
-            @click="emit('view-discarded', proceso)"
-          >
-            Ver descartes
-          </UButton>
-          <span
-            v-else
-            class="text-2xs text-text-dim flex items-center gap-1 font-mono tabular-nums"
-          >
-            <UIcon
-              name="i-lucide-check"
-              class="w-3.5 h-3.5 text-emerald-500 shrink-0"
-            />
-            Sin descartes
-          </span>
-        </div>
-
-      </div>
+      <AccionesFuente :proceso="proceso" @accion="(tipo, destino) => emit('accion', tipo, destino)" />
     </template>
   </UCard>
 </template>

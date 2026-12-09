@@ -68,7 +68,7 @@ onMounted(iniciar);
     @actualizar="actualizar"
   >
     <template #configurar>
-      <UButton color="neutral" variant="outline" to="/admin/servicios">Configurar</UButton>
+      <UButton color="neutral" variant="outline" to="/admin">Configurar</UButton>
     </template>
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>

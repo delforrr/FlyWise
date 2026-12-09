@@ -98,7 +98,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
                 Actualización pendiente. Se conserva el último cálculo válido.
               </UBadge>
               <UAlert v-if="detalle.metrica.errorActualizacion" color="error" variant="soft" :description="detalle.metrica.errorActualizacion" role="alert" />
-              <UAlert v-else-if="detalle.metrica.conErrorActualizacion" color="error" variant="soft" description="La última actualización falló. Un administrador puede revisarla en Monitoreo." role="alert" />
+              <UAlert v-else-if="detalle.metrica.conErrorActualizacion" color="error" variant="soft" description="La última actualización falló. Un administrador puede revisarla en Cargas." role="alert" />
               <p class="text-sm text-text-muted">
                 Fuentes: {{ detalle.metrica.fuentes.join(", ") || "Sin operaciones vigentes" }} ·
                 Último cálculo: {{ detalle.metrica.actualizadoEn ? detalle.metrica.actualizadoEn + " UTC" : "Todavía no publicado" }}

@@ -9,7 +9,7 @@ import type { EtlGlobalMetrics, TargetEntity, TriggerSyncOptions } from '../type
 export function useEtlMonitoring() {
   const data = useEtlData();
   const { pipelines, ejecuciones, servicio, refresh } = data;
-  /** Colas y avance real llegan por SSE; el historial sigue por sondeo porque trae eventos y descartes. */
+  /** Colas y avance real llegan por SSE; el historial sigue por sondeo porque trae los descartes. */
   const enVivo = useMonitoreoEnVivo();
   const pipelinesVivos = computed(() => {
     const activas = enVivo.instantanea.value?.ejecuciones ?? [];
@@ -78,6 +78,5 @@ export function useEtlMonitoring() {
     globalMetrics, refreshInterval,
     triggerSync,
     iniciarCatalogo,
-    clearLogs: data.limpiarRegistro,
   };
 }

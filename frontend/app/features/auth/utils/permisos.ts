@@ -17,9 +17,8 @@ const ADMIN_Y_OPERADOR: readonly Rol[] = ["ADMIN", "OPERATOR"];
 
 // Espeja los @Roles del backend; la API sigue siendo la barrera real.
 export const seccionesAdministracion: readonly SeccionAdministracion[] = [
-  { label: "Resumen", to: "/admin", icon: "i-lucide-activity", roles: SOLO_ADMIN, grupo: "Cargas" },
+  { label: "Cargas", to: "/admin", icon: "i-lucide-activity", roles: SOLO_ADMIN, grupo: "Cargas" },
   { label: "Estado del sistema", to: "/admin/sistema", icon: "i-lucide-gauge", roles: SOLO_ADMIN, grupo: "Administración" },
-  { label: "Fuentes de datos", to: "/admin/servicios", icon: "i-lucide-server", roles: SOLO_ADMIN, grupo: "Cargas" },
   { label: "Indicadores", to: "/admin/indicadores", icon: "i-lucide-chart-line", roles: SOLO_ADMIN, grupo: "Cargas" },
   { label: "Aeropuertos", to: "/admin/aeropuertos", icon: "i-lucide-map-pin", roles: ADMIN_Y_OPERADOR, grupo: "Datos" },
   { label: "Aerolíneas", to: "/admin/aerolineas", icon: "i-lucide-plane", roles: ADMIN_Y_OPERADOR, grupo: "Datos" },

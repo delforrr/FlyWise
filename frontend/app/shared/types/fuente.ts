@@ -37,6 +37,7 @@ export interface AdaptadorFuente {
   estado: (signal?: AbortSignal) => Promise<EstadoFuente>;
   ejecuciones: (signal?: AbortSignal) => Promise<CargaFuente[]>;
   /** `opcion` es lo propio de la fuente: mes o producto. */
-  ejecutar: (opcion?: string) => Promise<unknown>;
+  /** Falta cuando la fuente se carga desde el diálogo de Cargas. */
+  ejecutar?: (opcion?: string) => Promise<unknown>;
   reintentar: (ejecucionId: string) => Promise<unknown>;
 }

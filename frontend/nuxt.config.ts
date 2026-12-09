@@ -5,6 +5,8 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   routeRules: {
+    // Fuentes de datos se fusionó con Cargas; los marcadores guardados siguen funcionando.
+    "/admin/servicios": { redirect: "/admin" },
     "/api/**": { proxy: `${process.env.FLYWISE_API_URL || process.env.BACKEND_URL || "http://127.0.0.1:3001"}/api/**` },
   },
 

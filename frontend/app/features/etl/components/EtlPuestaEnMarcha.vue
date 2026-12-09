@@ -48,6 +48,5 @@ const siguiente = computed(() => pasos.value.find((paso) => !paso.cantidad)?.ent
         </UButton>
       </li>
     </ol>
-    <UButton to="/admin/servicios" class="mt-3" size="sm" color="neutral" variant="outline">Ir a Fuentes de datos</UButton>
   </UCard>
 </template>

@@ -12,6 +12,8 @@ interface Props {
     problemCount: number;
     pausedCount?: number;
   };
+  /** Próxima carga programada, ya redactada. */
+  proxima?: string;
   /** Pasos del orden de carga sin ningún servicio activo. */
   pausados?: TargetEntity[];
 }
@@ -36,21 +38,20 @@ function confirmar() {
 <template>
   <div class="space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Fuentes de datos</h1>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <!-- Alta: secundaria, a la izquierda -->
-        <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" @click="emit('create')">Nueva fuente</UButton>
-        <USeparator orientation="vertical" class="hidden h-6 sm:block" />
-        <!-- Acciones masivas: lo principal de la pantalla; sincronizar con el color primario -->
-        <div class="flex gap-2">
-          <UButton v-if="stats?.pausedCount" color="neutral" variant="soft" size="md" icon="i-lucide-play-circle" @click="emit('resume-all')">Reanudar todo</UButton>
-          <UButton color="neutral" variant="soft" size="md" icon="i-lucide-pause" @click="confirmando = 'pause-all'">Pausar todo</UButton>
-          <UButton color="primary" size="md" icon="i-lucide-play" @click="confirmando = 'sync-all'">Cargar todo</UButton>
-        </div>
+      <h1 class="text-2xl font-semibold">Cargas</h1>
+      <div class="flex flex-wrap items-center gap-2">
+        <UButton v-if="stats?.pausedCount" color="neutral" variant="ghost" icon="i-lucide-play-circle" @click="emit('resume-all')">Reanudar todo</UButton>
+        <UButton color="neutral" variant="ghost" icon="i-lucide-pause" @click="confirmando = 'pause-all'">Pausar todo</UButton>
+        <UButton color="neutral" variant="outline" icon="i-lucide-play" @click="confirmando = 'sync-all'">Cargar catálogos</UButton>
+        <UButton color="primary" icon="i-lucide-plus" @click="emit('create')">Nueva fuente</UButton>
       </div>
     </header>
-    <p v-if="stats" class="text-sm text-text-muted tabular-nums">
-      {{ stats.total }} fuentes · {{ stats.activeCount }} activas · {{ stats.pausedCount ?? 0 }} pausadas · {{ stats.problemCount }} con problemas
+    <p v-if="stats" role="status" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums">
+      <span :class="stats.problemCount ? 'font-semibold text-warning' : 'text-text-main'">
+        {{ stats.problemCount ? `${stats.problemCount} ${stats.problemCount === 1 ? "fuente necesita" : "fuentes necesitan"} atención` : "Todo al día" }}
+      </span>
+      <span class="text-text-muted">{{ stats.total }} fuentes, {{ stats.pausedCount ?? 0 }} pausadas</span>
+      <span v-if="proxima" class="text-text-muted">Próxima carga: {{ proxima }}</span>
     </p>
     <UModal
       :open="!!confirmando"
@@ -65,7 +66,7 @@ function confirmar() {
       </template>
       <template #footer>
         <UButton variant="ghost" color="neutral" @click="confirmando = null">Cancelar</UButton>
-        <UButton color="neutral" @click="confirmar">{{ confirmando === 'sync-all' ? 'Cargar todo' : 'Pausar todo' }}</UButton>
+        <UButton color="neutral" @click="confirmar">{{ confirmando === 'sync-all' ? 'Cargar catálogos' : 'Pausar todo' }}</UButton>
       </template>
     </UModal>
   </div>

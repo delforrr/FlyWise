@@ -1,6 +1,5 @@
 import type { EstadoEjecucion } from '~/shared/types/ejecucion';
-import type { EventoEjecucion } from '../services/etlService';
-import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
+import type { EjecucionHistorial, ProcesoEtl, StoredPipeline } from '../types/etl';
 import type { EjecucionActiva } from '../types/monitoreo';
 import { describirProgramacion } from '~/shared/utils/programacion';
 
@@ -76,16 +75,4 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     averageSpeedRowsPerSec: ejecucion?.durationMs ? Math.round(ejecucion.filasProcesadas * 1000 / ejecucion.durationMs) : 0,
     currentStepMessage: ejecucion?.mensajeError ?? (ejecucion && MENSAJE_PASO[ejecucion.estado]) ?? 'Listo para ejecutar.',
   };
-}
-
-/** Eventos de una ejecución como entradas del registro en vivo. */
-export function registrosDeEjecucion(ejecucion: EjecucionHistorial, eventos: EventoEjecucion[], guardados: StoredPipeline[]): EtlLogEntry[] {
-  const pipelineName = guardados.find(p => p.id === ejecucion.servicioId)?.nombre ?? ejecucion.proveedor;
-  return eventos.map(e => ({
-    ...e,
-    timestamp: e.creadoEn,
-    procesoId: ejecucion.servicioId,
-    fuente: ejecucion.proveedor,
-    pipelineName,
-  }));
 }

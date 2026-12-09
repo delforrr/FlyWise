@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import type { ProcesoEtl } from "../types/etl";
+import type { AccionFuente } from "../utils/accionFuente";
 import { tieneProblema } from "../utils/estadoEtl";
 import EtlPipelineCard from "./EtlPipelineCard.vue";
 import EtlPipelineTable from "./EtlPipelineTable.vue";
@@ -13,10 +14,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  "view-discarded": [proceso: ProcesoEtl];
-  "view-detail": [proceso: ProcesoEtl];
-}>();
+const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>();
 
 // Vista por defecto: "table", opcionalmente "cards"
 const viewMode = useState<"table" | "cards">("etl_view_mode", () => "table");
@@ -120,8 +118,7 @@ const filterTabs = computed(() => [
       <EtlPipelineTable
         v-if="viewMode === 'table'"
         :pipelines="filteredPipelines"
-        @view-discarded="emit('view-discarded', $event)"
-        @view-detail="emit('view-detail', $event)"
+        @accion="(tipo, proceso) => emit('accion', tipo, proceso)"
       />
 
       <!-- Vista 2: Tarjetas -->
@@ -130,8 +127,7 @@ const filterTabs = computed(() => [
           v-for="p in filteredPipelines"
           :key="p.id"
           :proceso="p"
-          @view-discarded="emit('view-discarded', $event)"
-          @view-detail="emit('view-detail', $event)"
+        @accion="(tipo, proceso) => emit('accion', tipo, proceso)"
         />
       </div>
     </div>

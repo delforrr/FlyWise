@@ -25,7 +25,7 @@ const descripcion = computed(() => [
           color="neutral" variant="outline" size="sm" :disabled="guardando" @click="emit('reintentar', carga.id)">
           Reintentar
         </UButton>
-        <UButton color="neutral" variant="ghost" size="sm" :to="ENLACE_MONITOREO">Ver en Monitoreo</UButton>
+        <UButton color="neutral" variant="ghost" size="sm" :to="ENLACE_MONITOREO">Ver en Cargas</UButton>
       </template>
     </UAlert>
     <UProgress v-if="cargaEnCurso(carga)" :model-value="carga.progresoPercent" size="xs" aria-label="Avance de la carga" />

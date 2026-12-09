@@ -213,7 +213,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
 });
 
 describe("Importación EUROCONTROL", () => {
-  it("avisa con acceso a Monitoreo y se actualiza sola hasta que la carga termina", async () => {
+  it("avisa con acceso a Cargas y se actualiza sola hasta que la carga termina", async () => {
     vi.useFakeTimers();
     const add = vi.fn();
     vi.stubGlobal("useToast", () => ({ add }));
@@ -235,7 +235,7 @@ describe("Importación EUROCONTROL", () => {
       await wrapper.get('[data-menu="Ambos productos"]').trigger("click");
       await flushPromises();
       expect(add).toHaveBeenCalledWith(expect.objectContaining({
-        actions: [expect.objectContaining({ to: "/admin#actividad-reciente" })],
+        actions: [expect.objectContaining({ to: "/admin" })],
       }));
       expect(fetcher.mock.calls.filter(([, opciones]) => opciones?.method === "POST")).toHaveLength(2);
       expect(wrapper.text()).toContain("En curso");

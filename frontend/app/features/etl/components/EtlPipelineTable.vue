@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { formatearCantidad } from "~/shared/utils/formato";
+import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import { computed } from "vue";
 import { usePaginaPorFiltro } from "~/shared/composables/usePaginaPorFiltro";
 import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
+import AccionesFuente from "./AccionesFuente.vue";
+import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
 interface Props {
@@ -12,10 +14,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  "view-discarded": [proceso: ProcesoEtl];
-  "view-detail": [proceso: ProcesoEtl];
-}>();
+const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>();
 
 const itemsPerPage = 10;
 // Otro conjunto de procesos (filtro) vuelve a la primera página; un refresco de los mismos la conserva.
@@ -44,10 +43,9 @@ const columns: TableColumn<ProcesoEtl>[] = [
     id: "health",
     header: "Resultado",
   },
-  {
-    id: "actions",
-    header: "Detalle",
-  },
+  { id: "ultima", header: "Última carga" },
+  { id: "proxima", header: "Programación" },
+  { id: "actions", header: "" },
 ];
 </script>
 
@@ -124,35 +122,17 @@ const columns: TableColumn<ProcesoEtl>[] = [
         </span>
       </template>
 
-      <!-- 4. Acciones -->
+      <template #ultima-cell="{ row }">
+        <span v-if="row.original.lastRunAt" class="tabular-nums">{{ formatearFechaHora(row.original.lastRunAt) }}</span>
+        <span v-else class="text-text-dim">Nunca se cargó</span>
+      </template>
+
+      <template #proxima-cell="{ row }">
+        <span class="text-text-muted">{{ row.original.pausado ? "Pausada" : row.original.scheduleDescription }}</span>
+      </template>
+
       <template #actions-cell="{ row }">
-        <div class="flex items-center justify-end gap-1.5 font-mono">
-          <!-- Botón Ver Detalle (Métricas de filas, última sync y próxima programada) -->
-          <UButton
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            icon="i-lucide-eye"
-            title="Ver detalle del proceso"
-            aria-label="Ver detalle del proceso"
-            class="cursor-pointer hover:bg-surface-accent"
-            @click="emit('view-detail', row.original)"
-          />
-
-          <!-- Botón Auditar Descartes (si existen descartes) -->
-          <UButton
-            v-if="row.original.filasDescartadas > 0"
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            icon="i-lucide-file-text"
-            title="Ver descartes"
-            aria-label="Ver descartes"
-            class="cursor-pointer"
-            @click="emit('view-discarded', row.original)"
-          />
-
-        </div>
+        <AccionesFuente :proceso="row.original" @accion="(tipo, proceso) => emit('accion', tipo, proceso)" />
       </template>
     </UTable>
 

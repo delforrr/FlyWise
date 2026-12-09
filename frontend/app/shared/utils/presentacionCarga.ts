@@ -15,7 +15,7 @@ const CAUSAS: Record<CausaFallo, Pick<PresentacionCarga, 'titulo' | 'accion'>> =
   FORMATO_INVALIDO: { titulo: 'La fuente entregó un formato inesperado', accion: 'Revisá la ficha configurada; si es correcta, el formato cambió y hay que adaptar la carga.' },
   DESCARTES: { titulo: 'La carga tiene filas rechazadas', accion: 'Revisá los descartes en la pestaña Cargas. Se conserva la publicación anterior.' },
   CUOTA: { titulo: 'Se agotó la cuota de la fuente', accion: 'Reintentá cuando se renueve.' },
-  INTERNO: { titulo: 'La carga falló', accion: 'Revisá el detalle en Monitoreo y reintentá.' },
+  INTERNO: { titulo: 'La carga falló', accion: 'Revisá el detalle en Cargas y reintentá.' },
 };
 
 const EN_CURSO = {
