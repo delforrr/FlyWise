@@ -70,8 +70,8 @@ onMounted(iniciar);
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
       <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
       <!-- Junto a las demás acciones de la fuente: se ve desde cualquier pestaña mientras la carga sigue. -->
-      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" @click="confirmando = true">
-        Detener y publicar lo leído
+      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" aria-label="Detener la carga de OAG" @click="confirmando = true">
+        Detener
       </UButton>
     </template>
 
@@ -113,10 +113,14 @@ onMounted(iniciar);
 
     <template #configuracion><slot name="configuracion" /></template>
   </PanelFuente>
-  <UModal v-model:open="confirmando" title="¿Detener la carga?" description="No se harán más llamadas a OAG y se publicará lo leído. Los tramos sin leer quedan pendientes para la próxima tanda.">
+  <UModal
+    v-model:open="confirmando"
+    :ui="{ footer: 'justify-end' }"
+    title="¿Detener la carga de OAG?"
+    description="No se piden más datos a OAG. Lo que ya se leyó se guarda y se publica; los tramos sin leer quedan pendientes para la próxima carga.">
     <template #footer>
-      <UButton color="warning" data-testid="confirmar-detener" @click="confirmarDetencion">Detener y publicar</UButton>
       <UButton color="neutral" variant="ghost" @click="confirmando = false">Seguir cargando</UButton>
+      <UButton color="warning" icon="i-lucide-circle-stop" data-testid="confirmar-detener" @click="confirmarDetencion">Detener</UButton>
     </template>
   </UModal>
   <CargaVuelosModal v-if="eligiendoTramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
