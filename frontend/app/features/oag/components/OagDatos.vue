@@ -17,7 +17,6 @@ const columnas: TableColumn<PuntualidadTramo>[] = [
   { id: "otp15", header: "Puntualidad", cell: ({ row }) => textoCancelacion(row.original.otp15), meta: numerica },
   { id: "cancelacion", header: "Cancelación", cell: ({ row }) => textoCancelacion(row.original.tasaCancelacion), meta: numerica },
   { id: "demora", header: "Demora", cell: ({ row }) => textoDemora(row.original.demoraPromedioMin), meta: numerica },
-  { id: "fuente", header: "Fuente", cell: ({ row }) => row.original.fuentes.join(", ") },
 ];
 </script>
 

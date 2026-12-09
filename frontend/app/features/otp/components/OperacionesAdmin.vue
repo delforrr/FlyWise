@@ -24,7 +24,6 @@ const columnas: TableColumn<Vuelo>[] = [
   { id: "ruta", header: "Ruta y operador" },
   { id: "resultado", header: "Resultado" },
   { id: "demora", header: "Demora", meta: { class: { th: "text-right", td: "text-right tabular-nums" } } },
-  { accessorKey: "fuente", header: "Procedencia" },
   { id: "detalle", header: "Detalle", meta: { class: { th: "text-right", td: "text-right" } } },
 ];
 onMounted(iniciar);

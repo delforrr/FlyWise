@@ -14,6 +14,6 @@ it.each([
   expect(accionPrincipal(proceso(cambios))).toMatchObject({ tipo, etiqueta });
 });
 
-it('no deja lanzar otra carga mientras hay una en curso', () => {
-  expect(accionPrincipal(proceso({ estado: 'running' })).deshabilitada).toBe(true);
+it('con una carga en curso ofrece ver su avance, no lanzar otra', () => {
+  expect(accionPrincipal(proceso({ estado: 'running' }))).toMatchObject({ tipo: 'avance', etiqueta: 'Ver avance' });
 });

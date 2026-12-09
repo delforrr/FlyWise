@@ -10,7 +10,7 @@ import { useEtlData } from "../composables/useEtlData";
 import EtlDiscardedModal from "./EtlDiscardedModal.vue";
 
 const props = defineProps<{ servicio: ProcesoEtl }>();
-const { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar } = useHistorialServicio(props.servicio);
+const { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar, registros, verRegistro } = useHistorialServicio(props.servicio);
 const estados: Record<EstadoEjecucion, string> = {
   pending: "En cola",
   running: "En curso",
@@ -51,6 +51,13 @@ async function verDescartes(trabajo: EjecucionHistorial) {
           <p class="text-text-muted">{{ formatearFechaHora(trabajo.iniciadoEn) }}{{ duracion(trabajo.durationMs) }}</p>
           <p>{{ resumenFilas(trabajo.filasProcesadas, trabajo.filasDescartadas, trabajo.filasExcluidas) }}</p>
           <p v-if="trabajo.mensajeError" class="text-error">{{ trabajo.mensajeError }}</p>
+          <UProgress v-if="trabajo.estado === 'running'" :model-value="trabajo.progresoPercent ?? null" size="xs" aria-label="Avance de la carga" />
+          <ul v-if="registros[trabajo.id]" class="space-y-0.5 border-l border-border-subtle pl-3 text-xs text-text-muted" aria-label="Registro de la carga">
+            <li v-for="evento in registros[trabajo.id]" :key="evento.id" :class="{ 'text-error': evento.nivel === 'error', 'text-warning': evento.nivel === 'warn' }">
+              <span class="tabular-nums">{{ formatearFechaHora(evento.creadoEn) }}</span> {{ evento.mensaje }}
+            </li>
+          </ul>
+          <UButton v-else size="sm" color="neutral" variant="ghost" icon="i-lucide-list" @click="verRegistro(trabajo.id)">Ver registro</UButton>
           <UButton
             v-if="reintentable(trabajo)"
             size="sm"

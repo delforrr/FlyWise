@@ -156,6 +156,7 @@ export function useServiciosPagina() {
       cargar: () => handleOpenTrigger(proceso),
       descartes: () => verDescartes(proceso),
       historial: () => navigateTo(rutaFicha(proceso)),
+      avance: () => navigateTo(rutaFicha(proceso)),
       editar: () => handleOpenEdit(proceso),
       duplicar: () => handleOpenDuplicate(proceso.id),
       alternar: () => handleToggleStatus(proceso),

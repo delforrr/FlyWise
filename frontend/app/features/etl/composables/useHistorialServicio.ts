@@ -1,6 +1,6 @@
 import { onMounted, ref } from 'vue';
 import { useSondeo } from '~/shared/composables/useSondeo';
-import type { DisparoOmitido } from '../services/etlService';
+import type { DisparoOmitido, EventoEjecucion } from '../services/etlService';
 import type { EjecucionHistorial, ProcesoEtl } from '../types/etl';
 import { useEtlData } from './useEtlData';
 
@@ -19,6 +19,15 @@ export function useHistorialServicio(servicioEtl: ProcesoEtl) {
   const cargado = ref(false);
   const error = ref(false);
   const reintentando = ref<string>();
+  /** Registro por ejecución: el de las que están en curso se relee solo; el resto, al pedirlo. */
+  const registros = ref<Record<string, EventoEjecucion[]>>({});
+  async function verRegistro(id: string, signal?: AbortSignal) {
+    try {
+      registros.value = { ...registros.value, [id]: await servicio.eventos(id, signal) };
+    } catch {
+      // El fallo ya se informó con el aviso compartido de useBackendRequest.
+    }
+  }
 
   const { ejecutar: cargar, consultando: cargando } = useSondeo(async (signal) => {
     try {
@@ -31,6 +40,7 @@ export function useHistorialServicio(servicioEtl: ProcesoEtl) {
       omitidos.value = omisiones;
       cargado.value = true;
       error.value = false;
+      await Promise.all(historial.filter((t) => t.estado === 'pending' || t.estado === 'running').map((t) => verRegistro(t.id, signal)));
     } catch {
       if (!signal.aborted) error.value = true;
     }
@@ -50,5 +60,5 @@ export function useHistorialServicio(servicioEtl: ProcesoEtl) {
   }
 
   onMounted(cargar);
-  return { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar };
+  return { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar, registros, verRegistro };
 }

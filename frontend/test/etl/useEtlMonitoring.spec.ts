@@ -27,8 +27,11 @@ describe('Real ETL monitoring', () => {
     const monitor = useEtlMonitoring();
     await monitor.refresh();
     fetcher.mockClear();
-    fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG', estado: 'running' }]);
-    fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG' }]);
+    let lecturas = 0;
+    fetcher.mockImplementation(async (url: string) => url.endsWith('/eventos')
+      ? [{ id: 'e1', creadoEn: '2026-10-24T00:00:01Z', nivel: 'info', mensaje: 'Carga OAG solicitada' }]
+      : [{ ...job, proveedor: 'OAG', estado: lecturas++ ? 'completed' : 'running' }]);
+    const consultas = () => fetcher.mock.calls.filter(([url]) => !String(url).endsWith('/eventos'));
     const wrapper = mount(HistorialServicio, {
       props: { servicio: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
       global: { components: { UModal: modal, UButton: button }, stubs: { EtlDiscardedModal: modalDescartes } },
@@ -36,13 +39,14 @@ describe('Real ETL monitoring', () => {
     try {
       await flushPromises();
       expect(wrapper.text()).toContain('OAG · En curso');
+      expect(wrapper.text()).toContain('Carga OAG solicitada');
       await vi.advanceTimersByTimeAsync(5000);
       expect(wrapper.text()).toContain('OAG · Completada');
-      const signal = fetcher.mock.lastCall?.[1].signal;
+      const signal = consultas().at(-1)?.[1].signal;
       wrapper.unmount();
       expect(signal?.aborted).toBe(true);
       await vi.advanceTimersByTimeAsync(5000);
-      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(consultas()).toHaveLength(2);
     } finally {
       if (wrapper.exists()) wrapper.unmount();
       vi.useRealTimers();

@@ -31,7 +31,7 @@ const menu = computed(() => {
   <div class="flex items-center justify-end gap-1 whitespace-nowrap">
     <UButton
       size="xs" color="neutral" variant="outline"
-      :icon="principal.icono" :disabled="principal.deshabilitada"
+      :icon="principal.icono"
       :aria-label="`${principal.etiqueta}: ${proceso.nombre}`"
       @click="emit('accion', principal.tipo, proceso)">{{ principal.etiqueta }}</UButton>
     <UDropdownMenu :items="menu" :content="{ align: 'end' }">

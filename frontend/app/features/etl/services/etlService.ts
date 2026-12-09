@@ -28,11 +28,14 @@ export interface DatosServicioOperaciones {
 }
 
 /** Servicios ETL (`/etl/*`): configuración, ejecución, historial y diagnóstico. */
+export interface EventoEjecucion { id: string; creadoEn: string; nivel: 'info' | 'success' | 'warn' | 'error'; mensaje: string }
+
 export function createEtlService(request: BackendRequest) {
   const proceso = (id: string, sufijo = '') => `/etl/procesos/${id}${sufijo}`;
   return {
     procesos: () => request<StoredPipeline[]>('/etl/procesos'),
     historial: () => request<EjecucionHistorial[]>('/etl/historial'),
+    eventos: (ejecucionId: string, signal?: AbortSignal) => request<EventoEjecucion[]>(`/etl/ejecuciones/${ejecucionId}/eventos`, { signal }),
     muestras: (ejecucionId: string, intento: number) =>
       request<MuestraDescartada[]>(`/etl/ejecuciones/${ejecucionId}/muestras`, { query: { intento } }),
     reintentar: (ejecucionId: string) => request<{ ejecucionId: string }>(`/etl/ejecuciones/${ejecucionId}/reintentar`, { method: 'POST' }),
