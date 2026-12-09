@@ -4,6 +4,8 @@ import { reactive } from 'vue';
 import BloqueFicha from '../../app/features/turismo/components/BloqueFicha.vue';
 import DatosPracticosDestino from '../../app/features/turismo/components/DatosPracticosDestino.vue';
 import EventosDestino from '../../app/features/turismo/components/EventosDestino.vue';
+import GaleriaDestino from '../../app/features/turismo/components/GaleriaDestino.vue';
+import IntroduccionDestino from '../../app/features/turismo/components/IntroduccionDestino.vue';
 import IndiceFicha from '../../app/features/turismo/components/IndiceFicha.vue';
 import LlegadasDestino from '../../app/features/turismo/components/LlegadasDestino.vue';
 import PortadaDestino from '../../app/features/turismo/components/PortadaDestino.vue';
@@ -17,8 +19,8 @@ import { ciudadIndice, fichaFixture } from './fixtures';
 import { stubsUi } from './stubs';
 
 const global = {
-  stubs: { ...stubsUi, MapaAtracciones: true },
-  components: { BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad, MosaicoDestinos, CreditosFotos },
+  stubs: { ...stubsUi, MapaAtracciones: true, MiniMapaUbicacion: true },
+  components: { GaleriaDestino, IntroduccionDestino, BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad, MosaicoDestinos, CreditosFotos },
 };
 const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
 

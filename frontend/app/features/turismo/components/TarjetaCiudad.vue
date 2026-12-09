@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatearCantidad } from "~/shared/utils/formato";
 import { useContador } from "../composables/useContador";
+import { usePreviaDestino } from "../composables/usePreviaDestino";
 import type { CiudadIndice } from "../types/turismo";
 import { nombrePais } from "../utils/paises";
 import BanderaPais from "./BanderaPais.vue";
@@ -20,6 +21,12 @@ const fotoFallida = ref(false);
 /** Una foto que no carga se trata como ausente: el texto blanco no se leería sobre el fondo. */
 const conFoto = computed(() => Boolean(props.ciudad.foto) && !fotoFallida.value);
 const fotoCargada = ref(false);
+const { recordar } = usePreviaDestino();
+/** Nombres compartidos con la portada de la ficha: la foto y el título «vuelan» al navegar. */
+const transicion = computed(() => ({
+  foto: { viewTransitionName: `destino-foto-${props.ciudad.iata}` },
+  nombre: { viewTransitionName: `destino-nombre-${props.ciudad.iata}` },
+}));
 </script>
 
 <template>
@@ -27,6 +34,7 @@ const fotoCargada = ref(false);
     :to="`/destinos/${ciudad.iata}`"
     class="tarjeta-ciudad group relative isolate flex h-full min-h-44 flex-col justify-end overflow-hidden rounded-2xl border border-border-subtle p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     :class="[conFoto ? 'bg-neutral-800 text-white' : 'bg-surface-accent text-text-main', grande ? 'sm:p-6' : '']"
+    @click="recordar(ciudad)"
   >
     <template v-if="ciudad.foto && conFoto">
       <img
@@ -39,6 +47,7 @@ const fotoCargada = ref(false);
         decoding="async"
         class="tarjeta-ciudad__foto absolute inset-0 -z-20 size-full object-cover"
         :class="{ 'is-cargada': fotoCargada }"
+        :style="transicion.foto"
         @load="fotoCargada = true"
         @error="fotoFallida = true"
       >
@@ -64,8 +73,9 @@ const fotoCargada = ref(false);
       {{ pais }}
     </span>
     <span
-      class="font-display font-bold leading-tight tracking-tight"
+      class="w-fit font-display font-bold leading-tight tracking-tight"
       :class="grande ? 'text-3xl sm:text-5xl' : 'text-xl'"
+      :style="transicion.nombre"
     >{{ nombre }}</span>
     <span class="mt-1 font-mono text-xs" :class="conFoto ? 'text-white/75' : 'text-text-muted'">
       {{ ciudad.aeropuertos.map((a) => a.iata).join(" ") }}
