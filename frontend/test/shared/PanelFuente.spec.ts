@@ -22,11 +22,11 @@ it('todas las páginas de proveedor tienen las mismas cuatro pestañas', () => {
 it('la carga en curso lleva al historial, y el botón se va una vez ahí', async () => {
   const panel = montar('running');
   expect(panel.get('[data-pestana]').attributes('data-pestana')).toBe('datos');
-  await panel.findAll('button').find((b) => b.text() === 'Ver historial')!.trigger('click');
+  await panel.findAll('button').find((b) => b.text() === 'Ver carga en proceso')!.trigger('click');
   expect(panel.get('[data-pestana]').attributes('data-pestana')).toBe('cargas');
-  expect(panel.findAll('button').some((b) => b.text() === 'Ver historial')).toBe(false);
+  expect(panel.findAll('button').some((b) => ['Ver historial', 'Ver carga en proceso'].includes(b.text()))).toBe(false);
 });
 
 it('una carga publicada no ofrece ir al historial', () => {
-  expect(montar('completed').findAll('button').some((b) => b.text() === 'Ver historial')).toBe(false);
+  expect(montar('completed').findAll('button').some((b) => ['Ver historial', 'Ver carga en proceso'].includes(b.text()))).toBe(false);
 });
