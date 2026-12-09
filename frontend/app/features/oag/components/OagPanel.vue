@@ -13,10 +13,8 @@ import OagConsumo from "./OagConsumo.vue";
 import OagDatos from "./OagDatos.vue";
 import OagProgreso from "./OagProgreso.vue";
 
-/** Con qué pestaña abrir, p. ej. al llegar para ver una carga en curso. */
-defineProps<{ pestanaInicial?: "cargas" | "configuracion" }>();
 /** La página rellena «configuracion» con la del servicio, que es de otra feature. */
-defineSlots<{ configuracion?: () => unknown }>();
+defineSlots<{ configuracion: () => unknown }>();
 const { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, campania, iniciar, actualizar, cargarTramo, detener } = useOag();
 const { registros, total, pagina, cargando: cargandoDatos, error: errorDatos } = listado;
 const { estado: estadoFuente, cargas: cargasFuente, cargando, guardando, error, ejecutar } = cargas;
@@ -62,7 +60,6 @@ onMounted(iniciar);
 <template>
   <PanelFuente
     nombre="OAG"
-    :pestana-inicial="pestanaInicial"
     :estado="estado"
     :error="error"
     :cargando="cargando"
@@ -113,7 +110,7 @@ onMounted(iniciar);
       <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay códigos sin reconocer" />
     </template>
 
-    <template v-if="$slots.configuracion" #configuracion><slot name="configuracion" /></template>
+    <template #configuracion><slot name="configuracion" /></template>
   </PanelFuente>
   <UModal v-model:open="confirmando" title="¿Detener la carga?" description="No se harán más llamadas a OAG y se publicará lo leído. Los tramos sin leer quedan pendientes para la próxima tanda.">
     <template #footer>

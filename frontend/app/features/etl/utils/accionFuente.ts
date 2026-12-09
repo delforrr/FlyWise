@@ -23,9 +23,12 @@ export function accionPrincipal(proceso: ProcesoEtl): AccionPrincipal {
 export const rutaFuente = (proceso: Pick<ProcesoEtl, 'slug' | 'operacion'>) =>
   `/admin/fuentes/${proceso.operacion ? proceso.operacion.proveedor.toLowerCase() : proceso.slug}`;
 
-/** Dónde se ven las cargas de la fuente, la que está en curso incluida. */
+/**
+ * Dónde se ven las cargas de la fuente. En una fuente de catálogo, el historial plegable; en BTS y OAG,
+ * su página: la carga en curso ya se ve arriba y lleva al historial.
+ */
 export const rutaHistorial = (proceso: Pick<ProcesoEtl, 'slug' | 'operacion'>) =>
-  proceso.operacion ? `${rutaFuente(proceso)}?pestana=cargas` : `${rutaFuente(proceso)}#historial`;
+  proceso.operacion ? rutaFuente(proceso) : `${rutaFuente(proceso)}#historial`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

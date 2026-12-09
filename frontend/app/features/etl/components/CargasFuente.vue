@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { formatearFechaHora } from "~/shared/utils/formato";
 import { useEtlData } from "../composables/useEtlData";
@@ -20,6 +20,13 @@ const terminadas = computed(() => trabajos.value.filter((trabajo) => !enCurso(tr
 const resumen = computed(() => resumenFuente(props.proceso, trabajos.value));
 // Desde Cargas, «Historial» llega con #historial: se abre ya desplegado.
 const historialAbierto = ref(useRoute().hash === "#historial");
+
+/** Desde la carga en curso: despliega el historial y lo trae a la vista. */
+async function irAlHistorial() {
+  historialAbierto.value = true;
+  await nextTick();
+  document.getElementById("historial")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 const registroAbierto = ref<EjecucionHistorial | null>(null);
 async function abrirRegistro(trabajo: EjecucionHistorial) {
@@ -43,7 +50,7 @@ async function verDescartes(trabajo: EjecucionHistorial) {
 <template>
   <div class="space-y-5">
     <ResumenFuente :datos="resumen" />
-    <CargaEnCurso v-if="activa" :trabajo="activa" :eventos="registros[activa.id]" />
+    <CargaEnCurso v-if="activa" :trabajo="activa" :eventos="registros[activa.id]" @historial="irAlHistorial" />
     <HistorialServicio
       v-model:abierto="historialAbierto"
       :trabajos="terminadas"

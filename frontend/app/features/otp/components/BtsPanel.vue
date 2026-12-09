@@ -7,10 +7,8 @@ import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import { usePanelBts } from "../composables/usePanelBts";
 import CorrespondenciasBts from "./CorrespondenciasBts.vue";
 
-/** Con qué pestaña abrir, p. ej. al llegar para ver una carga en curso. */
-defineProps<{ pestanaInicial?: "cargas" | "configuracion" }>();
 /** La página rellena «configuracion» con la del servicio, que es de otra feature. */
-defineSlots<{ configuracion?: () => unknown }>();
+defineSlots<{ configuracion: () => unknown }>();
 const { meses, errorMeses, cargas, actualizar } = usePanelBts();
 const { estado, cargas: historial, cargando, guardando, error, reintentar } = cargas;
 
@@ -21,7 +19,6 @@ onMounted(actualizar);
   <PanelFuente
     nombre="BTS"
     ocultar-exito
-    :pestana-inicial="pestanaInicial"
     :estado="estado"
     :error="error"
     :cargando="cargando"
@@ -55,6 +52,6 @@ onMounted(actualizar);
     </template>
 
     <template #vinculaciones><CorrespondenciasBts /></template>
-    <template v-if="$slots.configuracion" #configuracion><slot name="configuracion" /></template>
+    <template #configuracion><slot name="configuracion" /></template>
   </PanelFuente>
 </template>

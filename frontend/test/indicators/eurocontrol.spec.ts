@@ -197,7 +197,8 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     });
     await flushPromises();
     expect(wrapper.find("aside").exists()).toBe(false);
-    await wrapper.findAll("button").find((b) => b.text() === "Puntualidad por país y aeropuerto")!.trigger("click");
+    expect(wrapper.text()).toContain("Puntualidad por país y aeropuerto");
+    await wrapper.findAll("button").find((b) => b.text() === "Editar configuración")!.trigger("click");
     expect(wrapper.get("aside").text()).toBe("EUROCONTROL|EUROCONTROL: aeropuertos|0 4 1 * *");
     await guardar({
       proveedor: "EUROCONTROL", nombre: "Aeropuertos", parametros: {},

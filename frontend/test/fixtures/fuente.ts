@@ -12,7 +12,7 @@ export const estadoFuente = (cambios: Partial<EstadoFuente> = {}): EstadoFuente 
 
 /** Pestañas y menús aplanados: todo su contenido queda visible y accionable. */
 export const stubsPanel = {
-  UTabs: { template: '<div><slot name="datos" /><slot name="cargas" /><slot name="vinculaciones" /></div>' },
+  UTabs: { template: '<div><slot name="datos" /><slot name="cargas" /><slot name="vinculaciones" /><slot name="configuracion" /></div>' },
   UDropdownMenu: {
     props: ['items'],
     template: '<div><slot /><button v-for="item in items" type="button" :data-menu="item.label" @click="item.onSelect()">{{ item.label }}</button></div>',

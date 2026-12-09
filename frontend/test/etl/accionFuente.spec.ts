@@ -27,7 +27,7 @@ describe('rutas de una fuente', () => {
     expect(rutaFuente(catalogo)).toBe('/admin/fuentes/ourairports-aeropuertos');
     expect(rutaFuente(btsPropio)).toBe('/admin/fuentes/bts');
     expect(rutaHistorial(catalogo)).toBe('/admin/fuentes/ourairports-aeropuertos#historial');
-    expect(rutaHistorial(oag)).toBe('/admin/fuentes/oag?pestana=cargas');
+    expect(rutaHistorial(oag)).toBe('/admin/fuentes/oag');
   });
 
   it('resuelven el slug y redirigen la URL vieja con el id', () => {

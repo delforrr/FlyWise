@@ -56,7 +56,10 @@ const datos = computed(() => {
       <AccionesFuente :proceso="proceso" en-detalle @accion="pagina.alElegir" />
     </header>
     <CargasFuente :key="proceso.id" :proceso="proceso" />
-    <ConfiguracionFuente :proceso="proceso" @editar="pagina.handleOpenEdit(proceso)" @alternar="pagina.alElegir('alternar', proceso)" />
+    <section class="space-y-3" aria-labelledby="configuracion-fuente">
+      <h2 id="configuracion-fuente" class="text-lg font-semibold">Configuración</h2>
+      <ConfiguracionFuente :proceso="proceso" @editar="pagina.handleOpenEdit(proceso)" @alternar="pagina.alElegir('alternar', proceso)" />
+    </section>
   </div>
   <ModalesFuente :pagina="pagina" />
 </template>

@@ -3,10 +3,12 @@ import { computed, onMounted, ref, watch } from "vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import VincularCorrespondencias from "~/shared/components/data/VincularCorrespondencias.vue";
+import ResumenConfiguracion from "~/shared/components/fuente/ResumenConfiguracion.vue";
 import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
 import type { CorrespondenciaPendiente, RechazoCorrespondencias } from "~/shared/types/correspondencia";
 import { formatearCantidad } from "~/shared/utils/formato";
+import { describirProgramacion } from "~/shared/utils/programacion";
 import { ANAC } from "~/shared/utils/proveedoresIndicadores";
 import { useActividadAnac } from "../composables/useActividadAnac";
 import type { Identidad } from "../types/actividad";
@@ -50,6 +52,22 @@ const valorConfiguracion = (): ValorServicio | null => (configuracion.value ? {
   pausado: configuracion.value.pausado,
 } : null);
 
+const filasConfiguracion = computed(() => {
+  const actual = configuracion.value;
+  if (!actual) return [];
+  return [
+    { dato: "Nombre", valor: actual.nombre },
+    { dato: "Origen", valor: actual.fichaUrl || "Sin ficha" },
+    { dato: "Programación", valor: describirProgramacion(actual.expresionCron, actual.zonaHoraria) },
+    { dato: "Estado", valor: actual.pausado ? "Pausada" : "Activa" },
+  ];
+});
+/** Pausar o reanudar guarda la misma configuración con la pausa invertida. */
+async function alternarPausa() {
+  const valor = valorConfiguracion();
+  if (valor) await guardarConfiguracion({ ...valor, pausado: !valor.pausado }).catch(() => undefined);
+}
+
 async function importar(periodo: string) {
   importando.value = false;
   await ejecutar(periodo);
@@ -60,9 +78,6 @@ onMounted(iniciar);
 
 <template>
   <PanelFuente nombre="ANAC" :estado="estado" :error="error" :cargando="cargando" :guardando="guardando" @actualizar="actualizar" @reintentar="reintentar">
-    <template #configurar>
-      <UButton color="neutral" variant="outline" :disabled="!configuracion" @click="configurando = true">Configurar</UButton>
-    </template>
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando" @click="importando = true">Importar</UButton>
     </template>
@@ -130,6 +145,13 @@ onMounted(iniciar);
         etiqueta="Códigos de aeropuerto ANAC"
         :vacio="{ titulo: { pendiente: 'No hay códigos pendientes', vinculada: 'Todavía no hay códigos vinculados', rechazada: 'No hay códigos rechazados' }[estadoVinculo] }"
         @update:pagina="identidades.irAPagina" />
+    </template>
+
+    <template #configuracion>
+      <ResumenConfiguracion
+        v-if="configuracion" :filas="filasConfiguracion" :pausado="configuracion.pausado"
+        @editar="configurando = true" @alternar="alternarPausa" />
+      <USkeleton v-else class="h-32 w-full" aria-label="Cargando la configuración" />
     </template>
   </PanelFuente>
   <ImportarMesModal v-if="importando" :mes="mesPropuesto" @cerrar="importando = false" @importar="importar" />

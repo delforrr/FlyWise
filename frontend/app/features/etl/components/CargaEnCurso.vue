@@ -9,6 +9,7 @@ import { resumenFilas } from "../utils/resumenFilas";
 const EVENTOS_VISIBLES = 6;
 
 const props = defineProps<{ trabajo: EjecucionHistorial; eventos?: EventoEjecucion[] }>();
+const emit = defineEmits<{ historial: [] }>();
 const enCola = computed(() => props.trabajo.estado === "pending");
 const recientes = computed(() => (props.eventos ?? []).slice(-EVENTOS_VISIBLES));
 </script>
@@ -20,7 +21,10 @@ const recientes = computed(() => (props.eventos ?? []).slice(-EVENTOS_VISIBLES))
         <UIcon :name="enCola ? 'i-lucide-hourglass' : 'i-lucide-loader-circle'" class="size-4 text-info" :class="{ 'animate-spin': !enCola }" />
         {{ enCola ? "Carga en cola" : "Carga en curso" }}
       </h2>
-      <span class="text-sm text-text-muted">{{ trabajo.iniciadoEn ? `Empezó ${formatearFechaHora(trabajo.iniciadoEn)}` : "Espera su turno" }}</span>
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-text-muted">{{ trabajo.iniciadoEn ? `Empezó ${formatearFechaHora(trabajo.iniciadoEn)}` : "Espera su turno" }}</span>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" @click="emit('historial')">Ver historial</UButton>
+      </div>
     </div>
     <UProgress :model-value="enCola ? 0 : trabajo.progresoPercent ?? null" size="sm" aria-label="Avance de la carga" />
     <p class="text-sm tabular-nums" role="status">{{ resumenFilas(trabajo.filasProcesadas, trabajo.filasDescartadas, trabajo.filasExcluidas) }}</p>

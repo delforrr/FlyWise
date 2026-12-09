@@ -21,11 +21,6 @@ const NOMBRES: Record<string, string> = {
   oag: "OAG: puntualidad por tramo",
 };
 const nombre = computed(() => NOMBRES[slug.value]);
-/** `?pestana=cargas` llega desde Cargas al pedir el historial o el avance de BTS u OAG. */
-const pestana = computed(() => {
-  const pedida = route.query.pestana;
-  return pedida === "cargas" || pedida === "configuracion" ? pedida : undefined;
-});
 useSeoMeta({ title: () => (nombre.value ? `FlyWise — ${nombre.value}` : "FlyWise — Fuente") });
 </script>
 
@@ -36,10 +31,10 @@ useSeoMeta({ title: () => (nombre.value ? `FlyWise — ${nombre.value}` : "FlyWi
       <h1 class="text-2xl font-semibold">{{ nombre }}</h1>
       <ActividadAnac v-if="slug === 'anac'" />
       <EurocontrolPanel v-else-if="slug === 'eurocontrol'" />
-      <BtsPanel v-else-if="slug === 'bts'" :pestana-inicial="pestana">
+      <BtsPanel v-else-if="slug === 'bts'">
         <template #configuracion><ConfiguracionServicio slug="bts" /></template>
       </BtsPanel>
-      <OagPanel v-else :pestana-inicial="pestana">
+      <OagPanel v-else>
         <template #configuracion><ConfiguracionServicio slug="oag" /></template>
       </OagPanel>
     </template>
