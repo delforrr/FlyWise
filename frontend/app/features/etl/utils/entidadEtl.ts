@@ -1,7 +1,7 @@
 import type { BadgeProps } from '@nuxt/ui';
 import type { TargetEntity } from '../types/etl';
 
-/** Cómo se nombra y distingue cada entidad destino de un servicio ETL en tablas y filtros. */
+/** Cómo se nombra y distingue cada entidad destino de un servicio ETL en las tablas. */
 export const PRESENTACION_ENTIDAD: Record<TargetEntity, { etiqueta: string; icono: string; color: BadgeProps['color'] }> = {
   aeropuertos: { etiqueta: 'Aeropuertos', icono: 'i-lucide-map-pin', color: 'primary' },
   rutas: { etiqueta: 'Rutas', icono: 'i-lucide-route', color: 'info' },
@@ -9,12 +9,6 @@ export const PRESENTACION_ENTIDAD: Record<TargetEntity, { etiqueta: string; icon
   aerolineas: { etiqueta: 'Aerolíneas', icono: 'i-lucide-plane', color: 'secondary' },
   otp_metrics: { etiqueta: 'Puntualidad', icono: 'i-lucide-timer', color: 'secondary' },
 };
-
-/** Opciones del filtro por entidad, con «Todas» primero. */
-export const FILTRO_ENTIDADES = [
-  { label: 'Todas', value: 'all' },
-  ...Object.entries(PRESENTACION_ENTIDAD).map(([value, { etiqueta }]) => ({ label: etiqueta, value })),
-];
 
 /** Fuentes de ejecución que no son una entidad de catálogo. */
 const ETIQUETA_FUENTE: Record<string, string> = {

@@ -131,6 +131,8 @@ export interface ProcesoEtl {
   lastRunAt?: string | null;
   filasCargadas?: number;
   nextScheduledSync: string;
+  /** Próxima ejecución del cron en ISO 8601, para ordenar. */
+  proximaEjecucion?: string | null;
   scheduleDescription: string;
   averageSpeedRowsPerSec: number;
   currentStepMessage?: string;

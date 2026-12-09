@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/** «45 s», «12 min», «5 h» o «5 días»: la espera de cuota puede durar días. */
+function duracion(segundos: number) {
+  if (segundos < 60) return `${segundos} s`;
+  if (segundos < 3600) return `${Math.round(segundos / 60)} min`;
+  if (segundos < 172800) return `${Math.round(segundos / 3600)} h`;
+  return `${Math.round(segundos / 86400)} días`;
+}
+
 /** Estado de un servicio de carga: credencial, programación y cuota. */
 withDefaults(defineProps<{
   etiqueta: string;
@@ -27,7 +35,7 @@ withDefaults(defineProps<{
     <UBadge
       :color="esperaCuotaSegundos ? 'warning' : 'neutral'"
       variant="subtle"
-      :label="esperaCuotaSegundos === null ? 'Sin límite de cuota' : esperaCuotaSegundos ? `Cuota: espera de ${esperaCuotaSegundos} s` : 'Cuota disponible'"
+      :label="esperaCuotaSegundos === null ? 'Sin límite de cuota' : esperaCuotaSegundos ? `Cuota: espera de ${duracion(esperaCuotaSegundos)}` : 'Cuota disponible'"
     />
   </div>
 </template>

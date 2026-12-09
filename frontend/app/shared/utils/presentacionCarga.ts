@@ -13,9 +13,9 @@ const CAUSAS: Record<CausaFallo, Pick<PresentacionCarga, 'titulo' | 'accion'>> =
   NO_PUBLICADO: { titulo: 'La fuente todavía no publicó ese período', accion: 'Se conserva lo publicado. Volvé a intentar cuando la fuente lo publique.' },
   FUENTE_NO_DISPONIBLE: { titulo: 'No se pudo acceder a la fuente', accion: 'Revisá la configuración y reintentá en unos minutos.' },
   FORMATO_INVALIDO: { titulo: 'La fuente entregó un formato inesperado', accion: 'Revisá la ficha configurada; si es correcta, el formato cambió y hay que adaptar la carga.' },
-  DESCARTES: { titulo: 'La carga tiene filas rechazadas', accion: 'Revisá los descartes en la pestaña Cargas. Se conserva la publicación anterior.' },
+  DESCARTES: { titulo: 'La carga tiene filas rechazadas', accion: 'Revisá los descartes en la pestaña Historial. Se conserva la publicación anterior.' },
   CUOTA: { titulo: 'Se agotó la cuota de la fuente', accion: 'Reintentá cuando se renueve.' },
-  INTERNO: { titulo: 'La carga falló', accion: 'Revisá el detalle en Cargas y reintentá.' },
+  INTERNO: { titulo: 'La carga falló', accion: 'Revisá el detalle en el historial y reintentá.' },
 };
 
 const EN_CURSO = {

@@ -5,18 +5,12 @@ import SelectorMes from "./SelectorMes.vue";
 import { useOpcionesCargaVuelos } from "../../composables/useOpcionesCargaVuelos";
 import type { SolicitudCargaVuelos } from "../../services/cargasVuelos";
 
-/** `mensual` carga un mes completo (BTS); `tramo`, un origen y destino (OAG). */
-const props = defineProps<{ alcance: "mensual" | "tramo" }>();
+/** Carga un origen y destino (OAG). Un mes completo se carga desde Cargas. */
 const emit = defineEmits<{ cerrar: []; iniciar: [solicitud: SolicitudCargaVuelos] }>();
 const { opciones, error: errorOpciones, cargarOpciones } = useOpcionesCargaVuelos();
 const elegido = ref("");
-/** Sin elegir, la carga mensual usa el último mes que publicó su fuente; la de tramo, el último cerrado. */
 const mes = computed({
-  get: () => {
-    if (elegido.value || !opciones.value) return elegido.value;
-    const { ultimoMesCerrado, ultimoMesMensual } = opciones.value;
-    return props.alcance === "mensual" ? ultimoMesMensual ?? ultimoMesCerrado : ultimoMesCerrado;
-  },
+  get: () => elegido.value || opciones.value?.ultimoMesCerrado || "",
   set: (valor: string) => { elegido.value = valor; },
 });
 const origenId = ref<string | null>(null);
@@ -26,27 +20,21 @@ const error = computed(() => errorTramo.value || errorOpciones.value);
 
 function ejecutar() {
   if (!opciones.value) return;
-  const periodo = mes.value;
-  if (props.alcance === "mensual") {
-    emit("iniciar", { alcance: "mensual", periodo });
-    return;
-  }
   if (!origenId.value || !destinoId.value || origenId.value === destinoId.value) {
     errorTramo.value = "Seleccioná dos aeropuertos distintos.";
     return;
   }
-  emit("iniciar", { alcance: "tramo", periodo, origenId: origenId.value, destinoId: destinoId.value });
+  emit("iniciar", { alcance: "tramo", periodo: mes.value, origenId: origenId.value, destinoId: destinoId.value });
 }
 
 onMounted(cargarOpciones);
 </script>
 
 <template>
-  <UModal :open="true" :title="alcance === 'mensual' ? 'Cargar un mes de BTS' : 'Cargar un tramo de OAG'" @update:open="open => { if (!open) emit('cerrar') }">
+  <UModal :open="true" title="Cargar un tramo de OAG" @update:open="open => { if (!open) emit('cerrar') }">
     <template #body>
       <form v-if="opciones" aria-label="Cargar vuelos y puntualidad" class="space-y-4" @submit.prevent="ejecutar">
-        <p v-if="alcance === 'mensual'" class="text-sm text-text-muted">{{ opciones.coberturaMensual }}</p>
-        <div v-if="alcance === 'tramo'" class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="Origen" required>
             <SelectorAeropuerto v-model="origenId" label="Origen de la carga" />
           </UFormField>

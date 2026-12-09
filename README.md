@@ -48,7 +48,7 @@ El módulo turístico (RF-04, `/api/destinos`) se describe en la sección 4.5.
 
 `GET /api/metricas/aeropuertos/:id/indicadores` (público, cacheado) devuelve `puntualidad` (llegadas de EUROCONTROL: semana, acumulado anual y tendencia) y `actividad` (despegues, aterrizajes y destinos del último mes ANAC); cada bloque es `null` si la fuente no publicó nada. Se muestra en la ficha de destino y en el tooltip del aeropuerto. `GET /api/metricas/mapa/contexto?origenId&destinoId[&periodo]` agrega a la tarjeta del tramo despegues por día y operadores; sin mes usa lo último publicado. La puntualidad de llegada de EUROCONTROL no es OTP-15: no se mezcla con él ni colorea arcos.
 
-**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL, BTS y OAG (en Indicadores) comparten las pestañas Datos, Cargas y Vinculaciones. Un mes de BTS se importa desde su panel y un tramo suelto de OAG desde el suyo; Vuelos solo consulta. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
+**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL, BTS y OAG (en `/admin/fuentes/…`, desde Cargas) comparten las pestañas Datos, Historial y Pendientes de vincular. Un mes de BTS se carga desde Cargas y un tramo suelto de OAG desde su ficha; Vuelos solo consulta. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
 
 ### Codificación Semántica de Rutas
 
@@ -337,7 +337,7 @@ leer ningún tramo.
 Ante otros fallos se publican los tramos completos y los demás quedan
 **interrumpidos**: una respuesta ilegible salta solo ese tramo (tres seguidas cortan
 la carga) y un fallo transitorio corta cuando se agotan los intentos. **Detener y
-publicar lo leído** (Indicadores → OAG → Cargas) deja de llamar a OAG y publica,
+publicar lo leído** (Cargas → OAG → Historial) deja de llamar a OAG y publica,
 aunque la carga esté esperando que se renueve la cuota. **Reintentar**
 una carga incompleta retoma el avance guardado, sin volver a gastar cuota en lo ya
 leído, mientras el trabajo siga en la cola. Una publicación BTS u otra fuente no se
@@ -533,7 +533,7 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo <correo>
 ```
 
-Después, desde `/admin/servicios`, ejecutar los catálogos y luego BTS.
+Después, desde `/admin` (Cargas), ejecutar los catálogos y luego BTS.
 
 ### Actualizar
 

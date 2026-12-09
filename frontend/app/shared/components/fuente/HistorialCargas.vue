@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { ENLACE_MONITOREO } from "../../composables/useCargasFuente";
 import type { CargaFuente } from "../../types/fuente";
 import { formatearCantidad, formatearFechaHora } from "../../utils/formato";
 import { nombreMes } from "../../utils/mesObservado";
@@ -61,7 +60,6 @@ const grupos = computed(() => {
           >
             <template v-if="carga.estado === 'failed'">Reintentar</template>
           </UButton>
-          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-activity" :to="ENLACE_MONITOREO" aria-label="Ver en Cargas" title="Ver en Cargas" />
         </div>
       </li>
       </ul>

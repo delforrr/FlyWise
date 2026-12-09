@@ -70,6 +70,7 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     totalEstimatedRows: ejecucion?.filasTotales ?? 0,
     progressPercent: progresoDe(ejecucion),
     lastSyncAt: ejecucion?.finalizadoEn ?? null,
+    proximaEjecucion: guardado.proximaEjecucion,
     nextScheduledSync: describirProximaEjecucion(guardado.proximaEjecucion, programacion),
     scheduleDescription: programacion,
     averageSpeedRowsPerSec: ejecucion?.durationMs ? Math.round(ejecucion.filasProcesadas * 1000 / ejecucion.durationMs) : 0,

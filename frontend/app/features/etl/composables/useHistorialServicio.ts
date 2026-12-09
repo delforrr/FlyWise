@@ -9,7 +9,7 @@ const RELECTURA_MS = 5000;
 
 /** Se reintenta una ejecución fallida o completada con descartes; el backend valida el resto. */
 export const reintentable = (trabajo: EjecucionHistorial) =>
-  trabajo.estado === 'failed' || (trabajo.estado === 'completed' && trabajo.filasDescartadas > 0);
+  trabajo.estado === 'failed' || (trabajo.estado === 'completed' && trabajo.filasDescartadas > (trabajo.filasExcluidas ?? 0));
 
 /** Historial de ejecuciones de un servicio y, si es de operaciones, sus disparos omitidos. */
 export function useHistorialServicio(servicioEtl: ProcesoEtl) {

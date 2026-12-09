@@ -6,7 +6,6 @@ import { useSolicitudVigente } from './useSolicitudVigente';
 import { useSondeo } from './useSondeo';
 
 const INTERVALO_SONDEO_MS = 3000;
-export const ENLACE_MONITOREO = '/admin';
 
 /**
  * Estado e historial de cargas de una fuente: pide, reintenta y sigue la carga en curso.
@@ -61,9 +60,8 @@ export function useCargasFuente(adaptador: AdaptadorFuente, nombre: string, alPu
       await accion();
       toast.add({
         title: `Carga ${nombre} en cola`,
-        description: 'El panel se actualiza solo. El resultado y los descartes quedan en Cargas.',
+        description: 'El panel se actualiza solo. El resultado y los descartes quedan en el historial.',
         color: 'success',
-        actions: [{ label: 'Ver en Cargas', to: ENLACE_MONITOREO, color: 'neutral', variant: 'outline' }],
       });
       seguia = true;
       await actualizar();

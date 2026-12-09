@@ -117,6 +117,7 @@ const filterTabs = computed(() => [
       <!-- Vista 1: Lista -->
       <EtlPipelineTable
         v-if="viewMode === 'table'"
+        class="hidden md:block"
         :pipelines="filteredPipelines"
         @accion="(tipo, proceso) => emit('accion', tipo, proceso)"
       />

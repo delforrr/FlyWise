@@ -13,7 +13,7 @@ vi.mock('../../app/features/etl/composables/usePipelineCrud', async () => {
   return {
     usePipelineCrud: () => ({
       ...crud,
-      filteredServices: ref([]), serviceStats: ref({}), selectedEntityFilter: ref('all'), selectedSourceTypeFilter: ref('all'),
+      filteredServices: ref([]), serviceStats: ref({}), 
       searchQuery: ref(''), duplicatePipeline: vi.fn(),
       sincronizarTodo: vi.fn(), pausarTodo: vi.fn(),
     }),

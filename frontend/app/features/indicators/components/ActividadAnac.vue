@@ -57,7 +57,7 @@ onMounted(iniciar);
       <UButton color="neutral" variant="outline" :disabled="!configuracion" @click="configurando = true">Configurar</UButton>
     </template>
     <template #importar>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando" @click="importando = true">Importar</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando" @click="importando = true">Importar</UButton>
     </template>
 
     <template #datos>

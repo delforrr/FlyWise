@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { ENLACE_MONITOREO } from "../../composables/useCargasFuente";
+import { nombreMes } from "../../utils/mesObservado";
 import type { CargaFuente } from "../../types/fuente";
 import { cargaEnCurso, presentarCarga } from "../../utils/presentacionCarga";
 
@@ -10,7 +10,7 @@ const emit = defineEmits<{ reintentar: [id: string] }>();
 
 const vista = computed(() => presentarCarga(props.carga));
 const descripcion = computed(() => [
-  [props.carga.periodo, props.carga.alcance].filter(Boolean).join(" · "),
+  [props.carga.periodo && nombreMes(props.carga.periodo), props.carga.alcance].filter(Boolean).join(" · "),
   vista.value.accion,
   props.carga.mensajeError && `Detalle: ${props.carga.mensajeError}`,
 ].filter(Boolean).join(" — "));
@@ -25,7 +25,6 @@ const descripcion = computed(() => [
           color="neutral" variant="outline" size="sm" :disabled="guardando" @click="emit('reintentar', carga.id)">
           Reintentar
         </UButton>
-        <UButton color="neutral" variant="ghost" size="sm" :to="ENLACE_MONITOREO">Ver en Cargas</UButton>
       </template>
     </UAlert>
     <UProgress v-if="cargaEnCurso(carga)" :model-value="carga.progresoPercent" size="xs" aria-label="Avance de la carga" />

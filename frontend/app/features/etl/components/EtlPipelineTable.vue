@@ -139,6 +139,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
 
     <!-- Paginación reactiva Nuxt UI -->
     <div
+      v-if="pipelines.length > itemsPerPage"
       class="p-3 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-surface-card"
     >
       <span class="text-text-muted text-xs">

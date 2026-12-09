@@ -7,9 +7,8 @@ vi.mock("~/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 
-function montarModal(alcance: "mensual" | "tramo") {
+function montarModal() {
   return mount(CargaVuelosModal, {
-    props: { alcance },
     global: {
       stubs: {
         UModal: { template: '<div><slot name="body" /></div>' },
@@ -40,21 +39,6 @@ function montarModal(alcance: "mensual" | "tramo") {
   });
 }
 
-it("propone el último mes publicado y lo envía", async () => {
-  request.mockResolvedValue({ ultimoMesCerrado: "2026-10", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: "2026-08" });
-  const wrapper = montarModal("mensual");
-  try {
-    await flushPromises();
-    expect(wrapper.text()).toContain("Cobertura de prueba");
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(wrapper.emitted("iniciar")).toEqual([[{ alcance: "mensual", periodo: "2026-08" }]]);
-  } finally {
-    wrapper.unmount();
-    request.mockReset();
-  }
-});
-
 it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", async () => {
   vi.useFakeTimers();
   const origenId = "7d60a727-012d-4790-8921-1f87a73ba325";
@@ -67,7 +51,7 @@ it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", asy
     if (path === "/aeropuertos/buscar") return [aeropuertos[opciones?.query?.q ?? ""]].filter(Boolean);
     return { ultimoMesCerrado: "2024-02", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: null };
   });
-  const wrapper = montarModal("tramo");
+  const wrapper = montarModal();
   try {
     await flushPromises();
     const origen = wrapper.get('[aria-label="Origen de la carga"]');

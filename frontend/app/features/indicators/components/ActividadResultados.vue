@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
-import { formatearCantidad } from "~/shared/utils/formato";
+import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import TablaPaginada from "~/shared/components/data/TablaPaginada.vue";
 import type { Movimiento, Resultado, Resumen } from "../types/actividad";
 import type { Periodo } from "~/shared/types/periodo";
@@ -36,7 +36,7 @@ const titulo = computed(() => (props.vistaConectividad ? "Conectividad desde des
   <div v-if="resultado.cobertura" class="border-y border-border-subtle py-3 text-sm">
     <p>
       Mes publicado · {{ formatearCantidad(resultado.cobertura.filasProcesadas) }} movimientos ·
-      Actualización: {{ resultado.cobertura.actualizadoEn }} ·
+      Actualización: {{ formatearFechaHora(resultado.cobertura.actualizadoEn) }} ·
       <a :href="resultado.cobertura.uri" class="underline" target="_blank" rel="noopener noreferrer">CSV de origen</a>
     </p>
   </div>

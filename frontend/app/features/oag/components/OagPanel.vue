@@ -69,7 +69,7 @@ onMounted(iniciar);
   >
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
     </template>
 
     <template #datos>
@@ -117,5 +117,5 @@ onMounted(iniciar);
       <UButton color="neutral" variant="ghost" @click="confirmando = false">Seguir cargando</UButton>
     </template>
   </UModal>
-  <CargaVuelosModal v-if="eligiendoTramo" alcance="tramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
+  <CargaVuelosModal v-if="eligiendoTramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
 </template>

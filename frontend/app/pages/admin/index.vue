@@ -2,7 +2,7 @@
 import type { TargetEntity } from "~/features/etl/types/etl";
 import { useServiciosPagina } from "~/features/etl/composables/useServiciosPagina";
 import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistema";
-import { formatearFechaHora } from "~/shared/utils/formato";
+import { proximaCarga } from "~/features/etl/utils/proximaCarga";
 import EtlServiceManagementHeader from "~/features/etl/components/EtlServiceManagementHeader.vue";
 import EtlPuestaEnMarcha from "~/features/etl/components/EtlPuestaEnMarcha.vue";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
@@ -26,11 +26,7 @@ const {
 } = pagina;
 const pipelines = computed(() => pagina.pipelines);
 
-const proxima = computed(() => {
-  const programadas = pipelines.value.filter((p) => !p.pausado && !Number.isNaN(Date.parse(p.nextScheduledSync)));
-  const primera = programadas.sort((a, b) => Date.parse(a.nextScheduledSync) - Date.parse(b.nextScheduledSync))[0];
-  return primera && `${primera.nombre}, ${formatearFechaHora(primera.nextScheduledSync)}`;
-});
+const proxima = computed(() => proximaCarga(pipelines.value));
 
 const metricasSistema = useMetricasSistema();
 onMounted(() => void metricasSistema.cargar());
