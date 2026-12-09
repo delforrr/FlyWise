@@ -156,6 +156,7 @@ describe('Data model (PostgreSQL integration)', () => {
       expect(user.rol).toBe('OPERATOR');
       const proceso = await tx.orm.public.Servicio.create({
         nombre: `BTS ${randomUUID()}`,
+        slug: `bts-${randomUUID()}`,
         proveedor: 'BTS',
         entidadDestino: 'otp_metrics',
         configuracion: {

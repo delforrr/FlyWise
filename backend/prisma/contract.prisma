@@ -75,6 +75,8 @@ model Usuario {
 model Servicio {
   id             String          @id @onCreate(uuid())
   nombre         String
+  // Identificador legible y estable para las URL de la administración; no cambia al renombrar.
+  slug           String          @unique
   proveedor      Proveedor
   entidadDestino EntidadDestino  @map("entidad_destino")
   descripcion    String          @default("")
@@ -91,6 +93,7 @@ model Servicio {
 
   @@index([proveedor, archivadoEn], map: "servicios_proveedor_idx")
   @@check(expression: sql`(length(btrim(nombre)) > 0)`, name: "ck_servicios_nombre_check")
+  @@check(expression: sql`(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)`, name: "ck_servicios_slug_check")
   @@check(expression: sql`(jsonb_typeof(configuracion) = 'object'::text)`, name: "ck_servicios_configuracion_check")
   @@map("servicios")
 }

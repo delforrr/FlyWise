@@ -58,6 +58,7 @@ describe('Reglas propias fuera de PostgreSQL', () => {
         'ck_muestras_descartadas_motivo_check_774770df',
         'ck_servicios_configuracion_check_36cc707e',
         'ck_servicios_nombre_check_718f130a',
+        'ck_servicios_slug_check_b8846fb6',
         'ck_users_email_canonical_check_c2e1aa8e',
         'ejecuciones_estado_check_ab187b37',
         'eventos_ejecucion_nivel_check_6e38eb13',

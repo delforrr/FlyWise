@@ -5,6 +5,7 @@ import { PROGRAMACION_OAG } from './aplicacion/campania-oag.js';
 export const SERVICIO_OAG = {
   id: PROCESO_OAG_ID,
   nombre: 'OAG Flight Info v2',
+  slug: 'oag',
   proveedor: 'OAG' as const,
   entidadDestino: 'otp_metrics' as const,
   descripcion: 'Operaciones de vuelos y OTP por tramo.',

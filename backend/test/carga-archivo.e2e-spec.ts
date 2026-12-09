@@ -25,6 +25,7 @@ import { EjecucionCatalogoService } from '../src/proveedores/catalogos/ejecucion
 import { ProcesosProcessor } from '../src/ingesta/procesos/procesos.processor.js';
 import { ServiciosOperacionesService } from '../src/ingesta/procesos/servicios-operaciones.service.js';
 import { opcionesMulter } from '../src/ingesta/procesos/cargas-archivo.js';
+import { slugDeNombre } from '../src/ingesta/aplicacion/slug-servicio.js';
 import { MulterModule } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 
@@ -162,8 +163,16 @@ describe('Carga manual de archivos en servicios de catálogo (HTTP, BullMQ y Pos
 
       const creado = (
         await api.post('/etl/procesos').send(servicio).expect(201)
-      ).body as { id: string };
+      ).body as { id: string; slug: string };
       procesos.push(creado.id);
+      // El slug sale del nombre, sin tildes; un nombre repetido recibe el siguiente libre.
+      expect(creado.slug).toBe(slugDeNombre(servicio.nombre));
+      expect(creado.slug).toMatch(/^aerolineas-por-archivo-/);
+      const homonimo = (
+        await api.post('/etl/procesos').send(servicio).expect(201)
+      ).body as { id: string; slug: string };
+      procesos.push(homonimo.id);
+      expect(homonimo.slug).toBe(`${creado.slug}-2`);
       await api
         .patch(`/etl/procesos/${creado.id}`)
         .send({ pausado: false })

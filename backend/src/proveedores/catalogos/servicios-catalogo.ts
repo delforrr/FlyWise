@@ -23,6 +23,7 @@ const ourAirports = (
 ) => ({
   id,
   nombre: `OurAirports: ${dataset}`,
+  slug: `ourairports-${dataset}`,
   proveedor: 'OurAirports' as const,
   entidadDestino: dataset,
   descripcion: 'Catálogo geográfico OurAirports; importar países primero.',
@@ -45,6 +46,7 @@ const ourAirports = (
 const openFlights = (id: string, dataset: 'aerolineas' | 'rutas') => ({
   id,
   nombre: `OpenFlights: ${dataset}`,
+  slug: `openflights-${dataset}`,
   proveedor: 'OpenFlights' as const,
   entidadDestino: dataset,
   descripcion: 'Catálogo OpenFlights; rutas históricas, sin información OTP.',

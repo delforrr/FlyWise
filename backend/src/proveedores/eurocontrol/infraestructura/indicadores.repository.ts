@@ -98,6 +98,7 @@ export class IndicadoresRepository {
         {
           id: servicioDe(producto),
           nombre: nombreDe(producto),
+          slug: `eurocontrol-${producto}`,
           proveedor: 'EUROCONTROL',
           entidadDestino: 'indicadores',
           descripcion: `Libro XLSX oficial ${producto} de EUROCONTROL.`,

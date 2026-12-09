@@ -63,6 +63,7 @@ export class EjecucionesBtsRepository {
         {
           id: SERVICIO_BTS_ID,
           nombre: 'BTS: On-Time Performance',
+          slug: 'bts',
           proveedor: 'BTS',
           entidadDestino: 'otp_metrics',
           descripcion: 'Cargas mensuales manuales de BTS.',

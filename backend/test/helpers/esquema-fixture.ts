@@ -29,11 +29,13 @@ const sistema = (entidadDestino: string, proveedor: string) => {
 const propio = (
   id: string,
   nombre: string,
+  slug: string,
   proveedor: 'BTS' | 'ANAC' | 'EUROCONTROL',
   entidadDestino: 'otp_metrics' | 'actividad' | 'indicadores',
 ): ServicioFixture => ({
   id,
   nombre,
+  slug,
   proveedor,
   entidadDestino,
   esSistema: true,
@@ -51,11 +53,18 @@ const SERVICIOS: Record<string, () => ServicioFixture> = {
   aerolineas: () => sistema('aerolineas', 'OpenFlights'),
   rutas: () => sistema('rutas', 'OpenFlights'),
   BTS: () =>
-    propio(SERVICIO_BTS_ID, 'BTS: On-Time Performance', 'BTS', 'otp_metrics'),
+    propio(
+      SERVICIO_BTS_ID,
+      'BTS: On-Time Performance',
+      'bts',
+      'BTS',
+      'otp_metrics',
+    ),
   ANAC: () =>
     propio(
       SERVICIO_ANAC_ID,
       'ANAC: actividad aeroportuaria',
+      'anac',
       'ANAC',
       'actividad',
     ),
@@ -63,6 +72,7 @@ const SERVICIOS: Record<string, () => ServicioFixture> = {
     propio(
       SERVICIOS_EUROCONTROL.network,
       'EUROCONTROL: network',
+      'eurocontrol-network',
       'EUROCONTROL',
       'indicadores',
     ),
@@ -70,6 +80,7 @@ const SERVICIOS: Record<string, () => ServicioFixture> = {
     propio(
       SERVICIOS_EUROCONTROL.stakeholder,
       'EUROCONTROL: stakeholder',
+      'eurocontrol-stakeholder',
       'EUROCONTROL',
       'indicadores',
     ),

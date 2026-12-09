@@ -89,6 +89,7 @@ describe('BTS mensual por HTTP y jobs', () => {
       }
       const proceso = await db.orm.public.Servicio.create({
         nombre: nombre,
+        slug: `prueba-${randomUUID()}`,
         proveedor: 'OAG',
         entidadDestino: 'otp_metrics',
         pausado: false,
