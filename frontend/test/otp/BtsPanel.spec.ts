@@ -28,7 +28,7 @@ it("muestra los meses publicados e importa el mes elegido", async () => {
     },
   });
   await flushPromises();
-  expect(wrapper.get('[aria-label="Meses publicados de BTS"]').text()).toContain("2026-08");
+  expect(wrapper.get('[aria-label="Meses publicados de BTS"]').text()).toContain("Agosto de 2026");
   await wrapper.get('[data-testid="importar-bts"]').trigger("click");
   await wrapper.get('[data-test="confirmar"]').trigger("click");
   await flushPromises();
