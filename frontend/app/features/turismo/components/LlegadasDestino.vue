@@ -16,7 +16,7 @@ const mes = computed(() => periodoLlegadas(props.llegadas.periodo));
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-xs text-text-muted">
         {{ llegadas.llegadas.length }} orígenes con vuelo directo.
-        <template v-if="mes">Puntualidad OTP-15 de {{ mes }}.</template>
+        <template v-if="mes">Puntualidad de {{ mes }}.</template>
         <template v-else>Todavía no hay puntualidad publicada.</template>
       </p>
       <UButton to="/explorar" size="xs" variant="subtle" color="primary" icon="i-lucide-map" label="Volver al mapa" />

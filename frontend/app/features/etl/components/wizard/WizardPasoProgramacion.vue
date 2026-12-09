@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import { TAMANOS_LOTE, type FormularioPipeline } from "../../utils/pipelineWizard";
 import EtlScheduleFields from "~/shared/components/servicio/EtlScheduleFields.vue";
 
@@ -11,7 +12,7 @@ const REINTENTOS = [
   { valor: 2, label: "2 reintentos (Backoff exponencial)" },
   { valor: 5, label: "5 reintentos" },
 ];
-const cantidad = (filas: number) => `${filas.toLocaleString()} filas`;
+const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
 </script>
 
 <template>

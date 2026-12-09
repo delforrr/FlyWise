@@ -36,7 +36,7 @@ onMounted(cargar);
       <div>
         <h1 id="operaciones-titulo" class="text-2xl font-semibold">Vuelos</h1>
         <p class="mt-1 text-sm text-text-muted">
-          Operaciones del mes elegido, de la más reciente a la más antigua. El OTP se calcula al publicar; aquí solo se consulta. Las cargas se piden en Indicadores.
+          Operaciones del mes elegido, de la más reciente a la más antigua. La puntualidad se calcula al publicar; acá solo se consulta.
         </p>
       </div>
     </header>

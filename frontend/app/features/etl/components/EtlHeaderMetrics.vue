@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import { computed } from "vue";
 import type { EtlGlobalMetrics } from "../types/etl";
 
@@ -33,7 +34,7 @@ const cargando = computed(() => props.metricas.systemHealth === "loading");
         </div>
         <div class="p-4 border-r border-border-subtle">
           <dt class="text-sm text-text-muted">Filas cargadas</dt>
-          <dd class="mt-1 text-xl font-semibold tabular-nums"><USkeleton v-if="cargando" class="h-7 w-24" /><template v-else>{{ metricas.totalAeroRecords.toLocaleString("es-AR") }}</template></dd>
+          <dd class="mt-1 text-xl font-semibold tabular-nums"><USkeleton v-if="cargando" class="h-7 w-24" /><template v-else>{{ formatearCantidad(metricas.totalAeroRecords) }}</template></dd>
         </div>
         <div class="p-4">
           <dt class="text-sm text-text-muted">Fuentes con problemas</dt>

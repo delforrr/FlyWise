@@ -44,7 +44,7 @@ async function confirmar() {
 <template>
   <WizardModal
     :title="editando ? `Editar: ${servicio?.nombre}` : 'Nuevo servicio'"
-    :description="`Configura la identidad, los parámetros de ${definicion.etiqueta} y su programación.`"
+    :description="`Configurá la identidad, los parámetros de ${definicion.etiqueta} y su programación.`"
     :pasos="pasos"
     :paso-actual="pasoActual"
     :guardando="guardando"

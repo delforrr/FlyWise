@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import { computed } from "vue";
 import { usePaginaPorFiltro } from "~/shared/composables/usePaginaPorFiltro";
 import type { TableColumn } from "@nuxt/ui";
@@ -113,7 +114,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           Completa
         </span>
         <span v-else-if="row.original.estado === 'advertencia'" class="text-2xs text-warning">
-          {{ (row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)).toLocaleString("es-AR") }} filas con errores
+          {{ formatearCantidad(row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)) }} filas con errores
         </span>
         <span v-else-if="row.original.estado === 'error'" class="text-2xs text-error">
           La carga falló

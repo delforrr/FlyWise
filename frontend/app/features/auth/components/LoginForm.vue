@@ -74,7 +74,7 @@ async function onSubmit({ data }: FormSubmitEvent<Schema>) {
       @submit="onSubmit"
     >
       <template #description>
-        Acceso exclusivo para administradores y auditores de telemetría de
+        Acceso para el equipo de administración de
         FlyWise.
       </template>
 

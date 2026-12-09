@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { computed } from "vue";
 import { formatearCantidad, formatearCoordenadas } from "~/shared/utils/formato";
@@ -55,7 +56,7 @@ const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.c
         <dd class="text-right tabular-nums text-text-main">{{ textoPuntualidad(datos.puntualidad.semanal) }}</dd>
       </template>
       <template v-if="datos.actividad">
-        <dt>Despegues · {{ datos.actividad.periodo }}</dt>
+        <dt>Despegues en {{ nombreMes(datos.actividad.periodo).toLowerCase() }}</dt>
         <dd class="text-right tabular-nums text-text-main">{{ formatearCantidad(datos.actividad.despegues) }}</dd>
       </template>
     </dl>

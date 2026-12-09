@@ -7,7 +7,7 @@ const props = withDefaults(defineProps<{
   puntos: { periodo: string; otp15: number | null }[];
   /** Qué mide la serie: solo OTP-15 lleva los umbrales de la leyenda. */
   medida?: string;
-}>(), { medida: "OTP-15" });
+}>(), { medida: "Puntualidad" });
 
 const ANCHO = 320;
 const ALTO = 150;
@@ -22,7 +22,7 @@ const serie = computed(() => {
 });
 const geometria = computed(() => geometriaSparkline(serie.value.map((p) => p.otp15), interior.ancho, interior.alto));
 const y = (valor: number) => interior.alto * (1 - Math.min(100, Math.max(0, valor)) / 100);
-const marcas = computed(() => (props.medida === "OTP-15" ? [0, 60, 85, 100] : [0, 50, 100]));
+const marcas = computed(() => (props.medida === "Puntualidad" ? [0, 60, 85, 100] : [0, 50, 100]));
 
 const mes = new Intl.DateTimeFormat("es-AR", { month: "short", year: "2-digit", timeZone: "UTC" });
 const dia = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });

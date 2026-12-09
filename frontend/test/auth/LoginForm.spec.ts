@@ -130,7 +130,7 @@ describe("LoginForm.vue — Suite de Pruebas Unitarias del Módulo de Autenticac
     it("renderiza el slot de descripción con el texto informativo institucional", () => {
       const wrapper = mountLoginForm();
       expect(wrapper.text()).toContain(
-        "Acceso exclusivo para administradores y auditores de telemetría de FlyWise.",
+        "Acceso para el equipo de administración de FlyWise.",
       );
     });
 

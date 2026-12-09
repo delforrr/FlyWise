@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { onMounted, ref } from "vue";
 import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
@@ -42,8 +43,8 @@ onMounted(actualizar);
       <UAlert v-if="errorMeses" color="error" variant="subtle" :description="errorMeses" role="alert" />
       <ul v-else-if="meses.length" class="divide-y divide-border-subtle text-sm" aria-label="Meses publicados de BTS">
         <li v-for="mes in meses" :key="mes.periodo" class="flex flex-wrap justify-between gap-2 py-2">
-          <ULink :to="{ path: '/admin/vuelos', query: { periodo: mes.periodo } }" class="font-medium underline underline-offset-4" :aria-label="`Ver vuelos de ${mes.periodo}`">
-            {{ mes.periodo }}
+          <ULink :to="{ path: '/admin/vuelos', query: { periodo: mes.periodo } }" class="font-medium underline underline-offset-4" :aria-label="`Ver vuelos de ${nombreMes(mes.periodo).toLowerCase()}`">
+            {{ nombreMes(mes.periodo) }}
           </ULink>
           <span class="text-text-muted">
             {{ formatearCantidad(mes.filas) }} operaciones · {{ formatearCantidad(mes.descartadas) }} descartadas · publicado {{ formatearFechaHora(mes.publicadoEn) }}

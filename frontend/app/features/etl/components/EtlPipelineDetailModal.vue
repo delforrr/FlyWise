@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { ProcesoEtl } from "../types/etl";
 import { estadoDeEjecucion, type EstadoVisible } from "../utils/estadoEtl";
-import { formatearFechaHora } from "~/shared/utils/formato";
+import { formatearFechaHora, formatearCantidad, formatearPorcentaje } from "~/shared/utils/formato";
 import { resumenFilas } from "../utils/resumenFilas";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
@@ -50,7 +50,7 @@ const errorRateFormatted = computed<string>(() => {
   const processed = props.proceso?.filasProcesadas ?? 0;
   const discarded = props.proceso?.filasDescartadas ?? 0;
   const attempted = processed + discarded;
-  return `${(attempted ? 100 * discarded / attempted : 0).toFixed(2)}%`;
+  return formatearPorcentaje(attempted ? 100 * discarded / attempted : 0);
 });
 </script>
 
@@ -156,10 +156,10 @@ const errorRateFormatted = computed<string>(() => {
                 <span
                   class="font-mono text-lg font-bold text-text-main tabular-nums block leading-none"
                 >
-                  {{ proceso.filasProcesadas.toLocaleString() }}
+                  {{ formatearCantidad(proceso.filasProcesadas) }}
                 </span>
                 <span v-if="!enCurso" class="text-3xs text-text-dim font-mono block mt-1">
-                  de {{ proceso.totalEstimatedRows.toLocaleString() }} leídas
+                  de {{ formatearCantidad(proceso.totalEstimatedRows) }} leídas
                 </span>
               </div>
             </div>
@@ -197,7 +197,7 @@ const errorRateFormatted = computed<string>(() => {
                         : 'text-text-main'
                     "
                   >
-                    {{ proceso.filasDescartadas.toLocaleString() }}
+                    {{ formatearCantidad(proceso.filasDescartadas) }}
                   </span>
                   <span class="text-3xs font-mono text-text-dim">
                     ({{ errorRateFormatted }})

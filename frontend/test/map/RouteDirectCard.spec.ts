@@ -41,7 +41,7 @@ function mountCard(fetch: ReturnType<typeof vi.fn>, selectedRoute: FlightRoute =
 
 enableAutoUnmount(afterEach);
 
-it('muestra el OTP-15 de la ruta y presenta la actividad ANAC en su propia pestaña', async () => {
+it('muestra la puntualidad de la ruta y presenta la actividad ANAC en su propia pestaña', async () => {
   const fetch = vi.fn().mockResolvedValue({
     actividad: { periodo: '2026-08', despegues: 17, promedioDiario: 0.5, operadores: [{ nombre: 'Aerolíneas', despegues: 17 }] },
     indicadores: [],
@@ -55,7 +55,7 @@ it('muestra el OTP-15 de la ruta y presenta la actividad ANAC en su propia pesta
   expect(wrapper.text()).toContain('Todas las aerolíneas');
   const actividad = wrapper.findAll('button').find(button => button.text() === 'Actividad ANAC')!;
   await actividad.trigger('click');
-  expect(wrapper.text()).toContain('2026-08');
+  expect(wrapper.text()).toContain('agosto de 2026');
   expect(wrapper.text()).toContain('Despegues');
   expect(wrapper.text()).toContain('17');
   expect(wrapper.text()).not.toContain('Todas las aerolíneas');
@@ -75,7 +75,7 @@ it('muestra el aeropuerto y el período EUROCONTROL aunque el tramo no tenga OTP
   });
   await flushPromises();
 
-  expect(wrapper.text()).not.toContain('Puntualidad OTP-15');
+  expect(wrapper.text()).not.toContain('Puntualidad');
   const actividad = wrapper.findAll('button').find(button => button.text() === 'Actividad ANAC')!;
   await actividad.trigger('click');
   expect(wrapper.text()).toContain('Despegues del tramo');
@@ -96,10 +96,10 @@ it('distingue un tramo con operaciones y sin OTP de un tramo sin datos', () => {
     ...route,
     puntualidad: { ...puntualidad, resultado: { otp15: null, nivel: 'SIN_OTP', tasaCancelacion: null, demoraPromedioMin: null } },
   });
-  expect(wrapper.text()).toContain('Sin datos de OTP');
+  expect(wrapper.text()).toContain('Sin datos');
 });
 
-it('al cambiar el período publicado vuelve a OTP-15 y descarta las respuestas externas anteriores', async () => {
+it('al cambiar el período publicado vuelve a Puntualidad y descarta las respuestas externas anteriores', async () => {
   const anterior = Promise.withResolvers<{
     actividad: null;
     indicadores: { aeropuerto: string; desde: string; hasta: string; puntualidadLlegada: number }[];
@@ -125,7 +125,7 @@ it('al cambiar el período publicado vuelve a OTP-15 y descarta las respuestas e
   });
   await flushPromises();
 
-  expect(wrapper.findAll('button').map(button => button.text())).toEqual(['Puntualidad OTP-15']);
+  expect(wrapper.findAll('button').map(button => button.text())).toEqual(['Puntualidad']);
   expect(wrapper.text()).toContain('Todas las aerolíneas');
 });
 

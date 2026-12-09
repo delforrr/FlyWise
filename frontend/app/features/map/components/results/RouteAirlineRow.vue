@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearPorcentaje } from "~/shared/utils/formato";
 import { computed } from "vue";
 import type { RouteAirline } from "~/shared/types/route";
 import type { PuntoTendencia } from "../../types/map";
@@ -24,7 +25,7 @@ const conTendencia = computed(() => (props.tendencia ?? []).filter((p) => p.otp1
     :is="seleccionable ? 'button' : 'div'"
     :type="seleccionable ? 'button' : undefined"
     :aria-pressed="seleccionable ? !!seleccionada : undefined"
-    :title="seleccionable ? (seleccionada ? 'Quitar el filtro de esta aerolínea' : 'Ver el OTP de esta aerolínea') : 'Sin OTP publicado para esta aerolínea'"
+    :title="seleccionable ? (seleccionada ? 'Quitar el filtro de esta aerolínea' : 'Ver la puntualidad de esta aerolínea') : 'Sin datos de puntualidad para esta aerolínea'"
     class="flex w-full items-center gap-2 min-w-0 text-left text-xs py-2 px-3 rounded-xl border shadow-xs transition"
     :class="[
       seleccionada ? 'bg-primary/10 border-primary' : 'bg-surface-base/50 border-border-subtle/50',
@@ -55,9 +56,9 @@ const conTendencia = computed(() => (props.tendencia ?? []).filter((p) => p.otp1
       v-if="aerolinea.puntualidad && tieneResultado(aerolinea.puntualidad.nivel) && aerolinea.puntualidad.otp15 !== null"
       class="shrink-0 font-mono text-xs font-bold tabular-nums"
       :class="PRESENTACION_NIVEL[aerolinea.puntualidad.nivel].texto"
-      :aria-label="`OTP-15 ${aerolinea.puntualidad.otp15.toFixed(1)}%`"
-    >{{ aerolinea.puntualidad.otp15.toFixed(1) }}%</span>
-    <span v-else class="shrink-0 font-mono text-3xs text-text-dim">Sin OTP</span>
+      :aria-label="`Puntualidad ${formatearPorcentaje(aerolinea.puntualidad.otp15)}`"
+    >{{ formatearPorcentaje(aerolinea.puntualidad.otp15) }}</span>
+    <span v-else class="shrink-0 font-mono text-3xs text-text-dim">Sin datos</span>
     <UIcon v-if="seleccionada" name="i-lucide-check" class="size-4 shrink-0 text-primary" aria-hidden="true" />
   </component>
 </template>

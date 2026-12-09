@@ -49,12 +49,12 @@ describe("SparklineOtp", () => {
     });
     const svg = wrapper.get("svg");
     expect(svg.attributes("role")).toBe("img");
-    expect(svg.attributes("aria-label")).toBe("OTP-15 en 2 de 3 meses: 70.0% en 2026-01, 88.3% en 2026-03");
+    expect(svg.attributes("aria-label")).toBe("Puntualidad en 2 de 3 meses: 70,0\u00a0% en enero de 2026, 88,3\u00a0% en marzo de 2026");
   });
 
   it("avisa cuando no hay meses publicados", () => {
     const wrapper = mount(SparklineOtp, { props: { puntos: [punto("2026-01", null)] } });
-    expect(wrapper.get("svg").attributes("aria-label")).toContain("Sin OTP-15 publicado");
+    expect(wrapper.get("svg").attributes("aria-label")).toContain("Puntualidad: sin datos");
   });
 });
 

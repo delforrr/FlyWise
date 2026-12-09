@@ -20,7 +20,7 @@ describe('AppHero', () => {
     const wrapper = mount(AppHero, { global: { stubs } });
     expect(wrapper.text()).toContain('Cargando el promedio de la red');
     await flushPromises();
-    expect(wrapper.get('[data-testid="otp-red"]').text()).toBe('81.3%');
+    expect(wrapper.get('[data-testid="otp-red"]').text()).toBe('81,3\u00a0%');
     expect(wrapper.text()).toContain('octubre de 2026');
     expect(wrapper.find('[data-testid="cobertura-red"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Destinos Turísticos');

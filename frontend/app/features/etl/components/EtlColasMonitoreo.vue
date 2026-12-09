@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import type { ColaMonitoreo } from "../types/monitoreo";
 import { nombreCola } from "../utils/colas";
 
@@ -31,7 +32,7 @@ const ESTADOS = [
             <div v-for="estado in ESTADOS" :key="estado.clave">
               <dt class="text-2xs text-text-muted">{{ estado.etiqueta }}</dt>
               <dd class="mt-1">
-                <UBadge :color="estado.color" variant="subtle" class="tabular-nums" :label="cola.trabajos[estado.clave].toLocaleString('es-AR')" />
+                <UBadge :color="estado.color" variant="subtle" class="tabular-nums" :label="formatearCantidad(cola.trabajos[estado.clave])" />
               </dd>
             </div>
           </dl>

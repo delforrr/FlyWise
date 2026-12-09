@@ -70,7 +70,7 @@ function handleSearch() {
       :snap-points="[0.6]"
       :handle="true"
       title="Buscar Vuelo"
-      description="Auditoría de puntualidad histórica y conexiones"
+      description="Puntualidad y conexiones"
       class="md:hidden"
     >
       <template #body>
@@ -144,7 +144,7 @@ function handleSearch() {
             block
             size="lg"
             class="flex-1 h-12 rounded-xl font-bold text-sm shadow-lg flex items-center justify-center bg-linear-to-r from-secondary to-primary text-white hover:brightness-105 active:scale-98 transition-all"
-            label="Auditar Vuelo y Ver Mapa"
+            label="Ver en el mapa"
             @click="handleSearch"
           />
         </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import type { EstadisticasSistema } from "../types/monitoreo";
 
 defineProps<{ estadisticas: EstadisticasSistema | null; cargando: boolean; error: string | null }>();
@@ -13,7 +14,7 @@ const TOTALES = [
 ] as const;
 
 const ESTADOS: Record<string, string> = { pending: "En cola", running: "En curso", ready: "Publicando", completed: "Completada", failed: "Fallida" };
-const numero = (valor: number) => valor.toLocaleString("es-AR");
+const numero = formatearCantidad;
 const fecha = (valor: string | null) => (valor ? valor.replace("T", " ").slice(0, 16) : "—");
 </script>
 

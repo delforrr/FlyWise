@@ -6,7 +6,7 @@ definePageMeta({
 useSeoMeta({
   title: "FlyWise — Inteligencia Aeronáutica y Puntualidad",
   description:
-    "Análisis de demoras, puntualidad OTP-15 y red global de rutas aéreas.",
+    "Análisis de demoras, puntualidad y red global de rutas aéreas.",
 });
 </script>
 

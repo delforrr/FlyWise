@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { computed } from "vue";
 import { formatearCantidad } from "~/shared/utils/formato";
 import type { ContextoRuta } from "../../types/map";
@@ -29,6 +30,6 @@ const mayor = computed(() => Math.max(...props.actividad.operadores.map(o => o.d
         <UProgress :model-value="operador.despegues" :max="mayor" size="xs" aria-hidden="true" />
       </li>
     </ul>
-    <p class="text-2xs text-text-dim">ANAC · {{ actividad.periodo }}</p>
+    <p class="text-2xs text-text-dim">Fuente: ANAC, {{ nombreMes(actividad.periodo).toLowerCase() }}</p>
   </div>
 </template>

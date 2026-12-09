@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearPorcentaje } from "~/shared/utils/formato";
 import { computed } from "vue";
 import type { NivelOtp } from "~/shared/types/route";
 import { PRESENTACION_NIVEL, tieneResultado } from "~/shared/utils/nivelOtp";
@@ -12,11 +13,11 @@ const props = defineProps<{
 const presentacion = computed(() => PRESENTACION_NIVEL[props.nivel]);
 const conResultado = computed(() => tieneResultado(props.nivel));
 const valor = computed(() =>
-  props.otp15 != null ? `${props.otp15.toFixed(1)}% OTP-15` : presentacion.value.rango,
+  props.otp15 != null ? formatearPorcentaje(props.otp15) : presentacion.value.rango,
 );
 const ariaLabel = computed(() =>
   conResultado.value
-    ? `Confiabilidad ${presentacion.value.etiqueta}: ${props.otp15 != null ? `${props.otp15.toFixed(1)}%` : valor.value} OTP-15`
+    ? `Puntualidad ${presentacion.value.etiqueta}: ${props.otp15 != null ? formatearPorcentaje(props.otp15) : valor.value}`
     : presentacion.value.etiqueta,
 );
 </script>

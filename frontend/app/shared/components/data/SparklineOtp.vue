@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
+import { formatearPorcentaje } from "~/shared/utils/formato";
 import { computed } from "vue";
 import { geometriaSparkline } from "../../utils/sparkline";
+
+/** «2026-03» se lee como mes; otras granularidades quedan como llegan. */
+const rotulo = (periodo: string) => (periodo.length === 7 ? nombreMes(periodo).toLowerCase() : periodo);
 
 const props = withDefaults(defineProps<{
   /** Porcentajes 0–100 por período; `null` es un período sin dato. */
@@ -9,7 +14,7 @@ const props = withDefaults(defineProps<{
   alto?: number;
   /** Qué mide la serie: solo OTP-15 lleva los umbrales de la leyenda. */
   medida?: string;
-}>(), { ancho: 120, alto: 28, medida: "OTP-15" });
+}>(), { ancho: 120, alto: 28, medida: "Puntualidad" });
 
 /** El eje abarca solo lo publicado: dos meses sueltos al final de un año no se leen. */
 const valores = computed(() => {
@@ -23,10 +28,10 @@ const conDatos = computed(() => props.puntos.filter((p) => p.otp15 !== null));
 // Resumen accesible: el gráfico no transmite nada que no diga este texto.
 const descripcion = computed(() => {
   const datos = conDatos.value;
-  if (!datos.length) return `Sin ${props.medida} publicado en los últimos doce meses`;
+  if (!datos.length) return `${props.medida}: sin datos en los últimos doce meses`;
   const primero = datos[0]!;
   const ultimo = datos[datos.length - 1]!;
-  return `${props.medida} en ${datos.length} de ${props.puntos.length} ${props.medida === "OTP-15" ? "meses" : "períodos"}: ${primero.otp15!.toFixed(1)}% en ${primero.periodo}, ${ultimo.otp15!.toFixed(1)}% en ${ultimo.periodo}`;
+  return `${props.medida} en ${datos.length} de ${props.puntos.length} ${props.medida === "Puntualidad" ? "meses" : "períodos"}: ${formatearPorcentaje(primero.otp15!)} en ${rotulo(primero.periodo)}, ${formatearPorcentaje(ultimo.otp15!)} en ${rotulo(ultimo.periodo)}`;
 });
 </script>
 
@@ -43,7 +48,7 @@ const descripcion = computed(() => {
   >
     <title>{{ descripcion }}</title>
     <line
-      v-for="(y, clave) in medida === 'OTP-15' ? geometria.umbrales : {}" :key="clave"
+      v-for="(y, clave) in medida === 'Puntualidad' ? geometria.umbrales : {}" :key="clave"
       x1="0" :x2="ancho" :y1="y" :y2="y"
       class="stroke-border-subtle" stroke-width="0.75" stroke-dasharray="2 2"
     />

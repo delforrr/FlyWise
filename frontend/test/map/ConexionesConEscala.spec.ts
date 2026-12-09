@@ -11,7 +11,7 @@ function montar(fetch: ReturnType<typeof vi.fn>, props = par) {
   return mount(ConexionesConEscala, { props, global: { stubs: { UIcon: true, UButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' } } } });
 }
 
-it('lista las conexiones con su OTP combinado y la advertencia de aproximación', async () => {
+it('lista las conexiones con su puntualidad combinada y la advertencia de aproximación', async () => {
   const fetch = vi.fn().mockResolvedValue({
     periodo: '2026-08',
     conexiones: [{
@@ -35,8 +35,8 @@ it('lista las conexiones con su OTP combinado y la advertencia de aproximación'
   const texto = wrapper.text();
   expect(texto).toContain('EZE → GRU → MAD');
   expect(texto).toContain('Escala en São Paulo, Brasil');
-  expect(texto).toContain('sin OTP');
-  expect(texto).toContain('≈72.0%');
+  expect(texto).toContain('sin datos');
+  expect(texto).toContain('≈72,0\u00a0%');
   expect(texto).toContain('no contempla el tiempo de conexión');
 });
 

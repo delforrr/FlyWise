@@ -21,8 +21,7 @@ describe('Detalle de puntualidad de un arco', () => {
     });
     try {
       expect(wrapper.text()).toContain('BAJA 0 %');
-      expect(wrapper.text()).toContain('2026-08 · Operador filtrado');
-      expect(wrapper.text()).toContain('2026-08');
+      expect(wrapper.text()).toContain('Agosto de 2026 · Operador filtrado');
       expect(wrapper.text()).not.toContain('Muestra OTP-15');
       expect(wrapper.text()).not.toContain('Fuentes');
       expect(wrapper.text()).not.toContain('Último cálculo');

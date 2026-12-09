@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { computed } from "vue";
 import GraficoTendencia from "~/shared/components/data/GraficoTendencia.vue";
 import { useIndicadoresAeropuerto } from "~/shared/composables/useIndicadoresAeropuerto";
@@ -36,7 +37,7 @@ const estadoBloque = computed(() =>
       <GraficoTendencia v-if="tendencia.length" :puntos="tendencia" medida="Puntualidad de llegada" class="max-w-md" />
     </div>
     <div v-if="actividad" class="mt-4 space-y-2 text-sm">
-      <h3 class="font-semibold">Actividad en {{ actividad.periodo }}</h3>
+      <h3 class="font-semibold">Actividad en {{ nombreMes(actividad.periodo).toLowerCase() }}</h3>
       <p class="tabular-nums">{{ formatearCantidad(actividad.despegues) }} despegues · {{ formatearCantidad(actividad.aterrizajes) }} aterrizajes</p>
       <ul v-if="actividad.destinos.length" aria-label="Destinos con más despegues">
         <li v-for="destino in actividad.destinos" :key="destino.codigo">

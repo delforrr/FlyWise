@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
+import { formatearPorcentaje, formatearDistancia } from "~/shared/utils/formato";
 import { useConexionesEscala, type ParEscalas } from "../../composables/useConexionesEscala";
 import { PRESENTACION_NIVEL, tieneResultado } from "~/shared/utils/nivelOtp";
 import type { TramoEscala } from "../../types/map";
 
 const props = defineProps<ParEscalas & { origenIata?: string | null; destinoIata?: string | null }>();
 const { resultado, estado, reintentar } = useConexionesEscala(() => props);
-const numero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
 const textoTramo = (tramo: TramoEscala) =>
-  tramo.otp15 === null ? "sin OTP" : `${tramo.otp15.toFixed(1)}%`;
+  tramo.otp15 === null ? "sin datos" : formatearPorcentaje(tramo.otp15);
 const claseTramo = (tramo: TramoEscala) =>
   tieneResultado(tramo.nivel) ? PRESENTACION_NIVEL[tramo.nivel].texto : "text-text-dim";
 </script>
@@ -38,7 +39,7 @@ const claseTramo = (tramo: TramoEscala) =>
               {{ origenIata ?? "Origen" }} → {{ conexion.escala.iata ?? conexion.escala.nombre }} → {{ destinoIata ?? "Destino" }}
             </span>
             <span class="block text-3xs text-text-muted wrap-break-word">
-              Escala en {{ conexion.escala.ciudad ?? conexion.escala.nombre }}, {{ conexion.escala.pais }} · {{ numero.format(conexion.distanciaKm) }} km
+              Escala en {{ conexion.escala.ciudad ?? conexion.escala.nombre }}, {{ conexion.escala.pais }} · {{ formatearDistancia(conexion.distanciaKm) }}
             </span>
             <span class="block font-mono text-3xs text-text-dim">
               Tramos: <span :class="claseTramo(conexion.tramos[0])">{{ textoTramo(conexion.tramos[0]) }}</span>
@@ -48,13 +49,13 @@ const claseTramo = (tramo: TramoEscala) =>
           <span
             v-if="conexion.otp15Combinado !== null"
             class="shrink-0 font-mono text-xs font-bold tabular-nums text-text-main"
-            :aria-label="`OTP-15 combinado aproximado ${conexion.otp15Combinado.toFixed(1)}%`"
-          >≈{{ conexion.otp15Combinado.toFixed(1) }}%</span>
-          <span v-else class="shrink-0 font-mono text-3xs text-text-dim">Sin OTP</span>
+            :aria-label="`Puntualidad combinada aproximada ${formatearPorcentaje(conexion.otp15Combinado)}`"
+          >≈{{ formatearPorcentaje(conexion.otp15Combinado) }}</span>
+          <span v-else class="shrink-0 font-mono text-3xs text-text-dim">Sin datos</span>
         </li>
       </ul>
       <p class="text-3xs text-text-dim">
-        OTP combinado aproximado{{ resultado.periodo ? ` (${resultado.periodo})` : "" }}: producto de la puntualidad de cada tramo;
+        Puntualidad combinada aproximada{{ resultado.periodo ? ` (${nombreMes(resultado.periodo).toLowerCase()})` : "" }}: producto de la puntualidad de cada tramo;
         no contempla el tiempo de conexión.
       </p>
     </template>

@@ -82,7 +82,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
           <section class="space-y-3 border-t border-border-subtle pt-4" aria-labelledby="otp-titulo">
             <h3 id="otp-titulo" class="flex items-center gap-2 font-semibold">
               <UIcon name="i-lucide-gauge" class="size-4 text-primary" aria-hidden="true" />
-              OTP de esta ruta y aerolínea · {{ detalle.fechaVuelo.slice(0, 7) }}
+              Puntualidad de esta ruta y aerolínea · {{ detalle.fechaVuelo.slice(0, 7) }}
             </h3>
             <template v-if="detalle.metrica">
               <p class="text-3xl font-semibold tabular-nums">

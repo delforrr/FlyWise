@@ -18,9 +18,9 @@ const { filtro: filtroPuntualidad } = useFiltroPuntualidad();
 const riesgo = ref(filtroPuntualidad.value.riesgoMaximo);
 const textoRiesgo = computed(() => riesgo.value >= RIESGO_SIN_FILTRO ? 'Sin límite de riesgo' : `Riesgo de retraso menor a ${riesgo.value}%`);
 const modes = [
-  { value: 'global', label: 'Todo el mundo', descripcion: 'Explora la red global.', icon: 'i-lucide-globe-2' },
+  { value: 'global', label: 'Todo el mundo', descripcion: 'Rutas de todo el mundo.', icon: 'i-lucide-globe-2' },
   { value: 'domestic', label: 'Dentro de un país', descripcion: 'Conexiones nacionales.', icon: 'i-lucide-map-pin' },
-  { value: 'paises', label: 'Entre países', descripcion: 'Elige origen y destino.', icon: 'i-lucide-route' },
+  { value: 'paises', label: 'Entre países', descripcion: 'Elegí origen y destino.', icon: 'i-lucide-route' },
   { value: 'continents', label: 'Entre continentes', descripcion: 'Conecta dos regiones.', icon: 'i-lucide-earth' },
 ];
 const limits = [10, 20, 50, 100].map(value => ({ value, label: `Top ${value}` }));
@@ -53,8 +53,8 @@ function apply() {
 
 <template>
   <UModal
-    v-model:open="isOpen" title="Configura tu exploración"
-    description="Elige una zona y cuántas conexiones quieres ver en el mapa."
+    v-model:open="isOpen" title="Filtrar el mapa"
+    description="Elegí una zona y cuántas conexiones ver."
     :ui="{ content: 'bg-surface-card text-text-main rounded-2xl ring-1 ring-border-subtle sm:max-w-xl', header: 'border-b border-border-subtle', body: 'space-y-6', footer: 'flex-col-reverse sm:flex-row sm:justify-end gap-3 border-t border-border-subtle bg-surface-accent/50' }">
     <template #body>
       <fieldset>
@@ -101,7 +101,7 @@ function apply() {
         <p class="sm:col-span-2 text-xs leading-relaxed text-text-muted">América del Norte incluye Centroamérica y el Caribe.</p>
       </div>
       <p v-if="draft.mode === 'paises' || draft.mode === 'continents'" class="text-xs leading-relaxed text-text-muted">
-        Mostramos conexiones desde el origen hacia el destino. Al abrirlas podrás consultar sus aerolíneas y la vuelta, si está disponible.
+        Mostramos conexiones desde el origen hacia el destino. Al abrirlas vas a ver sus aerolíneas y la vuelta, si existe.
       </p>
       <fieldset aria-describedby="map-limit-help" class="border-t border-border-subtle pt-5">
         <legend class="pr-3 text-sm font-semibold">Cantidad de conexiones</legend>
@@ -111,13 +111,13 @@ function apply() {
             <span class="flex min-h-11 items-center justify-center rounded-lg border border-border-subtle text-sm font-semibold tabular-nums transition-colors motion-reduce:transition-none hover:border-primary/60 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">{{ limit.label }}</span>
           </label>
         </div>
-        <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por cuántas aerolíneas las operan y repartidas entre regiones. Solo verás los aeropuertos de esas conexiones.</p>
+        <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por cuántas aerolíneas las operan y repartidas entre regiones. Solo se muestran los aeropuertos de esas conexiones.</p>
       </fieldset>
       <fieldset aria-describedby="map-riesgo-help" class="border-t border-border-subtle pt-5">
         <legend class="pr-3 text-sm font-semibold">Riesgo de retraso</legend>
         <p class="mb-3 text-sm font-medium tabular-nums" aria-live="polite">{{ textoRiesgo }}</p>
         <USlider v-model="riesgo" :min="0" :max="100" :step="5" aria-label="Riesgo de retraso máximo en porcentaje" />
-        <p id="map-riesgo-help" class="mt-3 text-xs leading-relaxed text-text-muted">El riesgo es 100 − la puntualidad OTP-15 del mes. Con un límite activo se ocultan las conexiones sin puntualidad publicada.</p>
+        <p id="map-riesgo-help" class="mt-3 text-xs leading-relaxed text-text-muted">Un riesgo del 20 % significa que 2 de cada 10 vuelos llegan tarde. Con un límite activo se ocultan las conexiones sin datos.</p>
       </fieldset>
       <output v-if="!valid" class="block text-sm text-text-muted">{{ draft.mode === 'domestic' ? 'Selecciona un país para explorar sus conexiones nacionales.' : 'Completa el origen y el destino con ubicaciones diferentes para aplicar los filtros.' }}</output>
     </template>

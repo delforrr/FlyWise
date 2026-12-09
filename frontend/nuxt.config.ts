@@ -91,7 +91,7 @@ export default defineNuxtConfig({
     manifest: {
       name: "FlyWise — Inteligencia de vuelos",
       short_name: "FlyWise",
-      description: "Puntualidad histórica (OTP-15) de rutas aéreas comerciales.",
+      description: "Puntualidad histórica de rutas aéreas comerciales.",
       lang: "es",
       theme_color: "#0b1220",
       background_color: "#0b1220",
@@ -145,7 +145,7 @@ export default defineNuxtConfig({
         {
           name: "description",
           content:
-            "Plataforma de inteligencia de rutas y confiabilidad de vuelos comerciales (OTP-15).",
+            "Plataforma de inteligencia de rutas y puntualidad de vuelos comerciales.",
         },
       ],
       link: [
