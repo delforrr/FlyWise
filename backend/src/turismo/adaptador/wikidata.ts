@@ -21,6 +21,11 @@ export interface CiudadWikidata {
   coordenadas: { lat: number; lon: number } | null;
   /** Archivo de Commons para la portada: el banner de Wikivoyage (P948) o la imagen (P18). */
   archivoPortada: string | null;
+  /**
+   * Foto de la ciudad (P18) para las tarjetas: el banner mide 7:1 y se vería borroso
+   * recortado en una tarjeta. Entre varias, la primera foto de mapa de bits que no sea GIF.
+   */
+  archivoFoto: string | null;
   articulos: Record<Idioma, string | null>;
   /** ISO 3166-1 alfa-3 del país (GDACS filtra por este código). */
   iso3: string | null;
@@ -38,7 +43,8 @@ export function consultaCiudades(iatas: string[]): string {
     .join(' ');
   return `SELECT ?ciudad ?nombre ?iso3 ?prefijo
   (GROUP_CONCAT(DISTINCT ?iata; separator="|") AS ?iatas)
-  (SAMPLE(?coordenadas) AS ?coordenada) (SAMPLE(?banner) AS ?portada) (SAMPLE(?imagen) AS ?foto)
+  (SAMPLE(?coordenadas) AS ?coordenada) (SAMPLE(?banner) AS ?portada)
+  (GROUP_CONCAT(DISTINCT STR(?imagen); separator="|") AS ?fotos)
   (SAMPLE(?guiaEs) AS ?articuloEs) (SAMPLE(?guiaEn) AS ?articuloEn)
   (GROUP_CONCAT(DISTINCT ?husoNombre; separator="|") AS ?husos)
   (GROUP_CONCAT(DISTINCT ?husoPaisNombre; separator="|") AS ?husosPais)
@@ -114,6 +120,19 @@ function monedas(fila: Fila) {
   });
 }
 
+const FOTO = /\.(jpe?g|png|webp|tiff?)$/i;
+
+/** Archivos de Commons de una lista de URLs, con las fotos (no GIF ni SVG) primero. */
+function fotos(fila: Fila) {
+  const archivos = lista(fila, 'fotos')
+    .map((url) => ultimoTramo(url, COMMONS))
+    .filter((a): a is string => a !== null);
+  return [
+    ...archivos.filter((a) => FOTO.test(a)),
+    ...archivos.filter((a) => !FOTO.test(a)),
+  ];
+}
+
 function ciudadDesdeFila(fila: Fila): CiudadWikidata | null {
   const id = ultimoTramo(
     valor(fila, 'ciudad'),
@@ -122,14 +141,15 @@ function ciudadDesdeFila(fila: Fila): CiudadWikidata | null {
   const nombre = valor(fila, 'nombre');
   if (!id || !nombre) return null;
   const husos = lista(fila, 'husos');
+  const [primeraFoto] = fotos(fila);
   return {
     id,
     nombre,
     iatas: lista(fila, 'iatas'),
     coordenadas: leerPunto(valor(fila, 'coordenada')),
     archivoPortada:
-      ultimoTramo(valor(fila, 'portada'), COMMONS) ??
-      ultimoTramo(valor(fila, 'foto'), COMMONS),
+      ultimoTramo(valor(fila, 'portada'), COMMONS) ?? primeraFoto ?? null,
+    archivoFoto: primeraFoto && FOTO.test(primeraFoto) ? primeraFoto : null,
     articulos: { es: articuloEn(fila, 'es'), en: articuloEn(fila, 'en') },
     iso3: valor(fila, 'iso3'),
     datos: {

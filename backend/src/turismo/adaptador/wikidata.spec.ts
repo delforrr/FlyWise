@@ -33,6 +33,7 @@ describe('elegirCiudad', () => {
       iatas: ['AEP', 'EZE'],
       coordenadas: { lat: -34.599722222, lon: -58.381944444 },
       archivoPortada: 'Buenos Aires banner.jpg',
+      archivoFoto: 'Vista aérea de la Plaza del Congreso 10.jpg',
       articulos: { es: 'Buenos Aires', en: 'Buenos Aires' },
       iso3: 'ARG',
       datos: {
@@ -44,6 +45,26 @@ describe('elegirCiudad', () => {
         prefijo: '+54',
       },
     });
+  });
+
+  it('la foto de tarjeta prefiere un JPG o PNG a un GIF o SVG', () => {
+    const respuesta = fixtureTurismo('wikidata-ciudades') as {
+      results: { bindings: Record<string, { value: string } | undefined>[] };
+    };
+    const [fila] = respuesta.results.bindings;
+    const ruta = 'http://commons.wikimedia.org/wiki/Special:FilePath/';
+    fila.fotos = {
+      value: `${ruta}West%20chicago.gif|${ruta}Chicago%20aerial.jpg`,
+    };
+    expect(elegirCiudad(respuesta, 'Buenos Aires')?.archivoFoto).toBe(
+      'Chicago aerial.jpg',
+    );
+    fila.fotos = { value: `${ruta}Mapa.svg` };
+    delete fila.portada;
+    const soloSvg = elegirCiudad(respuesta, 'Buenos Aires');
+    // Sin foto de mapa de bits no hay tarjeta con imagen; la portada usa lo que haya.
+    expect(soloSvg?.archivoFoto).toBeNull();
+    expect(soloSvg?.archivoPortada).toBe('Mapa.svg');
   });
 
   it('entre varias ciudades servidas elige la que coincide con el catálogo', () => {

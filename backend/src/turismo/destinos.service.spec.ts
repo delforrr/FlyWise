@@ -29,7 +29,8 @@ const wikidata: CiudadWikidata = {
   nombre: 'Buenos Aires',
   iatas: ['AEP', 'EZE'],
   coordenadas: { lat: -34.6, lon: -58.38 },
-  archivoPortada: 'BA.jpg',
+  archivoPortada: 'BA banner.jpg',
+  archivoFoto: 'BA.jpg',
   articulos: { es: 'Buenos Aires', en: 'Buenos Aires' },
   iso3: 'ARG',
   datos: {

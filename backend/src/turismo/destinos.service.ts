@@ -100,7 +100,8 @@ export class DestinosService {
       ciudad.aeropuertos.map((a) => a.iata),
       ciudad.ciudad,
     );
-    const archivo = wikidata?.archivoPortada;
+    // Entradas de caché anteriores a `archivoFoto` no lo traen: se usa la portada.
+    const archivo = wikidata?.archivoFoto ?? wikidata?.archivoPortada;
     const foto = archivo
       ? await this.fuentes.portada(archivo, ANCHO_MINIATURA).catch(() => null)
       : null;
