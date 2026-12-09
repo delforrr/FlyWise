@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.service.js';
 import { OtpService } from '../operaciones/otp/otp.service.js';
+import { ANCHO_MINIATURA, type Portada } from './adaptador/commons.js';
 import type { CiudadWikidata } from './adaptador/wikidata.js';
 import { DestinosRepository } from './destinos.repository.js';
 import {
+  type CiudadDestino,
   centroCiudad,
   ordenarLlegadas,
   resolverCiudad,
@@ -17,6 +19,7 @@ import {
 } from './dominio/destino.js';
 import { eventosCercanos } from './dominio/eventos.js';
 import { FuentesTurismo } from './fuentes-turismo.js';
+import { completarConPlazo } from './resumen-ciudades.js';
 
 /** Bloques de la página que dependen de una fuente y pueden faltar sin ocultar el resto. */
 export type BloqueDestino =
@@ -24,6 +27,18 @@ export type BloqueDestino =
 
 const LIMITE_BUSQUEDA = 10;
 const LIMITE_DESTACADOS = 12;
+/** Consultas a Wikidata/Commons a la vez al completar el índice. */
+const CONSULTAS_SIMULTANEAS = 3;
+/** Espera máxima por las fotos: la búsqueda se tipea, las destacadas se leen una vez. */
+const PLAZO_FOTOS_MS = { busqueda: 1500, destacados: 4000 } as const;
+
+/** Lo que el índice suma a cada ciudad desde Wikidata y Commons. */
+export interface ResumenCiudad {
+  /** Nombre de Wikidata (en español si existe, si no en inglés). */
+  nombreEs: string | null;
+  foto: Portada | null;
+}
+const SIN_RESUMEN: ResumenCiudad = { nombreEs: null, foto: null };
 const nombresPaisEn = new Intl.DisplayNames(['en'], { type: 'region' });
 
 function paisEnIngles(iso2: string | null) {
@@ -51,14 +66,48 @@ export class DestinosService {
   ) {}
 
   /** Sin caché: el texto libre tiene cardinalidad abierta y la consulta es barata. */
-  buscar(texto: string) {
-    return this.repository.ciudades({
+  async buscar(texto: string) {
+    const ciudades = await this.repository.ciudades({
       texto: texto.trim(),
       limite: LIMITE_BUSQUEDA,
     });
+    return this.conResumen(ciudades, PLAZO_FOTOS_MS.busqueda);
   }
 
-  destacados() {
+  async destacados() {
+    return this.conResumen(
+      await this.ciudadesDestacadas(),
+      PLAZO_FOTOS_MS.destacados,
+    );
+  }
+
+  /**
+   * Nombre y foto de cada ciudad, cacheados por ciudad en las fuentes (no en la lista):
+   * una fuente caída deja la foto en null sin guardar el índice incompleto.
+   */
+  private async conResumen(ciudades: CiudadDestino[], plazoMs: number) {
+    const resumenes = await completarConPlazo(ciudades, {
+      limite: CONSULTAS_SIMULTANEAS,
+      plazoMs,
+      porDefecto: SIN_RESUMEN,
+      completar: (ciudad) => this.resumen(ciudad),
+    });
+    return ciudades.map((ciudad, i) => ({ ...ciudad, ...resumenes[i] }));
+  }
+
+  private async resumen(ciudad: CiudadDestino): Promise<ResumenCiudad> {
+    const wikidata = await this.fuentes.ciudadWikidata(
+      ciudad.aeropuertos.map((a) => a.iata),
+      ciudad.ciudad,
+    );
+    const archivo = wikidata?.archivoPortada;
+    const foto = archivo
+      ? await this.fuentes.portada(archivo, ANCHO_MINIATURA).catch(() => null)
+      : null;
+    return { nombreEs: wikidata?.nombre ?? null, foto };
+  }
+
+  private ciudadesDestacadas() {
     const leer = () =>
       this.repository.ciudades({ texto: '', limite: LIMITE_DESTACADOS });
     return this.cache

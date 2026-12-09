@@ -231,7 +231,18 @@ describe('Módulo turístico por HTTP', () => {
           .query({ q: 'qzp' })
           .expect(200)) as { body: { iata: string; ciudad: string }[] };
         expect(porIata[0]).toMatchObject({ ciudad: 'Otra Qz' });
-        await api.get('/destinos/destacados').expect(200);
+        const { body: destacados } = (await api
+          .get('/destinos/destacados')
+          .expect(200)) as {
+          body: { iata: string; nombreEs: string | null; foto: unknown }[];
+        };
+        // Cada ciudad trae su nombre de Wikidata y la miniatura de Commons.
+        expect(destacados.find((c) => c.iata === 'QZA')).toMatchObject({
+          nombreEs: 'Buenos Aires',
+          foto: expect.objectContaining({
+            autor: expect.stringMatching(/Pablo Dodda/),
+          }),
+        });
 
         await api.get('/destinos/QZX').expect(404);
         await api.get('/destinos/QZAA').expect(400);

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.service.js';
 import {
+  ANCHO_PORTADA,
   interpretarImagen,
   urlInformacionImagen,
 } from './adaptador/commons.js';
@@ -81,13 +82,16 @@ export class FuentesTurismo {
     );
   }
 
-  portada(archivo: string) {
+  /** Imagen de Commons al ancho pedido: la portada de la ficha o la miniatura del índice. */
+  portada(archivo: string, ancho = ANCHO_PORTADA) {
     return this.consultar(
       'turismo-portada',
-      { archivo },
+      { archivo, ancho },
       (portada) => (portada ? TTL.guia : TTL.ausente),
       async () =>
-        interpretarImagen(await this.pedir(urlInformacionImagen(archivo))),
+        interpretarImagen(
+          await this.pedir(urlInformacionImagen(archivo, ancho)),
+        ),
     );
   }
 

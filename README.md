@@ -198,7 +198,7 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 
 Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
 
-- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas.
+- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas. Cada ciudad trae `nombreEs` (Wikidata) y `foto` (miniatura de Commons con su atribución); si las fuentes no responden en 1,5 s (búsqueda) o 4 s (destacadas) salen en `null` y la consulta sigue en segundo plano para llenar la caché.
 - `GET /api/destinos/:iata[?origen=IATA]` arma la ficha:
   - Introducción, portada con atribución y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones.
   - Datos prácticos: moneda, idiomas, huso horario, enchufes y prefijo telefónico.

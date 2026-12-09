@@ -6,6 +6,12 @@ describe('Commons', () => {
     const url = new URL(urlInformacionImagen('Buenos Aires banner.jpg'));
     expect(url.searchParams.get('titles')).toBe('File:Buenos Aires banner.jpg');
     expect(url.searchParams.get('iiprop')).toBe('url|extmetadata');
+    expect(url.searchParams.get('iiurlwidth')).toBe('1600');
+    expect(
+      new URL(urlInformacionImagen('X.jpg', 960)).searchParams.get(
+        'iiurlwidth',
+      ),
+    ).toBe('960');
   });
 
   it('interpreta la respuesta real: autor en texto plano y licencia', () => {

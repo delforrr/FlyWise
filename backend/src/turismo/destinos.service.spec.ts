@@ -40,6 +40,26 @@ const wikidata: CiudadWikidata = {
     prefijo: '+54',
   },
 };
+const ciudadIndice = {
+  iata: 'EZE',
+  ciudad: 'Buenos Aires',
+  pais: 'Argentina',
+  codigoIsoPais: 'AR',
+  aeropuertos: [
+    { iata: 'EZE', nombre: 'Ezeiza' },
+    { iata: 'AEP', nombre: 'Aeroparque' },
+  ],
+  cantidadRutas: 120,
+};
+const foto = {
+  url: 'https://upload.wikimedia.org/x/960px-BA.jpg',
+  ancho: 960,
+  alto: 540,
+  pagina: 'https://commons.wikimedia.org/wiki/File:BA.jpg',
+  autor: 'Autor',
+  licencia: 'CC BY 2.0',
+  licenciaUrl: null,
+};
 const llegada = (origenIata: string): LlegadaDirecta => ({
   origenId: origenIata.toLowerCase(),
   origenIata,
@@ -175,6 +195,33 @@ describe('DestinosService', () => {
         'EZE',
       ),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('el índice suma el nombre de Wikidata y una miniatura de la portada', async () => {
+    const { servicio, repository, fuentes } = crear();
+    repository.ciudades.mockResolvedValue([ciudadIndice] as never);
+    fuentes.portada.mockResolvedValue(foto as never);
+    const [ciudad] = await servicio.destacados();
+    expect(ciudad).toEqual({ ...ciudadIndice, nombreEs: 'Buenos Aires', foto });
+    expect(fuentes.ciudadWikidata).toHaveBeenCalledWith(
+      ['EZE', 'AEP'],
+      'Buenos Aires',
+    );
+    expect(fuentes.portada).toHaveBeenCalledWith('BA.jpg', 960);
+  });
+
+  it('una fuente caída deja la ciudad sin foto pero no rompe la lista', async () => {
+    const { servicio, repository, fuentes } = crear();
+    repository.ciudades.mockResolvedValue([ciudadIndice] as never);
+    fuentes.ciudadWikidata.mockRejectedValue(new Error('SPARQL 429'));
+    expect(await servicio.buscar('buenos')).toEqual([
+      { ...ciudadIndice, nombreEs: null, foto: null },
+    ]);
+    fuentes.ciudadWikidata.mockResolvedValue(wikidata);
+    fuentes.portada.mockRejectedValue(new Error('Commons caído'));
+    expect(await servicio.buscar('buenos')).toEqual([
+      { ...ciudadIndice, nombreEs: 'Buenos Aires', foto: null },
+    ]);
   });
 
   it('busca con el texto recortado y destaca con su propio límite', async () => {

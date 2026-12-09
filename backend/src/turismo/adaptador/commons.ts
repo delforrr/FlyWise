@@ -11,16 +11,18 @@ export interface Portada {
   licenciaUrl: string | null;
 }
 
-const ANCHO_PORTADA = 1600;
+export const ANCHO_PORTADA = 1600;
+/** Tarjetas del índice: uno de los anchos estándar de miniatura de Wikimedia. */
+export const ANCHO_MINIATURA = 960;
 
-export function urlInformacionImagen(archivo: string) {
+export function urlInformacionImagen(archivo: string, ancho = ANCHO_PORTADA) {
   const url = new URL('https://commons.wikimedia.org/w/api.php');
   url.search = new URLSearchParams({
     action: 'query',
     titles: `File:${archivo}`,
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
-    iiurlwidth: String(ANCHO_PORTADA),
+    iiurlwidth: String(ancho),
     iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl',
     format: 'json',
     formatversion: '2',
