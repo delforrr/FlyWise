@@ -110,6 +110,39 @@ function seccionesDe(wikitexto: string): SeccionGuia[] {
   });
 }
 
+/** Secciones cuyas fotos muestran el destino; «Llegar» o «Moverse» traen trenes y planos. */
+const SECCIONES_CON_FOTOS: ClaveSeccion[] = [
+  'ver',
+  'hacer',
+  'comer',
+  'salir',
+  'comprar',
+];
+/** Planos, mapas y símbolos no son fotos del lugar aunque estén en una sección turística. */
+const NO_ES_FOTO =
+  /\b(plano|mapa|map|diagrama|diagram|esquema|logo|bandera|flag|escudo|coat of arms)\b/i;
+
+/**
+ * Imágenes para la galería: las de la introducción y las de las secciones turísticas,
+ * en ese orden, sin planos ni símbolos.
+ */
+function archivosTuristicos(wikitexto: string): ArchivoArticulo[] {
+  const secciones = seccionesNivel2(wikitexto);
+  const textos = [
+    wikitexto.split(/^==[^=]/m, 1)[0],
+    ...SECCIONES_CON_FOTOS.flatMap((clave) =>
+      [...secciones.entries()]
+        .filter(([titulo]) => SECCIONES[clave].includes(titulo))
+        .map(([, texto]) => texto),
+    ),
+  ];
+  return extraerArchivos(textos.join('\n'), ARCHIVOS_POR_ARTICULO * 2)
+    .filter(
+      ({ archivo, leyenda }) => !NO_ES_FOTO.test(`${archivo} ${leyenda ?? ''}`),
+    )
+    .slice(0, ARCHIVOS_POR_ARTICULO);
+}
+
 /** Contenido del parse, null si la API dice que no hay artículo; otra respuesta es una falla. */
 function contenido(idioma: Idioma, respuesta: RespuestaParse | null) {
   const codigo = respuesta?.error?.code;
@@ -145,7 +178,7 @@ async function articulo(
     url: urlArticulo(idioma, parse.title),
     introduccion: extraerIntroduccion(parse.wikitext),
     secciones: seccionesDe(parse.wikitext),
-    archivos: extraerArchivos(parse.wikitext, ARCHIVOS_POR_ARTICULO),
+    archivos: archivosTuristicos(parse.wikitext),
   };
 }
 
