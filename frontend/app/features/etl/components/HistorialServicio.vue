@@ -32,9 +32,10 @@ function duracion(ms: number | null) {
 const columnas: TableColumn<EjecucionHistorial>[] = [
   { id: "fecha", header: "Fecha" },
   { id: "resultado", header: "Resultado" },
-  { id: "duracion", header: "Duración" },
-  { id: "cargadas", header: "Cargadas" },
-  { id: "errores", header: "Con errores" },
+  // Las cifras se alinean a la derecha para compararlas de un vistazo.
+  { id: "duracion", header: "Duración", meta: { class: { th: "text-right", td: "text-right" } } },
+  { id: "cargadas", header: "Cargadas", meta: { class: { th: "text-right", td: "text-right" } } },
+  { id: "errores", header: "Con errores", meta: { class: { th: "text-right", td: "text-right" } } },
   { id: "acciones", header: "" },
 ];
 

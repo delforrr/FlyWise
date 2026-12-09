@@ -19,8 +19,13 @@ const descripcion = computed(() => [
 </script>
 
 <template>
-  <div class="space-y-1" role="status" data-testid="estado-carga">
+  <div role="status" data-testid="estado-carga">
     <UAlert :color="vista.color" variant="subtle" :icon="vista.icono" :title="vista.titulo" :description="descripcion || undefined">
+      <!-- El avance va dentro del aviso: suelto debajo parecía un separador. -->
+      <template #description>
+        <p v-if="descripcion">{{ descripcion }}</p>
+        <UProgress v-if="cargaEnCurso(carga)" :model-value="carga.progresoPercent" size="xs" class="mt-2" aria-label="Avance de la carga" />
+      </template>
       <template #actions>
         <UButton v-if="conDetalle" color="neutral" variant="outline" size="sm" icon="i-lucide-history" @click="emit('historial')">Ver historial</UButton>
         <UButton
@@ -30,6 +35,5 @@ const descripcion = computed(() => [
         </UButton>
       </template>
     </UAlert>
-    <UProgress v-if="cargaEnCurso(carga)" :model-value="carga.progresoPercent" size="xs" aria-label="Avance de la carga" />
   </div>
 </template>

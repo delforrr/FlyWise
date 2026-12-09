@@ -67,7 +67,8 @@ const espera = computed(() => {
       <template #datos><div class="space-y-5 pt-2"><slot name="datos" /></div></template>
       <template #cargas><div class="space-y-5 pt-2"><slot name="cargas" /></div></template>
       <template #vinculaciones><div class="space-y-4 pt-2"><slot name="vinculaciones" /></div></template>
-      <template #configuracion><div class="space-y-6 pt-2"><slot name="configuracion" /></div></template>
+      <!-- Varios productos (EUROCONTROL) se separan con una línea; uno solo no la muestra. -->
+      <template #configuracion><div class="divide-y divide-border-subtle pt-2 [&>*]:py-5 [&>*:first-child]:pt-0"><slot name="configuracion" /></div></template>
     </UTabs>
   </section>
 </template>
