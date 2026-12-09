@@ -18,7 +18,7 @@ const tituloId = computed(() => `${props.id}-titulo`);
     :id="id"
     :aria-labelledby="tituloId"
     :aria-busy="estado === 'cargando'"
-    class="scroll-mt-28 rounded-2xl border border-border-subtle bg-surface-card/80 p-4 sm:p-5 shadow-xs"
+    class="bloque-ficha scroll-mt-28 rounded-2xl border border-border-subtle bg-surface-card/80 p-4 sm:p-5 shadow-xs"
   >
     <h2 :id="tituloId" class="mb-3 flex items-center gap-2 font-display text-lg font-semibold text-text-main">
       <UIcon :name="icono" class="size-5 text-primary" aria-hidden="true" />
@@ -42,3 +42,23 @@ const tituloId = computed(() => `${props.id}-titulo`);
     </footer>
   </section>
 </template>
+
+<style scoped>
+/* Cada bloque aparece al entrar en pantalla, ligado al scroll (sin JavaScript). Donde el
+   navegador no soporta animation-timeline, o con «reducir movimiento», se ve de una vez. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .bloque-ficha {
+      animation: bloque-revelar linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+@keyframes bloque-revelar {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+</style>
