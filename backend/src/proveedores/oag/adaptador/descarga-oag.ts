@@ -34,6 +34,8 @@ async function aplicarCuota(
   try {
     await operar();
   } catch (error) {
+    // La cuota ya explica su espera: no se la reemplaza por un mensaje genérico.
+    if (error instanceof FalloTransitorioOag) throw error;
     throw new FalloTransitorioOag(
       'No fue posible coordinar la cuota de OAG',
       reintentarDesde,
