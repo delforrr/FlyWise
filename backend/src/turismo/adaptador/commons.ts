@@ -11,8 +11,12 @@ export interface Portada {
   licenciaUrl: string | null;
 }
 
-export const ANCHO_PORTADA = 1600;
-/** Tarjetas del índice: uno de los anchos estándar de miniatura de Wikimedia. */
+/**
+ * Anchos estándar de miniatura de Wikimedia: otros se redondean hacia arriba en el
+ * servidor (un pedido de 1600 px ya devolvía 1920), así que se piden estos directamente.
+ */
+export const ANCHO_PORTADA = 1920;
+export const ANCHO_GALERIA = 1280;
 export const ANCHO_MINIATURA = 960;
 
 export function urlInformacionImagen(archivo: string, ancho = ANCHO_PORTADA) {
@@ -95,4 +99,68 @@ export function interpretarImagen(respuesta: unknown): Portada | null {
     pagina,
     ...atribucion(info.extmetadata),
   };
+}
+
+/** Archivos por pedido que admite la API de Commons sin permisos especiales. */
+export const MAXIMO_POR_PEDIDO = 50;
+
+/** Información de varios archivos en un pedido, con tamaño y tipo para filtrar la galería. */
+export function urlInformacionImagenes(archivos: string[], ancho: number) {
+  const url = new URL('https://commons.wikimedia.org/w/api.php');
+  url.search = new URLSearchParams({
+    action: 'query',
+    titles: archivos
+      .slice(0, MAXIMO_POR_PEDIDO)
+      .map((a) => `File:${a}`)
+      .join('|'),
+    prop: 'imageinfo',
+    iiprop: 'url|size|mime|extmetadata',
+    iiurlwidth: String(ancho),
+    iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl',
+    format: 'json',
+    formatversion: '2',
+  }).toString();
+  return url.toString();
+}
+
+interface InfoConTamano extends InfoImagen {
+  width?: number;
+  height?: number;
+  mime?: string;
+}
+
+interface PaginaArchivo {
+  title?: string;
+  imageinfo?: InfoConTamano[];
+}
+
+/** Lo que no luce en una galería de fotos: vectores, animaciones, panorámicas y miniaturas. */
+const ANCHO_MINIMO_GALERIA = 800;
+const PROPORCION_MAXIMA = 2.5;
+function sirveParaGaleria({ width, height, mime }: InfoConTamano) {
+  if (mime !== 'image/jpeg' && mime !== 'image/png' && mime !== 'image/webp')
+    return false;
+  if (!width || !height || width < ANCHO_MINIMO_GALERIA) return false;
+  const proporcion = Math.max(width / height, height / width);
+  return proporcion <= PROPORCION_MAXIMA;
+}
+
+/**
+ * Fotos de una consulta por lotes, por nombre de archivo (sin «File:»). Commons normaliza
+ * los títulos (primera letra mayúscula, espacios): la clave es el título que devolvió, que
+ * coincide con `tituloArchivo` del dominio. Un objeto (no Map) para poder cachearlo.
+ */
+export function interpretarImagenes(
+  respuesta: unknown,
+): Record<string, Portada> {
+  const paginas =
+    (respuesta as { query?: { pages?: PaginaArchivo[] } })?.query?.pages ?? [];
+  const fotos: Record<string, Portada> = {};
+  for (const pagina of paginas) {
+    const info = pagina.imageinfo?.[0];
+    if (!pagina.title || !info || !sirveParaGaleria(info)) continue;
+    const imagen = interpretarImagen({ query: { pages: [pagina] } });
+    if (imagen) fotos[pagina.title.replace(/^File:/, '')] = imagen;
+  }
+  return fotos;
 }

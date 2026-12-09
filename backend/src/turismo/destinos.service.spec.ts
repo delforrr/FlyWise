@@ -100,6 +100,7 @@ function crear(aeropuertos = [aeropuerto('EZE'), aeropuerto('AEP')]) {
     ),
     guia: jest.fn(() => Promise.resolve(null)),
     portada: jest.fn(() => Promise.resolve(null)),
+    galeria: jest.fn(() => Promise.resolve({})),
     eventos: jest.fn(() => Promise.resolve([inundacion])),
   };
   const otp = {
@@ -185,6 +186,34 @@ describe('DestinosService', () => {
     expect(fuentes.portada).not.toHaveBeenCalled();
     expect(ficha.ciudad.centro).toEqual({ lat: -34.7, lon: -58.4 });
     expect(ficha.llegadas?.llegadas).toHaveLength(2);
+  });
+
+  it('la portada es la foto de la ciudad y la galería suma las imágenes de la guía', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      fuente: 'Wikivoyage',
+      secciones: [],
+      archivos: [{ archivo: 'Obelisco.jpg', leyenda: 'El Obelisco' }],
+    } as never);
+    fuentes.galeria.mockResolvedValue({ 'Obelisco.jpg': foto });
+    const ficha = await servicio.consultar('EZE');
+    expect(fuentes.portada).toHaveBeenCalledWith('BA.jpg');
+    // La foto de Wikidata ya es la portada: no se repite en la galería.
+    expect(fuentes.galeria).toHaveBeenCalledWith(['Obelisco.jpg']);
+    expect(ficha.galeria).toEqual([{ ...foto, leyenda: 'El Obelisco' }]);
+    expect(ficha.guia).not.toHaveProperty('archivos');
+  });
+
+  it('si Commons falla, la galería queda en null y se informa', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      secciones: [],
+      archivos: [{ archivo: 'Obelisco.jpg', leyenda: null }],
+    } as never);
+    fuentes.galeria.mockRejectedValue(new Error('Commons 429'));
+    const ficha = await servicio.consultar('EZE');
+    expect(ficha.galeria).toBeNull();
+    expect(ficha.errores).toEqual(['galeria']);
   });
 
   it('responde 404 si no existe y 409 si el código es ambiguo', async () => {

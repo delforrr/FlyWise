@@ -60,6 +60,7 @@ function sinBloques(
 }
 
 const ARCHIVO = /^\[\[\s*(archivo|file|imagen|image)\s*:/i;
+const ARCHIVO_PREFIJO = /^\s*(archivo|file|imagen|image)\s*:/i;
 const ENTIDADES: Record<string, string> = {
   '&nbsp;': ' ',
   '&mdash;': '—',
@@ -67,6 +68,64 @@ const ENTIDADES: Record<string, string> = {
   '&amp;': '&',
   '&quot;': '"',
 };
+
+/** Opciones de formato de `[[File:…]]` (en inglés y en español) que no son la leyenda. */
+const OPCION_ARCHIVO =
+  /^(thumb|thumbnail|miniatura|miniaturadeimagen|mini|frame|framed|marco|frameless|sinmarco|border|borde|left|right|center|centre|none|izquierda|derecha|centro|ninguno|upright.*|vertical.*|\d*x?\d+\s*px|(alt|link|enlace|page|página|lang|class)\s*=.*)$/i;
+
+/** Parte por `|` fuera de enlaces y plantillas anidados (la leyenda puede tener `[[a|b]]`). */
+function partirPrimerNivel(texto: string): string[] {
+  const partes = [''];
+  let profundidad = 0;
+  for (let i = 0; i < texto.length; i++) {
+    const par = texto.slice(i, i + 2);
+    if (par === '[[' || par === '{{') profundidad++;
+    if (par === ']]' || par === '}}')
+      profundidad = Math.max(0, profundidad - 1);
+    if (texto[i] === '|' && profundidad === 0) partes.push('');
+    else partes[partes.length - 1] += texto[i];
+  }
+  return partes;
+}
+
+export interface ArchivoArticulo {
+  /** Nombre del archivo en Commons, sin prefijo y con espacios. */
+  archivo: string;
+  leyenda: string | null;
+}
+
+/**
+ * Imágenes insertadas en el artículo (`[[File:…|thumb|leyenda]]`), en orden y sin repetir.
+ * La leyenda es el último parámetro que no es una opción de formato.
+ */
+export function extraerArchivos(
+  wikitexto: string,
+  limite: number,
+): ArchivoArticulo[] {
+  const vistos = new Set<string>();
+  const archivos: ArchivoArticulo[] = [];
+  for (const { inicio, fin } of bloques(wikitexto, '[[', ']]')) {
+    const bloque = wikitexto.slice(inicio, fin);
+    if (!ARCHIVO.test(bloque)) continue;
+    const [nombre, ...opciones] = partirPrimerNivel(bloque.slice(2, -2));
+    const archivo = nombre
+      .replace(ARCHIVO_PREFIJO, '')
+      .replaceAll('_', ' ')
+      .trim();
+    if (!archivo || vistos.has(archivo)) continue;
+    vistos.add(archivo);
+    const leyenda = opciones
+      .map((o) => o.trim())
+      .filter((o) => o && !OPCION_ARCHIVO.test(o))
+      .at(-1);
+    archivos.push({
+      archivo,
+      leyenda: leyenda ? limpiarWikitexto(leyenda) || null : null,
+    });
+    if (archivos.length >= limite) break;
+  }
+  return archivos;
+}
 
 /** Quita marcado de wiki y HTML: enlaces, negritas, referencias, plantillas, archivos y etiquetas. */
 export function limpiarWikitexto(texto: string): string {

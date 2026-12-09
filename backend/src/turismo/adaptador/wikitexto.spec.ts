@@ -1,4 +1,6 @@
+import { fixtureTurismo } from '../../../test/helpers/fixtures-turismo.js';
 import {
+  extraerArchivos,
   extraerIntroduccion,
   extraerListados,
   extraerParrafos,
@@ -156,5 +158,35 @@ describe('extraerIntroduccion', () => {
 
   it('null si no hay texto útil', () => {
     expect(extraerIntroduccion('{{top}}\n== Ver ==\nx')).toBeNull();
+  });
+});
+
+describe('extraerArchivos', () => {
+  it('lee las imágenes del artículo real con su leyenda y sin opciones de formato', () => {
+    const { parse } = fixtureTurismo('wikivoyage-madrid-es') as {
+      parse: { wikitext: string };
+    };
+    const archivos = extraerArchivos(parse.wikitext, 3);
+    expect(archivos).toEqual([
+      { archivo: 'Madrid-1758045.jpg', leyenda: 'Museo del Prado' },
+      {
+        archivo: "Generation of '27 (15905145281).jpg",
+        leyenda: 'Interior del Museo Reina Sofía',
+      },
+      {
+        archivo: 'Parque del Retiro (26349390490).jpg',
+        leyenda: 'Jóvenes en el parque del Retiro',
+      },
+    ]);
+  });
+
+  it('respeta enlaces en la leyenda, quita repetidos y acepta archivos sin leyenda', () => {
+    const texto =
+      '[[File:Retiro_park.jpg|thumb|upright=1.2|Vista del [[Retiro|parque]]]]\n' +
+      '[[Image:Retiro park.jpg|thumb]]\n[[Archivo:Plaza.jpg|300px|derecha]]\n[[Madrid]]';
+    expect(extraerArchivos(texto, 10)).toEqual([
+      { archivo: 'Retiro park.jpg', leyenda: 'Vista del parque' },
+      { archivo: 'Plaza.jpg', leyenda: null },
+    ]);
   });
 });

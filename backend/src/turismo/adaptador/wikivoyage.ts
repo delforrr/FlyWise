@@ -1,9 +1,11 @@
 import { ErrorFuente, type PedirJson } from './pedir-json.js';
 import {
+  extraerArchivos,
   extraerIntroduccion,
   extraerListados,
   extraerParrafos,
   seccionesNivel2,
+  type ArchivoArticulo,
   type ListadoTuristico,
 } from './wikitexto.js';
 
@@ -26,6 +28,11 @@ export interface GuiaDestino {
   url: string;
   introduccion: string | null;
   secciones: SeccionGuia[];
+  /**
+   * Imágenes del artículo para la galería; el servicio las resuelve en Commons y no las
+   * expone tal cual. Opcional: las guías guardadas en caché antes de existir no lo traen.
+   */
+  archivos?: ArchivoArticulo[];
 }
 
 /** Lo que se sabe del lugar para encontrar su artículo. */
@@ -55,6 +62,8 @@ const SECCIONES: Record<ClaveSeccion, string[]> = {
 };
 /** Tope por sección: la página muestra 8 y el resto con «Ver todos». */
 export const LISTADOS_POR_SECCION = 40;
+/** Candidatas a la galería: varias se descartan en Commons (mapas, SVG, muy chicas). */
+const ARCHIVOS_POR_ARTICULO = 16;
 const PARRAFOS_POR_SECCION = 4;
 /** Errores de la API que significan «no hay artículo», no una falla de la fuente. */
 const SIN_ARTICULO = new Set(['missingtitle', 'invalidtitle']);
@@ -136,6 +145,7 @@ async function articulo(
     url: urlArticulo(idioma, parse.title),
     introduccion: extraerIntroduccion(parse.wikitext),
     secciones: seccionesDe(parse.wikitext),
+    archivos: extraerArchivos(parse.wikitext, ARCHIVOS_POR_ARTICULO),
   };
 }
 

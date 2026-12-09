@@ -27,6 +27,7 @@ import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 interface Ficha {
   ciudad: { iata: string; nombre: string; aeropuertos: { iata: string }[] };
   portada: { autor: string } | null;
+  galeria: { leyenda: string | null }[] | null;
   guia: { idioma: string; secciones: { clave: string }[] } | null;
   datosPracticos: { prefijo: string } | null;
   eventos: { eventos: { id: string; distanciaKm: number }[] } | null;
@@ -54,6 +55,31 @@ const feature = (eventid: number, lat: number, lon: number) => ({
 });
 
 /** fetch de prueba: responde las fuentes con fixtures reales, sin red. */
+/** Respuesta por lotes de Commons: solo el primer título es una foto apta para la galería. */
+function lote(titulos: string) {
+  const [primero, ...resto] = titulos.split('|');
+  const pagina = (title: string, mime: string) => ({
+    title,
+    imageinfo: [
+      {
+        thumburl: `https://upload.wikimedia.org/x/${encodeURIComponent(title)}`,
+        descriptionurl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(title)}`,
+        mime,
+        width: 3000,
+        height: 2000,
+      },
+    ],
+  });
+  return {
+    query: {
+      pages: [
+        pagina(primero, 'image/jpeg'),
+        ...resto.map((t) => pagina(t, 'image/svg+xml')),
+      ],
+    },
+  };
+}
+
 function fetchFalso(pedidos: string[], wikivoyage429: { activo: boolean }) {
   const json = (cuerpo: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(cuerpo), { status }));
@@ -63,7 +89,11 @@ function fetchFalso(pedidos: string[], wikivoyage429: { activo: boolean }) {
     if (url.hostname === 'query.wikidata.org')
       return json(fixtureTurismo('wikidata-ciudades'));
     if (url.hostname === 'commons.wikimedia.org')
-      return json(fixtureTurismo('commons-portada'));
+      return json(
+        url.searchParams.get('iiprop')?.includes('size')
+          ? lote(url.searchParams.get('titles') ?? '')
+          : fixtureTurismo('commons-portada'),
+      );
     if (url.hostname === 'www.gdacs.org')
       // Una inundación a ~12 km del centro de Buenos Aires y otra a miles de km.
       return json({ features: [feature(1, -34.5, -58.4), feature(2, 40, 0)] });
@@ -187,6 +217,10 @@ describe('Módulo turístico por HTTP', () => {
         expect(ficha.ciudad.nombre).toBe('Buenos Aires');
         expect(ficha.portada?.autor).toMatch(/Pablo Dodda/);
         expect(ficha.guia?.idioma).toBe('es');
+        // Galería: las imágenes del artículo, con la leyenda de su epígrafe.
+        expect(ficha.galeria).toEqual([
+          expect.objectContaining({ leyenda: 'Museo del Prado' }),
+        ]);
         expect(ficha.datosPracticos?.prefijo).toBe('+54');
         expect(ficha.eventos?.eventos.map((e) => e.id)).toEqual(['FL-1']);
         expect(ficha.eventos?.eventos[0].distanciaKm).toBeLessThan(20);

@@ -1,9 +1,12 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.service.js';
 import {
+  ANCHO_GALERIA,
   ANCHO_PORTADA,
   interpretarImagen,
+  interpretarImagenes,
   urlInformacionImagen,
+  urlInformacionImagenes,
 } from './adaptador/commons.js';
 import { interpretarEventos, urlEventos } from './adaptador/gdacs.js';
 import { ErrorFuente, type PedirJson } from './adaptador/pedir-json.js';
@@ -94,6 +97,19 @@ export class FuentesTurismo {
       async () =>
         interpretarImagen(
           await this.pedir(urlInformacionImagen(archivo, ancho)),
+        ),
+    );
+  }
+
+  /** Fotos aptas para la galería entre `archivos` (títulos normalizados), en un solo pedido. */
+  galeria(archivos: string[]) {
+    return this.consultar(
+      'turismo-galeria',
+      { archivos },
+      () => TTL.guia,
+      async () =>
+        interpretarImagenes(
+          await this.pedir(urlInformacionImagenes(archivos, ANCHO_GALERIA)),
         ),
     );
   }

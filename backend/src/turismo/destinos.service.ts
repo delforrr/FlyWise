@@ -9,6 +9,7 @@ import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.se
 import { OtpService } from '../operaciones/otp/otp.service.js';
 import { ANCHO_MINIATURA, type Portada } from './adaptador/commons.js';
 import type { CiudadWikidata } from './adaptador/wikidata.js';
+import type { GuiaDestino } from './adaptador/wikivoyage.js';
 import { DestinosRepository } from './destinos.repository.js';
 import {
   type CiudadDestino,
@@ -18,12 +19,13 @@ import {
   type AeropuertoCiudad,
 } from './dominio/destino.js';
 import { eventosCercanos } from './dominio/eventos.js';
+import { armarGaleria, candidatasGaleria } from './dominio/galeria.js';
 import { FuentesTurismo } from './fuentes-turismo.js';
 import { completarConPlazo } from './resumen-ciudades.js';
 
 /** Bloques de la página que dependen de una fuente y pueden faltar sin ocultar el resto. */
 export type BloqueDestino =
-  'datos' | 'guia' | 'portada' | 'eventos' | 'llegadas';
+  'datos' | 'guia' | 'portada' | 'galeria' | 'eventos' | 'llegadas';
 
 const LIMITE_BUSQUEDA = 10;
 const LIMITE_DESTACADOS = 12;
@@ -39,6 +41,22 @@ export interface ResumenCiudad {
   foto: Portada | null;
 }
 const SIN_RESUMEN: ResumenCiudad = { nombreEs: null, foto: null };
+
+/**
+ * La portada de la ficha es la foto de la ciudad (P18): ocupa media pantalla y el banner
+ * de Wikivoyage (7:1) se vería borroso. El banner queda si no hay foto. Las entradas de
+ * caché anteriores a `archivoFoto` no lo traen.
+ */
+/** Las imágenes del artículo se publican como galería resuelta, no como nombres de archivo. */
+function guiaPublica(guia: GuiaDestino): Omit<GuiaDestino, 'archivos'> {
+  const publica = { ...guia };
+  delete publica.archivos;
+  return publica;
+}
+
+function archivoDePortada(wikidata: CiudadWikidata | null) {
+  return wikidata?.archivoFoto ?? wikidata?.archivoPortada ?? null;
+}
 const nombresPaisEn = new Intl.DisplayNames(['en'], { type: 'region' });
 
 function paisEnIngles(iso2: string | null) {
@@ -100,8 +118,7 @@ export class DestinosService {
       ciudad.aeropuertos.map((a) => a.iata),
       ciudad.ciudad,
     );
-    // Entradas de caché anteriores a `archivoFoto` no lo traen: se usa la portada.
-    const archivo = wikidata?.archivoFoto ?? wikidata?.archivoPortada;
+    const archivo = archivoDePortada(wikidata);
     const foto = archivo
       ? await this.fuentes.portada(archivo, ANCHO_MINIATURA).catch(() => null)
       : null;
@@ -145,17 +162,23 @@ export class DestinosService {
       intentar('llegadas', this.llegadas(aeropuertos, origen?.toUpperCase())),
     ]);
     const centro = centroCiudad(aeropuertos, wikidata?.coordenadas ?? null);
-    const [guia, portada, eventos] = await Promise.all([
+    const archivoPortada = archivoDePortada(wikidata);
+    const [guiaCompleta, portada, eventos] = await Promise.all([
       intentar('guia', this.guia(principal, wikidata)),
-      wikidata?.archivoPortada
-        ? intentar('portada', this.fuentes.portada(wikidata.archivoPortada))
+      archivoPortada
+        ? intentar('portada', this.fuentes.portada(archivoPortada))
         : null,
       intentar('eventos', this.eventos(principal, wikidata, centro)),
     ]);
+    const galeria = await intentar(
+      'galeria',
+      this.galeria(guiaCompleta?.archivos ?? [], wikidata, archivoPortada),
+    );
     return {
       ciudad: this.ciudad(aeropuertos, centro, wikidata),
       portada,
-      guia,
+      galeria,
+      guia: guiaCompleta && guiaPublica(guiaCompleta),
       datosPracticos: wikidata && {
         ...wikidata.datos,
         fuente: 'Wikidata' as const,
@@ -166,6 +189,21 @@ export class DestinosService {
       llegadas,
       errores: errores.sort(),
     };
+  }
+
+  private async galeria(
+    articulo: { archivo: string; leyenda: string | null }[],
+    wikidata: CiudadWikidata | null,
+    portada: string | null,
+  ) {
+    const candidatas = candidatasGaleria({
+      articulo,
+      fotoWikidata: wikidata?.archivoFoto ?? null,
+      portada,
+    });
+    if (!candidatas.length) return [];
+    const fotos = await this.fuentes.galeria(candidatas.map((c) => c.archivo));
+    return armarGaleria(candidatas, fotos);
   }
 
   private async aeropuertos(iata: string) {
