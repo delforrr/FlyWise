@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toRaw } from 'vue';
-import EtlServiceHistoryModal from '../../app/features/etl/components/EtlServiceHistoryModal.vue';
+import HistorialServicio from '../../app/features/etl/components/HistorialServicio.vue';
 import { useEtlMonitoring } from '../../app/features/etl/composables/useEtlMonitoring';
 
 // El SSE en vivo no se prueba aquí: se evita que la página abra una conexión de red real.
@@ -15,7 +15,6 @@ const proceso = { id: 'p1', nombre: 'Routes', descripcion: '', entidadDestino: '
 const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'completed', filasTotales: 10, filasProcesadas: 8, filasInsertadas: 2, filasDescartadas: 2, iniciadoEn: '2026-10-24T00:00:00Z', finalizadoEn: '2026-10-24T00:00:02Z', durationMs: 2000, mensajeError: null };
 const modalDescartes = { template: '<i />' };
 const modal = { props: ['open'], template: '<div v-if="open" role="dialog"><slot name="body" /><slot name="footer" /></div>' };
-const badge = { template: '<span><slot /></span>' };
 const button = { template: '<button><slot /></button>' };
 beforeEach(() => {
   fetcher.mockReset();
@@ -23,47 +22,6 @@ beforeEach(() => {
   vi.stubGlobal('$fetch', fetcher);
 });
 describe('Real ETL monitoring', () => {
-  it.each([
-    { estado: 'completed', texto: 'Completada', pausado: false, mensajeError: null },
-    { estado: 'failed', texto: 'Fallida', pausado: true, mensajeError: 'OAG respondió HTTP 403' },
-  ])('actualiza el detalle abierto cuando OAG termina como $estado', async ({ texto, pausado, estado, mensajeError }) => {
-    vi.useFakeTimers();
-    vi.stubGlobal('definePageMeta', vi.fn());
-    vi.stubGlobal('useSeoMeta', vi.fn());
-    vi.stubGlobal('useRoute', () => ({ query: {} }));
-    vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }));
-    const { default: Monitoring } = await import('../../app/pages/admin/index.vue');
-    let terminado = false;
-    fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos'
-      ? [{ ...proceso, nombre: 'OAG', pausado: terminado && pausado }]
-      : url === '/api/etl/historial'
-        ? [terminado ? { ...job, proveedor: 'OAG', estado, mensajeError, filasProcesadas: 70, filasTotales: 74, filasDescartadas: 4 }
-          : { ...job, proveedor: 'OAG', estado: 'running', filasProcesadas: 0, filasTotales: 0, filasDescartadas: 0, finalizadoEn: null }]
-        : []);
-    const wrapper = mount(Monitoring, { global: {
-      components: { UModal: modal, UBadge: badge, UButton: button, UIcon: badge, UProgress: badge, UAlert: badge, EtlMetricasSistema: badge, EtlColasMonitoreo: badge, EtlTriggerModal: badge, EtlDiscardedModal: badge },
-      stubs: { SourceIdentities: true, EtlPuestaEnMarcha: true, EtlServiceManagementHeader: true, EtlPipelineWizardModal: true, EtlCategoriaServicio: true, ConfirmModal: true, USkeleton: true, EtlPipelineList: {
-        props: ['pipelines'],
-        template: '<button data-test="detalle" @click="$emit(\'accion\', \'detalle\', pipelines[0])">Detalle</button>',
-      } },
-    } });
-    try {
-      await flushPromises();
-      await wrapper.get('[data-test="detalle"]').trigger('click');
-      const detalle = wrapper.get('[role="dialog"]');
-      expect(detalle.get('[role="status"]').text()).toContain('Sincronizando');
-      terminado = true;
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(detalle.get('[role="status"]').text()).toContain(texto);
-      expect(detalle.text()).toContain('70');
-      expect(detalle.text()).toContain('74 leídas');
-      if (mensajeError) expect(detalle.get('[role="alert"]').text()).toBe(mensajeError);
-    } finally {
-      wrapper.unmount();
-      vi.useRealTimers();
-    }
-  });
-
   it('actualiza el historial de OAG mientras está abierto y cancela la consulta al cerrarlo', async () => {
     vi.useFakeTimers();
     const monitor = useEtlMonitoring();
@@ -71,7 +29,7 @@ describe('Real ETL monitoring', () => {
     fetcher.mockClear();
     fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG', estado: 'running' }]);
     fetcher.mockResolvedValueOnce([{ ...job, proveedor: 'OAG' }]);
-    const wrapper = mount(EtlServiceHistoryModal, {
+    const wrapper = mount(HistorialServicio, {
       props: { servicio: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
       global: { components: { UModal: modal, UButton: button }, stubs: { EtlDiscardedModal: modalDescartes } },
     });
@@ -140,7 +98,7 @@ describe('Real ETL monitoring', () => {
     const sinDescartes = { ...job, id: 'j3', filasDescartadas: 0 };
     fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] : url.endsWith('/historial') ? [job, fallida, sinDescartes] : []);
     const monitor = useEtlMonitoring(); await monitor.refresh();
-    const wrapper = mount(EtlServiceHistoryModal, {
+    const wrapper = mount(HistorialServicio, {
       props: { servicio: monitor.pipelines.value[0]! },
       global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` } }, stubs: { EtlDiscardedModal: true } },
     });

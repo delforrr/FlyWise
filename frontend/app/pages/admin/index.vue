@@ -1,21 +1,13 @@
 <script setup lang="ts">
-import type { ProcesoEtl, TargetEntity } from "~/features/etl/types/etl";
-import type { MuestraDescartada } from "~/shared/types/ejecucion";
-import type { AccionFuente } from "~/features/etl/utils/accionFuente";
+import type { TargetEntity } from "~/features/etl/types/etl";
 import { useServiciosPagina } from "~/features/etl/composables/useServiciosPagina";
-import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
 import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistema";
 import { formatearFechaHora } from "~/shared/utils/formato";
 import EtlServiceManagementHeader from "~/features/etl/components/EtlServiceManagementHeader.vue";
 import EtlPuestaEnMarcha from "~/features/etl/components/EtlPuestaEnMarcha.vue";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
-import EtlPipelineDetailModal from "~/features/etl/components/EtlPipelineDetailModal.vue";
-import EtlDiscardedModal from "~/features/etl/components/EtlDiscardedModal.vue";
-import EtlPipelineWizardModal from "~/features/etl/components/EtlPipelineWizardModal.vue";
-import EtlTriggerModal from "~/features/etl/components/EtlTriggerModal.vue";
-import EtlCategoriaServicio from "~/features/etl/components/EtlCategoriaServicio.vue";
-import EtlOperationsModal from "~/features/etl/components/EtlOperationsModal.vue";
-import EtlServiceHistoryModal from "~/features/etl/components/EtlServiceHistoryModal.vue";
+import ModalesFuente from "~/features/etl/components/ModalesFuente.vue";
+import { PUBLICADAS } from "~/features/etl/utils/fuentesPublicadas";
 import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
 
 definePageMeta({
@@ -27,15 +19,12 @@ useSeoMeta({
   description: "De dónde salen los datos de FlyWise, cómo fue cada carga y qué necesita atención.",
 });
 
+/** `pagina` agrupa el estado que también usan los diálogos. */
+const pagina = reactive(useServiciosPagina());
 const {
-  serviceStats, catalogosPausados, handleResumeAll, pipelineToDuplicate, isDuplicateModalOpen, handleOpenDuplicate, handleConfirmDuplicate,
-  isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
-  isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
-  handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
-  handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
-  cargado, errorCarga, reintentarCarga,
-} = useServiciosPagina();
-const { pipelines, loadSamples, iniciarCatalogo, globalMetrics } = useEtlMonitoring();
+  handleResumeAll, handleSyncAll, handlePauseAll, handleOpenTrigger, alElegir, iniciarCatalogo, reintentarCarga,
+} = pagina;
+const pipelines = computed(() => pagina.pipelines);
 
 const proxima = computed(() => {
   const programadas = pipelines.value.filter((p) => !p.pausado && !Number.isNaN(Date.parse(p.nextScheduledSync)));
@@ -46,7 +35,7 @@ const proxima = computed(() => {
 const metricasSistema = useMetricasSistema();
 onMounted(() => void metricasSistema.cargar());
 // Una carga que termina puede haber completado un paso de la puesta en marcha.
-watch(() => globalMetrics.value.lastGlobalSync, () => void metricasSistema.cargar());
+watch(() => pagina.globalMetrics.lastGlobalSync, () => void metricasSistema.cargar());
 
 const catalogosCargando = computed(() => pipelines.value.flatMap((p) => (p.estado === "running" && p.entidadDestino ? [p.entidadDestino] : [])));
 const iniciando = ref<TargetEntity>();
@@ -57,59 +46,28 @@ async function iniciarPaso(entidad: TargetEntity) {
   iniciando.value = undefined;
 }
 
-const procesoDescartes = ref<ProcesoEtl | null>(null);
-const muestrasDescartes = ref<MuestraDescartada[]>([]);
-const detalleId = ref<ProcesoEtl["id"]>();
-const procesoDetalle = computed(() => pipelines.value.find((proceso) => proceso.id === detalleId.value) ?? null);
-
-async function verDescartes(proceso: ProcesoEtl) {
-  detalleId.value = undefined;
-  muestrasDescartes.value = await loadSamples(proceso);
-  procesoDescartes.value = proceso;
-}
-
-function alElegir(accion: AccionFuente, proceso: ProcesoEtl) {
-  const acciones: Record<AccionFuente, () => void> = {
-    cargar: () => handleOpenTrigger(proceso),
-    descartes: () => void verDescartes(proceso),
-    detalle: () => { detalleId.value = proceso.id; },
-    historial: () => { servicioHistorial.value = proceso; },
-    editar: () => handleOpenEdit(proceso),
-    duplicar: () => handleOpenDuplicate(proceso.id),
-    alternar: () => handleToggleStatus(proceso),
-    eliminar: () => handleOpenDelete(proceso),
-  };
-  acciones[accion]();
-}
-
 /** `?cargar=BTS` llega desde otra pantalla: abre el diálogo de esa fuente una sola vez. */
 const route = useRoute();
 const router = useRouter();
 const detenerPedido = watchEffect(() => {
   const proveedor = route.query.cargar;
-  if (typeof proveedor !== "string" || !cargado.value) return;
+  if (typeof proveedor !== "string" || !pagina.cargado) return;
   const proceso = pipelines.value.find((p) => p.operacion?.proveedor === proveedor);
   if (proceso) handleOpenTrigger(proceso);
   void router.replace({ query: {} });
   void nextTick(() => detenerPedido());
 });
 
-/** El alta empieza eligiendo la categoría: catálogo (asistente) u operaciones (servicio mensual). */
 const eligiendoCategoria = ref(false);
-function elegirCategoria(categoria: "catalogo" | "operaciones") {
-  eligiendoCategoria.value = false;
-  if (categoria === "catalogo") handleOpenCreate();
-  else handleOpenOperation(null);
-}
 const sinVincular = ref(0);
 </script>
 
 <template>
   <div class="space-y-6">
     <EtlServiceManagementHeader
-      :stats="cargado ? serviceStats : undefined"
+      :stats="pagina.cargado ? pagina.serviceStats : undefined"
       :proxima="proxima"
-      :pausados="catalogosPausados"
+      :pausados="pagina.catalogosPausados"
       @create="eligiendoCategoria = true"
       @sync-all="handleSyncAll"
       @pause-all="handlePauseAll"
@@ -117,12 +75,12 @@ const sinVincular = ref(0);
     />
 
     <UAlert
-      v-if="errorCarga"
+      v-if="pagina.errorCarga"
       color="error"
       variant="subtle"
       icon="i-lucide-circle-alert"
       title="No se pudieron consultar las fuentes"
-      :description="errorCarga"
+      :description="pagina.errorCarga"
       :actions="[{ label: 'Reintentar', color: 'neutral', variant: 'outline', onClick: () => void reintentarCarga() }]"
     />
     <UAlert
@@ -140,103 +98,32 @@ const sinVincular = ref(0);
       @iniciar="iniciarPaso"
     />
 
-    <div v-if="!cargado && !errorCarga" class="space-y-2" role="status" aria-label="Cargando fuentes">
+    <div v-if="!pagina.cargado && !pagina.errorCarga" class="space-y-2" role="status" aria-label="Cargando fuentes">
       <USkeleton v-for="fila in 4" :key="fila" class="h-14 w-full" />
     </div>
-    <EtlPipelineList v-else-if="cargado" :pipelines="pipelines" @accion="alElegir" />
+    <EtlPipelineList v-else-if="pagina.cargado" :pipelines="pipelines" :filtro-inicial="route.query.estado === 'problemas' ? 'has_issues' : undefined" @accion="alElegir" />
+
+    <section aria-labelledby="publicadas-titulo" class="space-y-2">
+      <h2 id="publicadas-titulo" class="text-lg font-semibold">Actividad y puntualidad de aeropuertos</h2>
+      <ul class="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-card">
+        <li v-for="fuente in PUBLICADAS" :key="fuente.id">
+          <NuxtLink :to="`/admin/fuentes/${fuente.id}`" class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-accent">
+            <span><span class="block text-sm font-medium">{{ fuente.nombre }}</span><span class="block text-xs text-text-muted">{{ fuente.descripcion }}</span></span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-text-muted" />
+          </NuxtLink>
+        </li>
+      </ul>
+    </section>
 
     <!-- Códigos de las fuentes sin vínculo con el catálogo -->
     <section aria-labelledby="correspondencias-titulo" class="space-y-3">
       <div>
         <h2 id="correspondencias-titulo" class="text-lg font-semibold">Datos sin vincular</h2>
-        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden. Los códigos de BTS se vinculan en Indicadores.</p>
+        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden. Los códigos de BTS se vinculan en la ficha de BTS.</p>
       </div>
       <SourceIdentities @pendientes="sinVincular = $event" />
     </section>
 
-    <EtlPipelineDetailModal
-      :is-open="!!procesoDetalle"
-      :proceso="procesoDetalle"
-      @close="detalleId = undefined"
-      @view-discarded="verDescartes"
-    />
-    <EtlDiscardedModal
-      :is-open="!!procesoDescartes"
-      :proceso="procesoDescartes"
-      :muestras="muestrasDescartes"
-      @close="procesoDescartes = null"
-    />
-    <EtlCategoriaServicio
-      :open="eligiendoCategoria"
-      @close="eligiendoCategoria = false"
-      @elegir="elegirCategoria"
-    />
-    <EtlOperationsModal
-      v-if="editarOperacion"
-      :servicio="pipelineToEdit"
-      @close="editarOperacion = false"
-    />
-    <EtlServiceHistoryModal
-      v-if="servicioHistorial"
-      :key="servicioHistorial.id"
-      :servicio="servicioHistorial"
-      @close="servicioHistorial = null"
-    />
-    <EtlPipelineWizardModal
-      :is-open="isWizardModalOpen"
-      :pipeline-to-edit="pipelineToEdit"
-      @close="isWizardModalOpen = false"
-      @save="handleSavePipeline"
-    />
-
-    <ConfirmModal
-      v-model:open="isDeleteModalOpen"
-      title="Eliminar fuente"
-      description="Se eliminan su configuración y sus cargas programadas."
-      confirm-label="Eliminar definitivamente"
-      confirm-icon="i-lucide-trash-2"
-      :loading="eliminando"
-      @confirm="handleConfirmDelete"
-    >
-      <p v-if="pipelineToDelete" class="text-sm">
-        ¿Eliminar <strong>{{ pipelineToDelete.nombre }}</strong>?
-        <span class="mt-1 block truncate font-mono text-xs text-text-dim">
-          {{ pipelineToDelete.conexion?.urlEndpoint || "Sin dirección" }}
-        </span>
-      </p>
-    </ConfirmModal>
-
-    <ConfirmModal
-      v-model:open="isPauseModalOpen"
-      title="Pausar fuente"
-      description="Las cargas programadas se suspenden hasta que la reanudes."
-      confirm-label="Pausar"
-      confirm-color="warning"
-      confirm-icon="i-lucide-pause"
-      @confirm="handleConfirmPause"
-    >
-      <p v-if="pipelineToPause" class="text-sm">¿Pausar <strong>{{ pipelineToPause.nombre }}</strong>?</p>
-    </ConfirmModal>
-
-    <ConfirmModal
-      v-model:open="isDuplicateModalOpen"
-      title="Duplicar fuente"
-      description="Se crea una copia con la misma configuración, para modificarla sin tocar la original."
-      confirm-label="Duplicar"
-      confirm-color="primary"
-      confirm-icon="i-lucide-copy"
-      @confirm="handleConfirmDuplicate"
-    >
-      <p v-if="pipelineToDuplicate" class="text-sm">¿Duplicar <strong>{{ pipelineToDuplicate.nombre }}</strong>?</p>
-    </ConfirmModal>
-
-    <EtlTriggerModal
-      :is-open="isTriggerModalOpen"
-      :proceso="pipelineForTrigger"
-      :busy="ejecutando"
-      :conflicto-activo="conflictoActivo"
-      @close="isTriggerModalOpen = false"
-      @confirm="handleConfirmTrigger"
-    />
+    <ModalesFuente v-model:eligiendo="eligiendoCategoria" :pagina="pagina" />
   </div>
 </template>

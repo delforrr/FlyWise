@@ -12,7 +12,6 @@ const menu = computed(() => {
   const item = (tipo: AccionFuente, label: string, icon: string) => ({ label, icon, onSelect: () => emit("accion", tipo, p) });
   return [
     [
-      item("detalle", "Ver detalle", "i-lucide-eye"),
       item("historial", "Historial", "i-lucide-history"),
       ...(p.filasDescartadas > 0 && principal.value.tipo !== "descartes" ? [item("descartes", "Ver descartes", "i-lucide-file-text")] : []),
       ...(p.estado === "advertencia" ? [item("cargar", p.operacion ? "Cargar mes" : "Cargar de nuevo", "i-lucide-play")] : []),

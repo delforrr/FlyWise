@@ -3,6 +3,7 @@ import { formatearCantidad } from "~/shared/utils/formato";
 import type { EstadisticasSistema } from "../types/monitoreo";
 
 defineProps<{ estadisticas: EstadisticasSistema | null; cargando: boolean; error: string | null }>();
+const emit = defineEmits<{ reintentar: [] }>();
 
 const TOTALES = [
   { clave: "vuelos", etiqueta: "Vuelos" },
@@ -13,15 +14,15 @@ const TOTALES = [
   { clave: "aerolineas", etiqueta: "Aerolíneas" },
 ] as const;
 
-const ESTADOS: Record<string, string> = { pending: "En cola", running: "En curso", ready: "Publicando", completed: "Completada", failed: "Fallida" };
 const numero = formatearCantidad;
-const fecha = (valor: string | null) => (valor ? valor.replace("T", " ").slice(0, 16) : "—");
 </script>
 
 <template>
   <section class="space-y-4" aria-labelledby="metricas-titulo">
     <h2 id="metricas-titulo" class="text-lg font-semibold">Datos disponibles</h2>
-    <UAlert v-if="error" color="error" variant="subtle" title="No se pudieron cargar las métricas" :description="error" />
+    <UAlert
+      v-if="error" color="error" variant="subtle" title="No se pudieron cargar las métricas" :description="error"
+      :actions="[{ label: 'Reintentar', color: 'neutral', variant: 'outline', onClick: () => emit('reintentar') }]" />
     <UProgress v-else-if="cargando && !estadisticas" :model-value="null" size="xs" aria-label="Cargando métricas" />
     <template v-if="estadisticas">
       <dl class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
@@ -30,39 +31,6 @@ const fecha = (valor: string | null) => (valor ? valor.replace("T", " ").slice(0
           <dd class="mt-1 text-xl font-semibold tabular-nums">{{ numero(estadisticas.totales[total.clave]) }}</dd>
         </UCard>
       </dl>
-
-      <UCard variant="subtle" :ui="{ body: 'p-0 sm:p-0 overflow-x-auto' }">
-        <table class="w-full text-sm">
-          <caption class="px-4 pt-4 text-left font-medium">Aporte por fuente</caption>
-          <thead class="text-left text-text-muted">
-            <tr>
-              <th scope="col" class="px-4 py-2 font-normal">Fuente</th>
-              <th scope="col" class="px-4 py-2 text-right font-normal">Registros</th>
-              <th scope="col" class="px-4 py-2 font-normal">Último período</th>
-              <th scope="col" class="px-4 py-2 font-normal">Última publicación</th>
-              <th scope="col" class="px-4 py-2 font-normal">Última carga</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="fuente in estadisticas.fuentes" :key="fuente.proveedor" class="border-t border-border-subtle">
-              <th scope="row" class="px-4 py-2 text-left font-medium">{{ fuente.proveedor }}</th>
-              <td class="px-4 py-2 text-right tabular-nums">{{ numero(fuente.registros) }}</td>
-              <td class="px-4 py-2">{{ fuente.ultimoPeriodo ?? "—" }}</td>
-              <td class="px-4 py-2 tabular-nums">{{ fecha(fuente.ultimaPublicacion) }}</td>
-              <td class="px-4 py-2">
-                <UBadge
-                  v-if="fuente.ultimaEjecucion"
-                  :color="fuente.ultimaEjecucion.estado === 'failed' ? 'error' : fuente.ultimaEjecucion.estado === 'completed' ? 'success' : 'info'"
-                  variant="subtle"
-                  size="sm"
-                  :label="ESTADOS[fuente.ultimaEjecucion.estado] ?? fuente.ultimaEjecucion.estado"
-                />
-                <span v-else class="text-text-muted">Sin cargas</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </UCard>
 
       <UCollapsible>
         <UButton color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down" label="Detalle técnico: velocidad de respuesta" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import type { EstadoEjecucion, MuestraDescartada } from "~/shared/types/ejecucion";
-import { computed } from "vue";
+import { ref } from "vue";
 import { reintentable, useHistorialServicio } from "../composables/useHistorialServicio";
 import { formatearFechaHora } from "~/shared/utils/formato";
 import { resumenFilas } from "../utils/resumenFilas";
@@ -9,7 +10,6 @@ import { useEtlData } from "../composables/useEtlData";
 import EtlDiscardedModal from "./EtlDiscardedModal.vue";
 
 const props = defineProps<{ servicio: ProcesoEtl }>();
-const emit = defineEmits<{ close: [] }>();
 const { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar } = useHistorialServicio(props.servicio);
 const estados: Record<EstadoEjecucion, string> = {
   pending: "En cola",
@@ -18,7 +18,6 @@ const estados: Record<EstadoEjecucion, string> = {
   completed: "Completada",
   failed: "Fallida",
 };
-const titulo = computed(() => `Historial de ${props.servicio.nombre}`);
 const duracion = (ms: number | null) => {
   if (ms === null) return "";
   const segundos = Math.max(1, Math.round(ms / 1000));
@@ -39,8 +38,10 @@ async function verDescartes(trabajo: EjecucionHistorial) {
 </script>
 
 <template>
-  <UModal :open="true" :title="titulo" @update:open="open => { if (!open) emit('close') }">
-    <template #body>
+  <section class="space-y-3" :aria-label="`Historial de ${servicio.nombre}`">
+    <div class="flex justify-end">
+      <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :loading="cargando" @click="cargar">Actualizar</UButton>
+    </div>
       <p v-if="cargando && !cargado && !error" role="status">Cargando historial…</p>
       <p v-if="error" role="alert">No se pudo actualizar el historial.</p>
       <p v-if="cargado && !trabajos.length">Sin ejecuciones.</p>
@@ -71,7 +72,7 @@ async function verDescartes(trabajo: EjecucionHistorial) {
         <h3 class="text-sm font-semibold">Cargas programadas que se saltearon</h3>
         <ul class="divide-y divide-border-subtle">
           <li v-for="disparo in omitidos" :key="disparo.id" class="space-y-1 break-words py-2 text-sm">
-            <p>{{ disparo.periodo }} · Había otra carga en curso</p>
+            <p>{{ nombreMes(disparo.periodo) }} · Había otra carga en curso</p>
           </li>
         </ul>
       </section>
@@ -81,9 +82,5 @@ async function verDescartes(trabajo: EjecucionHistorial) {
         :muestras="descartes?.muestras ?? []"
         @close="descartes = null"
       />
-    </template>
-    <template #footer>
-      <UButton color="neutral" variant="outline" :loading="cargando" @click="cargar">Actualizar</UButton>
-    </template>
-  </UModal>
+  </section>
 </template>

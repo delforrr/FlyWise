@@ -132,7 +132,7 @@ it('terminar de guardar un pipeline anterior no cierra el editor actual', async 
   const { default: Services } = await import('~/pages/admin/index.vue');
   const { default: ServiceTable } = await import('~/features/etl/components/EtlPipelineList.vue');
   const wrapper = mount(Services, { shallow: true, global: {
-    stubs: { UButton: true, UIcon: true, UBadge: true, UCard: true, UAlert: true },
+    stubs: { UButton: true, UIcon: true, UBadge: true, UCard: true, UAlert: true, ModalesFuente: false },
   } });
   const table = wrapper.findComponent(ServiceTable);
   const wizard = wrapper.findComponent(Wizard);

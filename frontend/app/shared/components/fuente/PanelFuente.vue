@@ -7,7 +7,7 @@ import { presentarCarga } from "../../utils/presentacionCarga";
 
 /**
  * Estructura común de una fuente: chips y acciones, última carga y las pestañas
- * Datos, Cargas y Vinculaciones. Cada fuente rellena sus slots.
+ * Datos, Historial y Pendientes de vincular. Cada fuente rellena sus slots.
  */
 const props = defineProps<{
   nombre: string;
@@ -30,8 +30,8 @@ defineSlots<{
 
 const PESTANAS = [
   { label: "Datos", value: "datos", slot: "datos" as const },
-  { label: "Cargas", value: "cargas", slot: "cargas" as const },
-  { label: "Vinculaciones", value: "vinculaciones", slot: "vinculaciones" as const },
+  { label: "Historial", value: "cargas", slot: "cargas" as const },
+  { label: "Pendientes de vincular", value: "vinculaciones", slot: "vinculaciones" as const },
 ];
 const cargaVisible = computed(() => {
   const carga = props.estado?.ultimaCarga;

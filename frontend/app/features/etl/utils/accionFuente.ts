@@ -1,6 +1,6 @@
 import type { ProcesoEtl } from '../types/etl';
 
-export type AccionFuente = 'cargar' | 'descartes' | 'detalle' | 'historial' | 'editar' | 'duplicar' | 'alternar' | 'eliminar';
+export type AccionFuente = 'cargar' | 'descartes' | 'historial' | 'editar' | 'duplicar' | 'alternar' | 'eliminar';
 
 export interface AccionPrincipal {
   tipo: 'cargar' | 'descartes';
@@ -19,3 +19,10 @@ export function accionPrincipal(proceso: ProcesoEtl): AccionPrincipal {
   const etiqueta = proceso.operacion ? 'Cargar mes' : archivo ? 'Subir archivo' : 'Cargar';
   return { tipo: 'cargar', etiqueta, icono };
 }
+
+/** Ficha con historial y configuración de un proceso. */
+export const rutaFicha = (proceso: ProcesoEtl) => `/admin/fuentes/${proceso.id}`;
+
+/** BTS y OAG abren además sus datos publicados y pendientes, que son por proveedor. */
+export const rutaDatos = (proceso: ProcesoEtl) =>
+  proceso.operacion ? `/admin/fuentes/${proceso.operacion.proveedor.toLowerCase()}` : rutaFicha(proceso);

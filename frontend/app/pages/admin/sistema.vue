@@ -36,7 +36,7 @@ onUnmounted(() => enVivo.detener());
           Actualizar datos
         </UButton>
       </div>
-      <EtlMetricasSistema :estadisticas="metricas.estadisticas.value" :cargando="metricas.cargando.value" :error="metricas.error.value" />
+      <EtlMetricasSistema :estadisticas="metricas.estadisticas.value" :cargando="metricas.cargando.value" :error="metricas.error.value" @reintentar="metricas.cargar()" />
     </div>
   </div>
 </template>

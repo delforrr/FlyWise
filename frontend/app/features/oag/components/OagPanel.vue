@@ -67,9 +67,6 @@ onMounted(iniciar);
     :guardando="guardando"
     @actualizar="actualizar"
   >
-    <template #configurar>
-      <UButton color="neutral" variant="outline" to="/admin">Configurar</UButton>
-    </template>
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
       <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
@@ -89,7 +86,7 @@ onMounted(iniciar);
     </template>
 
     <template #cargas>
-      <p class="text-sm text-text-muted">Importar muestrea las rutas más populares que faltan del mes; los tramos configurados en Servicios van primero.</p>
+      <p class="text-sm text-text-muted">Importar muestrea las rutas más populares que faltan del mes; los tramos configurados en Cargas van primero.</p>
       <OagCampania v-if="campania" :campania="campania" />
       <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
       <UAlert v-if="errorProgreso" color="error" variant="subtle" :description="errorProgreso" role="alert" />

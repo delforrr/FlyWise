@@ -19,7 +19,6 @@ const ADMIN_Y_OPERADOR: readonly Rol[] = ["ADMIN", "OPERATOR"];
 export const seccionesAdministracion: readonly SeccionAdministracion[] = [
   { label: "Cargas", to: "/admin", icon: "i-lucide-activity", roles: SOLO_ADMIN, grupo: "Cargas" },
   { label: "Estado del sistema", to: "/admin/sistema", icon: "i-lucide-gauge", roles: SOLO_ADMIN, grupo: "Administración" },
-  { label: "Indicadores", to: "/admin/indicadores", icon: "i-lucide-chart-line", roles: SOLO_ADMIN, grupo: "Cargas" },
   { label: "Aeropuertos", to: "/admin/aeropuertos", icon: "i-lucide-map-pin", roles: ADMIN_Y_OPERADOR, grupo: "Datos" },
   { label: "Aerolíneas", to: "/admin/aerolineas", icon: "i-lucide-plane", roles: ADMIN_Y_OPERADOR, grupo: "Datos" },
   { label: "Países", to: "/admin/paises", icon: "i-lucide-flag", roles: ADMIN_Y_OPERADOR, grupo: "Datos" },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ProcesoEtl } from "../types/etl";
 import AccionesFuente from "./AccionesFuente.vue";
+import { rutaDatos } from "../utils/accionFuente";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
@@ -28,7 +29,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
           </div>
           <div>
             <h3 class="text-base font-bold text-text-main leading-tight">
-              {{ proceso.nombre }}
+              <NuxtLink :to="rutaDatos(proceso)" class="underline-offset-4 hover:underline">{{ proceso.nombre }}</NuxtLink>
             </h3>
             <div class="flex items-center gap-1.5 mt-0.5">
               <span class="text-xs font-medium text-text-muted">

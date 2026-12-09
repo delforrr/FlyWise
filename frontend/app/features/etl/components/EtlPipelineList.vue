@@ -10,6 +10,8 @@ import EtlPipelineNavigator from "./EtlPipelineNavigator.vue";
 interface Props {
   pipelines: ProcesoEtl[];
   cargando?: boolean;
+  /** Pestaña abierta al llegar desde un enlace. */
+  filtroInicial?: "has_issues";
 }
 
 const props = defineProps<Props>();
@@ -18,9 +20,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
 
 // Vista por defecto: "table", opcionalmente "cards"
 const viewMode = useState<"table" | "cards">("etl_view_mode", () => "table");
-const currentFilter = ref<"all" | "running" | "success" | "has_issues">(
-  "all",
-);
+const currentFilter = ref<"all" | "running" | "success" | "has_issues">(props.filtroInicial ?? "all");
 const searchQuery = ref("");
 
 const filteredPipelines = computed(() => {
