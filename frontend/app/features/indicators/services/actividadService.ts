@@ -31,6 +31,10 @@ export function createActividadService(request: BackendRequest) {
     ejecuciones: (signal?: AbortSignal) => request<CargaFuente[]>(`${BASE}/ejecuciones`, { signal }),
     correspondencias: (periodo: Periodo, estado: EstadoVinculo, pagina: number, signal?: AbortSignal) =>
       request<Pagina<Identidad>>(`${BASE}/correspondencias`, { query: { periodo, estado, pagina, limite: LIMITE_PAGINA }, signal }),
+    rechazarTodo: (periodo: Periodo) =>
+      request<{ rechazadas: number }>(`${BASE}/correspondencias/rechazar-todo`, { method: 'PATCH', body: { periodo } }),
+    cambiarRechazo: (codigo: string, rechazado: boolean) =>
+      request<unknown>(`${BASE}/correspondencias/rechazo`, { method: 'PATCH', body: { codigo, rechazado } }),
     vincular: (codigo: string, aeropuertoId: string) =>
       request<{ codigo: string; aeropuertoId: string }>(`${BASE}/correspondencias`, { method: 'PATCH', body: { codigo, aeropuertoId } }),
     configuracion: () => request<Configuracion>(`${BASE}/configuracion`),

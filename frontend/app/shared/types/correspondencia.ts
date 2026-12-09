@@ -14,3 +14,14 @@ export interface CorrespondenciaPendiente {
 
 /** Catálogos con los que se puede vincular un código externo. */
 export type EntidadVinculable = 'aeropuertos' | 'aerolineas';
+
+/** Rechazo de códigos que no se van a vincular; restaurarlos los devuelve a pendientes. */
+export interface RechazoCorrespondencias<T> {
+  /** La lista muestra los rechazados: se ofrece restaurar en lugar de vincular. */
+  rechazados: boolean;
+  /** Nombre en plural para la confirmación, p. ej. «códigos de aeropuerto». */
+  nombre: string;
+  cambiar: (fila: T, rechazado: boolean) => Promise<unknown>;
+  /** Rechaza todos los pendientes, no solo los de la página; devuelve cuántos. */
+  rechazarTodo: () => Promise<number>;
+}

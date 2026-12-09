@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import VincularCorrespondencias from "~/shared/components/data/VincularCorrespondencias.vue";
 import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
-import type { CorrespondenciaPendiente } from "~/shared/types/correspondencia";
+import type { CorrespondenciaPendiente, RechazoCorrespondencias } from "~/shared/types/correspondencia";
 import { formatearCantidad } from "~/shared/utils/formato";
 import { ANAC } from "~/shared/utils/proveedoresIndicadores";
 import { useActividadAnac } from "../composables/useActividadAnac";
@@ -18,17 +18,24 @@ const {
   filtros, conectividad, opciones, resultado, vistaConectividad, pagina, cargandoDatos, errorDatos, consultar,
   cargas, mesPropuesto, configuracion, guardarConfiguracion,
   muestras, cargaMuestras, intentoMuestras, verMuestras,
-  estadoVinculo, identidades, vincular, iniciar,
+  estadoVinculo, identidades, vincular, cambiarRechazo, rechazarTodo, iniciar,
 } = useActividadAnac();
 const { estado, cargas: historial, cargando, guardando, error, actualizar, ejecutar, reintentar } = cargas;
 const { registros, total, pagina: paginaIdentidades, cargando: cargandoIdentidades, error: errorIdentidades } = identidades;
 
-const VINCULOS = [{ label: "Pendientes", value: "pendiente" }, { label: "Vinculadas", value: "vinculada" }];
+const VINCULOS = [{ label: "Pendientes", value: "pendiente" }, { label: "Vinculadas", value: "vinculada" }, { label: "Rechazadas", value: "rechazada" }];
+/** Las vinculadas no se rechazan: la lista no ofrece la acción. */
+const rechazo = computed<RechazoCorrespondencias<Identidad> | undefined>(() => estadoVinculo.value === "vinculada" ? undefined : {
+  rechazados: estadoVinculo.value === "rechazada",
+  nombre: "códigos de aeropuerto",
+  cambiar: cambiarRechazo,
+  rechazarTodo,
+});
 /** Los códigos se muestran tal como los publica ANAC. */
 const describir = (identidad: Identidad): CorrespondenciaPendiente => ({
   clave: identidad.codigo,
   titulo: identidad.codigo,
-  detalle: `${formatearCantidad(identidad.movimientos)} movimientos · ${identidad.nombre ? `Vinculado con ${identidad.nombre}` : "Sin vincular"}`,
+  detalle: `${formatearCantidad(identidad.movimientos)} movimientos · ${identidad.nombre ? `Vinculado con ${identidad.nombre}` : identidad.rechazado ? "Rechazado" : "Sin vincular"}`,
 });
 const configurando = ref(false);
 const importando = ref(false);
@@ -119,8 +126,9 @@ onMounted(iniciar);
         :describir="describir"
         entidad="aeropuertos"
         :vincular="vincular"
+        :rechazo="rechazo"
         etiqueta="Códigos de aeropuerto ANAC"
-        :vacio="{ titulo: estadoVinculo === 'pendiente' ? 'No hay códigos pendientes' : 'Todavía no hay códigos vinculados' }"
+        :vacio="{ titulo: { pendiente: 'No hay códigos pendientes', vinculada: 'Todavía no hay códigos vinculados', rechazada: 'No hay códigos rechazados' }[estadoVinculo] }"
         @update:pagina="identidades.irAPagina" />
     </template>
   </PanelFuente>

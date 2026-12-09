@@ -41,8 +41,9 @@ export interface Identidad {
   movimientos: number;
   aeropuertoId: string | null;
   nombre: string | null;
+  rechazado?: boolean;
 }
-export type EstadoVinculo = 'pendiente' | 'vinculada';
+export type EstadoVinculo = 'pendiente' | 'vinculada' | 'rechazada';
 /** ANAC solo expone fila y motivo: la fila original puede contener datos personales. */
 export type Muestra = Pick<MuestraDescartada, 'numeroFila' | 'motivo'>;
 export interface Configuracion {
