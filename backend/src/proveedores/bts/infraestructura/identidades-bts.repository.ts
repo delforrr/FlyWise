@@ -13,10 +13,10 @@ import { ahoraUtc } from '../../../infraestructura/postgres/timestamp.js';
 type TipoIdentidadBts = ConsultaBtsDto['tipo'];
 
 /** Pendientes: sin rechazar; rechazadas: con fecha de rechazo. */
-function conRechazo(
-  rechazadoEn: { isNull(): unknown; isNotNull(): unknown },
+function conRechazo<Condicion>(
+  rechazadoEn: { isNull(): Condicion; isNotNull(): Condicion },
   estado: ConsultaBtsDto['estado'],
-) {
+): Condicion {
   return estado === 'rechazada'
     ? rechazadoEn.isNotNull()
     : rechazadoEn.isNull();
