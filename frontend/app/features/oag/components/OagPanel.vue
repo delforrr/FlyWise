@@ -69,6 +69,10 @@ onMounted(iniciar);
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
       <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
+      <!-- Junto a las demás acciones de la fuente: se ve desde cualquier pestaña mientras la carga sigue. -->
+      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" @click="confirmando = true">
+        Detener y publicar lo leído
+      </UButton>
     </template>
 
     <template #datos>
@@ -89,9 +93,6 @@ onMounted(iniciar);
       <OagCampania v-if="campania" :campania="campania" />
       <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
       <UAlert v-if="errorProgreso" color="error" variant="subtle" :description="errorProgreso" role="alert" />
-      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" @click="confirmando = true">
-        Detener y publicar lo leído
-      </UButton>
       <template v-if="progreso">
         <OagConsumo :consumo="progreso.consumo" :guardando="guardandoConsumo" :error="errorConsumo" @fijar="fijarConsumo" />
         <OagProgreso :vista="progreso" :en-curso="enCurso" />
