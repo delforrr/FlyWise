@@ -8,7 +8,7 @@ import ConfiguracionServicioModal from "~/shared/components/servicio/Configuraci
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
 import type { CorrespondenciaPendiente, RechazoCorrespondencias } from "~/shared/types/correspondencia";
 import { formatearCantidad } from "~/shared/utils/formato";
-import { describirProgramacion } from "~/shared/utils/programacion";
+import { filasProgramacion } from "~/shared/utils/programacion";
 import { ANAC } from "~/shared/utils/proveedoresIndicadores";
 import { useActividadAnac } from "../composables/useActividadAnac";
 import type { Identidad } from "../types/actividad";
@@ -58,8 +58,7 @@ const filasConfiguracion = computed(() => {
   return [
     { dato: "Nombre", valor: actual.nombre },
     { dato: "Origen", valor: actual.fichaUrl || "Sin ficha" },
-    { dato: "Programación", valor: describirProgramacion(actual.expresionCron, actual.zonaHoraria) },
-    { dato: "Estado", valor: actual.pausado ? "Pausada" : "Activa" },
+    ...filasProgramacion(actual),
   ];
 });
 /** Pausar o reanudar guarda la misma configuración con la pausa invertida. */

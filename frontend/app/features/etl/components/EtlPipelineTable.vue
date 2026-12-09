@@ -6,6 +6,7 @@ import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
 import AccionesFuente from "./AccionesFuente.vue";
 import { rutaFuente } from "../utils/accionFuente";
+import { filasConErrores } from "../utils/resumenFilas";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
@@ -117,7 +118,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           Completa
         </span>
         <span v-else-if="row.original.estado === 'advertencia'" class="text-xs text-warning">
-          {{ formatearCantidad(row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)) }} filas con errores
+          {{ formatearCantidad(filasConErrores(row.original)) }} filas con errores
         </span>
         <span v-else-if="row.original.estado === 'error'" class="text-xs text-error">
           La carga falló

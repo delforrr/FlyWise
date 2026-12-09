@@ -1,5 +1,6 @@
 import { formatearCantidad, formatearFechaHora } from '~/shared/utils/formato';
 import type { EjecucionHistorial, ProcesoEtl } from '../types/etl';
+import { filasConErrores } from './resumenFilas';
 
 type Tono = 'success' | 'warning' | 'error' | 'neutral';
 
@@ -11,10 +12,9 @@ export interface DatoResumen {
   icono: string;
 }
 
-export const enCurso = (trabajo: EjecucionHistorial) => trabajo.estado === 'pending' || trabajo.estado === 'running';
-
-/** Filas con errores de una ejecución: las excluidas a propósito no cuentan. */
-export const filasConErrores = (trabajo: EjecucionHistorial) => Math.max(0, trabajo.filasDescartadas - (trabajo.filasExcluidas ?? 0));
+/** En cola, cargando o publicando: la carga todavía no terminó. */
+export const enCurso = (trabajo: Pick<EjecucionHistorial, 'estado'>) =>
+  trabajo.estado === 'pending' || trabajo.estado === 'running' || trabajo.estado === 'ready';
 
 function ultimaCarga(ultima: EjecucionHistorial | undefined): DatoResumen {
   const titulo = 'Última carga';

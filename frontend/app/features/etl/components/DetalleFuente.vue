@@ -20,6 +20,13 @@ watch(resultado, (actual) => {
   if (actual && "redirigir" in actual) void navigateTo(actual.redirigir, { replace: true });
 }, { immediate: true });
 
+/** Qué mostrar mientras se resuelve: una redirección pendiente sigue «cargando». */
+const vista = computed(() => {
+  if (pagina.errorCarga) return "error";
+  if (proceso.value) return "fuente";
+  return pagina.cargado && !resultado.value ? "inexistente" : "cargando";
+});
+
 useSeoMeta({ title: () => `FlyWise — ${proceso.value?.nombre ?? "Fuente"}` });
 
 /** Página de administración de los datos que alimenta la fuente. */
@@ -32,14 +39,14 @@ const datos = computed(() => {
 
 <template>
   <UAlert
-    v-if="pagina.errorCarga" color="error" variant="subtle" title="No se pudo consultar la fuente" :description="pagina.errorCarga"
+    v-if="vista === 'error'" color="error" variant="subtle" title="No se pudo consultar la fuente" :description="pagina.errorCarga ?? undefined"
     :actions="[{ label: 'Reintentar', color: 'neutral', variant: 'outline', onClick: () => void pagina.reintentarCarga() }]" />
-  <div v-if="!proceso && (!pagina.cargado || resultado) && !pagina.errorCarga" class="space-y-3" role="status" aria-label="Cargando la fuente">
+  <div v-else-if="vista === 'cargando'" class="space-y-3" role="status" aria-label="Cargando la fuente">
     <USkeleton class="h-8 w-64" />
     <USkeleton class="h-24 w-full" />
   </div>
   <UEmpty
-    v-else-if="!proceso && pagina.cargado" variant="naked" icon="i-lucide-database" title="Esta fuente no existe"
+    v-else-if="vista === 'inexistente'" variant="naked" icon="i-lucide-database" title="Esta fuente no existe"
     description="Puede que se haya eliminado." :actions="[{ label: 'Volver a Cargas', to: '/admin', color: 'neutral', variant: 'outline' }]" />
   <div v-else-if="proceso" class="space-y-6">
     <header class="flex flex-wrap items-start justify-between gap-3">

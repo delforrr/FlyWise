@@ -4,7 +4,7 @@ import type { EstadoEjecucion } from "~/shared/types/ejecucion";
 import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import { reintentable } from "../composables/useHistorialServicio";
 import type { EjecucionHistorial } from "../types/etl";
-import { filasConErrores } from "../utils/resumenFuente";
+import { filasConErrores } from "../utils/resumenFilas";
 
 /** Cargas terminadas de una fuente, de la más reciente a la más antigua, en una tabla plegable. */
 defineProps<{ trabajos: EjecucionHistorial[]; cargando: boolean; error: boolean; reintentando?: string }>();

@@ -6,7 +6,7 @@ import ResumenConfiguracion from "~/shared/components/fuente/ResumenConfiguracio
 import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
 import { EUROCONTROL } from "~/shared/utils/proveedoresIndicadores";
-import { describirProgramacion } from "~/shared/utils/programacion";
+import { filasProgramacion } from "~/shared/utils/programacion";
 import { useEurocontrol } from "../composables/useEurocontrol";
 import type { Fuente } from "../types/eurocontrol";
 import { NOMBRE_PRODUCTO, OPCIONES_PRODUCTO } from "../utils/presentacionEurocontrol";
@@ -30,11 +30,6 @@ const valorDe = ({ producto, nombre, expresionCron, zonaHoraria, pausado }: Fuen
 const guardar = ({ nombre, expresionCron, zonaHoraria, pausado }: ValorServicio) =>
   guardarFuente(configurando.value!.producto, { nombre, expresionCron, zonaHoraria, pausado });
 
-/** Cada producto se programa por separado: uno por bloque, con la misma presentación que las demás fuentes. */
-const filasDe = (fuente: Fuente) => [
-  { dato: "Programación", valor: describirProgramacion(fuente.expresionCron, fuente.zonaHoraria) },
-  { dato: "Estado", valor: fuente.pausado ? "Pausada" : "Activa" },
-];
 const OPCIONES_IMPORTAR = [
   { label: "Ambos productos", onSelect: () => ejecutar() },
   ...OPCIONES_PRODUCTO.map(({ label, value }) => ({ label, onSelect: () => ejecutar(value) })),
@@ -94,7 +89,7 @@ onMounted(actualizar);
     <template #configuracion>
       <ResumenConfiguracion
         v-for="fuente in fuentes" :key="fuente.producto"
-        :titulo="NOMBRE_PRODUCTO[fuente.producto]" :filas="filasDe(fuente)" :pausado="fuente.pausado"
+        :titulo="NOMBRE_PRODUCTO[fuente.producto]" :filas="filasProgramacion(fuente)" :pausado="fuente.pausado"
         @editar="configurando = fuente" @alternar="alternarPausa(fuente)" />
       <UEmpty v-if="!fuentes.length" variant="naked" icon="i-lucide-settings" title="Todavía no hay productos configurados" />
     </template>

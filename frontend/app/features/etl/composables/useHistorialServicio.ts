@@ -1,8 +1,9 @@
 import { onMounted, ref } from 'vue';
 import { useSondeo } from '~/shared/composables/useSondeo';
-import type { DisparoOmitido, EventoEjecucion } from '../services/etlService';
+import type { EventoEjecucion } from '../services/etlService';
 import type { EjecucionHistorial, ProcesoEtl } from '../types/etl';
 import { useEtlData } from './useEtlData';
+import { enCurso } from '../utils/resumenFuente';
 
 /** El historial abierto se relee solo; cada lectura programa la siguiente al terminar. */
 const RELECTURA_MS = 5000;
@@ -11,11 +12,10 @@ const RELECTURA_MS = 5000;
 export const reintentable = (trabajo: EjecucionHistorial) =>
   trabajo.estado === 'failed' || (trabajo.estado === 'completed' && trabajo.filasDescartadas > (trabajo.filasExcluidas ?? 0));
 
-/** Historial de ejecuciones de un servicio y, si es de operaciones, sus disparos omitidos. */
+/** Historial de ejecuciones de un servicio, releído mientras está abierto. */
 export function useHistorialServicio(servicioEtl: ProcesoEtl) {
   const { servicio } = useEtlData();
   const trabajos = ref<EjecucionHistorial[]>([]);
-  const omitidos = ref<DisparoOmitido[]>([]);
   const cargado = ref(false);
   const error = ref(false);
   const reintentando = ref<string>();
@@ -31,16 +31,12 @@ export function useHistorialServicio(servicioEtl: ProcesoEtl) {
 
   const { ejecutar: cargar, consultando: cargando } = useSondeo(async (signal) => {
     try {
-      const [historial, omisiones] = await Promise.all([
-        servicio.historialProceso(servicioEtl.id, signal),
-        servicioEtl.operacion ? servicio.disparosOmitidos(servicioEtl.id, signal) : [],
-      ]);
+      const historial = await servicio.historialProceso(servicioEtl.id, signal);
       if (signal.aborted) return false;
       trabajos.value = historial;
-      omitidos.value = omisiones;
       cargado.value = true;
       error.value = false;
-      await Promise.all(historial.filter((t) => t.estado === 'pending' || t.estado === 'running').map((t) => verRegistro(t.id, signal)));
+      await Promise.all(historial.filter(enCurso).map((t) => verRegistro(t.id, signal)));
     } catch {
       if (!signal.aborted) error.value = true;
     }
@@ -60,5 +56,5 @@ export function useHistorialServicio(servicioEtl: ProcesoEtl) {
   }
 
   onMounted(cargar);
-  return { trabajos, omitidos, cargando, cargado, error, reintentando, cargar, reintentar, registros, verRegistro };
+  return { trabajos, cargando, cargado, error, reintentando, cargar, reintentar, registros, verRegistro };
 }

@@ -9,7 +9,6 @@ import type {
 } from '../types/etl';
 
 /** Disparo programado que no corrió porque otra ejecución del mismo servicio seguía activa. */
-export interface DisparoOmitido { id: string; periodo: Periodo; ejecucionActivaId: string }
 /** Población de operaciones que cambiaría de fuente al ejecutar el servicio. */
 export type CambioFuente = PoblacionOperacion & {
   origen: Pick<AeropuertoRef, 'nombre' | 'iata'>;
@@ -59,7 +58,6 @@ export function createEtlService(request: BackendRequest) {
       return request<{ ejecucionId: string }>(proceso(id, '/archivo'), { method: 'POST', body });
     },
     historialProceso: (id: string, signal?: AbortSignal) => request<EjecucionHistorial[]>(proceso(id, '/historial'), { signal }),
-    disparosOmitidos: (id: string, signal?: AbortSignal) => request<DisparoOmitido[]>(proceso(id, '/disparos-omitidos'), { signal }),
     cambiosDeFuente: (id: string, query: { periodo: Periodo; pagina: number; limite: number }, signal?: AbortSignal) =>
       request<Pagina<CambioFuente>>(proceso(id, '/cambios-de-fuente'), { query, signal }),
     guardarServicioOperaciones: (datos: DatosServicioOperaciones, id?: string) =>

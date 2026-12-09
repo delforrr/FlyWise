@@ -14,6 +14,11 @@ const conDetalle = computed(() => props.verHistorial && (enCurso.value || props.
 const vista = computed(() => presentarCarga(props.carga, props.reanudaEn));
 /** Esperando la cuota no avanza: sin barra, que sugeriría trabajo en marcha. */
 const enEspera = computed(() => enCurso.value && !!props.reanudaEn);
+const detalle = computed(() => {
+  if (enEspera.value) return { etiqueta: "Ver carga en espera", icono: "i-lucide-hourglass" };
+  if (enCurso.value) return { etiqueta: "Ver carga en proceso", icono: "i-lucide-activity" };
+  return { etiqueta: "Ver historial", icono: "i-lucide-history" };
+});
 const descripcion = computed(() => [
   [props.carga.periodo && nombreMes(props.carga.periodo), props.carga.alcance].filter(Boolean).join(" · "),
   vista.value.accion,
@@ -32,10 +37,7 @@ const descripcion = computed(() => [
         <UProgress v-if="enCurso && !enEspera" :model-value="carga.progresoPercent" size="xs" class="mt-2" aria-label="Avance de la carga" />
       </template>
       <template #actions>
-        <UButton
-          v-if="conDetalle" :color="vista.color" variant="soft" size="md"
-          :icon="enEspera ? 'i-lucide-hourglass' : enCurso ? 'i-lucide-activity' : 'i-lucide-history'"
-          @click="emit('historial')">{{ enEspera ? "Ver carga en espera" : enCurso ? "Ver carga en proceso" : "Ver historial" }}</UButton>
+        <UButton v-if="conDetalle" :color="vista.color" variant="soft" :icon="detalle.icono" @click="emit('historial')">{{ detalle.etiqueta }}</UButton>
         <UButton
           v-if="carga.estado === 'failed' && carga.reintentable"
           color="neutral" variant="outline" size="sm" :disabled="guardando" @click="emit('reintentar', carga.id)">

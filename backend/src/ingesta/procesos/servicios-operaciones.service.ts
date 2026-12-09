@@ -99,22 +99,24 @@ export class ServiciosOperacionesService {
   /** Servicios con la espera de cuota de su proveedor, consultada una vez por proveedor. */
   async listar() {
     const servicios = await this.servicios.listarOperaciones();
-    const esperas = new Map<string, Promise<string | null>>();
-    const esperaDe = (proveedor: string) => {
-      let espera = esperas.get(proveedor);
-      if (!espera) {
-        const ejecutor = this.ejecutores.buscarOperaciones(proveedor);
-        espera = ejecutor?.esperaCuotaHasta?.() ?? Promise.resolve(null);
-        esperas.set(proveedor, espera);
-      }
-      return espera;
-    };
-    return Promise.all(
-      servicios.map(async (servicio) => ({
-        ...this.presentar(servicio),
-        esperaCuotaHasta: await esperaDe(servicio.proveedor),
-      })),
+    const proveedores = [...new Set(servicios.map((s) => s.proveedor))];
+    const esperas = new Map(
+      await Promise.all(
+        proveedores.map(
+          async (proveedor) =>
+            [
+              proveedor,
+              (await this.ejecutores
+                .buscarOperaciones(proveedor)
+                ?.esperaCuotaHasta?.()) ?? null,
+            ] as const,
+        ),
+      ),
     );
+    return servicios.map((servicio) => ({
+      ...this.presentar(servicio),
+      esperaCuotaHasta: esperas.get(servicio.proveedor) ?? null,
+    }));
   }
 
   private buscar(id: string) {

@@ -34,3 +34,11 @@ export function describirProgramacion(cron: string | null | undefined, zona?: st
   if (numero.test(dia) && semana === '*') return `El día ${Number(dia)} de cada mes ${aLas}`;
   return 'Programación personalizada';
 }
+
+/** Filas de configuración de toda fuente programada: cuándo se carga y si está activa. */
+export function filasProgramacion({ expresionCron, zonaHoraria, pausado }: { expresionCron: string; zonaHoraria: string; pausado: boolean }) {
+  return [
+    { dato: 'Programación', valor: describirProgramacion(expresionCron, zonaHoraria) },
+    { dato: 'Estado', valor: pausado ? 'Pausada' : 'Activa' },
+  ];
+}
