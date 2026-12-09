@@ -140,12 +140,12 @@ function exportDiscardedCsv() {
           </div>
 
           <div class="flex items-center gap-2 font-mono">
-            <span class="text-text-dim text-2xs">Filtrar por dato:</span>
+            <span class="text-text-dim text-xs">Filtrar por dato:</span>
             <USelect
               v-model="fieldFilter"
               :items="fieldOptions"
               size="xs"
-              class="w-52 font-mono text-2xs"
+              class="w-52 font-mono text-xs"
             />
           </div>
         </div>
@@ -173,7 +173,7 @@ function exportDiscardedCsv() {
                   color="warning"
                   variant="subtle"
                   size="sm"
-                  class="font-mono text-3xs"
+                  class="font-mono text-xs"
                 >
                   Dato: {{ record.campo }}
                 </UBadge>
@@ -190,7 +190,7 @@ function exportDiscardedCsv() {
             <!-- Datos crudos recibidos con botón de copia rápida UButton -->
             <div class="relative group">
               <div
-                class="p-2.5 rounded-lg bg-surface-accent border border-border-subtle font-mono text-2xs text-text-dim break-all pr-20"
+                class="p-2.5 rounded-lg bg-surface-accent border border-border-subtle font-mono text-xs text-text-dim break-all pr-20"
               >
                 {{ record.muestraOriginal }}
               </div>
@@ -204,7 +204,7 @@ function exportDiscardedCsv() {
                     : 'i-lucide-copy'
                 "
                 :label="copiedRecordId === record.id ? 'Copiado' : 'Copiar'"
-                class="absolute top-2 right-2 text-3xs font-mono cursor-pointer"
+                class="absolute top-2 right-2 text-xs font-mono cursor-pointer"
                 :class="{ 'text-emerald-500': copiedRecordId === record.id }"
                 title="Copiar datos crudos"
                 @click="copiar(record.muestraOriginal, record.id)"

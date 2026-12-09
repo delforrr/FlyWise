@@ -88,8 +88,8 @@ const filterTabs = computed(() => [
           <UTooltip text="Vista en Lista / Tabla">
             <UButton
               size="xs"
-              :variant="viewMode === 'table' ? 'solid' : 'outline'"
-              :color="viewMode === 'table' ? 'primary' : 'neutral'"
+              :variant="viewMode === 'table' ? 'soft' : 'outline'"
+              color="neutral"
               icon="i-lucide-list"
               aria-label="Vista de lista / tabla"
               class="cursor-pointer"
@@ -100,8 +100,8 @@ const filterTabs = computed(() => [
           <UTooltip text="Vista en Tarjetas">
             <UButton
               size="xs"
-              :variant="viewMode === 'cards' ? 'solid' : 'outline'"
-              :color="viewMode === 'cards' ? 'primary' : 'neutral'"
+              :variant="viewMode === 'cards' ? 'soft' : 'outline'"
+              color="neutral"
               icon="i-lucide-layout-grid"
               aria-label="Vista de tarjetas"
               class="cursor-pointer"

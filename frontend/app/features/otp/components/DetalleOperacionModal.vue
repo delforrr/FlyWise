@@ -66,7 +66,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
                 <span class="text-text-muted">Demora de llegada</span>
                 <UBadge
                   v-if="detalle.demoraLlegadaMinutos !== null" :color="colorDemora(detalle.demoraLlegadaMinutos)" variant="subtle"
-                  class="font-mono tabular-nums rounded-full">{{ detalle.demoraLlegadaMinutos }} min</UBadge>
+                  class=" tabular-nums rounded-full">{{ detalle.demoraLlegadaMinutos }} min</UBadge>
                 <span v-else>Sin dato</span>
               </p>
             </div>

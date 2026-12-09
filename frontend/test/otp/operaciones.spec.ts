@@ -86,7 +86,7 @@ beforeEach(() => {
   );
 });
 describe("Consulta de operaciones", () => {
-  it("consulta el mes en curso por defecto y marca la demora con el color OTP", async () => {
+  it("sin cobertura consulta el mes en curso y marca la demora con el color OTP", async () => {
     request.mockImplementation(async () => ({
       datos: [
         { ...vuelo, id: "v1", estado: "ARRIVED", demoraLlegadaMinutos: 10 },

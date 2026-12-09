@@ -28,9 +28,9 @@ const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
       <div class="flex items-center justify-between">
         <div>
           <span class="block text-xs font-bold text-text-main">Filas por tanda</span>
-          <span class="text-2xs text-text-muted">Los datos se guardan de a tandas. El valor sugerido sirve en casi todos los casos.</span>
+          <span class="text-xs text-text-muted">Los datos se guardan de a tandas. El valor sugerido sirve en casi todos los casos.</span>
         </div>
-        <UBadge color="primary" variant="subtle" size="sm" class="font-mono font-bold">{{ cantidad(form.tamanoLote) }}</UBadge>
+        <UBadge color="primary" variant="subtle" size="sm" class=" font-bold">{{ cantidad(form.tamanoLote) }}</UBadge>
       </div>
       <UFieldGroup class="flex w-full">
         <UButton
@@ -39,7 +39,7 @@ const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
           :variant="form.tamanoLote === tamano ? 'solid' : 'outline'"
           :color="form.tamanoLote === tamano ? 'primary' : 'neutral'"
           size="xs"
-          class="flex-1 cursor-pointer justify-center font-mono"
+          class="flex-1 cursor-pointer justify-center"
           @click="form.tamanoLote = tamano"
         >
           {{ cantidad(tamano) }}
@@ -49,7 +49,7 @@ const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
 
     <div class="grid grid-cols-2 gap-3">
       <div>
-        <label for="etl-maximoReintentos" class="mb-1 block text-2xs font-semibold text-text-muted">Reintentos si falla:</label>
+        <label for="etl-maximoReintentos" class="mb-1 block text-xs font-semibold text-text-muted">Reintentos si falla:</label>
         <select
           id="etl-maximoReintentos"
           v-model.number="form.maximoReintentos"

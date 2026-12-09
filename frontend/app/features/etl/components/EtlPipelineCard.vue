@@ -59,7 +59,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
           class="flex items-center justify-between text-xs mb-1.5 font-medium"
         >
           <span class="text-text-muted">Progreso de importación</span>
-          <span class="font-mono tabular-nums text-text-main font-semibold">
+          <span class=" tabular-nums text-text-main font-semibold">
             {{ proceso.progressPercent === null ? "Total pendiente" : `${proceso.progressPercent}%` }}
           </span>
         </div>
@@ -69,7 +69,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
           size="sm"
         />
         <p
-          class="text-2xs text-text-dim mt-1.5 font-mono tabular-nums truncate"
+          class="text-xs text-text-dim mt-1.5 tabular-nums truncate"
         >
           {{ proceso.currentStepMessage }}
         </p>

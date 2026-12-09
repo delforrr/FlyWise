@@ -42,7 +42,7 @@ function guardar() {
       </p>
     </div>
     <UProgress v-if="porcentaje !== null" :model-value="porcentaje" :color="color" size="sm" :aria-label="`Cuota usada: ${Math.round(porcentaje)} %`" />
-    <p class="text-2xs text-text-muted">Se renueva el {{ formatearFechaHora(consumo.renuevaEn) }} (mes calendario UTC).</p>
+    <p class="text-xs text-text-muted">Se renueva el {{ formatearFechaHora(consumo.renuevaEn) }} (mes calendario UTC).</p>
 
     <form v-if="corrigiendo" data-testid="form-consumo" class="flex flex-wrap items-end gap-2" @submit.prevent="guardar">
       <UFormField label="Llamadas usadas este mes" name="usadas" size="sm">

@@ -14,9 +14,9 @@ const props = withDefaults(defineProps<{
 const tono = computed(() => TONO_ESTADO[props.estado]);
 const texto = computed(() => props.etiqueta ?? ETIQUETA_ESTADO[props.estado]);
 const clases = computed(() => {
-  if (props.presentacion === "compacta") return ["font-mono text-3xs px-1.5", props.estado !== "idle" && "gap-1"];
+  if (props.presentacion === "compacta") return [" text-xs px-1.5", props.estado !== "idle" && "gap-1"];
   const borde = props.presentacion === "tarjeta" ? tono.value.borde : props.estado === "idle" ? "" : tono.value.borde.split(" ")[0];
-  return ["gap-1.5 font-mono tabular-nums", props.presentacion === "tarjeta" ? "select-none text-xs" : "text-2xs", borde && `border ${borde}`];
+  return ["gap-1.5 tabular-nums", props.presentacion === "tarjeta" ? "select-none text-xs" : "text-xs", borde && `border ${borde}`];
 });
 </script>
 

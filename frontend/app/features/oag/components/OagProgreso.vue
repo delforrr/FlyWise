@@ -47,7 +47,7 @@ const aerolineas = computed(() => props.vista.aerolineas.slice(0, MAXIMO_AEROLIN
       <div class="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <ul class="max-h-96 divide-y divide-border-subtle overflow-y-auto text-sm" aria-label="Tramos de la carga">
           <li v-for="tramo in progreso.tramos" :key="`${tramo.origenId}-${tramo.destinoId}`" class="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="tramo-oag">
-            <span class="font-mono font-semibold">{{ tramo.origenCodigo }} → {{ tramo.destinoCodigo }}</span>
+            <span class=" font-semibold">{{ tramo.origenCodigo }} → {{ tramo.destinoCodigo }}</span>
             <span class="flex items-center gap-2 text-text-muted">
               <span>{{ textoPaginas(tramo) }} · {{ formatearCantidad(tramo.filas) }} vuelos</span>
               <UBadge :color="presentarEstadoTramo(tramo.estado).color" variant="subtle" size="sm" :label="presentarEstadoTramo(tramo.estado).etiqueta" />
@@ -59,7 +59,7 @@ const aerolineas = computed(() => props.vista.aerolineas.slice(0, MAXIMO_AEROLIN
           <h4 class="mb-2 text-xs font-semibold text-text-muted">Vuelos por aerolínea</h4>
           <ul v-if="aerolineas.length" class="space-y-1 text-sm" aria-label="Vuelos por aerolínea">
             <li v-for="aerolinea in aerolineas" :key="aerolinea.codigo" class="flex justify-between gap-2">
-              <span class="font-mono">{{ aerolinea.codigo }}</span>
+              <span class="">{{ aerolinea.codigo }}</span>
               <span class="text-text-muted">
                 {{ formatearCantidad(aerolinea.filas) }}
                 <template v-if="aerolinea.descartadas"> · {{ formatearCantidad(aerolinea.descartadas) }} sin reconocer</template>

@@ -36,7 +36,7 @@ const isMappingComplete = computed(() => {
 
 const transformOptions = [
   { label: "Sin transformación", value: "none" },
-  { label: "A Mayúsculas (UPPERCASE)", value: "uppercase" },
+  { label: "A Mayúsculas (UPPERCASE)", value: "" },
   { label: "Limpiar espacios (Trim)", value: "trim" },
   { label: "Convertir a Número", value: "to_number" },
   { label: "Convertir a Booleano", value: "to_boolean" },
@@ -118,7 +118,7 @@ function autoDetectMapping() {
         <h4 class="font-bold text-text-main text-xs">
           Columnas
         </h4>
-        <p class="text-2xs text-text-muted">
+        <p class="text-xs text-text-muted">
           Indicá qué columna del archivo corresponde a cada dato.
         </p>
       </div>
@@ -129,7 +129,7 @@ function autoDetectMapping() {
           color="success"
           variant="subtle"
           size="sm"
-          class="font-mono text-3xs gap-1 shrink-0"
+          class="font-mono text-xs gap-1 shrink-0"
         >
           <UIcon name="i-lucide-check-circle" class="w-3.5 h-3.5" />
           Obligatorios: {{ mappedRequiredCount }}/{{ totalRequiredCount }}
@@ -139,7 +139,7 @@ function autoDetectMapping() {
           color="error"
           variant="subtle"
           size="sm"
-          class="font-mono text-3xs gap-1 shrink-0"
+          class="font-mono text-xs gap-1 shrink-0"
         >
           <UIcon name="i-lucide-alert-circle" class="w-3.5 h-3.5" />
           Obligatorios: {{ mappedRequiredCount }}/{{ totalRequiredCount }} (Faltan {{ totalRequiredCount - mappedRequiredCount }})
@@ -176,7 +176,7 @@ function autoDetectMapping() {
             <span class="font-bold text-text-main text-xs">
               {{ target.label }}
             </span>
-            <span class="font-mono text-3xs text-text-dim">
+            <span class="font-mono text-xs text-text-dim">
               ({{ target.key }})
             </span>
             <UBadge
@@ -184,23 +184,23 @@ function autoDetectMapping() {
               color="error"
               variant="subtle"
               size="xs"
-              class="font-mono text-3xs"
+              class="font-mono text-xs"
             >
               Requerido *
             </UBadge>
             <span
               v-if="target.required && (!getMappingForField(target.key).columnaOrigen || !getMappingForField(target.key).columnaOrigen.trim())"
-              class="text-3xs font-medium text-rose-500 ml-1 hidden sm:inline"
+              class="text-xs font-medium text-rose-500 ml-1 hidden sm:inline"
             >
               (Sin asignar)
             </span>
           </div>
-          <span class="text-3xs font-mono text-text-muted">
+          <span class="text-xs font-mono text-text-muted">
             Tipo: {{ target.type }}
           </span>
         </div>
 
-        <p class="text-2xs text-text-muted">
+        <p class="text-xs text-text-muted">
           {{ target.descripcion }}
         </p>
 
@@ -208,7 +208,7 @@ function autoDetectMapping() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <!-- Columna Origen -->
           <div>
-            <label :for="`${mapperId}-source-${target.key}`" class="block text-3xs font-semibold text-text-muted mb-1">
+            <label :for="`${mapperId}-source-${target.key}`" class="block text-xs font-semibold text-text-muted mb-1">
               Columna del archivo:
             </label>
             <UInput
@@ -247,7 +247,7 @@ function autoDetectMapping() {
 
           <!-- Transformación -->
           <div>
-            <label :for="`${mapperId}-transform-${target.key}`" class="block text-3xs font-semibold text-text-muted mb-1">
+            <label :for="`${mapperId}-transform-${target.key}`" class="block text-xs font-semibold text-text-muted mb-1">
               Transformación / Normalización:
             </label>
             <select

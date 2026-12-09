@@ -11,7 +11,7 @@ import SelectorMesOperaciones from "./SelectorMesOperaciones.vue";
 
 const props = defineProps<{ periodoInicial?: string }>();
 const {
-  registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina,
+  registros, total, pagina, filtros, cargando, error, cargar, iniciar, buscar, irAPagina,
   abierta, detalle, cargandoDetalle, errorDetalle, abrir, cerrar,
 } = useOperacionesAdmin(props.periodoInicial);
 const resultados = [
@@ -27,7 +27,7 @@ const columnas: TableColumn<Vuelo>[] = [
   { accessorKey: "fuente", header: "Procedencia" },
   { id: "detalle", header: "Detalle", meta: { class: { th: "text-right", td: "text-right" } } },
 ];
-onMounted(cargar);
+onMounted(iniciar);
 </script>
 
 <template>
@@ -108,7 +108,7 @@ onMounted(cargar);
           :color="colorDemora(vuelo.demoraLlegadaMinutos)"
           variant="subtle"
           size="sm"
-          class="rounded-full font-mono tabular-nums"
+          class="rounded-full tabular-nums"
         >
           {{ vuelo.demoraLlegadaMinutos }} min
         </UBadge>

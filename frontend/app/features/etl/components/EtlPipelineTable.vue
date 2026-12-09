@@ -71,7 +71,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
             <NuxtLink :to="rutaDatos(row.original)" class="block truncate text-sm font-medium text-text-main underline-offset-4 hover:underline">
               {{ row.original.nombre }}
             </NuxtLink>
-            <span class="text-2xs text-text-muted block truncate font-mono">
+            <span class="text-xs text-text-muted block truncate">
               {{ row.original.proveedor }}
             </span>
           </div>
@@ -92,7 +92,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           "
           class="space-y-1 min-w-28"
         >
-          <div class="flex items-center justify-between text-2xs font-mono">
+          <div class="flex items-center justify-between text-xs">
             <span class="text-text-muted">Avance</span>
             <span class="font-bold text-text-main tabular-nums">
               {{ row.original.progressPercent === null ? "Total pendiente" : `${row.original.progressPercent}%` }}
@@ -107,18 +107,18 @@ const columns: TableColumn<ProcesoEtl>[] = [
         </div>
         <span
           v-else-if="row.original.estado === 'success'"
-          class="text-2xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
+          class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
         >
           <UIcon name="i-lucide-check" class="w-3.5 h-3.5" />
           Completa
         </span>
-        <span v-else-if="row.original.estado === 'advertencia'" class="text-2xs text-warning">
+        <span v-else-if="row.original.estado === 'advertencia'" class="text-xs text-warning">
           {{ formatearCantidad(row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)) }} filas con errores
         </span>
-        <span v-else-if="row.original.estado === 'error'" class="text-2xs text-error">
+        <span v-else-if="row.original.estado === 'error'" class="text-xs text-error">
           La carga falló
         </span>
-        <span v-else class="text-2xs font-mono text-text-dim">
+        <span v-else class="text-xs text-text-dim">
           Pendiente
         </span>
       </template>
@@ -141,7 +141,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
     <div
       class="p-3 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-surface-card"
     >
-      <span class="text-text-muted font-mono text-2xs">
+      <span class="text-text-muted text-xs">
         Mostrando
         {{ pipelines.length > 0 ? (page - 1) * itemsPerPage + 1 : 0 }} a
         {{ Math.min(page * itemsPerPage, pipelines.length) }} de

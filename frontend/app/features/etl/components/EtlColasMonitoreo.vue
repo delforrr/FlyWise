@@ -30,7 +30,7 @@ const ESTADOS = [
           </div>
           <dl class="mt-3 grid grid-cols-4 gap-2 text-center">
             <div v-for="estado in ESTADOS" :key="estado.clave">
-              <dt class="text-2xs text-text-muted">{{ estado.etiqueta }}</dt>
+              <dt class="text-xs text-text-muted">{{ estado.etiqueta }}</dt>
               <dd class="mt-1">
                 <UBadge :color="estado.color" variant="subtle" class="tabular-nums" :label="formatearCantidad(cola.trabajos[estado.clave])" />
                 <ULink v-if="estado.clave === 'failed' && cola.trabajos.failed" to="/admin?estado=problemas" class="mt-1 block text-xs underline underline-offset-4">Ver</ULink>

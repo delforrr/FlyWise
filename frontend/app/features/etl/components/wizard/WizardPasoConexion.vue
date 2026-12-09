@@ -54,11 +54,11 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
         class="block w-full text-xs text-text-main file:mr-3 file:rounded-md file:border file:border-border-subtle file:bg-surface-accent file:px-2.5 file:py-1.5 file:text-xs file:text-text-main"
         @change="elegir"
       >
-      <p v-if="errorMuestra" role="alert" class="text-2xs font-medium text-rose-500">{{ errorMuestra }}</p>
-      <p v-else-if="archivoMuestra && columnasDetectadas.length" role="status" class="text-2xs text-text-muted">
+      <p v-if="errorMuestra" role="alert" class="text-xs font-medium text-rose-500">{{ errorMuestra }}</p>
+      <p v-else-if="archivoMuestra && columnasDetectadas.length" role="status" class="text-xs text-text-muted">
         {{ columnasDetectadas.length }} columnas detectadas: {{ columnasDetectadas.join(", ") }}
       </p>
-      <p v-else class="text-3xs text-text-dim">
+      <p v-else class="text-xs text-text-dim">
         Opcional. Se lee solo la primera fila en el navegador para proponer columnas en el paso siguiente.
         El archivo a importar se sube desde Servicios, con el botón de ejecutar del servicio.
       </p>
@@ -75,14 +75,14 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
         class="w-full font-mono text-xs"
       />
       <WizardCampoError :mensaje="errores.urlEndpoint" />
-      <span v-if="!errores.urlEndpoint" class="mt-1 block text-3xs text-text-dim">
+      <span v-if="!errores.urlEndpoint" class="mt-1 block text-xs text-text-dim">
         URL fija de un host autorizado por el administrador del servidor.
       </span>
     </div>
 
     <div v-if="form.formatoDatos === 'csv'" class="grid grid-cols-2 gap-3 rounded-xl border border-border-subtle bg-surface-card p-3">
       <div>
-        <label for="etl-separadorCsv" class="mb-1 block text-2xs font-semibold text-text-muted">Delimitador CSV: *</label>
+        <label for="etl-separadorCsv" class="mb-1 block text-xs font-semibold text-text-muted">Delimitador CSV: *</label>
         <UInput
           id="etl-separadorCsv"
           v-model="form.separadorCsv"
@@ -90,7 +90,7 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
           :color="errores.separadorCsv ? 'error' : undefined"
           class="w-24 text-center font-mono text-xs"
         />
-        <p v-if="errores.separadorCsv" class="mt-1 text-3xs font-medium text-rose-500">{{ errores.separadorCsv }}</p>
+        <p v-if="errores.separadorCsv" class="mt-1 text-xs font-medium text-rose-500">{{ errores.separadorCsv }}</p>
       </div>
       <div class="flex items-center pt-4">
         <UCheckbox v-model="form.csvConCabecera" label="Primera fila contiene encabezados" />
@@ -105,7 +105,7 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
           variant="outline"
           color="neutral"
           icon="i-lucide-plus"
-          class="cursor-pointer text-2xs font-bold"
+          class="cursor-pointer text-xs font-bold"
           @click="form.headers.push({ key: '', referenciaCredencial: '' })"
         >
           Añadir Cabecera

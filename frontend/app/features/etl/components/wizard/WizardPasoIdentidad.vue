@@ -49,13 +49,13 @@ defineProps<{ errores: { nombre: string } }>();
           @click="form.entidadDestino = opcion.value"
         >
           <span class="mb-1 block text-xs font-bold">{{ opcion.label }}</span>
-          <span class="block text-2xs leading-tight text-text-muted">{{ opcion.descripcion }}</span>
+          <span class="block text-xs leading-tight text-text-muted">{{ opcion.descripcion }}</span>
         </button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend class="mb-1.5 block text-2xs font-semibold text-text-muted">Icono de Identificación</legend>
+      <legend class="mb-1.5 block text-xs font-semibold text-text-muted">Icono de Identificación</legend>
       <div class="flex flex-wrap items-center gap-2">
         <button
           v-for="icono in ICONOS_SERVICIO"
