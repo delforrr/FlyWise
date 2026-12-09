@@ -25,7 +25,7 @@ const ESQUELETO = Array.from({ length: 12 }, (_, i) => i);
       <p class="text-sm text-text-muted">Qué ver y hacer, datos prácticos, alertas cercanas y cómo llegar en vuelo directo.</p>
     </header>
 
-    <search>
+    <div role="search">
       <label for="buscar-destino" class="sr-only">Buscar ciudad o código IATA</label>
       <UInput
         id="buscar-destino"
@@ -37,7 +37,7 @@ const ESQUELETO = Array.from({ length: 12 }, (_, i) => i);
         autocomplete="off"
         :loading="estadoBusqueda === 'pending'"
       />
-    </search>
+    </div>
 
     <section v-if="buscando" aria-labelledby="titulo-resultados" aria-live="polite">
       <h2 id="titulo-resultados" class="mb-3 text-sm font-semibold text-text-muted">Resultados</h2>
