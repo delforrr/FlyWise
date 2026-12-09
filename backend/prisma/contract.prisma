@@ -279,10 +279,12 @@ model IdentidadAerolinea {
   identificador String
   aerolineaId   String?    @map("aerolinea_id")
   observacion   Jsonb
+  rechazadoEn   TimestampString(3)? @map("rechazado_en")
   aerolinea     Aerolinea? @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@id([proveedor, identificador])
   @@index([aerolineaId], map: "identidades_aerolinea_aerolinea_idx")
+  @@index([proveedor, rechazadoEn], map: "identidades_aerolinea_pendientes_idx")
   @@map("identidades_aerolinea")
 }
 

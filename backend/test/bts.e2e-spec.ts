@@ -312,6 +312,57 @@ describe('BTS mensual por HTTP y jobs', () => {
               expect.objectContaining({ identificador: '19393', codigo: '0Z' }),
             ],
           });
+          // Rechazar todo vacía los pendientes del tipo; restaurar devuelve uno a la lista.
+          const pendientesDe = async (query: object) =>
+            (
+              await api
+                .get('/administracion/bts/correspondencias')
+                .query(query)
+                .expect(200)
+            ).body as { total: number };
+          expect(
+            (
+              await api
+                .patch('/administracion/bts/correspondencias/rechazar-todo')
+                .send({ tipo: 'operadores' })
+                .expect(200)
+            ).body,
+          ).toEqual({ rechazadas: 1 });
+          expect(await pendientesDe({ tipo: 'operadores' })).toMatchObject({
+            total: 0,
+          });
+          expect(
+            await pendientesDe({ tipo: 'operadores', estado: 'rechazada' }),
+          ).toMatchObject({ total: 1 });
+          await api
+            .patch('/administracion/bts/correspondencias/rechazo')
+            .send({
+              tipo: 'operadores',
+              identificador: '19393',
+              rechazado: false,
+            })
+            .expect(200);
+          expect(await pendientesDe({ tipo: 'operadores' })).toMatchObject({
+            total: 1,
+          });
+          await api
+            .patch('/administracion/bts/correspondencias/rechazar-todo')
+            .send({ tipo: 'aeropuertos' })
+            .expect(200, { rechazadas: 2 });
+          expect(await pendientesDe({})).toMatchObject({ total: 0 });
+          for (const identificador of ['10397', '12892'])
+            await api
+              .patch('/administracion/bts/correspondencias/rechazo')
+              .send({ tipo: 'aeropuertos', identificador, rechazado: false })
+              .expect(200);
+          await api
+            .patch('/administracion/bts/correspondencias/rechazo')
+            .send({
+              tipo: 'aeropuertos',
+              identificador: '99999',
+              rechazado: true,
+            })
+            .expect(409);
           expect(
             (
               await api

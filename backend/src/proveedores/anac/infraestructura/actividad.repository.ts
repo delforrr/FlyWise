@@ -379,7 +379,7 @@ export class ActividadRepository {
         aeropuertoId,
         observacion: {},
       },
-      update: { aeropuertoId },
+      update: { aeropuertoId, rechazadoEn: null },
     });
   }
 }

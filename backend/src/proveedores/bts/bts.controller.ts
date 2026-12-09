@@ -22,6 +22,8 @@ import {
   CorrespondenciaBtsDto,
   EjecucionBtsParams,
   EjecutarBtsDto,
+  RechazoCorrespondenciaBtsDto,
+  RechazoPendientesBtsDto,
 } from './dto/bts.dto.js';
 
 @ApiTags('BTS mensual')
@@ -64,6 +66,20 @@ export class BtsController {
   @Get('correspondencias')
   pendientes(@Query() dto: ConsultaBtsDto) {
     return this.bts.pendientes(dto);
+  }
+  @ApiOperation({
+    summary: 'Rechaza todas las identidades BTS pendientes del tipo',
+  })
+  @Patch('correspondencias/rechazar-todo')
+  rechazarTodo(@Body() dto: RechazoPendientesBtsDto) {
+    return this.bts.rechazarTodo(dto);
+  }
+  @ApiOperation({
+    summary: 'Rechaza o restaura una identidad BTS sin vincular',
+  })
+  @Patch('correspondencias/rechazo')
+  rechazar(@Body() dto: RechazoCorrespondenciaBtsDto) {
+    return this.bts.rechazar(dto);
   }
   @ApiOperation({ summary: 'Asocia una identidad BTS con el catálogo' })
   @Patch('correspondencias')
