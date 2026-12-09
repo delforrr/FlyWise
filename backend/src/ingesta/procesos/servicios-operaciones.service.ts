@@ -41,7 +41,8 @@ function exigirMesCerrado(periodo: string, zonaHoraria: string) {
 
 /** Un disparo obsoleto o de un servicio pausado se ignora; a mano, la pausa se informa. */
 function admiteEjecucion(
-  servicio: FilaServicio & { pausado: boolean },
+  // La revisión (actualizadoEn) identifica a qué versión del servicio pertenece un disparo.
+  servicio: FilaServicio & { pausado: boolean; actualizadoEn: string },
   disparo?: DisparoServicio,
 ) {
   if (disparo)
