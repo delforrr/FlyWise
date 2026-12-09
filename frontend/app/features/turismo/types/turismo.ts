@@ -2,10 +2,26 @@ import type { NivelOtp } from '~/shared/types/route';
 
 /** Contrato de /destinos (módulo turístico). Las fuentes externas pueden faltar: van en null. */
 
+/** Imagen de Wikimedia Commons con la atribución que exige su licencia. */
+export interface Imagen {
+  url: string;
+  ancho: number | null;
+  alto: number | null;
+  /** Página del archivo en Commons, con su licencia completa. */
+  pagina: string;
+  autor: string | null;
+  licencia: string | null;
+  licenciaUrl: string | null;
+}
+
 export interface CiudadIndice {
   /** IATA del aeropuerto más conectado: es la URL de la ciudad. */
   iata: string;
+  /** Nombre del catálogo (suele estar en inglés). */
   ciudad: string;
+  /** Nombre de Wikidata, en español si existe; null si la fuente no respondió a tiempo. */
+  nombreEs: string | null;
+  foto: Imagen | null;
   pais: string;
   codigoIsoPais: string | null;
   aeropuertos: { iata: string; nombre: string }[];
@@ -34,15 +50,7 @@ export interface CiudadFicha {
   aeropuertos: AeropuertoDeCiudad[];
 }
 
-export interface Portada {
-  url: string;
-  ancho: number;
-  alto: number;
-  pagina: string;
-  autor: string | null;
-  licencia: string | null;
-  licenciaUrl: string | null;
-}
+export type Portada = Imagen;
 
 export type ClaveSeccion = 'ver' | 'hacer' | 'comer' | 'salir' | 'comprar' | 'seguridad';
 

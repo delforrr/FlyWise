@@ -12,8 +12,8 @@ const guia = computed(() => props.ficha?.guia ?? null);
     <figure v-if="portada" class="relative">
       <img
         :src="portada.url"
-        :width="portada.ancho"
-        :height="portada.alto"
+        :width="portada.ancho ?? undefined"
+        :height="portada.alto ?? undefined"
         alt=""
         class="h-40 w-full object-cover sm:h-56"
         loading="eager"

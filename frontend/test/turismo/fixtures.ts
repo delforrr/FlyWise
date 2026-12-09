@@ -10,8 +10,9 @@ export const llegada = (origenIata: string, extra: Partial<LlegadaDestino> = {})
   destacada: false, ...extra,
 });
 
-export const ciudadIndice = (iata: string, ciudad: string): CiudadIndice => ({
-  iata, ciudad, pais: 'Argentina', codigoIsoPais: 'AR', aeropuertos: [{ iata, nombre: `Aeropuerto ${iata}` }], cantidadRutas: 40,
+export const ciudadIndice = (iata: string, ciudad: string, extra: Partial<CiudadIndice> = {}): CiudadIndice => ({
+  iata, ciudad, nombreEs: null, foto: null, pais: 'Argentina', codigoIsoPais: 'AR',
+  aeropuertos: [{ iata, nombre: `Aeropuerto ${iata}` }], cantidadRutas: 40, ...extra,
 });
 
 export function fichaFixture(extra: Partial<FichaDestino> = {}): FichaDestino {

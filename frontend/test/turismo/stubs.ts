@@ -19,6 +19,7 @@ export const stubsUi = {
   UBadge: { template: '<span><slot /></span>' },
   UIcon: true,
   USkeleton: true,
+  UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
   UEmpty: { props: ['title', 'description'], template: '<div><h2>{{ title }}</h2><p>{{ description }}</p><slot name="actions" /></div>' },
   UInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)">' },
   NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },

@@ -8,6 +8,8 @@ import IndiceFicha from '../../app/features/turismo/components/IndiceFicha.vue';
 import LlegadasDestino from '../../app/features/turismo/components/LlegadasDestino.vue';
 import PortadaDestino from '../../app/features/turismo/components/PortadaDestino.vue';
 import SeccionGuia from '../../app/features/turismo/components/SeccionGuia.vue';
+import CreditosFotos from '../../app/features/turismo/components/CreditosFotos.vue';
+import MosaicoDestinos from '../../app/features/turismo/components/MosaicoDestinos.vue';
 import TarjetaCiudad from '../../app/features/turismo/components/TarjetaCiudad.vue';
 import PaginaDestino from '../../app/pages/destinos/[iata].vue';
 import PaginaIndice from '../../app/pages/destinos/index.vue';
@@ -16,7 +18,7 @@ import { stubsUi } from './stubs';
 
 const global = {
   stubs: { ...stubsUi, MapaAtracciones: true },
-  components: { BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad },
+  components: { BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad, MosaicoDestinos, CreditosFotos },
 };
 const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
 
@@ -74,12 +76,14 @@ describe('índice de destinos', () => {
   it('lista las ciudades destacadas y busca por ciudad o IATA', async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn((url: string) => Promise.resolve(url === '/api/destinos/destacados'
-      ? [ciudadIndice('EZE', 'Buenos Aires')]
+      ? [ciudadIndice('EZE', 'Buenos Aires', { foto: fichaFixture().portada })]
       : [ciudadIndice('MAD', 'Madrid')]));
     preparar(fetcher);
     const wrapper = mount(PaginaIndice, { global });
     await flushPromises();
     expect(wrapper.get('a[href="/destinos/EZE"]').text()).toContain('Buenos Aires');
+    // Las tarjetas son enlaces: la atribución de cada foto va en los créditos.
+    expect(wrapper.get('a[href="https://commons.wikimedia.org/wiki/File:X.jpg"]').text()).toBe('Pablo Dodda');
     await wrapper.get('input').setValue('mad');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
