@@ -141,7 +141,7 @@ describe('Data model (PostgreSQL integration)', () => {
         expect(route.origen.iata).toBe('QZA');
         expect(route.distanciaKm).toBeGreaterThan(7000);
         expect(route.distanciaKm).toBeLessThan(7200);
-        expect(route.distanciaNm).toBeCloseTo(route.distanciaKm / 1.852, 0);
+        expect(route).not.toHaveProperty('distanciaNm');
       } finally {
         await module.close();
       }

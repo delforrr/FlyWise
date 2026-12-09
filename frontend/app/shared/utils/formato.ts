@@ -28,7 +28,14 @@ export function formatearCantidad(valor: number | null | undefined): string {
   return valor == null ? 'Sin dato' : numero.format(valor);
 }
 
-/** Latitud y longitud con su hemisferio (p. ej. «34.82°S», «58.54°W») a partir de [lon, lat] SRID 4326. */
+const kilometros = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+
+/** «10.087 km»: la distancia de una ruta no necesita decimales. */
+export function formatearDistancia(km: number): string {
+  return `${kilometros.format(km)} km`;
+}
+
+/** Latitud y longitud con su hemisferio (p. ej. «34.82°S», «58.54°W») a partir de [lon, lat] (WGS 84). */
 export function partesCoordenadas([longitud, latitud]: Coordenadas, decimales = 2) {
   const grados = (valor: number, positivo: string, negativo: string) =>
     `${Math.abs(valor).toFixed(decimales)}°${valor >= 0 ? positivo : negativo}`;

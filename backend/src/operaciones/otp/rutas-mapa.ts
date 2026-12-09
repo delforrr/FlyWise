@@ -10,7 +10,6 @@ interface RutaMapa {
   origen: DeckGlArcRoute['origen'];
   destino: DeckGlArcRoute['destino'];
   distanciaKm: number | null;
-  distanciaNm: number | null;
   escalas: number;
   aerolineas: AerolineaDeRuta[];
   puntualidad: PuntualidadRuta;
@@ -43,7 +42,6 @@ export function agruparOfertas(ofertas: DeckGlArcRoute[]): RutaAgrupada[] {
         origen: oferta.origen,
         destino: oferta.destino,
         distanciaKm: oferta.distanciaKm,
-        distanciaNm: oferta.distanciaNm,
         escalas: oferta.escalas,
         aerolineas: [oferta.aerolinea],
       });

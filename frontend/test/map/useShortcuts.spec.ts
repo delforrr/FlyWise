@@ -71,34 +71,10 @@ describe("useShortcuts — Composable de Atajos de Teclado Aeronáuticos del Coc
     expect(mockClearSelection).not.toHaveBeenCalled();
   });
 
-  describe("Atajo 'escape' — Cierre jerárquico y deselección", () => {
-    it("cierra la paleta de comandos si está abierta sin deseleccionar", () => {
-      const { commandPalette } = useShortcuts();
-      commandPalette.value = true;
-
+  describe("Atajo 'escape'", () => {
+    it("deselecciona la ruta o el aeropuerto activo", () => {
+      useShortcuts();
       registeredShortcuts.escape.handler();
-
-      expect(commandPalette.value).toBe(false);
-      expect(mockClearSelection).not.toHaveBeenCalled();
-    });
-
-    it("cierra el modal de atajos si está abierto sin deseleccionar", () => {
-      const { shortcutsModal } = useShortcuts();
-      shortcutsModal.value = true;
-
-      registeredShortcuts.escape.handler();
-
-      expect(shortcutsModal.value).toBe(false);
-      expect(mockClearSelection).not.toHaveBeenCalled();
-    });
-
-    it("ejecuta clearSelection() cuando ningún modal está activo", () => {
-      const { commandPalette, shortcutsModal } = useShortcuts();
-      commandPalette.value = false;
-      shortcutsModal.value = false;
-
-      registeredShortcuts.escape.handler();
-
       expect(mockClearSelection).toHaveBeenCalledTimes(1);
     });
   });
@@ -116,7 +92,7 @@ describe("useShortcuts — Composable de Atajos de Teclado Aeronáuticos del Coc
       expect(mockToggle3D).toHaveBeenCalledTimes(1);
     });
 
-    it("atajo 'n' restablece la brújula al norte magnético (resetNorth)", () => {
+    it("atajo 'n' orienta el mapa al norte (resetNorth)", () => {
       useShortcuts();
       registeredShortcuts.n();
       expect(mockResetNorth).toHaveBeenCalledTimes(1);
@@ -135,30 +111,6 @@ describe("useShortcuts — Composable de Atajos de Teclado Aeronáuticos del Coc
       useShortcuts();
       registeredShortcuts["-"]();
       expect(mockZoomOut).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe("Funciones de apertura/cierre de diálogos", () => {
-    it("toggleCommandPalette() conmuta reactivamente el estado de la paleta", () => {
-      const { commandPalette, toggleCommandPalette } = useShortcuts();
-      expect(commandPalette.value).toBe(false);
-
-      toggleCommandPalette();
-      expect(commandPalette.value).toBe(true);
-
-      toggleCommandPalette();
-      expect(commandPalette.value).toBe(false);
-    });
-
-    it("toggleShortcutsModal() conmuta reactivamente el estado del modal", () => {
-      const { shortcutsModal, toggleShortcutsModal } = useShortcuts();
-      expect(shortcutsModal.value).toBe(false);
-
-      toggleShortcutsModal();
-      expect(shortcutsModal.value).toBe(true);
-
-      toggleShortcutsModal();
-      expect(shortcutsModal.value).toBe(false);
     });
   });
 });

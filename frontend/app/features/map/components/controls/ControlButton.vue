@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useAtajosAbiertos } from "~/shared/composables/useEstadoUi";
 
 export type actionType =
   | "zoomIn"
   | "zoomOut"
   | "toggle3D"
   | "fitRoute"
-  | "resetNorth"
-  | "shortcuts";
+  | "resetNorth";
 
 interface Props {
   /**
@@ -17,8 +15,7 @@ interface Props {
    * - 'zoomOut': Alejar mapa (-).
    * - 'toggle3D': Alternar perspectiva 2D cenital y 3D isométrica.
    * - 'fitRoute': Encuadrar mapa con la ruta o hub seleccionado.
-   * - 'resetNorth': Restablecer rumbo al norte magnético (0°).
-   * - 'shortcuts': Abrir manual operativo de atajos de cabina (?).
+   * - 'resetNorth': Orientar el mapa al norte (0°).
    * @default 'zoomIn'
    */
   type?: actionType;
@@ -59,7 +56,6 @@ const emit = defineEmits<{
 }>();
 
 const { zoomIn, zoomOut, toggle3D, fitRoute, resetNorth, currentPitch, currentBearing } = useFlightMap();
-const atajosAbiertos = useAtajosAbiertos();
 
 /** Rumbo del mapa con un decimal, para la aguja de la brújula. */
 const rumbo = computed(() => Math.round(currentBearing.value * 10) / 10);
@@ -91,11 +87,6 @@ const CONTROLES: Record<actionType, ConfigControl> = {
     etiqueta: () => (isOffNorth.value
       ? `Restablecer orientación al norte (${Math.round((rumbo.value + 360) % 360)}°)`
       : "Orientación al norte (0°)"),
-  },
-  shortcuts: {
-    accion: () => { atajosAbiertos.value = true; },
-    icono: () => "i-lucide-keyboard",
-    etiqueta: () => "Manual de atajos de teclado (?)",
   },
 };
 

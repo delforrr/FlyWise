@@ -34,7 +34,7 @@ export const ICONOS_SERVICIO = [
 export const ENTIDADES_DESTINO: { value: TargetEntity; label: string; descripcion: string }[] = [
   { value: 'paises', label: 'Países', descripcion: 'Nombre y código ISO opcional.' },
   { value: 'aerolineas', label: 'Aerolíneas', descripcion: 'Identidad, códigos y estado del catálogo.' },
-  { value: 'aeropuertos', label: 'Catálogo de Aeropuertos', descripcion: 'Coordenadas SRID 4326 y códigos ICAO/IATA.' },
+  { value: 'aeropuertos', label: 'Catálogo de Aeropuertos', descripcion: 'Coordenadas y códigos ICAO/IATA.' },
   { value: 'rutas', label: 'Red de Conexiones y Rutas', descripcion: 'Pares origen-destino, operadoras y arcos geodésicos.' },
 ];
 

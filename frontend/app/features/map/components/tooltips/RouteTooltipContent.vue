@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FlightRoute } from "~/shared/types/route";
+import { formatearDistancia } from "~/shared/utils/formato";
 import RouteMetricDetails from "~/features/map/components/results/RouteMetricDetails.vue";
 
 defineProps<{
@@ -9,18 +10,16 @@ defineProps<{
 
 <template>
   <div class="flex flex-col gap-2">
-    <!-- Header: Par de ruta con icono direccional y distancia combinada (km y nm) -->
+    <!-- Par de la ruta y su distancia -->
     <div class="flex items-center justify-between border-b border-border-subtle/60 pb-1.5 gap-2">
       <div class="flex items-center gap-1.5 font-mono text-sm font-bold text-text-main">
         <span class="text-primary">{{ route.origen.iata }}</span>
         <UIcon name="i-lucide-arrow-right" class="w-3.5 h-3.5 text-primary shrink-0" />
         <span class="text-primary">{{ route.destino.iata }}</span>
       </div>
-      <div class="flex items-center gap-1 font-mono tabular-nums text-2xs text-text-muted font-medium shrink-0">
-        <span>{{ route.distanciaKm.toLocaleString() }} km</span>
-        <span class="text-text-dim/60">/</span>
-        <span>{{ route.distanciaNm.toLocaleString() }} nm</span>
-      </div>
+      <span class="font-mono tabular-nums text-2xs text-text-muted font-medium shrink-0">
+        {{ formatearDistancia(route.distanciaKm) }}
+      </span>
     </div>
 
     <!-- Nombres de ciudades origen y destino -->

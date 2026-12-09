@@ -71,7 +71,7 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       expect(wrapper.text()).toContain("Buenos Aires, Argentina");
     });
 
-    it("formatea coordenadas geográficas bajo estándar SRID 4326 (WGS 84)", () => {
+    it("muestra las coordenadas sin jerga geodésica", () => {
       const wrapper = mount(AirportTooltipContent, {
         props: { airport: mockLargeAirport },
         global: { stubs: { UBadge: UBadgeStub, UIcon: UIconStub } },
@@ -79,6 +79,7 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
 
       // [-58.5358, -34.8222] -> 34.8222°S, 58.5358°W
       expect(wrapper.text()).toContain("34.8222°S, 58.5358°W");
+      expect(wrapper.text()).not.toContain("SRID");
     });
 
     it("renderiza el contador de conexiones directas cuando está definido", () => {
@@ -98,7 +99,6 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       origen: aeropuertoFixture({ id: "EZE", iata: "EZE", nombre: "Ministro Pistarini Int. Aeropuerto", ciudad: "Buenos Aires", coordenadas: [-58.5358, -34.8222] }),
       destino: aeropuertoFixture({ id: "MIA", iata: "MIA", nombre: "Miami International Aeropuerto", ciudad: "Miami", coordenadas: [-80.2906, 25.7959] }),
       distanciaKm: 7100,
-      distanciaNm: 3833.7,
       puntualidad: puntualidadFixture(88.5, "ALTA"),
       primaryAirline: "Aerolíneas Argentinas",
       flightType: "direct",
@@ -123,15 +123,15 @@ describe("Map Tooltips — Componentes Visuales del Mapa Aeronáutico", () => {
       expect(wrapper.text()).toContain("Aerolíneas Argentinas");
     });
 
-    it("presenta la distancia en kilómetros y millas náuticas que publica el backend", () => {
+    it("presenta la distancia solo en kilómetros", () => {
       const wrapper = mount(RouteTooltipContent, {
         props: { route: mockRoute },
         global: { stubs: { UIcon: UIconStub, OtpBadge: OtpBadgeStub } },
       });
 
       // Separador de miles '.' o ',' según el locale del entorno.
-      expect(wrapper.text()).toMatch(/7[.,]100\s*km/);
-      expect(wrapper.text()).toMatch(/3[.,]833[.,]7\s*nm/);
+      expect(wrapper.text()).toContain("7.100 km");
+      expect(wrapper.text()).not.toMatch(/\d\s*nm\b/);
     });
 
     it("presenta con OtpBadge el nivel y el resultado que publicó el backend", () => {

@@ -50,13 +50,11 @@ export interface DeckGlArcRoute {
     nombre: string;
   };
   distanciaKm: number | null;
-  distanciaNm: number | null;
   escalas: number;
 }
 
 const MENSAJE_EXTREMOS_IGUALES =
   'El origen y el destino deben ser aeropuertos distintos';
-const KM_POR_MILLA_NAUTICA = 1.852;
 
 const aDecimas = (valor: number) => Math.round(valor * 10) / 10;
 
@@ -106,7 +104,6 @@ function aArcoDeckGl(route: OfertaConDistancia): DeckGlArcRoute {
       nombre: route.aerolinea?.nombre ?? route.codigoAerolinea ?? 'Desconocida',
     },
     distanciaKm: aDecimas(distanciaKm),
-    distanciaNm: aDecimas(distanciaKm / KM_POR_MILLA_NAUTICA),
     escalas: route.escalas,
   };
 }
@@ -325,7 +322,6 @@ export class ExploracionRutas {
       origen: resumenDeAeropuerto(first.origen),
       destino: resumenDeAeropuerto(first.destino),
       distanciaKm: aDecimas(distanciaKm),
-      distanciaNm: aDecimas(distanciaKm / KM_POR_MILLA_NAUTICA),
       cantidadOperadores: rutas.length,
       operadores: rutas.map((r) => ({
         nombreAerolinea:

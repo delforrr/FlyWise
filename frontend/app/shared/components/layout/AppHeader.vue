@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useCountryLocale } from "../../composables/useCountryLocale";
-import { usePaletaComandosAbierta } from "../../composables/useEstadoUi";
 
 const { locale } = useCountryLocale();
 const languages = [
@@ -41,7 +40,6 @@ onBeforeUnmount(() => {
   document.documentElement.style.removeProperty("--header-bottom");
 });
 
-const isPaletteOpen = usePaletaComandosAbierta();
 const { isOpen: isGlobalFilterOpen } = useGlobalMap();
 </script>
 
@@ -110,20 +108,6 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         label="Destinos"
         :ui="{ label: 'hidden sm:inline' }"
       />
-      <UButton
-        icon="i-lucide-command"
-        variant="ghost"
-        color="neutral"
-        class="hidden md:flex rounded-xl font-mono text-xs text-text-muted hover:text-text-main hover:bg-surface-accent border border-border-subtle/70 transition-all shrink-0 px-2 sm:px-2.5"
-        aria-label="Abrir paleta de comandos"
-        title="Buscar comandos (⌘K)"
-        @click="isPaletteOpen = true"
-      >
-        <span class="hidden 2xl:inline-flex items-center gap-0.5">
-          <UKbd value="meta" />
-          <UKbd value="k" />
-        </span>
-      </UButton>
       <UTabs
         v-model="locale"
         :items="languages"
@@ -148,6 +132,4 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
     </template>
   </UHeader>
   </div>
-
-  <CommandPalette />
 </template>

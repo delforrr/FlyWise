@@ -140,7 +140,7 @@ flowchart TD
 - **HUD de Control:** Instrumental de navegación que incluye brújula dinámica, indicador de inclinación.
 - **Panel de Comando Global:** Acceso mediante la combinación de teclas `Cmd+K` o `Ctrl+K` para búsqueda rápida de aeropuertos, rutas directas y ejecución de atajos del sistema.
 - **Atajos de Teclado:** Controles rápidos para centrado cardinal norte, alternancia de vista tridimensional, apertura de búsqueda y despliegue del manual de atajos.
-- **Tooltips Dinámicos:** Inspección en tiempo real de arcos y nodos aeroportuarios con cálculo instantáneo de distancias ortodrómicas en kilómetros y millas náuticas, junto con coordenadas geográficas en formato SRID 4326.
+- **Tooltips Dinámicos:** Inspección en tiempo real de arcos y nodos aeroportuarios con la distancia en kilómetros y las coordenadas de cada aeropuerto.
 
 ### 4.2 Auditoría y Comparativa de Rutas
 
@@ -196,7 +196,7 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 
 ### 4.5 Módulo turístico (destinos por ciudad)
 
-Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa, la paleta de comandos (⌘K) y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
+Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
 
 - `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas.
 - `GET /api/destinos/:iata[?origen=IATA]` arma la ficha:

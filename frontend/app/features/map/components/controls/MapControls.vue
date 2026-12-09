@@ -76,37 +76,21 @@ onMounted(() => { montado.value = true; });
       <legend class="sr-only">Controles de orientación y encuadre</legend>
       <UTooltip
         v-if="montado && performance.allow3D.value"
-        text="Alternar perspectiva 2D / 3D"
+        text="Alternar perspectiva 2D / 3D (M)"
         :content="{ side: 'left' }"
       >
         <ControlButton type="toggle3D" />
       </UTooltip>
       <UTooltip
-        text="Restablecer orientación al norte"
+        text="Orientar al norte (N)"
         :content="{ side: 'left' }"
       >
         <ControlButton type="resetNorth" />
       </UTooltip>
-      <UTooltip text="Encuadrar ruta seleccionada" :content="{ side: 'left' }">
+      <UTooltip text="Encuadrar ruta seleccionada (F)" :content="{ side: 'left' }">
         <ControlButton type="fitRoute" />
       </UTooltip>
     </fieldset>
 
-    <!-- Micro-separador (Solo Desktop lg+) -->
-    <USeparator
-      class="hidden lg:block w-6 opacity-60 my-1 border-t border-border-subtle"
-      size="xs"
-    />
-
-    <!-- Manual de Atajos (Solo Desktop lg+) -->
-    <fieldset
-      class="m-0 p-0 border-0 min-w-0 hidden lg:flex flex-col items-center"
-      aria-label="Manual de atajos y ayuda"
-    >
-      <legend class="sr-only">Manual de atajos y ayuda</legend>
-      <UTooltip text="Manual de atajos (?)" :content="{ side: 'left' }">
-        <ControlButton type="shortcuts" />
-      </UTooltip>
-    </fieldset>
   </HudContainer>
 </template>
