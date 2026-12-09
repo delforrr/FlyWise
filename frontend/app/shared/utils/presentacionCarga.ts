@@ -1,4 +1,5 @@
 import type { CargaFuente, CausaFallo } from '../types/fuente';
+import { formatearFechaHora } from './formato';
 
 export interface PresentacionCarga {
   titulo: string;
@@ -27,7 +28,19 @@ const EN_CURSO = {
 export const cargaEnCurso = (carga: CargaFuente | null | undefined) =>
   !!carga && carga.estado in EN_CURSO;
 
-export function presentarCarga({ estado, causa }: CargaFuente): PresentacionCarga {
+/**
+ * `reanudaEn`: hasta cuándo la fuente pidió esperar por su cuota. Una carga en curso que espera no
+ * avanza: se presenta en pausa, con la fecha en que sigue sola, y no como si estuviera trabajando.
+ */
+export function presentarCarga({ estado, causa }: CargaFuente, reanudaEn?: string | null): PresentacionCarga {
+  if (reanudaEn && estado in EN_CURSO)
+    return {
+      titulo: 'Carga en espera de cuota',
+      accion: `Sigue sola el ${formatearFechaHora(reanudaEn)}, cuando se renueve la cuota. Lo leído se conserva.`,
+      etiqueta: 'En espera',
+      color: 'warning',
+      icono: 'i-lucide-hourglass',
+    };
   if (estado === 'completed')
     return { titulo: 'Última carga publicada', accion: '', etiqueta: 'Publicada', color: 'success', icono: 'i-lucide-circle-check' };
   if (estado === 'failed') {

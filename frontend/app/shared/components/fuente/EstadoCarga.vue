@@ -5,13 +5,15 @@ import type { CargaFuente } from "../../types/fuente";
 import { cargaEnCurso, presentarCarga } from "../../utils/presentacionCarga";
 
 /** Cómo terminó (o cómo va) la última carga y qué hacer al respecto. `verHistorial` ofrece ir a su detalle. */
-const props = defineProps<{ carga: CargaFuente; guardando?: boolean; verHistorial?: boolean }>();
+const props = defineProps<{ carga: CargaFuente; guardando?: boolean; verHistorial?: boolean; reanudaEn?: string | null }>();
 const emit = defineEmits<{ reintentar: [id: string]; historial: [] }>();
 /** Una carga en curso se sigue en el historial y una fallida se diagnostica ahí: el botón dice cuál de las dos. */
 const enCurso = computed(() => cargaEnCurso(props.carga));
 const conDetalle = computed(() => props.verHistorial && (enCurso.value || props.carga.estado === "failed"));
 
-const vista = computed(() => presentarCarga(props.carga));
+const vista = computed(() => presentarCarga(props.carga, props.reanudaEn));
+/** Esperando la cuota no avanza: sin barra, que sugeriría trabajo en marcha. */
+const enEspera = computed(() => enCurso.value && !!props.reanudaEn);
 const descripcion = computed(() => [
   [props.carga.periodo && nombreMes(props.carga.periodo), props.carga.alcance].filter(Boolean).join(" · "),
   vista.value.accion,
@@ -27,13 +29,13 @@ const descripcion = computed(() => [
       <!-- El avance va dentro del aviso: suelto debajo parecía un separador. -->
       <template #description>
         <p v-if="descripcion">{{ descripcion }}</p>
-        <UProgress v-if="enCurso" :model-value="carga.progresoPercent" size="xs" class="mt-2" aria-label="Avance de la carga" />
+        <UProgress v-if="enCurso && !enEspera" :model-value="carga.progresoPercent" size="xs" class="mt-2" aria-label="Avance de la carga" />
       </template>
       <template #actions>
         <UButton
           v-if="conDetalle" :color="vista.color" variant="soft" size="md"
-          :icon="enCurso ? 'i-lucide-activity' : 'i-lucide-history'"
-          @click="emit('historial')">{{ enCurso ? "Ver carga en proceso" : "Ver historial" }}</UButton>
+          :icon="enEspera ? 'i-lucide-hourglass' : enCurso ? 'i-lucide-activity' : 'i-lucide-history'"
+          @click="emit('historial')">{{ enEspera ? "Ver carga en espera" : enCurso ? "Ver carga en proceso" : "Ver historial" }}</UButton>
         <UButton
           v-if="carga.estado === 'failed' && carga.reintentable"
           color="neutral" variant="outline" size="sm" :disabled="guardando" @click="emit('reintentar', carga.id)">

@@ -54,4 +54,11 @@ describe('useCargasFuente', () => {
     expect(presentarCarga(carga({ estado: 'failed', causa: 'NO_PUBLICADO' }))).toMatchObject({ etiqueta: 'No publicado', color: 'warning' });
     expect(presentarCarga(carga({ estado: 'failed', causa: 'DESCARTES' }))).toMatchObject({ etiqueta: 'Falló', color: 'error' });
   });
+
+  it('una carga en curso que espera la cuota se presenta en pausa, con la fecha en que sigue', () => {
+    expect(presentarCarga(carga({ estado: 'running' }), '2026-12-13T21:00:00Z')).toMatchObject({ titulo: 'Carga en espera de cuota', color: 'warning' });
+    expect(presentarCarga(carga({ estado: 'running' }), null)).toMatchObject({ titulo: 'Carga en curso', color: 'info' });
+    // Una carga terminada no está esperando nada, aunque la cuota siga cerrada.
+    expect(presentarCarga(carga({ estado: 'completed' }), '2026-12-13T21:00:00Z')).toMatchObject({ color: 'success' });
+  });
 });

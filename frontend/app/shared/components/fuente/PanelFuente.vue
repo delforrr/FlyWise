@@ -38,6 +38,11 @@ const cargaVisible = computed(() => {
   return carga && !(props.ocultarExito && presentarCarga(carga).color === "success") ? carga : null;
 });
 const pestana = ref<string>("datos");
+/** Fin de la espera de cuota, si la hay: una carga en curso queda en pausa hasta entonces. */
+const reanudaEn = computed(() => {
+  const ms = props.estado?.esperaCuotaMs;
+  return ms ? new Date(Date.now() + ms).toISOString() : null;
+});
 const espera = computed(() => {
   const ms = props.estado?.esperaCuotaMs;
   return ms == null ? null : Math.ceil(ms / 1000);
@@ -61,7 +66,7 @@ const espera = computed(() => {
     </div>
     <UAlert v-if="error" color="error" variant="subtle" :description="error" role="alert" />
     <EstadoCarga
-      v-if="cargaVisible" :carga="cargaVisible" :guardando="guardando" :ver-historial="pestana !== 'cargas'"
+      v-if="cargaVisible" :carga="cargaVisible" :guardando="guardando" :ver-historial="pestana !== 'cargas'" :reanuda-en="reanudaEn"
       @reintentar="emit('reintentar', $event)" @historial="pestana = 'cargas'" />
     <UTabs v-model="pestana" :items="PESTANAS" variant="link" color="neutral">
       <template #datos><div class="space-y-5 pt-2"><slot name="datos" /></div></template>
