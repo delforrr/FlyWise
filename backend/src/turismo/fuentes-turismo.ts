@@ -81,7 +81,8 @@ export class FuentesTurismo {
 
   guia(lugar: LugarBuscado) {
     return this.consultar(
-      'turismo-guia',
+      // v2: la guía guarda las imágenes del artículo; las anteriores no las tienen.
+      'turismo-guia-v2',
       lugar,
       (guia) => (guia ? TTL.guia : TTL.ausente),
       () => buscarGuia(lugar, this.pedir),

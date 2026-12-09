@@ -55,7 +55,7 @@ describe('FuentesTurismo', () => {
     expect((await fuentes.guia(lugar))?.secciones[0].listados).toHaveLength(1);
     expect(await fuentes.guia(lugar)).not.toBeNull();
     expect(pedir).toHaveBeenCalledTimes(1);
-    expect(ttls('turismo-guia')).toEqual([TTL.guia]);
+    expect(ttls('turismo-guia-v2')).toEqual([TTL.guia]);
   });
 
   it('«sin guía» confirmado por la fuente se guarda un día', async () => {
@@ -63,7 +63,7 @@ describe('FuentesTurismo', () => {
       Promise.resolve({ error: { code: 'missingtitle' } }),
     );
     expect(await fuentes.guia(lugar)).toBeNull();
-    expect(ttls('turismo-guia')).toEqual([TTL.ausente]);
+    expect(ttls('turismo-guia-v2')).toEqual([TTL.ausente]);
   });
 
   it('un 429 no se guarda como «sin guía»: se recuerda el fallo lo que pidió la fuente', async () => {
@@ -74,7 +74,7 @@ describe('FuentesTurismo', () => {
     await expect(fuentes.guia(lugar)).rejects.toThrow('HTTP 429');
     // El fallo guardado evita volver a pedir en ráfaga.
     expect(pedir).toHaveBeenCalledTimes(1);
-    expect(ttls('turismo-guia')).toEqual([90]);
+    expect(ttls('turismo-guia-v2')).toEqual([90]);
   });
 
   it('el tiempo de un fallo se acota entre 1 y 15 minutos', async () => {
