@@ -100,7 +100,7 @@ const sinVincular = ref(0);
     <EtlPipelineList v-else-if="pagina.cargado" :pipelines="pipelines" :filtro-inicial="route.query.estado === 'problemas' ? 'has_issues' : undefined" @accion="alElegir" />
 
     <section aria-labelledby="publicadas-titulo" class="space-y-2">
-      <h2 id="publicadas-titulo" class="text-lg font-semibold">Actividad y puntualidad de aeropuertos</h2>
+      <h2 id="publicadas-titulo" class="text-lg font-semibold">Indicadores de vuelos</h2>
       <ul class="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-card">
         <li v-for="fuente in PUBLICADAS" :key="fuente.id">
           <NuxtLink :to="`/admin/fuentes/${fuente.id}`" class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-accent">

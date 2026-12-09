@@ -70,7 +70,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     }
   });
 
-  it("muestra cero, fuente y contadores sin confundir indicadores con OTP de rutas", async () => {
+  it("muestra cero sin desplegables de metodología ni confundir indicadores con OTP de rutas", async () => {
     fetcher.mockImplementation(async (path: string) =>
       /\/(fuentes|sin-correspondencia|ejecuciones|estado)$/.test(path)
         ? path.endsWith("/estado") ? estadoFuente() : []
@@ -107,8 +107,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("0,0 %");
     expect(wrapper.text()).toContain("EUROCONTROL");
-    expect(wrapper.text()).toContain("15:59");
-    expect(wrapper.text()).toContain("No son cancelaciones");
+    expect(wrapper.text()).not.toContain("atribución");
     await wrapper.get('select[aria-label="Granularidad"]').setValue("WK");
     await wrapper.get("form").trigger("submit");
     await flushPromises();

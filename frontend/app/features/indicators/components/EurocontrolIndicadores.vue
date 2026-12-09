@@ -40,27 +40,4 @@ const columnas: TableColumn<Indicador>[] = [
     </template>
     <template #periodo-cell="{ row: { original: fila } }">{{ fila.granularidad }} · {{ fila.desde }} — {{ fila.hasta }}</template>
   </TablaPaginada>
-  <UCollapsible v-if="indicadores.length" class="border-t border-border-subtle pt-3 text-sm">
-    <UButton trailing-icon="i-lucide-chevron-down" variant="outline" color="neutral">EUROCONTROL — atribución, metodología y contadores nativos</UButton>
-    <template #content>
-      <p class="pt-2 text-text-muted">«Programaciones no operadas» es el contador nativo MISSING_SCHED_FLIGHTS. No son cancelaciones.</p>
-      <p class="py-2">{{ indicadores[0]!.atribucion }} · Actualizado {{ indicadores[0]!.actualizadoEn }}</p>
-      <a :href="indicadores[0]!.uri" target="_blank" rel="noopener noreferrer" class="underline">Archivo oficial</a>
-      <p class="whitespace-pre-wrap py-3">{{ indicadores[0]!.aviso }}</p>
-      <ul class="space-y-1">
-        <li v-for="(fila, indice) in indicadores[0]!.metodologia" :key="indice">{{ fila.join(" — ") }}</li>
-      </ul>
-      <UCollapsible v-for="fila in indicadores" :key="`${fila.entidad}-${fila.granularidad}-${fila.hasta}`" class="mt-2">
-        <UButton trailing-icon="i-lucide-chevron-down" variant="outline" color="neutral">{{ fila.entidad }} · {{ fila.granularidad }} · {{ fila.hasta }} — valores publicados</UButton>
-        <template #content>
-          <dl class="grid grid-cols-2 gap-x-4">
-            <template v-for="(valor, clave) in fila.valores" :key="clave">
-              <dt>{{ clave }}</dt>
-              <dd class="text-right tabular-nums">{{ valor ?? "—" }}</dd>
-            </template>
-          </dl>
-        </template>
-      </UCollapsible>
-    </template>
-  </UCollapsible>
 </template>
