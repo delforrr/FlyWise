@@ -19,9 +19,26 @@ export function accionPrincipal(proceso: ProcesoEtl): AccionPrincipal {
   return { tipo: 'cargar', etiqueta, icono };
 }
 
-/** Ficha con historial y configuración de un proceso. */
-export const rutaFicha = (proceso: ProcesoEtl) => `/admin/fuentes/${proceso.id}`;
+/** Página de la fuente: la del proveedor para BTS y OAG, que agrupa sus datos y cargas; si no, la propia. */
+export const rutaFuente = (proceso: Pick<ProcesoEtl, 'slug' | 'operacion'>) =>
+  `/admin/fuentes/${proceso.operacion ? proceso.operacion.proveedor.toLowerCase() : proceso.slug}`;
 
-/** BTS y OAG abren además sus datos publicados y pendientes, que son por proveedor. */
-export const rutaDatos = (proceso: ProcesoEtl) =>
-  proceso.operacion ? `/admin/fuentes/${proceso.operacion.proveedor.toLowerCase()}` : rutaFicha(proceso);
+/** Dónde se ven las cargas de la fuente, la que está en curso incluida. */
+export const rutaHistorial = (proceso: Pick<ProcesoEtl, 'slug' | 'operacion'>) =>
+  proceso.operacion ? `${rutaFuente(proceso)}?pestana=cargas` : `${rutaFuente(proceso)}#historial`;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Qué mostrar en `/admin/fuentes/<slug>`: la fuente, o adónde redirigir cuando la URL es la vieja
+ * (con el id) o la de un servicio de BTS u OAG, que se ve en la página de su proveedor.
+ */
+export function resolverFuente<T extends Pick<ProcesoEtl, 'id' | 'slug' | 'operacion'>>(
+  procesos: readonly T[],
+  slug: string,
+): { proceso: T } | { redirigir: string } | null {
+  const proceso = procesos.find((p) => p.slug === slug) ?? (UUID.test(slug) ? procesos.find((p) => p.id === slug) : undefined);
+  if (!proceso) return null;
+  const ruta = rutaFuente(proceso);
+  return ruta === `/admin/fuentes/${slug}` ? { proceso } : { redirigir: ruta };
+}

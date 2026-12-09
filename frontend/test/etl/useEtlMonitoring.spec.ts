@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toRaw } from 'vue';
-import HistorialServicio from '../../app/features/etl/components/HistorialServicio.vue';
+import CargasFuente from '../../app/features/etl/components/CargasFuente.vue';
 import { useEtlMonitoring } from '../../app/features/etl/composables/useEtlMonitoring';
 
 // El SSE en vivo no se prueba aquí: se evita que la página abra una conexión de red real.
@@ -16,10 +16,21 @@ const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'com
 const modalDescartes = { template: '<i />' };
 const modal = { props: ['open'], template: '<div v-if="open" role="dialog"><slot name="body" /><slot name="footer" /></div>' };
 const button = { template: '<button><slot /></button>' };
+/** El historial es plegable y tabular: los stubs lo muestran desplegado y con las acciones de cada fila a la vista. */
+const historial = {
+  UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
+  UTable: {
+    props: ['data', 'columns'],
+    template: `<table><tr v-for="fila in data" :key="fila.id"><td v-for="c in columns" :key="c.id"><slot :name="c.id + '-cell'" :row="{ original: fila }" /></td></tr></table>`,
+  },
+  UDropdownMenu: { props: ['items'], template: '<div><button v-for="i in items" :key="i.label" @click="i.onSelect()">{{ i.label }}</button></div>' },
+  UBadge: { template: '<span><slot /></span>' },
+};
 beforeEach(() => {
   fetcher.mockReset();
   fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] : url === '/api/etl/historial' ? [job] : []);
   vi.stubGlobal('$fetch', fetcher);
+  vi.stubGlobal('useRoute', () => ({ hash: '' }));
 });
 describe('Real ETL monitoring', () => {
   it('actualiza el historial de OAG mientras está abierto y cancela la consulta al cerrarlo', async () => {
@@ -32,16 +43,17 @@ describe('Real ETL monitoring', () => {
       ? [{ id: 'e1', creadoEn: '2026-10-24T00:00:01Z', nivel: 'info', mensaje: 'Carga OAG solicitada' }]
       : [{ ...job, proveedor: 'OAG', estado: lecturas++ ? 'completed' : 'running' }]);
     const consultas = () => fetcher.mock.calls.filter(([url]) => !String(url).endsWith('/eventos'));
-    const wrapper = mount(HistorialServicio, {
-      props: { servicio: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
-      global: { components: { UModal: modal, UButton: button }, stubs: { EtlDiscardedModal: modalDescartes } },
+    const wrapper = mount(CargasFuente, {
+      props: { proceso: { ...monitor.pipelines.value[0]!, nombre: 'OAG' } },
+      global: { components: { UModal: modal, UButton: button, ...historial }, stubs: { EtlDiscardedModal: modalDescartes } },
     });
     try {
       await flushPromises();
-      expect(wrapper.text()).toContain('OAG · En curso');
+      expect(wrapper.text()).toContain('Carga en curso');
       expect(wrapper.text()).toContain('Carga OAG solicitada');
       await vi.advanceTimersByTimeAsync(5000);
-      expect(wrapper.text()).toContain('OAG · Completada');
+      expect(wrapper.text()).not.toContain('Carga en curso');
+      expect(wrapper.find('table').text()).toContain('Bien');
       const signal = consultas().at(-1)?.[1].signal;
       wrapper.unmount();
       expect(signal?.aborted).toBe(true);
@@ -102,12 +114,12 @@ describe('Real ETL monitoring', () => {
     const sinDescartes = { ...job, id: 'j3', filasDescartadas: 0 };
     fetcher.mockImplementation(async (url: string) => url === '/api/etl/procesos' ? [proceso] : url.endsWith('/historial') ? [job, fallida, sinDescartes] : []);
     const monitor = useEtlMonitoring(); await monitor.refresh();
-    const wrapper = mount(HistorialServicio, {
-      props: { servicio: monitor.pipelines.value[0]! },
-      global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` } }, stubs: { EtlDiscardedModal: true } },
+    const wrapper = mount(CargasFuente, {
+      props: { proceso: monitor.pipelines.value[0]! },
+      global: { components: { UModal: modal, UButton: { template: `<button @click="$emit('click')"><slot /></button>` }, ...historial }, stubs: { EtlDiscardedModal: true } },
     });
     await flushPromises();
-    const botones = wrapper.findAll('li button').filter(b => b.text() === 'Reintentar');
+    const botones = wrapper.findAll('table button').filter(b => b.text() === 'Reintentar');
     expect(botones).toHaveLength(2);
     await botones[1]!.trigger('click');
     await flushPromises();

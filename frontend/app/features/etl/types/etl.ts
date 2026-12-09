@@ -111,6 +111,8 @@ export interface ProcesoEtl {
   operacion?: ServicioOperaciones;
   intento?: number;
   id: PipelineId;
+  /** Identificador legible y estable de la URL (`/admin/fuentes/<slug>`); lo asigna el backend. */
+  slug: string;
   latestJobId?: string;
   estadoEjecucion?: EstadoEjecucion;
   pausado?: boolean;
@@ -179,7 +181,7 @@ export type EjecucionHistorial = EjecucionEtl & {
 };
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
 export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
-export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {
+export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'slug' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {
   pausado: boolean;
   /** Próxima ejecución real del cron (ISO 8601); null si no está programado. */
   proximaEjecucion?: string | null;

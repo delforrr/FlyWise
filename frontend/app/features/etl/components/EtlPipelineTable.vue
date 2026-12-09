@@ -5,7 +5,7 @@ import { usePaginaPorFiltro } from "~/shared/composables/usePaginaPorFiltro";
 import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
 import AccionesFuente from "./AccionesFuente.vue";
-import { rutaDatos } from "../utils/accionFuente";
+import { rutaFuente } from "../utils/accionFuente";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
@@ -68,7 +68,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
             <UIcon :name="row.original.icon" class="w-4 h-4" />
           </div>
           <div class="min-w-0">
-            <NuxtLink :to="rutaDatos(row.original)" class="block truncate text-sm font-medium text-text-main underline-offset-4 hover:underline">
+            <NuxtLink :to="rutaFuente(row.original)" class="block truncate text-sm font-medium text-text-main underline-offset-4 hover:underline">
               {{ row.original.nombre }}
             </NuxtLink>
             <span class="text-xs text-text-muted block truncate">

@@ -3,7 +3,7 @@ import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
 import { datosError } from '~/shared/services/http';
 import type { ProcesoEtl, TriggerSyncOptions } from '../types/etl';
 import type { MuestraDescartada } from '~/shared/types/ejecucion';
-import { rutaFicha, type AccionFuente } from '../utils/accionFuente';
+import { rutaHistorial, type AccionFuente } from '../utils/accionFuente';
 import { useEtlMonitoring } from './useEtlMonitoring';
 import { usePipelineCrud } from './usePipelineCrud';
 
@@ -155,8 +155,8 @@ export function useServiciosPagina() {
     const acciones: Record<AccionFuente, () => unknown> = {
       cargar: () => handleOpenTrigger(proceso),
       descartes: () => verDescartes(proceso),
-      historial: () => navigateTo(rutaFicha(proceso)),
-      avance: () => navigateTo(rutaFicha(proceso)),
+      historial: () => navigateTo(rutaHistorial(proceso)),
+      avance: () => navigateTo(rutaHistorial(proceso)),
       editar: () => handleOpenEdit(proceso),
       duplicar: () => handleOpenDuplicate(proceso.id),
       alternar: () => handleToggleStatus(proceso),
