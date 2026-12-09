@@ -28,6 +28,7 @@ export function fichaFixture(extra: Partial<FichaDestino> = {}): FichaDestino {
       url: 'https://upload.wikimedia.org/x.jpg', ancho: 1600, alto: 229, pagina: 'https://commons.wikimedia.org/wiki/File:X.jpg',
       autor: 'Pablo Dodda', licencia: 'CC BY 2.0', licenciaUrl: 'https://creativecommons.org/licenses/by/2.0',
     },
+    galeria: [],
     guia: {
       fuente: 'Wikivoyage', licencia: 'CC BY-SA 4.0', idioma: 'es', titulo: 'Buenos Aires',
       url: 'https://es.wikivoyage.org/wiki/Buenos_Aires', introduccion: 'Capital de la Argentina.',

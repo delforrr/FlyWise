@@ -104,6 +104,7 @@ export function indiceFicha(ficha: FichaDestino | null): EntradaIndice[] {
   const secciones = ficha?.guia?.secciones.map(({ clave }) => ({ id: `seccion-${clave}`, ...SECCIONES_GUIA[clave] }));
   return [
     { id: 'resumen', titulo: 'Resumen', icono: 'i-lucide-info' },
+    ...(ficha?.galeria?.length ? [{ id: 'galeria', titulo: 'Fotos', icono: 'i-lucide-images' }] : []),
     ...(puntosAtracciones(ficha?.guia ?? null).length ? [{ id: 'mapa', titulo: 'Mapa', icono: 'i-lucide-map-pin' }] : []),
     ...(secciones ?? [{ id: 'guia', titulo: 'Guía', icono: 'i-lucide-book-open' }]),
     { id: 'datos', titulo: 'Datos prácticos', icono: 'i-lucide-clipboard-list' },

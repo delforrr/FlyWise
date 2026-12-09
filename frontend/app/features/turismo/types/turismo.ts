@@ -52,6 +52,11 @@ export interface CiudadFicha {
 
 export type Portada = Imagen;
 
+/** Foto de la galería: una imagen del artículo de Wikivoyage con su epígrafe. */
+export interface ImagenGaleria extends Imagen {
+  leyenda: string | null;
+}
+
 export type ClaveSeccion = 'ver' | 'hacer' | 'comer' | 'salir' | 'comprar' | 'seguridad';
 
 export interface ListadoTuristico {
@@ -136,11 +141,12 @@ export interface LlegadasDestino {
 }
 
 /** Bloque de la ficha cuya fuente falló. */
-export type BloqueDestino = 'datos' | 'guia' | 'portada' | 'eventos' | 'llegadas';
+export type BloqueDestino = 'datos' | 'guia' | 'portada' | 'galeria' | 'eventos' | 'llegadas';
 
 export interface FichaDestino {
   ciudad: CiudadFicha;
   portada: Portada | null;
+  galeria: ImagenGaleria[] | null;
   guia: GuiaDestino | null;
   datosPracticos: DatosPracticos | null;
   eventos: EventosDestino | null;
