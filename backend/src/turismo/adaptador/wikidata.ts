@@ -174,18 +174,23 @@ export function nombreComparable(nombre: string) {
 
 /**
  * La ciudad de los aeropuertos pedidos entre las que devuelve Wikidata: la que sirve a más
- * de ellos; a igualdad, la que se llama como en el catálogo y luego la que tiene guía.
+ * de ellos; a igualdad, la que sirve al aeropuerto principal, luego la que se llama como en
+ * el catálogo y luego la que tiene guía. El nombre de Wikidata viene en español y el del
+ * catálogo suele estar en inglés («Frankfurt am Main» y «Fráncfort del Meno» no coinciden):
+ * sin el principal, FRA y HHN empataban y podía ganar Renania-Palatinado (la de HHN).
  * Un aeropuerto puede servir a su municipio, a su área metropolitana o (por error) a sí mismo.
  */
 export function elegirCiudad(
   respuesta: unknown,
   nombreCatalogo: string,
+  iataPrincipal?: string,
 ): CiudadWikidata | null {
   const filas =
     (respuesta as { results?: { bindings?: Fila[] } })?.results?.bindings ?? [];
   const buscado = nombreComparable(nombreCatalogo);
   const puntaje = (c: CiudadWikidata) =>
     c.iatas.length * 100 +
+    (iataPrincipal && c.iatas.includes(iataPrincipal) ? 50 : 0) +
     (nombreComparable(c.nombre) === buscado ? 10 : 0) +
     (c.articulos.es || c.articulos.en ? 1 : 0);
   return (

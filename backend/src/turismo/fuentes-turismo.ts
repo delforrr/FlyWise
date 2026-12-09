@@ -59,16 +59,19 @@ export class FuentesTurismo {
     @Optional() private readonly cache?: LecturasCacheService,
   ) {}
 
+  /** `iatas` con el aeropuerto principal (el más conectado) primero: desempata la ciudad. */
   ciudadWikidata(iatas: string[], nombreCatalogo: string) {
     const ordenados = [...iatas].sort();
+    const [principal] = iatas;
     return this.consultar(
       'turismo-wikidata',
-      { iatas: ordenados, nombreCatalogo },
+      { iatas: ordenados, nombreCatalogo, principal },
       (ciudad) => (ciudad ? TTL.wikidata : TTL.ausente),
       async () =>
         elegirCiudad(
           await this.pedir(urlConsultaCiudades(ordenados)),
           nombreCatalogo,
+          principal,
         ),
     );
   }

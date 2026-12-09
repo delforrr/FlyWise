@@ -67,6 +67,22 @@ describe('elegirCiudad', () => {
     expect(soloSvg?.archivoPortada).toBe('Mapa.svg');
   });
 
+  it('a igualdad de aeropuertos gana la del principal aunque el nombre no coincida', () => {
+    const respuesta = fixtureTurismo('wikidata-newark') as {
+      results: { bindings: Record<string, { value: string }>[] };
+    };
+    const [primera, segunda] = respuesta.results.bindings;
+    primera.iatas.value = 'HHN';
+    segunda.iatas.value = 'FRA';
+    for (const fila of [primera, segunda]) delete fila.articuloEs;
+    expect(elegirCiudad(respuesta, 'Frankfurt am Main', 'FRA')?.nombre).toBe(
+      segunda.nombre.value,
+    );
+    expect(elegirCiudad(respuesta, 'Frankfurt am Main', 'HHN')?.nombre).toBe(
+      primera.nombre.value,
+    );
+  });
+
   it('entre varias ciudades servidas elige la que coincide con el catálogo', () => {
     const ciudad = elegirCiudad(fixtureTurismo('wikidata-newark'), 'Newark');
     expect(ciudad?.nombre).toBe('Newark');
