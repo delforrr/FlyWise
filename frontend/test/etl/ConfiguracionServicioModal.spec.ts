@@ -1,3 +1,4 @@
+import { UStepper, URadioGroup } from '../shared/stubsNuxtUi';
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import ConfiguracionServicioModal from '~/shared/components/servicio/ConfiguracionServicioModal.vue';
@@ -8,6 +9,8 @@ import { ANAC, EUROCONTROL } from '~/shared/utils/proveedoresIndicadores';
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => vi.fn().mockResolvedValue([]) }));
 
 const stubs = {
+  UStepper,
+  URadioGroup,
   UModal: { template: '<div><slot name="body" /><slot name="footer" /></div>' },
   UInput: {
     props: ['modelValue'],

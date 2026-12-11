@@ -36,41 +36,31 @@ defineProps<{ errores: { nombre: string } }>();
 
     <fieldset>
       <legend class="mb-1.5 block font-semibold text-text-main">Qué datos carga *</legend>
-      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <button
-          v-for="opcion in ENTIDADES_DESTINO"
-          :key="opcion.value"
-          :aria-pressed="form.entidadDestino === opcion.value"
-          type="button"
-          class="cursor-pointer rounded-xl border p-3 text-left transition-all"
-          :class="form.entidadDestino === opcion.value
-            ? 'border-primary bg-primary/5 text-primary shadow-xs'
-            : 'border-border-subtle bg-surface-card text-text-main hover:border-border-hover'"
-          @click="form.entidadDestino = opcion.value"
-        >
-          <span class="mb-1 block text-xs font-bold">{{ opcion.label }}</span>
-          <span class="block text-xs leading-tight text-text-muted">{{ opcion.descripcion }}</span>
-        </button>
-      </div>
+      <URadioGroup
+        v-model="form.entidadDestino"
+        :items="ENTIDADES_DESTINO"
+        value-key="value"
+        description-key="descripcion"
+        variant="card"
+        size="sm"
+        :ui="{ fieldset: 'grid grid-cols-1 gap-2.5 sm:grid-cols-3' }"
+      />
     </fieldset>
 
     <fieldset>
       <legend class="mb-1.5 block text-xs font-semibold text-text-muted">Icono de Identificación</legend>
       <div class="flex flex-wrap items-center gap-2">
-        <button
+        <UButton
           v-for="icono in ICONOS_SERVICIO"
           :key="icono"
           :aria-pressed="form.icon === icono"
           :aria-label="icono"
-          type="button"
-          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border transition-colors"
-          :class="form.icon === icono
-            ? 'border-primary bg-primary/10 text-primary'
-            : 'border-border-subtle bg-surface-card text-text-dim hover:border-border-hover'"
+          :icon="icono"
+          size="sm"
+          :color="form.icon === icono ? 'primary' : 'neutral'"
+          :variant="form.icon === icono ? 'soft' : 'outline'"
           @click="form.icon = icono"
-        >
-          <UIcon :name="icono" class="h-4 w-4" />
-        </button>
+        />
       </div>
     </fieldset>
   </div>

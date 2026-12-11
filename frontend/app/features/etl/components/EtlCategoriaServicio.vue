@@ -26,14 +26,14 @@ const categorias = [
     @update:open="(abierto: boolean) => { if (!abierto) emit('close') }">
     <template #body>
       <div class="grid gap-3 sm:grid-cols-2">
-        <button
-          v-for="categoria in categorias" :key="categoria.categoria" type="button"
-          class="flex cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-surface-card p-4 text-left transition-colors hover:border-border-hover focus-visible:outline-2 focus-visible:outline-primary"
+        <UButton
+          v-for="categoria in categorias" :key="categoria.categoria" color="neutral" variant="outline"
+          class="h-auto flex-col items-start gap-2 whitespace-normal rounded-xl bg-surface-card p-4 text-left"
           @click="emit('elegir', categoria.categoria)">
           <UIcon :name="categoria.icono" class="size-6 text-primary" />
           <span class="text-sm font-semibold">{{ categoria.titulo }}</span>
           <span class="text-xs text-text-muted">{{ categoria.descripcion }}</span>
-        </button>
+        </UButton>
       </div>
     </template>
   </UModal>

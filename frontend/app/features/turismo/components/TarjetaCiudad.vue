@@ -16,7 +16,9 @@ const props = withDefaults(defineProps<{ ciudad: CiudadIndice; grande?: boolean;
 });
 const nombre = computed(() => props.ciudad.nombreEs ?? props.ciudad.ciudad);
 const pais = computed(() => nombrePais(props.ciudad.codigoIsoPais, props.ciudad.pais));
-const numeroRutas = useTemplateRef<HTMLElement>("numeroRutas");
+// Un componente expone su elemento raíz en `$el`.
+const insigniaRutas = useTemplateRef<{ $el: HTMLElement }>("insigniaRutas");
+const numeroRutas = computed(() => insigniaRutas.value?.$el ?? null);
 const rutas = useContador(() => props.ciudad.cantidadRutas, numeroRutas);
 const fotoFallida = ref(false);
 /** Una foto que no carga se trata como ausente: el texto blanco no se leería sobre el fondo. */
@@ -62,14 +64,17 @@ const transicion = computed(() => ({
       aria-hidden="true"
     >{{ ciudad.iata }}</span>
 
-    <span
-      ref="numeroRutas"
-      class="absolute right-3 top-3 flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums backdrop-blur-sm"
+    <UBadge
+      ref="insigniaRutas"
+      color="neutral"
+      variant="subtle"
+      size="md"
+      icon="i-lucide-plane"
+      class="absolute right-3 top-3 rounded-full tabular-nums backdrop-blur-sm"
       :class="conFoto ? 'bg-black/45 text-white' : 'bg-surface-card/80 text-text-muted'"
     >
-      <UIcon name="i-lucide-plane" class="size-3.5" aria-hidden="true" />
       {{ formatearCantidad(rutas) }} <span class="sr-only">rutas</span>
-    </span>
+    </UBadge>
 
     <span class="flex items-center gap-1.5 text-sm" :class="conFoto ? 'text-white/85' : 'text-text-muted'">
       <BanderaPais :codigo="ciudad.codigoIsoPais" />

@@ -12,6 +12,11 @@ const REINTENTOS = [
   { valor: 2, label: "2 reintentos (Backoff exponencial)" },
   { valor: 5, label: "5 reintentos" },
 ];
+const opcionesReintentos = computed(() => {
+  const items = REINTENTOS.map((r) => ({ label: r.label, value: r.valor }));
+  const actual = form.value.maximoReintentos;
+  return items.some((i) => i.value === actual) ? items : [{ label: `${actual} reintentos`, value: actual }, ...items];
+});
 const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
 </script>
 
@@ -50,16 +55,13 @@ const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
     <div class="grid grid-cols-2 gap-3">
       <div>
         <label for="etl-maximoReintentos" class="mb-1 block text-xs font-semibold text-text-muted">Reintentos si falla:</label>
-        <select
+        <USelect
           id="etl-maximoReintentos"
-          v-model.number="form.maximoReintentos"
-          class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-        >
-          <option v-if="!REINTENTOS.some(r => r.valor === form.maximoReintentos)" :value="form.maximoReintentos">
-            {{ form.maximoReintentos }} reintentos
-          </option>
-          <option v-for="reintento in REINTENTOS" :key="reintento.valor" :value="reintento.valor">{{ reintento.label }}</option>
-        </select>
+          v-model="form.maximoReintentos"
+          :items="opcionesReintentos"
+          size="sm"
+          class="w-full"
+        />
       </div>
     </div>
   </div>

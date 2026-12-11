@@ -1,3 +1,4 @@
+import { USelect, UStepper, URadioGroup } from '../shared/stubsNuxtUi';
 import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -39,7 +40,7 @@ function openWizard() {
         UButton: defineComponent({ template: '<button type="button"><slot /></button>' }),
         UInput: defineComponent({ props: ['modelValue'], template: '<input :value="modelValue">' }),
       },
-      stubs: { UIcon: true, USelect: true, USelectMenu: true, UFormField: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
+      stubs: { UIcon: true, USelect, UStepper, URadioGroup, USelectMenu: true, UFormField: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
     },
   });
 }

@@ -17,7 +17,12 @@ defineProps<{
 }>();
 const emit = defineEmits<{ "elegir-muestra": [archivo: File | null]; probar: []; "aplicar-columnas": [columnas: string[]] }>();
 
-const SELECT = "w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none";
+const TIPOS_FUENTE = [
+  { label: "HTTP GET (CSV / .dat)", value: "http_stream" },
+  { label: "Archivo (carga manual)", value: "archivo" },
+];
+const METODOS_HTTP = [{ label: "GET", value: "GET" }];
+const FORMATOS = [{ label: "CSV (Texto separado por coma)", value: "csv" }];
 const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLInputElement).files?.[0] ?? null);
 </script>
 
@@ -26,34 +31,28 @@ const elegir = (evento: Event) => emit("elegir-muestra", (evento.target as HTMLI
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div>
         <label for="etl-tipoFuente" class="mb-1 block font-semibold text-text-main">Tipo de Conexión *</label>
-        <select id="etl-tipoFuente" v-model="form.tipoFuente" :class="SELECT">
-          <option value="http_stream">HTTP GET (CSV / .dat)</option>
-          <option value="archivo">Archivo (carga manual)</option>
-        </select>
+        <USelect id="etl-tipoFuente" v-model="form.tipoFuente" :items="TIPOS_FUENTE" size="sm" class="w-full" />
       </div>
       <div v-if="!esArchivo">
         <label for="etl-metodoHttp" class="mb-1 block font-semibold text-text-main">Método HTTP *</label>
-        <select id="etl-metodoHttp" v-model="form.metodoHttp" :class="SELECT">
-          <option value="GET">GET</option>
-        </select>
+        <USelect id="etl-metodoHttp" v-model="form.metodoHttp" :items="METODOS_HTTP" size="sm" class="w-full" />
       </div>
       <div>
         <label for="etl-formatoDatos" class="mb-1 block font-semibold text-text-main">Formato de Datos *</label>
-        <select id="etl-formatoDatos" v-model="form.formatoDatos" :class="SELECT">
-          <option value="csv">CSV (Texto separado por coma)</option>
-        </select>
+        <USelect id="etl-formatoDatos" v-model="form.formatoDatos" :items="FORMATOS" size="sm" class="w-full" />
       </div>
     </div>
 
     <div v-if="esArchivo" class="space-y-1">
       <label for="etl-archivoMuestra" class="mb-1 block font-semibold text-text-main">Archivo de ejemplo</label>
-      <input
+      <UInput
         id="etl-archivoMuestra"
         type="file"
         accept=".csv,.dat,.txt,.tsv"
-        class="block w-full text-xs text-text-main file:mr-3 file:rounded-md file:border file:border-border-subtle file:bg-surface-accent file:px-2.5 file:py-1.5 file:text-xs file:text-text-main"
+        size="sm"
+        class="w-full"
         @change="elegir"
-      >
+      />
       <p v-if="errorMuestra" role="alert" class="text-xs font-medium text-rose-500">{{ errorMuestra }}</p>
       <p v-else-if="archivoMuestra && columnasDetectadas.length" role="status" class="text-xs text-text-muted">
         {{ columnasDetectadas.length }} columnas detectadas: {{ columnasDetectadas.join(", ") }}

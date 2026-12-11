@@ -9,12 +9,25 @@ export const UButton = defineComponent({
     return () => props.to
       ? h('a', { href: typeof props.to === 'string' ? props.to : JSON.stringify(props.to), 'aria-label': attrs['aria-label'] }, props.label ?? slots.default?.())
       : h('button', {
-          'aria-expanded': attrs['aria-expanded'], 'aria-controls': attrs['aria-controls'], 'aria-pressed': attrs['aria-pressed'], onClick: () => emit('click'),
+          'aria-label': attrs['aria-label'], 'aria-expanded': attrs['aria-expanded'], 'aria-controls': attrs['aria-controls'], 'aria-pressed': attrs['aria-pressed'], onClick: () => emit('click'),
         }, props.label ?? slots.default?.());
   },
 });
 
+/** Tabla real mínima: caption, encabezados y una fila por elemento de `data`. */
+export const UTable = defineComponent({
+  props: { data: { type: Array as () => Record<string, unknown>[], default: () => [] }, columns: { type: Array as () => { accessorKey: string; header: string }[], default: () => [] }, caption: String },
+  setup(props, { slots }) {
+    return () => h('table', [
+      h('caption', props.caption ?? slots.caption?.()),
+      h('thead', h('tr', props.columns.map((c) => h('th', c.header)))),
+      h('tbody', props.data.map((fila) => h('tr', props.columns.map((c) => h('td', String(fila[c.accessorKey] ?? '')))))),
+    ]);
+  },
+});
+
 export const stubsUi = {
+  UTable,
   UButton,
   UBadge: { template: '<span><slot /></span>' },
   UIcon: true,

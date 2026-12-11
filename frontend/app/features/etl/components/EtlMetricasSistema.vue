@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { formatearCantidad } from "~/shared/utils/formato";
+import type { TableColumn } from "@nuxt/ui";
 import type { EstadisticasSistema } from "../types/monitoreo";
 
 const props = defineProps<{ estadisticas: EstadisticasSistema | null; cargando: boolean; error: string | null }>();
@@ -14,6 +15,16 @@ const TOTALES = [
   { clave: "aeropuertos", etiqueta: "Aeropuertos" },
   { clave: "aerolineas", etiqueta: "Aerolíneas" },
 ] as const;
+
+type Latencia = EstadisticasSistema["latencias"][number];
+const derecha = { th: "text-right", td: "text-right tabular-nums" };
+const columnas: TableColumn<Latencia>[] = [
+  { accessorKey: "endpoint", header: "Consulta" },
+  { accessorKey: "p50", header: "Habitual", meta: { class: derecha } },
+  { accessorKey: "p95", header: "Lenta", meta: { class: derecha } },
+  { accessorKey: "max", header: "Máxima", meta: { class: derecha } },
+  { accessorKey: "muestras", header: "Medidas", meta: { class: derecha } },
+];
 
 const numero = formatearCantidad;
 
@@ -44,27 +55,13 @@ const visibles = computed(() => {
       <UAccordion :items="[{ label: 'Detalle técnico: velocidad de respuesta', value: 'latencias' }]">
         <template #body>
       <UCard variant="subtle" :ui="{ body: 'p-0 sm:p-0 overflow-x-auto' }">
-        <table class="w-full text-sm">
-          <caption class="px-4 pt-4 text-left font-medium">Tiempo de respuesta por consulta (milisegundos)</caption>
-          <thead class="text-left text-text-muted">
-            <tr>
-              <th scope="col" class="px-4 py-2 font-normal">Consulta</th>
-              <th scope="col" class="px-4 py-2 text-right font-normal">Habitual</th>
-              <th scope="col" class="px-4 py-2 text-right font-normal">Lenta</th>
-              <th scope="col" class="px-4 py-2 text-right font-normal">Máxima</th>
-              <th scope="col" class="px-4 py-2 text-right font-normal">Medidas</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="latencia in visibles" :key="latencia.endpoint" class="border-t border-border-subtle">
-              <th scope="row" class="px-4 py-2 text-left font-mono text-xs font-normal">{{ latencia.endpoint }}</th>
-              <td class="px-4 py-2 text-right tabular-nums">{{ latencia.p50 }}</td>
-              <td class="px-4 py-2 text-right tabular-nums" :class="latencia.p95 > 150 ? 'text-warning font-semibold' : ''">{{ latencia.p95 }}</td>
-              <td class="px-4 py-2 text-right tabular-nums">{{ latencia.max }}</td>
-              <td class="px-4 py-2 text-right tabular-nums">{{ latencia.muestras }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <UTable :data="visibles" :columns="columnas" :ui="{ root: 'text-sm' }">
+          <template #caption>Tiempo de respuesta por consulta (milisegundos)</template>
+          <template #endpoint-cell="{ row }"><span class="font-mono text-xs">{{ row.original.endpoint }}</span></template>
+          <template #p95-cell="{ row }">
+            <span :class="row.original.p95 > 150 ? 'text-warning font-semibold' : ''">{{ row.original.p95 }}</span>
+          </template>
+        </UTable>
         <UButton
           v-if="estadisticas.latencias.length > PRINCIPALES" color="neutral" variant="ghost" block
           :label="todas ? 'Mostrar menos' : `Mostrar más (${estadisticas.latencias.length - PRINCIPALES})`" @click="todas = !todas" />

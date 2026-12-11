@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableColumn } from "@nuxt/ui";
 import { useCopiado } from "~/shared/composables/useCopiado";
 import type {
   PipelineConnectionConfig,
@@ -17,6 +18,14 @@ const emit = defineEmits<{
   "test-conexion": [];
   "apply-detected-columns": [columns: string[]];
 }>();
+
+const columnasMuestra = computed<TableColumn<Record<string, unknown>>[]>(() =>
+  Object.keys(props.probeResult?.sampleRows[0] ?? {}).map((clave) => ({
+    accessorKey: clave,
+    header: clave,
+    cell: ({ row }) => String(row.original[clave] ?? ""),
+  })),
+);
 
 const { copiado, copiar } = useCopiado();
 const isCopied = computed(() => copiado.value !== null);
@@ -198,36 +207,7 @@ function copyEndpointUrl() {
         <div
           class="rounded-lg border border-border-subtle bg-surface-card overflow-x-auto"
         >
-          <table class="w-full text-left font-mono text-xs">
-            <thead
-              class="bg-surface-accent text-text-dim border-b border-border-subtle"
-            >
-              <tr>
-                <th
-                  v-for="(val, key) in probeResult.sampleRows[0]"
-                  :key="key"
-                  class="px-2.5 py-1.5 font-medium whitespace-nowrap"
-                >
-                  {{ key }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border-subtle/50 text-text-main">
-              <tr
-                v-for="(row, idx) in probeResult.sampleRows"
-                :key="idx"
-                class="hover:bg-surface-accent/50"
-              >
-                <td
-                  v-for="(val, key) in row"
-                  :key="key"
-                  class="px-2.5 py-1.5 whitespace-nowrap"
-                >
-                  {{ val }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <UTable :data="probeResult.sampleRows" :columns="columnasMuestra" :ui="{ root: 'font-mono text-xs' }" />
         </div>
       </div>
     </div>

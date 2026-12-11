@@ -147,9 +147,10 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
           </dl>
           <!-- Resumen compacto; el gráfico con ejes se abre al tocarlo (sirve con teclado y táctil). -->
           <UPopover v-if="hayTendencia" :content="{ side: 'top' }">
-            <button
-              type="button"
-              class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg pt-1 text-2xs font-mono text-text-dim hover:text-text-main"
+            <UButton
+              color="neutral"
+              variant="link"
+              class="w-full justify-between gap-2 rounded-lg px-0 pb-0 pt-1 font-mono text-2xs font-normal text-text-dim hover:text-text-main"
               aria-label="Ver tendencia mensual"
               data-testid="tendencia-tramo"
             >
@@ -159,7 +160,7 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
                 <span class="tabular-nums">{{ variacion }}</span>
                 <UIcon name="i-lucide-maximize-2" class="size-3" />
               </span>
-            </button>
+            </UButton>
             <template #content>
               <div class="w-80 max-w-[90vw] p-3">
                 <p class="mb-1 text-xs font-semibold text-text-main">Puntualidad por mes</p>

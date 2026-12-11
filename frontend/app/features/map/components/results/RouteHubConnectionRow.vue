@@ -25,10 +25,11 @@ const etiqueta = computed(() => {
 </script>
 
 <template>
-  <button
-    type="button"
+  <UButton
+    color="neutral"
+    variant="outline"
     :aria-label="etiqueta"
-    class="group relative flex flex-col gap-2 p-3 rounded-xl bg-surface-base/60 hover:bg-surface-accent/80 border border-border-subtle/70 hover:border-primary/50 shadow-xs cursor-pointer select-none transform-gpu hover:translate-x-0.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-card w-full text-left"
+    class="group relative h-auto w-full flex-col items-stretch gap-2 whitespace-normal rounded-xl border-border-subtle/70 bg-surface-base/60 p-3 text-left font-normal shadow-xs select-none transform-gpu hover:translate-x-0.5 hover:border-primary/50 hover:bg-surface-accent/80"
     @click="emit('select', destino.id)"
   >
     <!-- Fila 1: IATA Badge + Ciudad Destino (izquierda) y OTP Badge + Chevron (derecha) -->
@@ -117,5 +118,5 @@ const etiqueta = computed(() => {
         <span>{{ formatearDistancia(ruta.distanciaKm) }}</span>
       </div>
     </div>
-  </button>
+  </UButton>
 </template>

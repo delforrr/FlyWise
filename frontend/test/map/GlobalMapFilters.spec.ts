@@ -6,30 +6,38 @@ import { useGlobalMap } from '../../app/features/map/composables/useGlobalMap';
 import { useFiltroPuntualidad } from '../../app/features/map/composables/useFiltroPuntualidad';
 
 const modal = defineComponent({ props: ['open'], template: '<div v-if="open"><slot name="body"/><slot name="footer"/></div>' });
-const button = defineComponent({ props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' });
+const button = defineComponent({
+  props: ['label', 'disabled'], emits: ['click'], inheritAttrs: false,
+  template: '<button :disabled="disabled" :aria-pressed="$attrs[\'aria-pressed\']" @click="$emit(\'click\')">{{ label }}</button>',
+});
+const grupo = defineComponent({ template: '<div><slot /></div>' });
+const radios = defineComponent({
+  props: ['modelValue', 'items', 'valueKey'], emits: ['update:modelValue'],
+  template: '<div><input v-for="item in items" :key="item[valueKey]" type="radio" :value="item[valueKey]" :checked="modelValue === item[valueKey]" @change="$emit(\'update:modelValue\', item[valueKey])"></div>',
+});
 const menu = defineComponent({ name: 'CountryPicker', props: ['modelValue', 'items'], emits: ['update:modelValue'], template: '<div />' });
 const slider = defineComponent({ name: 'RiesgoSlider', props: ['modelValue', 'step', 'min', 'max'], emits: ['update:modelValue'], template: '<div />' });
 const campo = defineComponent({ template: '<div><slot /></div>' });
 function render() {
   vi.stubGlobal('useGlobalMap', useGlobalMap);
-  return mount(GlobalMapFilters, { global: { stubs: { UModal: modal, USlider: slider, UFormField: campo, USelectMenu: menu, UButton: button, UIcon: true } } });
+  return mount(GlobalMapFilters, { global: { stubs: { UModal: modal, USlider: slider, UFormField: campo, USelectMenu: menu, UButton: button, UFieldGroup: grupo, URadioGroup: radios, UIcon: true } } });
 }
 
 describe('Global map filter draft', () => {
   it('cancels without applying and restores applied settings when reopened', async () => {
     const state = useGlobalMap(); state.isOpen.value = true;
     const wrapper = render();
-    await wrapper.get('input[name="map-limit"][value="10"]').setValue();
+    await wrapper.findAll('button').find(b => b.text() === 'Top 10')!.trigger('click');
     await wrapper.findAll('button').find(b => b.text() === 'Cancelar')!.trigger('click');
     expect(state.filter.value.limit).toBe(50); expect(wrapper.emitted('apply')).toBeUndefined();
     state.isOpen.value = true; await nextTick();
-    expect((wrapper.get('input[name="map-limit"][value="50"]').element as HTMLInputElement).checked).toBe(true);
+    expect(wrapper.findAll('button').find(b => b.text() === 'Top 50')!.attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
   });
   it('requires different paises and emits only the activa mode fields', async () => {
     const state = useGlobalMap(); state.isOpen.value = true;
     const wrapper = render();
-    await wrapper.get('input[name="map-zone"][value="paises"]').setValue();
+    await wrapper.get('input[type="radio"][value="paises"]').setValue();
     const apply = () => wrapper.findAll('button').find(b => b.text() === 'Aplicar filtros')!;
     expect(apply().attributes('disabled')).toBeDefined();
     wrapper.findAllComponents(menu)[0]!.vm.$emit('update:modelValue', 'ar');
@@ -38,19 +46,19 @@ describe('Global map filter draft', () => {
     wrapper.findAllComponents(menu)[1]!.vm.$emit('update:modelValue', 'es'); await nextTick();
     await apply().trigger('click');
     expect(wrapper.emitted('apply')?.[0]).toEqual([{ mode: 'paises', limit: 50, paisOrigenId: 'ar', paisDestinoId: 'es' }]);
-    await wrapper.get('input[name="map-zone"][value="global"]').setValue(); await apply().trigger('click');
+    await wrapper.get('input[type="radio"][value="global"]').setValue(); await apply().trigger('click');
     expect(wrapper.emitted('apply')?.[1]).toEqual([{ mode: 'global', limit: 50 }]);
     wrapper.unmount();
   });
   it('applies the selected numeric limit and guides an incomplete domestic search', async () => {
     const state = useGlobalMap(); state.isOpen.value = true;
     const wrapper = render();
-    await wrapper.get('input[name="map-zone"][value="domestic"]').setValue();
+    await wrapper.get('input[type="radio"][value="domestic"]').setValue();
     const apply = wrapper.findAll('button').find(b => b.text() === 'Aplicar filtros')!;
     expect(apply.attributes('disabled')).toBeDefined();
     expect(wrapper.get('output').text()).toContain('Selecciona un país');
     wrapper.findComponent(menu).vm.$emit('update:modelValue', 'ar');
-    await wrapper.get('input[name="map-limit"][value="20"]').setValue();
+    await wrapper.findAll('button').find(b => b.text() === 'Top 20')!.trigger('click');
     expect(wrapper.get('#map-limit-help').text()).toContain('Hasta 20 conexiones');
     await apply.trigger('click');
     expect(wrapper.emitted('apply')?.[0]).toEqual([{ mode: 'domestic', limit: 20, paisOrigenId: 'ar' }]);
@@ -59,7 +67,7 @@ describe('Global map filter draft', () => {
   it('requires distinct continents before applying', async () => {
     const state = useGlobalMap(); state.isOpen.value = true;
     const wrapper = render();
-    await wrapper.get('input[name="map-zone"][value="continents"]').setValue();
+    await wrapper.get('input[type="radio"][value="continents"]').setValue();
     const apply = wrapper.findAll('button').find(b => b.text() === 'Aplicar filtros')!;
     const pickers = wrapper.findAllComponents(menu);
     pickers[0]!.vm.$emit('update:modelValue', 'SA');

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableColumn } from "@nuxt/ui";
 import type { MesClima } from "../types/turismo";
 import { abreviaturaMes, grados, inicialMes, nombreDelMes } from "../utils/clima";
 
@@ -36,8 +37,24 @@ const detalle = computed(() => {
   const numero = elegido.value ?? (props.meses.some((m) => m.mes === mesActual) ? mesActual : props.meses[0]?.mes);
   return props.meses.find((m) => m.mes === numero) ?? null;
 });
-const descripcion = (mes: MesClima) =>
-  `${nombreDelMes(mes.mes)}: máxima ${grados(mes.maxima)}, mínima ${grados(mes.minima)}, ${mes.lluvia} mm de lluvia${esMejor(mes.mes) ? ", mejor época" : ""}`;
+
+// Alternativa textual del gráfico para lectores de pantalla (UTable la oculta visualmente).
+const columnasAccesibles: TableColumn<Record<string, string>>[] = [
+  { accessorKey: "mes", header: "Mes" },
+  { accessorKey: "maxima", header: "Máxima" },
+  { accessorKey: "minima", header: "Mínima" },
+  { accessorKey: "lluvia", header: "Lluvia" },
+  { accessorKey: "mejor", header: "Mejor época" },
+];
+const tablaAccesible = computed(() =>
+  props.meses.map((m) => ({
+    mes: nombreDelMes(m.mes),
+    maxima: grados(m.maxima),
+    minima: grados(m.minima),
+    lluvia: `${m.lluvia} mm`,
+    mejor: esMejor(m.mes) ? "Sí" : "No",
+  })),
+);
 </script>
 
 <template>
@@ -117,21 +134,12 @@ const descripcion = (mes: MesClima) =>
       <span class="flex items-center gap-1.5"><span class="clima-lluvia h-2.5 w-2.5 rounded-sm" />Lluvia del mes</span>
     </div>
 
-    <table class="sr-only">
-      <caption>Promedios mensuales de temperatura y lluvia</caption>
-      <thead>
-        <tr><th scope="col">Mes</th><th scope="col">Máxima</th><th scope="col">Mínima</th><th scope="col">Lluvia</th><th scope="col">Mejor época</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="mes in meses" :key="mes.mes" :aria-label="descripcion(mes)">
-          <th scope="row">{{ nombreDelMes(mes.mes) }}</th>
-          <td>{{ grados(mes.maxima) }}</td>
-          <td>{{ grados(mes.minima) }}</td>
-          <td>{{ mes.lluvia }} mm</td>
-          <td>{{ esMejor(mes.mes) ? "Sí" : "No" }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <UTable
+      class="sr-only"
+      caption="Promedios mensuales de temperatura y lluvia"
+      :data="tablaAccesible"
+      :columns="columnasAccesibles"
+    />
   </figure>
 </template>
 

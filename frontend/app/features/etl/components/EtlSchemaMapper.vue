@@ -34,9 +34,16 @@ const isMappingComplete = computed(() => {
   return mappedRequiredCount.value === totalRequiredCount.value;
 });
 
-const transformOptions = [
+/** Reka UI no admite `""` como valor de opción, por eso «sin asignar» usa un centinela. */
+const SIN_ASIGNAR = "__sin_asignar__";
+const opcionesColumnas = computed(() => [
+  { label: "-- Sin asignar --", value: SIN_ASIGNAR },
+  ...props.detectedColumns.map((col) => ({ label: col, value: col })),
+]);
+
+const transformOptions: { label: string; value: NonNullable<FieldMappingRule["transform"]> }[] = [
   { label: "Sin transformación", value: "none" },
-  { label: "A Mayúsculas (UPPERCASE)", value: "" },
+  { label: "A Mayúsculas (UPPERCASE)", value: "uppercase" },
   { label: "Limpiar espacios (Trim)", value: "trim" },
   { label: "Convertir a Número", value: "to_number" },
   { label: "Convertir a Booleano", value: "to_boolean" },
@@ -222,27 +229,15 @@ function autoDetectMapping() {
                 (val) => updateRule(target.key, { columnaOrigen: String(val) })
               "
             />
-            <select
+            <USelect
               v-else
               :id="`${mapperId}-source-${target.key}`"
-              :value="getMappingForField(target.key).columnaOrigen"
-              class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main font-mono focus:border-primary focus:outline-none"
-              @change="
-                (e) =>
-                  updateRule(target.key, {
-                    columnaOrigen: (e.target as HTMLSelectElement).value,
-                  })
-              "
-            >
-              <option value="">-- Sin asignar --</option>
-              <option
-                v-for="col in detectedColumns"
-                :key="col"
-                :value="col"
-              >
-                {{ col }}
-              </option>
-            </select>
+              :model-value="getMappingForField(target.key).columnaOrigen || SIN_ASIGNAR"
+              :items="opcionesColumnas"
+              size="sm"
+              class="w-full font-mono text-xs"
+              @update:model-value="(val) => updateRule(target.key, { columnaOrigen: val === SIN_ASIGNAR ? '' : String(val) })"
+            />
           </div>
 
           <!-- Transformación -->
@@ -250,25 +245,14 @@ function autoDetectMapping() {
             <label :for="`${mapperId}-transform-${target.key}`" class="block text-xs font-semibold text-text-muted mb-1">
               Transformación / Normalización:
             </label>
-            <select
+            <USelect
               :id="`${mapperId}-transform-${target.key}`"
-              :value="getMappingForField(target.key).transform || 'none'"
-              class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-              @change="
-                (e) =>
-                  updateRule(target.key, {
-                    transform: (e.target as HTMLSelectElement).value as FieldMappingRule['transform'],
-                  })
-              "
-            >
-              <option
-                v-for="opt in transformOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </option>
-            </select>
+              :model-value="getMappingForField(target.key).transform || 'none'"
+              :items="transformOptions"
+              size="sm"
+              class="w-full"
+              @update:model-value="(val) => updateRule(target.key, { transform: val })"
+            />
           </div>
         </div>
       </div>

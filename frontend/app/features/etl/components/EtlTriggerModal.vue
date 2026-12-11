@@ -67,10 +67,9 @@ function confirm() {
       </div>
       <div v-else-if="esArchivo" class="space-y-2">
         <label for="etl-archivoCarga" class="block text-sm font-semibold text-text-main">Archivo a importar</label>
-        <input
-          id="etl-archivoCarga" type="file" accept=".csv,.dat,.txt,.tsv" required
-          class="block w-full text-sm text-text-main file:mr-3 file:rounded-md file:border file:border-border-subtle file:bg-surface-accent file:px-2.5 file:py-1.5 file:text-sm file:text-text-main"
-          @change="elegirArchivo">
+        <UInput
+          id="etl-archivoCarga" type="file" accept=".csv,.dat,.txt,.tsv" required class="w-full"
+          @change="elegirArchivo" />
         <p class="text-sm text-text-muted">Archivo con las mismas columnas que se configuraron (.csv, .dat, .txt o .tsv). El archivo se borra del servidor cuando la carga termina.</p>
       </div>
       <p v-else class="text-sm text-text-muted">Se van a traer los datos desde la fuente configurada. Podés seguir el resultado en el historial.</p>

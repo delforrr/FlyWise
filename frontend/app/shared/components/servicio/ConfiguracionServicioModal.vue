@@ -21,6 +21,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
+const itemsProveedor = computed(() => props.proveedores.map((p) => ({ id: p.id, label: p.etiqueta, description: p.descripcion })));
 const { form, definicion, pasos, pasoActual, seccionActual, errores, irAPaso, siguiente, anterior, valorParaGuardar } =
   useConfiguracionServicio(props.proveedores, props.servicio ?? null);
 const editando = Boolean(props.servicio);
@@ -70,23 +71,15 @@ async function confirmar() {
       </div>
       <fieldset v-if="proveedores.length > 1">
         <legend class="mb-1.5 block font-semibold text-text-main">Proveedor de los datos *</legend>
-        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <button
-            v-for="opcion in proveedores"
-            :key="opcion.id"
-            type="button"
-            :aria-pressed="form.proveedor === opcion.id"
-            :disabled="fijarProveedor"
-            class="cursor-pointer rounded-xl border p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60"
-            :class="form.proveedor === opcion.id
-              ? 'border-primary bg-primary/5 text-primary shadow-xs'
-              : 'border-border-subtle bg-surface-card text-text-main hover:border-border-hover'"
-            @click="form.proveedor = opcion.id"
-          >
-            <span class="mb-1 block text-xs font-bold">{{ opcion.etiqueta }}</span>
-            <span class="block text-2xs leading-tight text-text-muted">{{ opcion.descripcion }}</span>
-          </button>
-        </div>
+        <URadioGroup
+          v-model="form.proveedor"
+          :items="itemsProveedor"
+          value-key="id"
+          variant="card"
+          size="sm"
+          :disabled="fijarProveedor"
+          :ui="{ fieldset: 'grid grid-cols-1 gap-2.5 sm:grid-cols-2' }"
+        />
       </fieldset>
       <p v-else class="text-2xs text-text-muted">{{ definicion.etiqueta }} · {{ definicion.descripcion }}</p>
     </div>

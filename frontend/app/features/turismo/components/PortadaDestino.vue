@@ -116,15 +116,18 @@ const altura = computed(() => {
             {{ pais }}
           </p>
           <UbicacionCiudad v-if="ficha && !sinFoto" :centro="ficha.ciudad.centro" :ciudad="ficha.ciudad.nombre" :pais="pais" />
-          <a
+          <UButton
             v-if="tiempo"
-            href="#clima"
-            class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs tabular-nums ring-1 ring-current/30 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-            :class="sinFoto ? 'hover:bg-surface-accent focus-visible:outline-primary' : 'hover:bg-white/15 focus-visible:outline-white'"
+            to="#clima"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :icon="tiempo.icono"
+            class="rounded-full px-2 py-0.5 font-normal tabular-nums text-inherit ring-1 ring-current/30"
+            :class="sinFoto ? 'hover:bg-surface-accent' : 'hover:bg-white/15'"
           >
-            <UIcon :name="tiempo.icono" class="size-4" aria-hidden="true" />
-            <span><span class="sr-only">Ahora: </span>{{ tiempo.temperatura }} · {{ tiempo.texto }}</span>
-          </a>
+            <span class="sr-only">Ahora: </span>{{ tiempo.temperatura }} · {{ tiempo.texto }}
+          </UButton>
         </div>
         <h1
           class="w-fit max-w-full text-balance font-display text-4xl font-bold leading-[0.95] tracking-tight sm:text-6xl"
@@ -139,14 +142,17 @@ const altura = computed(() => {
         <USkeleton class="h-12 w-72 max-w-full" />
       </div>
       <ul v-if="ficha" class="flex flex-wrap gap-1.5" aria-label="Aeropuertos de la ciudad">
-        <li
-          v-for="aeropuerto in ficha.ciudad.aeropuertos"
-          :key="aeropuerto.iata"
-          class="rounded-full px-3 py-1 text-xs backdrop-blur-sm"
-          :class="sinFoto ? 'bg-surface-card/80 text-text-main ring-1 ring-border-subtle' : 'bg-white/12 text-white ring-1 ring-white/20'"
-        >
-          <span class="font-mono font-semibold">{{ aeropuerto.iata }}</span>
-          <span class="ms-1.5 opacity-80">{{ aeropuerto.nombre }}</span>
+        <li v-for="aeropuerto in ficha.ciudad.aeropuertos" :key="aeropuerto.iata">
+          <UBadge
+            color="neutral"
+            variant="outline"
+            size="lg"
+            class="rounded-full px-3 backdrop-blur-sm"
+            :class="sinFoto ? 'bg-surface-card/80 text-text-main ring-border-subtle' : 'bg-white/12 text-white ring-white/20'"
+          >
+            <span class="font-mono font-semibold">{{ aeropuerto.iata }}</span>
+            <span class="ms-1.5 opacity-80">{{ aeropuerto.nombre }}</span>
+          </UBadge>
         </li>
       </ul>
     </div>

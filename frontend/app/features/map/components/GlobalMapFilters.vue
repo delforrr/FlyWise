@@ -59,21 +59,21 @@ function apply() {
     <template #body>
       <fieldset>
         <legend class="mb-3 text-sm font-semibold">Zona de búsqueda</legend>
-        <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-          <label v-for="mode in modes" :key="mode.value" class="relative cursor-pointer">
-            <input v-model="draft.mode" type="radio" name="map-zone" :value="mode.value" class="peer sr-only" :aria-label="mode.label" :aria-describedby="`map-zone-${mode.value}-help`" >
-            <span class="flex h-full flex-col gap-2 rounded-xl border border-border-subtle bg-surface-accent/40 p-3 text-text-main transition-colors motion-reduce:transition-none hover:border-primary/60 peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
-              <span class="flex items-center justify-between">
-                <UIcon :name="mode.icon" class="size-5 text-primary" aria-hidden="true" />
-                <UIcon name="i-lucide-circle-check" class="size-4 text-primary" :class="draft.mode === mode.value ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
-              </span>
-              <span class="min-w-0">
-                <span class="block text-sm font-semibold">{{ mode.label }}</span>
-                <span :id="`map-zone-${mode.value}-help`" class="mt-1 block text-xs leading-relaxed text-text-muted">{{ mode.descripcion }}</span>
-              </span>
+        <URadioGroup
+          v-model="draft.mode"
+          :items="modes"
+          value-key="value"
+          description-key="descripcion"
+          variant="card"
+          :ui="{ fieldset: 'grid grid-cols-1 min-[360px]:grid-cols-2 gap-3' }"
+        >
+          <template #label="{ item }">
+            <span class="flex items-center gap-2">
+              <UIcon :name="item.icon" class="size-5 text-primary" aria-hidden="true" />
+              {{ item.label }}
             </span>
-          </label>
-        </div>
+          </template>
+        </URadioGroup>
       </fieldset>
       <div v-if="draft.mode === 'domestic' || draft.mode === 'paises'" class="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-border-subtle bg-surface-accent/40 p-4">
         <UFormField :label="draft.mode === 'domestic' ? 'País' : 'País de origen'" name="originCountry" required>
@@ -105,12 +105,18 @@ function apply() {
       </p>
       <fieldset aria-describedby="map-limit-help" class="border-t border-border-subtle pt-5">
         <legend class="pr-3 text-sm font-semibold">Cantidad de conexiones</legend>
-        <div class="grid grid-cols-4 gap-2">
-          <label v-for="limit in limits" :key="limit.value" class="cursor-pointer">
-            <input v-model="draft.limit" type="radio" name="map-limit" :value="limit.value" class="peer sr-only" >
-            <span class="flex min-h-11 items-center justify-center rounded-lg border border-border-subtle text-sm font-semibold tabular-nums transition-colors motion-reduce:transition-none hover:border-primary/60 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">{{ limit.label }}</span>
-          </label>
-        </div>
+        <UFieldGroup class="flex w-full">
+          <UButton
+            v-for="limit in limits"
+            :key="limit.value"
+            :label="limit.label"
+            :color="draft.limit === limit.value ? 'primary' : 'neutral'"
+            :variant="draft.limit === limit.value ? 'solid' : 'outline'"
+            :aria-pressed="draft.limit === limit.value"
+            class="min-h-11 flex-1 justify-center tabular-nums"
+            @click="draft.limit = limit.value"
+          />
+        </UFieldGroup>
         <p id="map-limit-help" class="mt-3 text-xs leading-relaxed text-text-muted">Hasta {{ draft.limit }} conexiones, ordenadas por cuántas aerolíneas las operan y repartidas entre regiones. Solo se muestran los aeropuertos de esas conexiones.</p>
       </fieldset>
       <fieldset aria-describedby="map-riesgo-help" class="border-t border-border-subtle pt-5">

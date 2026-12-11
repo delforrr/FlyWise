@@ -42,9 +42,10 @@ const proporcion = (foto: ImagenGaleria) =>
       :ui="{ item: 'basis-auto ps-3', container: '-ms-3', prev: 'start-2 sm:start-2 disabled:opacity-0', next: 'end-2 sm:end-2 disabled:opacity-0' }"
       aria-label="Fotos de la ciudad"
     >
-      <button
-        type="button"
-        class="group relative block h-44 overflow-hidden rounded-2xl bg-surface-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:h-56"
+      <UButton
+        color="neutral"
+        variant="link"
+        class="group relative block h-44 overflow-hidden rounded-2xl bg-surface-accent p-0 sm:h-56"
         :style="{ aspectRatio: proporcion(foto) }"
         :aria-label="`Ver foto ${indice + 1} de ${fotos.length}${foto.leyenda ? `: ${foto.leyenda}` : ''}`"
         @click="abrir(indice)"
@@ -62,7 +63,7 @@ const proporcion = (foto: ImagenGaleria) =>
           v-if="foto.leyenda"
           class="absolute inset-x-0 bottom-0 line-clamp-2 bg-linear-to-t from-black/75 to-transparent px-3 pb-2 pt-6 text-left text-xs text-white"
         >{{ foto.leyenda }}</span>
-      </button>
+      </UButton>
     </UCarousel>
 
     <UModal

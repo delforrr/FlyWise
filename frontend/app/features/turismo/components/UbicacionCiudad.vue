@@ -18,13 +18,14 @@ const conHover = useMediaQuery("(hover: hover)");
     :close-delay="120"
     :content="{ side: 'top', align: 'start', sideOffset: 8 }"
   >
-    <button
-      type="button"
-      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ring-1 ring-current/30 transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-    >
-      <UIcon name="i-lucide-map-pin" class="size-3.5" aria-hidden="true" />
-      Ver ubicación
-    </button>
+    <UButton
+      color="neutral"
+      variant="ghost"
+      size="xs"
+      icon="i-lucide-map-pin"
+      label="Ver ubicación"
+      class="rounded-full px-2 py-0.5 font-normal text-inherit ring-1 ring-current/30 hover:bg-white/15"
+    />
     <template #content>
       <figure class="w-72 p-1.5">
         <div class="h-44 overflow-hidden rounded-lg">
