@@ -2,6 +2,7 @@
 import { PUBLICADAS } from "~/features/etl/utils/fuentesPublicadas";
 import ConfiguracionServicio from "~/features/etl/components/ConfiguracionServicio.vue";
 import DetalleFuente from "~/features/etl/components/DetalleFuente.vue";
+import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
 import ActividadAnac from "~/features/indicators/components/ActividadAnac.vue";
 import EurocontrolPanel from "~/features/indicators/components/EurocontrolPanel.vue";
 import BtsPanel from "~/features/otp/components/BtsPanel.vue";
@@ -38,6 +39,8 @@ useSeoMeta({ title: () => (nombre.value ? `FlyWise — ${nombre.value}` : "FlyWi
         <template #configuracion><ConfiguracionServicio slug="oag" /></template>
       </OagPanel>
     </template>
-    <DetalleFuente v-else :key="slug" :slug="slug" />
+    <DetalleFuente v-else :key="slug" :slug="slug">
+      <template #pendientes><SourceIdentities /></template>
+    </DetalleFuente>
   </div>
 </template>

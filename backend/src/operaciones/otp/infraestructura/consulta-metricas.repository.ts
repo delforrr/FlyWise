@@ -126,8 +126,19 @@ interface ContextoFila {
   administrativo: boolean;
 }
 
+/** Contadores sumados de un conjunto de métricas; null cuando no hay filas que sumar. */
+export interface ContadoresAgregados {
+  vuelosTotales: number | null;
+  vuelosCancelados: number | null;
+  vuelosDesviados: number | null;
+  vuelosPuntuales: number | null;
+  vuelosSinEvidencia: number | null;
+  vuelosSinEstado: number | null;
+  demoraLlegadaTotalMinutos: number | bigint | string | null;
+}
+
 /** Indicadores derivados de los contadores agregados de un par. */
-function indicadores(row: FilaAgregada) {
+export function indicadores(row: ContadoresAgregados) {
   const vuelosTotales = row.vuelosTotales ?? 0;
   const vuelosCancelados = row.vuelosCancelados ?? 0;
   const vuelosSinEstado = row.vuelosSinEstado ?? 0;
@@ -146,7 +157,7 @@ function indicadores(row: FilaAgregada) {
       vuelosSinEstado,
     ),
     demoraPromedioMin: demoraPromedioMin(
-      Number(row.demoraLlegadaTotalMinutos),
+      Number(row.demoraLlegadaTotalMinutos ?? 0),
       vuelosElegiblesOtp,
       row.vuelosDesviados ?? 0,
     ),

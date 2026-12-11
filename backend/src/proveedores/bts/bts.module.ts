@@ -8,6 +8,7 @@ import { BtsService } from './bts.service.js';
 import { ListadoBts } from './listado-bts.service.js';
 import { ColaBts } from './cola-bts.js';
 import { EjecucionesBtsRepository } from './infraestructura/ejecuciones-bts.repository.js';
+import { TramosBtsRepository } from './infraestructura/tramos-bts.repository.js';
 import { ConsultasBts } from './consultas-bts.service.js';
 import { EjecucionesBts } from './ejecuciones-bts.service.js';
 import { ImportarMesBts } from './importar-mes-bts.service.js';
@@ -31,6 +32,7 @@ export const proveedoresBts = [
   ColaBts,
   IdentidadesBtsRepository,
   EjecucionesBtsRepository,
+  TramosBtsRepository,
   PreparacionBtsRepository,
   ImportarMesBts,
   EjecucionesBts,

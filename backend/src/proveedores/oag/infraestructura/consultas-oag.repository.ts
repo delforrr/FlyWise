@@ -1,36 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
-import { consultarMetricas } from '../../../operaciones/otp/infraestructura/consulta-metricas.repository.js';
-import type { ConsultaMetricasDto } from '../../../operaciones/otp/dto/consulta-metricas.dto.js';
+import { consultarTramosDeFuente } from '../../../operaciones/otp/infraestructura/tramos-fuente.repository.js';
+import type { ConsultaTramosDto } from '../../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { CAMPO_AEROLINEA } from './publicacion-oag.repository.js';
 
 @Injectable()
 export class ConsultasOagRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Métricas del mes con los códigos de sus aeropuertos. */
-  async puntualidad(consulta: ConsultaMetricasDto) {
-    const pagina = await consultarMetricas(
-      this.prisma,
-      consulta,
-      undefined,
-      true,
-    );
-    const ids = pagina.datos.flatMap((m) => [m.origenId, m.destinoId]);
-    const aeropuertos = ids.length
-      ? await this.prisma.models.Aeropuerto.where((a) => a.id.in(ids))
-          .select('id', 'iata', 'icao')
-          .all()
-      : [];
-    const codigos = new Map(aeropuertos.map((a) => [a.id, a.iata ?? a.icao]));
-    return {
-      ...pagina,
-      datos: pagina.datos.map((m) => ({
-        ...m,
-        origen: codigos.get(m.origenId) ?? null,
-        destino: codigos.get(m.destinoId) ?? null,
-      })),
-    };
+  /** Métricas OAG del mes o año por tramo y aerolínea. */
+  puntualidad(consulta: ConsultaTramosDto) {
+    return consultarTramosDeFuente(this.prisma, consulta, 'OAG');
   }
 
   async sinReconocer(ejecucionId: string) {

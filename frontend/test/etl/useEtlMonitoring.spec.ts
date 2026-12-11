@@ -16,9 +16,9 @@ const job = { id: 'j1', servicioId: 'p1', proveedor: 'OpenFlights', estado: 'com
 const modalDescartes = { template: '<i />' };
 const modal = { props: ['open'], template: '<div v-if="open" role="dialog"><slot name="body" /><slot name="footer" /></div>' };
 const button = { template: '<button><slot /></button>' };
-/** El historial es plegable y tabular: los stubs lo muestran desplegado y con las acciones de cada fila a la vista. */
+/** Las pestañas y el historial tabular: los stubs muestran todas las pestañas y las acciones de cada fila a la vista. */
 const historial = {
-  UCollapsible: { template: '<div><slot /><slot name="content" /></div>' },
+  UTabs: { template: '<div><slot name="resumen" /><slot name="historial" /><slot name="pendientes" /><slot name="configuracion" /></div>' },
   UTable: {
     props: ['data', 'columns'],
     template: `<table><tr v-for="fila in data" :key="fila.id"><td v-for="c in columns" :key="c.id"><slot :name="c.id + '-cell'" :row="{ original: fila }" /></td></tr></table>`,

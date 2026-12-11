@@ -13,6 +13,7 @@ import { EjecucionesBts } from '../../src/proveedores/bts/ejecuciones-bts.servic
 import { ImportarMesBts } from '../../src/proveedores/bts/importar-mes-bts.service.js';
 import { EjecucionesBtsRepository } from '../../src/proveedores/bts/infraestructura/ejecuciones-bts.repository.js';
 import { IdentidadesBtsRepository } from '../../src/proveedores/bts/infraestructura/identidades-bts.repository.js';
+import { TramosBtsRepository } from '../../src/proveedores/bts/infraestructura/tramos-bts.repository.js';
 import { PreparacionBtsRepository } from '../../src/proveedores/bts/infraestructura/preparacion-bts.repository.js';
 import { ProcesarBts } from '../../src/proveedores/bts/procesar-bts.service.js';
 import { RecuperacionBts } from '../../src/proveedores/bts/recuperacion-bts.service.js';
@@ -42,7 +43,7 @@ export function crearBts(prisma: PrismaService, queue: Queue) {
       new RecuperacionEjecuciones(registro),
       ejecuciones,
     ),
-    new ConsultasBts(identidades, ejecuciones),
+    new ConsultasBts(identidades, ejecuciones, new TramosBtsRepository(prisma)),
     new ProcesarBts(
       solicitudes,
       new CicloEjecucion(registro),

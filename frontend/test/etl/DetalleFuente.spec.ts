@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
+import CargasFuente from '~/features/etl/components/CargasFuente.vue';
 import DetalleFuente from '~/features/etl/components/DetalleFuente.vue';
 
 const request = vi.hoisted(() => vi.fn());
@@ -26,11 +27,12 @@ beforeEach(() => {
     : []);
 });
 
-it('muestra la fuente por su slug, con el enlace a sus datos', async () => {
+it('muestra la fuente por su slug y pasa a sus pestañas el enlace a los datos', async () => {
   const detalle = mount(DetalleFuente, { props: { slug: 'ourairports-aeropuertos' }, global: { stubs } });
   await flushPromises();
   expect(detalle.get('h1').text()).toBe('OurAirports: aeropuertos');
-  expect(detalle.text()).toContain('Ver aeropuertos cargados');
+  const pestanas = detalle.getComponent(CargasFuente);
+  expect(pestanas.props('datos')).toEqual({ to: '/admin/aeropuertos', etiqueta: 'Ver aeropuertos cargados' });
   expect(navigateTo).not.toHaveBeenCalled();
   detalle.unmount();
 });

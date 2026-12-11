@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
+import DatosTramos from "~/shared/components/fuente/DatosTramos.vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import type { SolicitudCargaVuelos } from "~/shared/services/cargasVuelos";
@@ -10,7 +11,6 @@ import { useOag } from "../composables/useOag";
 import { useProgresoOag } from "../composables/useProgresoOag";
 import OagCampania from "./OagCampania.vue";
 import OagConsumo from "./OagConsumo.vue";
-import OagDatos from "./OagDatos.vue";
 import OagProgreso from "./OagProgreso.vue";
 
 /** La página rellena «configuracion» con la del servicio, que es de otra feature. */
@@ -76,7 +76,7 @@ onMounted(iniciar);
     </template>
 
     <template #datos>
-      <OagDatos
+      <DatosTramos
         v-model="filtros"
         :filas="registros"
         :total="total"
@@ -84,6 +84,7 @@ onMounted(iniciar);
         :cargando="cargandoDatos"
         :error="errorDatos"
         @consultar="listado.reiniciar()"
+        @reintentar="listado.cargar()"
         @pagina="listado.irAPagina"
       />
     </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, ref } from "vue";
 import type { MuestraDescartada } from "~/shared/types/ejecucion";
 import { formatearFechaHora } from "~/shared/utils/formato";
 import { useEtlData } from "../composables/useEtlData";
@@ -11,22 +11,27 @@ import EtlDiscardedModal from "./EtlDiscardedModal.vue";
 import HistorialServicio from "./HistorialServicio.vue";
 import ResumenFuente from "./ResumenFuente.vue";
 
-/** Estado de las cargas de una fuente: resumen, la carga en curso y el historial plegable. */
-const props = defineProps<{ proceso: ProcesoEtl }>();
+/**
+ * Fuente de catálogo con la misma navegación que las de proveedor: pestañas Resumen (en vez de
+ * Datos, que viven en el catálogo), Historial, Pendientes de vincular (solo si la página los aporta en el slot)
+ * y Configuración.
+ */
+const props = defineProps<{ proceso: ProcesoEtl; datos?: { to: string; etiqueta: string } | null }>();
+const slots = defineSlots<{ pendientes?: () => unknown; configuracion: () => unknown }>();
+const PESTANAS = computed(() => [
+  { label: "Resumen", value: "resumen", slot: "resumen" as const },
+  { label: "Historial", value: "historial", slot: "historial" as const },
+  ...(slots.pendientes ? [{ label: "Pendientes de vincular", value: "pendientes", slot: "pendientes" as const }] : []),
+  { label: "Configuración", value: "configuracion", slot: "configuracion" as const },
+]);
+// Desde Cargas, «Historial» llega con #historial: abre esa pestaña.
+const pestana = ref(useRoute().hash === "#historial" ? "historial" : "resumen");
 const { trabajos, cargando, error, reintentando, cargar, reintentar, registros, verRegistro } = useHistorialServicio(props.proceso);
 
 const activa = computed(() => trabajos.value.find(enCurso));
 const terminadas = computed(() => trabajos.value.filter((trabajo) => !enCurso(trabajo)));
 const resumen = computed(() => resumenFuente(props.proceso, trabajos.value));
-// Desde Cargas, «Historial» llega con #historial: se abre ya desplegado.
-const historialAbierto = ref(useRoute().hash === "#historial");
-
-/** Desde la carga en curso: despliega el historial y lo trae a la vista. */
-async function irAlHistorial() {
-  historialAbierto.value = true;
-  await nextTick();
-  document.getElementById("historial")?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
+const irAlHistorial = () => { pestana.value = "historial"; };
 
 const registroAbierto = ref<EjecucionHistorial | null>(null);
 async function abrirRegistro(trabajo: EjecucionHistorial) {
@@ -49,19 +54,38 @@ async function verDescartes(trabajo: EjecucionHistorial) {
 
 <template>
   <div class="space-y-5">
-    <ResumenFuente :datos="resumen" />
-    <CargaEnCurso v-if="activa" :trabajo="activa" :eventos="registros[activa.id]" @historial="irAlHistorial" />
-    <HistorialServicio
-      v-model:abierto="historialAbierto"
-      :trabajos="terminadas"
-      :cargando="cargando"
-      :error="error"
-      :reintentando="reintentando"
-      @actualizar="cargar"
-      @registro="abrirRegistro"
-      @descartes="verDescartes"
-      @reintentar="reintentar"
-    />
+    <UTabs v-model="pestana" :items="PESTANAS" variant="link" color="neutral">
+      <template #resumen>
+        <div class="space-y-5 pt-2">
+          <ResumenFuente :datos="resumen" />
+          <CargaEnCurso v-if="activa" :trabajo="activa" :eventos="registros[activa.id]" @historial="irAlHistorial" />
+          <ULink v-if="datos" :to="datos.to" class="inline-flex items-center gap-1 text-sm underline underline-offset-4">
+            {{ datos.etiqueta }}<UIcon name="i-lucide-arrow-right" class="size-3.5" />
+          </ULink>
+        </div>
+      </template>
+      <template #historial>
+        <div class="pt-2">
+          <HistorialServicio
+            :trabajos="terminadas"
+            :cargando="cargando"
+            :error="error"
+            :reintentando="reintentando"
+            @actualizar="cargar"
+            @registro="abrirRegistro"
+            @descartes="verDescartes"
+            @reintentar="reintentar"
+          />
+        </div>
+      </template>
+      <template v-if="slots.pendientes" #pendientes>
+        <div class="space-y-4 pt-2">
+          <p class="max-w-prose text-sm text-text-muted">Aeropuertos que una carga no reconoció. Indicá a cuál corresponden o rechazalos.</p>
+          <slot name="pendientes" />
+        </div>
+      </template>
+      <template #configuracion><div class="pt-2"><slot name="configuracion" /></div></template>
+    </UTabs>
     <UModal
       :open="!!registroAbierto"
       :title="registroAbierto ? `Registro de la carga del ${formatearFechaHora(registroAbierto.iniciadoEn)}` : 'Registro'"

@@ -30,13 +30,17 @@ it('permite cambiar el idioma de países y mapa y conservarlo al volver a montar
   const cookie = ref<string | null>(null);
   vi.stubGlobal('useCookie', () => cookie);
   vi.stubGlobal('useGlobalMap', () => ({ isOpen: ref(false) }));
-  const render = () => mount(AppHeader, {
+  const render = (hasControls = true) => mount(AppHeader, {
+    props: { hasControls },
     global: { stubs: {
       UHeader: { template: '<header><slot name="right" /></header>' },
       UTabs: { props: ['modelValue', 'items'], emits: ['update:modelValue'], template: '<div><div role="tablist"><button v-for="item in items" role="tab" :aria-selected="modelValue === item.value" @click="$emit(\'update:modelValue\', item.value)">{{ item.label }}</button></div></div>' },
-      UButton: true, UKbd: true, ThemeToggle: true, CommandPalette: true,
+      UButton: true, UKbd: true, ThemeToggle: true, CommandPalette: true, FromToDate: true,
     } },
   });
+  const sinMapa = render(false);
+  expect(sinMapa.find('[role="group"]').exists()).toBe(false);
+  sinMapa.unmount();
   const wrapper = render();
   const english = wrapper.get('[role="tab"]:first-child');
   expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Idioma de países y mapa');

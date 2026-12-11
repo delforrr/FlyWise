@@ -1,6 +1,7 @@
 import { ejecutaWorker } from '../../config/rol.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { PoblacionBtsDto } from '../../operaciones/otp/dto/poblacion-bts.dto.js';
+import type { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { ConsultasBts } from './consultas-bts.service.js';
 import type {
   ConsultaBtsDto,
@@ -61,6 +62,10 @@ export class BtsService implements OnModuleInit {
 
   cobertura() {
     return this.consultas.cobertura();
+  }
+
+  tramos(consulta: ConsultaTramosDto) {
+    return this.consultas.tramos(consulta);
   }
 
   pendientes(dto: ConsultaBtsDto) {

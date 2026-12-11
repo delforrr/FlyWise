@@ -14,6 +14,7 @@ import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
+import { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { BtsService } from './bts.service.js';
 import { ListadoBts } from './listado-bts.service.js';
 import {
@@ -61,6 +62,14 @@ export class BtsController {
   @Get('cobertura')
   cobertura() {
     return this.bts.cobertura();
+  }
+  @ApiOperation({
+    summary:
+      'OTP-15, cancelación y demora de BTS por tramo y aerolínea, del mes o año',
+  })
+  @Get('puntualidad')
+  puntualidad(@Query() consulta: ConsultaTramosDto) {
+    return this.bts.tramos(consulta);
   }
   @ApiOperation({ summary: 'Lista las identidades BTS sin correspondencia' })
   @Get('correspondencias')

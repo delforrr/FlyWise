@@ -555,6 +555,31 @@ describe('BTS mensual por HTTP y jobs', () => {
               }),
             ],
           });
+          // Datos de BTS: el mismo tramo por mes y por año, y nada de otra fuente.
+          const tramos = (periodo: string) =>
+            api
+              .get('/administracion/bts/puntualidad')
+              .query({ periodo, origenId: origin.id })
+              .expect(200);
+          for (const periodo of ['2026-08', '2026']) {
+            expect((await tramos(periodo)).body).toMatchObject({
+              total: 1,
+              datos: [
+                expect.objectContaining({
+                  origenId: origin.id,
+                  destinoId: destination.id,
+                  vuelosTotales: 31,
+                  otp15: 50,
+                  fuentes: ['BTS'],
+                }),
+              ],
+            });
+          }
+          expect((await tramos('2025')).body).toMatchObject({ total: 0 });
+          await api
+            .get('/administracion/bts/puntualidad')
+            .query({ periodo: '2026-13' })
+            .expect(400);
           expect(
             await tx.orm.public.MetricaRuta.first({
               origenId: origin.id,

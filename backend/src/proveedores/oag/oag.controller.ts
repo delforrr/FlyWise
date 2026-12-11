@@ -17,7 +17,7 @@ import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.j
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { OagService } from './oag.service.js';
 import { ConsultasOag } from './consultas-oag.service.js';
-import { ConsultaMetricasDto } from '../../operaciones/otp/dto/consulta-metricas.dto.js';
+import { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { EstadoOagService } from './estado-oag.service.js';
 import { ReanudacionOagService } from './reanudacion-oag.service.js';
 
@@ -36,10 +36,11 @@ export class OagController {
   ) {}
 
   @ApiOperation({
-    summary: 'OTP-15, cancelación y demora por tramo del mes, con su fuente',
+    summary:
+      'OTP-15, cancelación y demora de OAG por tramo y aerolínea, del mes o año',
   })
   @Get('puntualidad')
-  puntualidad(@Query() consulta: ConsultaMetricasDto) {
+  puntualidad(@Query() consulta: ConsultaTramosDto) {
     return this.consultas.puntualidad(consulta);
   }
 

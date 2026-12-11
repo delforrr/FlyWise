@@ -105,6 +105,7 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         :ui="{ label: 'hidden sm:inline' }"
       />
       <UTabs
+        v-if="hasControls"
         v-model="locale"
         :items="languages"
         :content="false"

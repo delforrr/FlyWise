@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ConsultaMetricasDto } from '../../operaciones/otp/dto/consulta-metricas.dto.js';
+import type { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { ConsultasOagRepository } from './infraestructura/consultas-oag.repository.js';
 import { ListadoOag } from './listado-oag.service.js';
 
@@ -11,7 +11,7 @@ export class ConsultasOag {
     private readonly listado: ListadoOag,
   ) {}
 
-  puntualidad(consulta: ConsultaMetricasDto) {
+  puntualidad(consulta: ConsultaTramosDto) {
     return this.repository.puntualidad(consulta);
   }
 

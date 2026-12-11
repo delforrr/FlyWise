@@ -11,6 +11,7 @@ import ModalesFuente from "./ModalesFuente.vue";
 
 /** Página de una fuente de catálogo o creada por un administrador: si está sana y qué hacer. */
 const props = defineProps<{ slug: string }>();
+defineSlots<{ pendientes?: () => unknown }>();
 const pagina = reactive(useServiciosPagina());
 const resultado = computed(() => resolverFuente(pagina.pipelines, props.slug));
 const proceso = computed(() => (resultado.value && "proceso" in resultado.value ? resultado.value.proceso : undefined));
@@ -56,17 +57,16 @@ const datos = computed(() => {
           <EtlEstadoBadge :estado="proceso.estado" />
         </div>
         <p v-if="proceso.descripcion" class="text-sm text-text-muted">{{ proceso.descripcion }}</p>
-        <ULink v-if="datos" :to="datos.to" class="inline-flex items-center gap-1 text-sm underline underline-offset-4">
-          {{ datos.etiqueta }}<UIcon name="i-lucide-arrow-right" class="size-3.5" />
-        </ULink>
       </div>
       <AccionesFuente :proceso="proceso" en-detalle @accion="pagina.alElegir" />
     </header>
-    <CargasFuente :key="proceso.id" :proceso="proceso" />
-    <section class="space-y-3" aria-labelledby="configuracion-fuente">
-      <h2 id="configuracion-fuente" class="text-lg font-semibold">Configuración</h2>
-      <ConfiguracionFuente :proceso="proceso" @editar="pagina.handleOpenEdit(proceso)" @alternar="pagina.alElegir('alternar', proceso)" />
-    </section>
+    <CargasFuente :key="proceso.id" :proceso="proceso" :datos="datos">
+      <!-- Solo OurAirports de aeropuertos genera pendientes: la página aporta su lista. -->
+      <template v-if="proceso.slug === 'ourairports-aeropuertos'" #pendientes><slot name="pendientes" /></template>
+      <template #configuracion>
+        <ConfiguracionFuente :proceso="proceso" @editar="pagina.handleOpenEdit(proceso)" @alternar="pagina.alElegir('alternar', proceso)" />
+      </template>
+    </CargasFuente>
   </div>
   <ModalesFuente :pagina="pagina" />
 </template>
