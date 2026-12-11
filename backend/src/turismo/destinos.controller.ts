@@ -31,9 +31,10 @@ export class DestinosController {
   @ApiOperation({
     summary: 'Ficha turística de la ciudad del aeropuerto',
     description:
-      'Agrupa los aeropuertos de la ciudad. Guía de Wikivoyage (CC BY-SA 4.0) con portada de ' +
-      'Wikimedia Commons (licencia del autor), datos prácticos de Wikidata (CC0), eventos de ' +
-      'GDACS de los últimos 30 días cerca de la ciudad y llegadas directas con OTP-15. Cada ' +
+      'Agrupa los aeropuertos de la ciudad. Guía de Wikivoyage (CC BY-SA 4.0) con portada y ' +
+      'galería de Wikimedia Commons (licencia del autor), datos prácticos de Wikidata (CC0), eventos de ' +
+      'GDACS de los últimos 30 días cerca de la ciudad, clima y mejor época de Open-Meteo (CC BY 4.0) ' +
+      'y llegadas directas con OTP-15. Cada ' +
       'bloque que no se pudo obtener queda en null y se nombra en `errores`.',
   })
   @ApiParam({ name: 'iata', example: 'EZE' })

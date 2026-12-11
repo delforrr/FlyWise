@@ -7,6 +7,9 @@ export interface ListadoTuristico {
   /** Coordenadas WGS 84 del listado, si el artículo las trae y son válidas. */
   lat: number | null;
   lon: number | null;
+  /** Foto del listado (`image=`) y su entidad de Wikidata, para buscarle foto si no la trae. */
+  archivo?: string | null;
+  wikidata?: string | null;
 }
 
 const LARGO_DESCRIPCION = 280;
@@ -60,6 +63,7 @@ function sinBloques(
 }
 
 const ARCHIVO = /^\[\[\s*(archivo|file|imagen|image)\s*:/i;
+const ARCHIVO_PREFIJO = /^\s*(archivo|file|imagen|image)\s*:/i;
 const ENTIDADES: Record<string, string> = {
   '&nbsp;': ' ',
   '&mdash;': '—',
@@ -67,6 +71,64 @@ const ENTIDADES: Record<string, string> = {
   '&amp;': '&',
   '&quot;': '"',
 };
+
+/** Opciones de formato de `[[File:…]]` (en inglés y en español) que no son la leyenda. */
+const OPCION_ARCHIVO =
+  /^(thumb|thumbnail|miniatura|miniaturadeimagen|mini|frame|framed|marco|frameless|sinmarco|border|borde|left|right|center|centre|none|izquierda|derecha|centro|ninguno|upright.*|vertical.*|\d*x?\d+\s*px|(alt|link|enlace|page|página|lang|class)\s*=.*)$/i;
+
+/** Parte por `|` fuera de enlaces y plantillas anidados (la leyenda puede tener `[[a|b]]`). */
+function partirPrimerNivel(texto: string): string[] {
+  const partes = [''];
+  let profundidad = 0;
+  for (let i = 0; i < texto.length; i++) {
+    const par = texto.slice(i, i + 2);
+    if (par === '[[' || par === '{{') profundidad++;
+    if (par === ']]' || par === '}}')
+      profundidad = Math.max(0, profundidad - 1);
+    if (texto[i] === '|' && profundidad === 0) partes.push('');
+    else partes[partes.length - 1] += texto[i];
+  }
+  return partes;
+}
+
+export interface ArchivoArticulo {
+  /** Nombre del archivo en Commons, sin prefijo y con espacios. */
+  archivo: string;
+  leyenda: string | null;
+}
+
+/**
+ * Imágenes insertadas en el artículo (`[[File:…|thumb|leyenda]]`), en orden y sin repetir.
+ * La leyenda es el último parámetro que no es una opción de formato.
+ */
+export function extraerArchivos(
+  wikitexto: string,
+  limite: number,
+): ArchivoArticulo[] {
+  const vistos = new Set<string>();
+  const archivos: ArchivoArticulo[] = [];
+  for (const { inicio, fin } of bloques(wikitexto, '[[', ']]')) {
+    const bloque = wikitexto.slice(inicio, fin);
+    if (!ARCHIVO.test(bloque)) continue;
+    const [nombre, ...opciones] = partirPrimerNivel(bloque.slice(2, -2));
+    const archivo = nombre
+      .replace(ARCHIVO_PREFIJO, '')
+      .replaceAll('_', ' ')
+      .trim();
+    if (!archivo || vistos.has(archivo)) continue;
+    vistos.add(archivo);
+    const leyenda = opciones
+      .map((o) => o.trim())
+      .filter((o) => o && !OPCION_ARCHIVO.test(o))
+      .at(-1);
+    archivos.push({
+      archivo,
+      leyenda: leyenda ? limpiarWikitexto(leyenda) || null : null,
+    });
+    if (archivos.length >= limite) break;
+  }
+  return archivos;
+}
 
 /** Quita marcado de wiki y HTML: enlaces, negritas, referencias, plantillas, archivos y etiquetas. */
 export function limpiarWikitexto(texto: string): string {
@@ -76,7 +138,7 @@ export function limpiarWikitexto(texto: string): string {
     ']]',
     (bloque) => ARCHIVO.test(bloque),
   );
-  return sinEstructura
+  const plano = sinEstructura
     .replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1')
@@ -85,8 +147,21 @@ export function limpiarWikitexto(texto: string): string {
     .replace(/'{2,}/g, '')
     .replace(/<[^>]+>/g, '')
     .replace(/&[a-z]+;/g, (entidad) => ENTIDADES[entidad] ?? ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\s+/g, ' ');
+  return pulirPuntuacion(plano).trim();
+}
+
+/**
+ * Quitar plantillas (pronunciaciones, conversiones) deja espacios ante la puntuación y
+ * paréntesis vacíos: «(en ruso : Москва )», «( )». El guion doble es una raya.
+ */
+function pulirPuntuacion(texto: string): string {
+  return texto
+    .replace(/\s*--\s*/g, ' — ')
+    .replace(/\(\s*[,;:]?\s*\)/g, '')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+([,.;:)])/g, '$1')
+    .replace(/ {2,}/g, ' ');
 }
 
 function recortar(texto: string, largo = LARGO_DESCRIPCION): string {
@@ -147,6 +222,23 @@ const TIPOS_LISTADO = new Set([
 const primero = (valores: Map<string, string>, claves: string[]) =>
   claves.map((c) => valores.get(c)).find((v) => v && v.trim()) ?? null;
 
+const ENTIDAD = /^Q\d+$/;
+const PREFIJO_ARCHIVO = /^(?:file|image|archivo|imagen):/i;
+const ES_FOTO = /\.(jpe?g|png|webp|tiff?)$/i;
+
+/** `image=` de un listado: un archivo de Commons con o sin prefijo; solo fotos. */
+function archivoListado(valores: Map<string, string>) {
+  const archivo = primero(valores, ['image', 'imagen'])
+    ?.replace(PREFIJO_ARCHIVO, '')
+    .trim();
+  return archivo && ES_FOTO.test(archivo) ? archivo : null;
+}
+
+function entidadListado(valores: Map<string, string>) {
+  const id = primero(valores, ['wikidata'])?.trim().toUpperCase();
+  return id && ENTIDAD.test(id) ? id : null;
+}
+
 /** Coordenada dentro de su rango, o null si falta o es inválida. */
 function coordenada(valor: string | null, maximo: number): number | null {
   if (!valor) return null;
@@ -181,6 +273,8 @@ function desdePlantilla(cuerpo: string): ListadoTuristico | null {
     descripcion: descripcion ? recortar(descripcion) : null,
     url: url && /^https?:\/\//.test(url) ? url : null,
     ...ubicacion(valores),
+    archivo: archivoListado(valores),
+    wikidata: entidadListado(valores),
   };
 }
 

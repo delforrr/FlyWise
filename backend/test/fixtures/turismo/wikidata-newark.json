@@ -8,7 +8,7 @@
    "iatas",
    "coordenada",
    "portada",
-   "foto",
+   "fotos",
    "articuloEs",
    "articuloEn",
    "husos",
@@ -51,7 +51,7 @@
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/WV%20banner%20Newark%20Airport%20at%20night.jpg"
     },
-    "foto": {
+    "fotos": {
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Newark%20Liberty%20International%20Airport%20from%20the%20Air.jpg"
     },
@@ -111,7 +111,7 @@
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/NYC%20Bridges%20Banner.jpg"
     },
-    "foto": {
+    "fotos": {
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/A%20view%20of%20New%20York%20City%20with%20the%20Empire%20State%20Building%20and%20One%20World%20Trade%20Center%20from%20the%20Rockefeller%20Center.jpg"
     },
@@ -171,7 +171,7 @@
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Newark%20banner%20buses%20and%20taxis.jpg"
     },
-    "foto": {
+    "fotos": {
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/2021-09-25%2010%2050%2038%20View%20of%20downtown%20Newark%20from%20the%20intersection%20of%20Essex%20County%20Route%20510%20%28Market%20Street%29%20and%20Mulberry%20Street%20in%20Newark%2C%20Essex%20County%2C%20New%20Jersey.jpg"
     },
@@ -235,7 +235,7 @@
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Manhattan%20Wikivoyage%20Banner.jpg"
     },
-    "foto": {
+    "fotos": {
      "type": "uri",
      "value": "http://commons.wikimedia.org/wiki/Special:FilePath/NYC%20Downtown%20Manhattan%20Skyline%20seen%20from%20Paulus%20Hook%202019-12-20%20IMG%207347%20FRD%20%28cropped%29.jpg"
     },

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import BloqueFicha from '../../app/features/turismo/components/BloqueFicha.vue';
 import LlegadasDestino from '../../app/features/turismo/components/LlegadasDestino.vue';
+import IntroduccionDestino from '../../app/features/turismo/components/IntroduccionDestino.vue';
 import PortadaDestino from '../../app/features/turismo/components/PortadaDestino.vue';
+import { usePreviaDestino } from '../../app/features/turismo/composables/usePreviaDestino';
 import SeccionGuia from '../../app/features/turismo/components/SeccionGuia.vue';
-import { fichaFixture, listado, llegada } from './fixtures';
+import { ciudadIndice, fichaFixture, listado, llegada } from './fixtures';
 import { stubsUi } from './stubs';
 
 const global = { stubs: stubsUi };
@@ -58,20 +60,89 @@ describe('LlegadasDestino', () => {
 });
 
 describe('PortadaDestino', () => {
-  it('atribuye la foto y aclara cuando la guía está en inglés', () => {
-    const base = fichaFixture();
-    const ficha = fichaFixture({ guia: { ...base.guia!, idioma: 'en', introduccion: 'Capital of Argentina.' } });
-    const wrapper = mount(PortadaDestino, { props: { ficha, iata: 'EZE' }, global });
+  // El popover se monta cerrado: solo su disparador.
+  const globalPortada = { stubs: { ...stubsUi, MiniMapaUbicacion: true, UPopover: { template: '<div><slot /></div>' }, ClientOnly: { template: '<div><slot /></div>' } } };
+
+  it('muestra nombre, país en español con bandera y la atribución de la foto', () => {
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture(), iata: 'EZE' }, global: globalPortada });
     expect(wrapper.get('h1').text()).toBe('Buenos Aires');
-    expect(wrapper.get('figcaption').text()).toContain('Pablo Dodda');
-    expect(wrapper.get('figcaption a[rel~="license"]').attributes('href')).toBe('https://creativecommons.org/licenses/by/2.0');
-    expect(wrapper.text()).toContain('el contenido está en inglés');
-    expect(wrapper.get('p[lang="en"]').text()).toBe('Capital of Argentina.');
+    expect(wrapper.text()).toContain('Argentina');
+    expect(wrapper.find('u-icon-stub[name="i-flagpack-ar"]').exists()).toBe(true);
+    expect(wrapper.get('a[href="https://commons.wikimedia.org/wiki/File:X.jpg"]').text()).toBe('Pablo Dodda');
+    expect(wrapper.get('a[rel~="license"]').attributes('href')).toBe('https://creativecommons.org/licenses/by/2.0');
+    expect(wrapper.get('[aria-label="Aeropuertos de la ciudad"]').text()).toContain('AEP');
   });
 
-  it('mientras carga anuncia el destino pedido', () => {
-    const wrapper = mount(PortadaDestino, { props: { ficha: null, iata: 'EZE' }, global });
-    expect(wrapper.get('[role="status"]').text()).toContain('Cargando el destino EZE');
+  it('adelanta el tiempo de ahora y enlaza al bloque de clima; sin clima no lo muestra', () => {
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture(), iata: 'EZE' }, global: globalPortada });
+    expect(wrapper.get('a[href="#clima"]').text()).toMatch(/27° · \S/);
+    const sinClima = mount(PortadaDestino, { props: { ficha: fichaFixture({ clima: null }), iata: 'EZE' }, global: globalPortada });
+    expect(sinClima.find('a[href="#clima"]').exists()).toBe(false);
+  });
+
+  it('con foto, el mapa queda detrás de «Ver ubicación» y no tapa la portada', () => {
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture(), iata: 'EZE' }, global: globalPortada });
+    expect(wrapper.get('button').text()).toBe('Ver ubicación');
+    expect(wrapper.find('mini-mapa-ubicacion-stub').exists()).toBe(false);
+  });
+
+  it('el acercamiento de la portada arranca cuando hay una foto en pantalla', async () => {
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture(), iata: 'EZE' }, global: globalPortada });
+    expect(wrapper.get('.portada__capa').classes()).not.toContain('is-animada');
+    await wrapper.get('img').trigger('load');
+    expect(wrapper.get('.portada__capa').classes()).toContain('is-animada');
+  });
+
+  it('un banner panorámico usa una portada baja para no verse borroso', () => {
+    // El fixture es un banner de 1600×229 (7:1).
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture(), iata: 'EZE' }, global: globalPortada });
+    expect(wrapper.get('header').classes()).toContain('h-56');
+  });
+
+  it('mientras carga usa la previa de la tarjeta, o anuncia el destino si no la hay', () => {
+    expect(mount(PortadaDestino, { props: { ficha: null, iata: 'EZE' }, global: globalPortada })
+      .get('[role="status"]').text()).toContain('Cargando el destino EZE');
+    usePreviaDestino().recordar(ciudadIndice('EZE', 'Buenos Aires', { nombreEs: 'Buenos Aires', foto: fichaFixture().portada }));
+    const conPrevia = mount(PortadaDestino, { props: { ficha: null, iata: 'EZE' }, global: globalPortada });
+    expect(conPrevia.get('h1').text()).toBe('Buenos Aires');
+    expect(conPrevia.get('img').attributes('src')).toBe('https://upload.wikimedia.org/x.jpg');
+    // La previa de otra ciudad no se usa.
+    expect(mount(PortadaDestino, { props: { ficha: null, iata: 'MAD' }, global: globalPortada }).find('h1').exists()).toBe(false);
+  });
+
+  it('sin foto, el mapa de ubicación ocupa el fondo', () => {
+    const wrapper = mount(PortadaDestino, { props: { ficha: fichaFixture({ portada: null }), iata: 'EZE' }, global: globalPortada });
+    expect(wrapper.find('img').exists()).toBe(false);
+    expect(wrapper.find('mini-mapa-ubicacion-stub').attributes('zoom')).toBe('5');
+  });
+});
+
+describe('IntroduccionDestino', () => {
+  const introduccion = (texto: string, idioma: 'es' | 'en' = 'es') => {
+    const base = fichaFixture();
+    return fichaFixture({ guia: { ...base.guia!, idioma, introduccion: texto } });
+  };
+
+  it('destaca la primera oración y aclara cuando la guía está en inglés', () => {
+    const wrapper = mount(IntroduccionDestino, { props: { ficha: introduccion('Capital of Argentina. It sits on the river.', 'en') }, global });
+    expect(wrapper.text()).toContain('el contenido está en inglés');
+    const [destacado, resto] = wrapper.findAll('[lang="en"] > p:not([lang])');
+    expect(destacado.text()).toBe('Capital of Argentina.');
+    expect(resto.text()).toBe('It sits on the river.');
+    expect(wrapper.get('footer a').attributes('href')).toBe(fichaFixture().guia!.url);
+  });
+
+  it('un texto largo se recorta y «Leer más» lo despliega', async () => {
+    const wrapper = mount(IntroduccionDestino, { props: { ficha: introduccion(`Ciudad grande. ${'Tiene mucho para ver. '.repeat(30)}`) }, global });
+    expect(wrapper.get('#resumen-texto').classes()).toContain('line-clamp-4');
+    await wrapper.get('button[aria-controls="resumen-texto"]').trigger('click');
+    expect(wrapper.get('#resumen-texto').classes()).not.toContain('line-clamp-4');
+  });
+
+  it('sin guía lo dice, y mientras carga muestra el esqueleto', () => {
+    expect(mount(IntroduccionDestino, { props: { ficha: fichaFixture({ guia: null }) }, global }).text())
+      .toContain('todavía no tiene guía de viaje');
+    expect(mount(IntroduccionDestino, { props: { ficha: null }, global }).find('[role="status"]').exists()).toBe(true);
   });
 });
 

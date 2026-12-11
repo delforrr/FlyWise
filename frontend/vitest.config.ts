@@ -1,18 +1,9 @@
 import { defineConfig } from "vitest/config";
-import vue from "@vitejs/plugin-vue";
-import { fileURLToPath } from "node:url";
 
+// La suite se divide en dos proyectos: las pruebas de unidad (happy-dom, con stubs de Nuxt)
+// y las que necesitan un contexto Nuxt real (`useAsyncData`, SSR, `#imports`), en test/nuxt.
 export default defineConfig({
-  plugins: [vue()],
-  resolve: {
-    alias: {
-      "~": fileURLToPath(new URL("./app", import.meta.url)),
-      "@": fileURLToPath(new URL("./app", import.meta.url)),
-    },
-  },
   test: {
-    environment: "happy-dom",
-    globals: true,
-    setupFiles: ["./test/setup.ts"],
+    projects: ["./vitest.config.unit.ts", "./vitest.config.nuxt.ts"],
   },
 });

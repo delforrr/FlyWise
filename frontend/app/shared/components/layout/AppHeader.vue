@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultWindow, useEventListener, useResizeObserver } from "@vueuse/core";
 import { useCountryLocale } from "../../composables/useCountryLocale";
 
 const { locale } = useCountryLocale();
@@ -19,24 +20,19 @@ withDefaults(defineProps<Props>(), {
 // El panel de resultados y los controles se posicionan bajo el encabezado, sea cual sea su altura.
 // UHeader tiene varias raíces: su $el no es un elemento, así que se busca el <header> dentro de un envoltorio.
 const envoltorio = useTemplateRef<HTMLElement>("envoltorio");
-const elEncabezado = () => envoltorio.value?.querySelector("header") ?? envoltorio.value?.firstElementChild ?? null;
-let observador: ResizeObserver | undefined;
+const elEncabezado = () =>
+  envoltorio.value?.querySelector<HTMLElement>("header") ??
+  (envoltorio.value?.firstElementChild as HTMLElement | null) ??
+  null;
+const encabezado = computed(() => elEncabezado());
 function publicarAlto() {
-  const caja = elEncabezado()?.getBoundingClientRect();
+  const caja = encabezado.value?.getBoundingClientRect();
   if (caja) document.documentElement.style.setProperty("--header-bottom", `${Math.ceil(caja.bottom)}px`);
 }
-onMounted(() => {
-  publicarAlto();
-  const elemento = elEncabezado();
-  if (elemento) {
-    observador = new ResizeObserver(publicarAlto);
-    observador.observe(elemento);
-  }
-  window.addEventListener("resize", publicarAlto);
-});
+useResizeObserver(encabezado, publicarAlto);
+useEventListener(defaultWindow, "resize", publicarAlto);
+onMounted(publicarAlto);
 onBeforeUnmount(() => {
-  observador?.disconnect();
-  window.removeEventListener("resize", publicarAlto);
   document.documentElement.style.removeProperty("--header-bottom");
 });
 

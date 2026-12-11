@@ -13,8 +13,7 @@ const props = withDefaults(defineProps<Props>(), {
   class: "",
 });
 
-const { resumen, cargando, error, sinDatos, cargar } = useResumenRed();
-onMounted(() => { void cargar(); });
+const { resumen, cargando, error, sinDatos } = useResumenRed();
 const periodo = computed(() => (resumen.value?.periodo ? nombreMes(resumen.value.periodo).toLowerCase() : null));
 const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SIN_DATOS']?.texto ?? 'text-text-main');
 </script>

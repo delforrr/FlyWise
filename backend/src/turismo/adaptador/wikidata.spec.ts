@@ -5,6 +5,8 @@ import {
   leerPunto,
   nombreComparable,
   urlConsultaCiudades,
+  interpretarImagenesEntidades,
+  urlImagenesEntidades,
 } from './wikidata.js';
 
 describe('consultaCiudades', () => {
@@ -33,6 +35,7 @@ describe('elegirCiudad', () => {
       iatas: ['AEP', 'EZE'],
       coordenadas: { lat: -34.599722222, lon: -58.381944444 },
       archivoPortada: 'Buenos Aires banner.jpg',
+      archivoFoto: 'Vista aérea de la Plaza del Congreso 10.jpg',
       articulos: { es: 'Buenos Aires', en: 'Buenos Aires' },
       iso3: 'ARG',
       datos: {
@@ -44,6 +47,42 @@ describe('elegirCiudad', () => {
         prefijo: '+54',
       },
     });
+  });
+
+  it('la foto de tarjeta prefiere un JPG o PNG a un GIF o SVG', () => {
+    const respuesta = fixtureTurismo('wikidata-ciudades') as {
+      results: { bindings: Record<string, { value: string } | undefined>[] };
+    };
+    const [fila] = respuesta.results.bindings;
+    const ruta = 'http://commons.wikimedia.org/wiki/Special:FilePath/';
+    fila.fotos = {
+      value: `${ruta}West%20chicago.gif|${ruta}Chicago%20aerial.jpg`,
+    };
+    expect(elegirCiudad(respuesta, 'Buenos Aires')?.archivoFoto).toBe(
+      'Chicago aerial.jpg',
+    );
+    fila.fotos = { value: `${ruta}Mapa.svg` };
+    delete fila.portada;
+    const soloSvg = elegirCiudad(respuesta, 'Buenos Aires');
+    // Sin foto de mapa de bits no hay tarjeta con imagen; la portada usa lo que haya.
+    expect(soloSvg?.archivoFoto).toBeNull();
+    expect(soloSvg?.archivoPortada).toBe('Mapa.svg');
+  });
+
+  it('a igualdad de aeropuertos gana la del principal aunque el nombre no coincida', () => {
+    const respuesta = fixtureTurismo('wikidata-newark') as {
+      results: { bindings: Record<string, { value: string }>[] };
+    };
+    const [primera, segunda] = respuesta.results.bindings;
+    primera.iatas.value = 'HHN';
+    segunda.iatas.value = 'FRA';
+    for (const fila of [primera, segunda]) delete fila.articuloEs;
+    expect(elegirCiudad(respuesta, 'Frankfurt am Main', 'FRA')?.nombre).toBe(
+      segunda.nombre.value,
+    );
+    expect(elegirCiudad(respuesta, 'Frankfurt am Main', 'HHN')?.nombre).toBe(
+      primera.nombre.value,
+    );
   });
 
   it('entre varias ciudades servidas elige la que coincide con el catálogo', () => {
@@ -79,5 +118,34 @@ describe('utilidades', () => {
 
   it('nombreComparable ignora tildes, mayúsculas y paréntesis', () => {
     expect(nombreComparable('São Paulo (Guarulhos)')).toBe('sao paulo');
+  });
+});
+
+describe('imágenes de entidades', () => {
+  it('solo interpola identificadores Q válidos', () => {
+    const consulta = new URL(
+      urlImagenesEntidades(['Q160112', 'Q1} DROP', 'x']),
+    ).searchParams.get('query');
+    expect(consulta).toContain('VALUES ?item { wd:Q160112 }');
+    expect(consulta).not.toContain('DROP');
+  });
+
+  it('devuelve el archivo de cada entidad con foto', () => {
+    const fila = (id: string, foto: string) => ({
+      item: { value: `http://www.wikidata.org/entity/${id}` },
+      foto: {
+        value: `http://commons.wikimedia.org/wiki/Special:FilePath/${foto}`,
+      },
+    });
+    expect(
+      interpretarImagenesEntidades({
+        results: {
+          bindings: [
+            fila('Q160112', 'Museo%20del%20Prado_2016.jpg'),
+            fila('Q2', 'Plano.svg'),
+          ],
+        },
+      }),
+    ).toEqual({ Q160112: 'Museo del Prado 2016.jpg' });
   });
 });

@@ -5,6 +5,7 @@ const route = useRoute();
 
 <template>
   <UApp :locale="es">
+    <NuxtRouteAnnouncer />
     <NuxtPwaManifest />
     <!-- Capa fija de filtro grain -->
     <div

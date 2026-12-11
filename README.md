@@ -198,23 +198,25 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 
 Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
 
-- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas.
+- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas. Cada ciudad trae `nombreEs` (Wikidata) y `foto` (miniatura de Commons con su atribución); si las fuentes no responden en 1,5 s (búsqueda) o 4 s (destacadas) salen en `null` y la consulta sigue en segundo plano para llenar la caché.
 - `GET /api/destinos/:iata[?origen=IATA]` arma la ficha:
-  - Introducción, portada con atribución y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones.
+  - Introducción, portada con atribución (la foto de la ciudad en Wikidata; el banner de Wikivoyage si no hay foto), galería de hasta 8 fotos del artículo con su epígrafe y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones. Los 8 primeros listados de cada sección llevan `imagen`: la de su `image=` o, si no tiene, la foto (P18) de su entidad de Wikidata; si esas fuentes fallan, siguen sin foto.
   - Datos prácticos: moneda, idiomas, huso horario, enchufes y prefijo telefónico.
   - Eventos naturales cercanos.
+  - Clima: el actual, el pronóstico de 5 días y los promedios mensuales de los últimos 5 años completos, con la «mejor época» (meses con máxima media entre 18 y 28 °C que no sean lluviosos: 50 mm o más y más de 1,5 veces la mediana anual; si ninguno cumple, los tres no lluviosos más templados).
   - «Llegar en avión»: las llegadas directas con el OTP-15 del último mes publicado. `origen` destaca el par que se venía mirando en el mapa.
-- Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `eventos`, `llegadas`), y el resto se muestra.
+- Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `galeria`, `eventos`, `clima`, `llegadas`). Si solo faltan los promedios del clima, el bloque sigue sin «mejor época», y el resto se muestra.
 
 | Fuente | Uso | Licencia |
 |---|---|---|
 | [Wikivoyage](https://es.wikivoyage.org) | Introducción y secciones. Primero en español; si no hay guía útil, en inglés, con el aviso visible. Hasta 40 listados por sección (se ven 8 y «Ver todos»). | CC BY-SA 4.0, con atribución y enlace al artículo |
-| [Wikimedia Commons](https://commons.wikimedia.org) | Portada (banner de Wikivoyage o imagen de la ciudad). | La del archivo; se muestran autor, licencia y enlace |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Portada y fotos de las tarjetas (imagen de la ciudad o, si falta, banner de Wikivoyage) galería (imágenes del artículo, sin vectores, panorámicas ni miniaturas) y fotos de las atracciones (480 px). | La del archivo; se muestran autor, licencia y enlace |
 | [Wikidata](https://www.wikidata.org) | Ciudad de cada aeropuerto (P931), coordenadas, enlaces a los artículos y datos prácticos, en una sola consulta SPARQL. | CC0 1.0 |
+| [Open-Meteo](https://open-meteo.com) | Clima actual y pronóstico (`/v1/forecast`), y reanálisis ERA5 diario (`archive-api`) para los promedios mensuales. Sin clave. | CC BY 4.0, con atribución |
 | [GDACS](https://www.gdacs.org) | Sismos, ciclones, inundaciones, volcanes, sequías e incendios de los últimos 30 días o activos. Radio según severidad: 150 km (verde), 300 km (naranja), 1000 km (roja y ciclones naranjas o rojos). Las sequías cuentan por país afectado. No se muestran en el mapa. | Uso público con cita de la fuente |
 
 **Caché (Redis, `LecturasCacheService`):**
-- La guía, Wikidata y la portada se guardan 7 días, y los eventos 1 hora. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
+- La guía, Wikidata, la portada y la galería se guardan 7 días, los eventos y el pronóstico 1 hora, y los promedios mensuales del clima 30 días. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
 - «Sin guía» o «sin ciudad» solo se guarda si la fuente lo confirmó, y por 1 día.
 - Un fallo (caída, 5xx, 429) nunca se guarda como ausencia. Se recuerda entre 1 y 15 minutos (Retry-After si la fuente lo envía) para no insistir.
 - El cliente HTTP no reintenta: un 429 pausa ese host hasta que vence la espera.

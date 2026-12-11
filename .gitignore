@@ -7,6 +7,8 @@ coverage/
 .nuxt/
 .output/
 .nitro/
+# Estado de @nuxt/test-utils (versión de setup usada al correr las pruebas)
+.nuxtrc
 
 # Variables de entorno
 .env

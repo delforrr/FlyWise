@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRevelar } from "../composables/useRevelar";
 import type { EstadoBloque } from "../utils/presentacionTurismo";
 
 /** Bloque de la ficha con sus estados de carga, error y vacío; el contenido va en el slot. */
@@ -11,14 +12,18 @@ const props = defineProps<{
   mensajeError?: string;
 }>();
 const tituloId = computed(() => `${props.id}-titulo`);
+const seccion = ref<HTMLElement | null>(null);
+const oculto = useRevelar(seccion);
 </script>
 
 <template>
   <section
     :id="id"
+    ref="seccion"
     :aria-labelledby="tituloId"
     :aria-busy="estado === 'cargando'"
-    class="scroll-mt-28 rounded-2xl border border-border-subtle bg-surface-card/80 p-4 sm:p-5 shadow-xs"
+    :class="{ 'is-oculto': oculto }"
+    class="bloque-ficha scroll-mt-28 rounded-2xl border border-border-subtle bg-surface-card/80 p-4 sm:p-5 shadow-xs"
   >
     <h2 :id="tituloId" class="mb-3 flex items-center gap-2 font-display text-lg font-semibold text-text-main">
       <UIcon :name="icono" class="size-5 text-primary" aria-hidden="true" />
@@ -42,3 +47,16 @@ const tituloId = computed(() => `${props.id}-titulo`);
     </footer>
   </section>
 </template>
+
+<style scoped>
+/* Cada bloque aparece al entrar en pantalla: sube y se funde, una vez (ver useRevelar). */
+.bloque-ficha {
+  transition:
+    opacity 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.bloque-ficha.is-oculto {
+  opacity: 0;
+  transform: translateY(2.5rem);
+}
+</style>

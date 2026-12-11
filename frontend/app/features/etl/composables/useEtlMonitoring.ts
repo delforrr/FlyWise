@@ -1,4 +1,5 @@
-import { computed, getCurrentInstance, onMounted, onUnmounted } from 'vue';
+import { computed, getCurrentInstance, onMounted, onUnmounted, watch } from 'vue';
+import { useDocumentVisibility } from '@vueuse/core';
 import { useSondeo } from '~/shared/composables/useSondeo';
 import { useEtlData } from './useEtlData';
 import { useMonitoreoEnVivo } from './useMonitoreoEnVivo';
@@ -16,17 +17,18 @@ export function useEtlMonitoring() {
     return activas.length ? pipelines.value.map(p => aplicarAvanceVivo(p, activas)) : pipelines.value;
   });
   const refreshInterval = useState('etl_refresh_interval', () => 5000);
+  const visibilidad = useDocumentVisibility();
   let mounted = false;
   /** La primera lectura ocurre siempre; después, con la pestaña oculta no se consulta y al volver se actualiza. */
   let primeraLectura = true;
   const sondeo = useSondeo(async () => {
-    if (primeraLectura || document.visibilityState !== 'hidden') await refresh();
+    if (primeraLectura || visibilidad.value !== 'hidden') await refresh();
     primeraLectura = false;
     return mounted;
   }, refreshInterval);
-  function alCambiarVisibilidad() {
-    if (mounted && document.visibilityState === 'visible') void sondeo.ejecutar();
-  }
+  watch(visibilidad, (estado) => {
+    if (mounted && estado === 'visible') void sondeo.ejecutar();
+  });
   const globalMetrics = computed<EtlGlobalMetrics>(() => {
     const totalRecords = ejecuciones.value.reduce((sum,j) => sum + j.filasProcesadas, 0);
     const totalDiscarded = ejecuciones.value.reduce((sum,j) => sum + j.filasDescartadas, 0);
@@ -58,7 +60,6 @@ export function useEtlMonitoring() {
   if (getCurrentInstance()) {
     onMounted(() => {
       mounted = true;
-      document.addEventListener('visibilitychange', alCambiarVisibilidad);
       void sondeo.ejecutar();
       enVivo.iniciar();
     });
@@ -66,7 +67,6 @@ export function useEtlMonitoring() {
       mounted = false;
       sondeo.detener();
       enVivo.detener();
-      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
     });
   }
   return {

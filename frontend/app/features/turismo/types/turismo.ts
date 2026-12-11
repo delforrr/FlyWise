@@ -2,10 +2,26 @@ import type { NivelOtp } from '~/shared/types/route';
 
 /** Contrato de /destinos (módulo turístico). Las fuentes externas pueden faltar: van en null. */
 
+/** Imagen de Wikimedia Commons con la atribución que exige su licencia. */
+export interface Imagen {
+  url: string;
+  ancho: number | null;
+  alto: number | null;
+  /** Página del archivo en Commons, con su licencia completa. */
+  pagina: string;
+  autor: string | null;
+  licencia: string | null;
+  licenciaUrl: string | null;
+}
+
 export interface CiudadIndice {
   /** IATA del aeropuerto más conectado: es la URL de la ciudad. */
   iata: string;
+  /** Nombre del catálogo (suele estar en inglés). */
   ciudad: string;
+  /** Nombre de Wikidata, en español si existe; null si la fuente no respondió a tiempo. */
+  nombreEs: string | null;
+  foto: Imagen | null;
   pais: string;
   codigoIsoPais: string | null;
   aeropuertos: { iata: string; nombre: string }[];
@@ -34,14 +50,11 @@ export interface CiudadFicha {
   aeropuertos: AeropuertoDeCiudad[];
 }
 
-export interface Portada {
-  url: string;
-  ancho: number;
-  alto: number;
-  pagina: string;
-  autor: string | null;
-  licencia: string | null;
-  licenciaUrl: string | null;
+export type Portada = Imagen;
+
+/** Foto de la galería: una imagen del artículo de Wikivoyage con su epígrafe. */
+export interface ImagenGaleria extends Imagen {
+  leyenda: string | null;
 }
 
 export type ClaveSeccion = 'ver' | 'hacer' | 'comer' | 'salir' | 'comprar' | 'seguridad';
@@ -52,6 +65,8 @@ export interface ListadoTuristico {
   url: string | null;
   lat: number | null;
   lon: number | null;
+  /** Foto de la atracción (solo los primeros listados de cada sección). */
+  imagen?: Imagen | null;
 }
 
 export interface SeccionGuia {
@@ -128,14 +143,55 @@ export interface LlegadasDestino {
 }
 
 /** Bloque de la ficha cuya fuente falló. */
-export type BloqueDestino = 'datos' | 'guia' | 'portada' | 'eventos' | 'llegadas';
+export type BloqueDestino = 'datos' | 'guia' | 'portada' | 'galeria' | 'eventos' | 'clima' | 'llegadas';
+
+export interface ClimaActual {
+  /** Hora local de la ciudad (ISO sin zona). */
+  hora: string;
+  temperatura: number;
+  sensacion: number | null;
+  /** Código de tiempo WMO. */
+  codigo: number;
+  esDeDia: boolean;
+}
+
+export interface DiaPronostico {
+  fecha: string;
+  codigo: number;
+  maxima: number;
+  minima: number;
+  probabilidadLluvia: number | null;
+}
+
+export interface MesClima {
+  /** 1 = enero. */
+  mes: number;
+  maxima: number;
+  minima: number;
+  /** Lluvia total del mes, en mm. */
+  lluvia: number;
+}
+
+export interface ClimaDestino {
+  zonaHoraria: string | null;
+  actual: ClimaActual | null;
+  dias: DiaPronostico[];
+  mensual: MesClima[] | null;
+  /** «rango»: templados y no lluviosos; «mas-templados»: ninguno lo es, los menos extremos. */
+  mejorEpoca: { meses: number[]; criterio: 'rango' | 'mas-templados' } | null;
+  fuente: 'Open-Meteo';
+  licencia: string;
+  url: string;
+}
 
 export interface FichaDestino {
   ciudad: CiudadFicha;
   portada: Portada | null;
+  galeria: ImagenGaleria[] | null;
   guia: GuiaDestino | null;
   datosPracticos: DatosPracticos | null;
   eventos: EventosDestino | null;
+  clima: ClimaDestino | null;
   llegadas: LlegadasDestino | null;
   errores: BloqueDestino[];
 }

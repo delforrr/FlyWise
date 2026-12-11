@@ -13,19 +13,21 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "nuxt typecheck",
-    "check:arquitectura": "node scripts/verificar-arquitectura.mjs"
+    "check:arquitectura": "node scripts/verificar-arquitectura.mjs",
+    "verificar:ssr": "node scripts/verificar-ssr.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "^9.3.11",
     "@deck.gl/layers": "^9.3.11",
     "@deck.gl/mapbox": "^9.3.11",
+    "@nuxt/image": "^2.2.1",
     "@nuxt/ui": "^4.11.0",
     "@vueuse/core": "^14.4.0",
     "maplibre-gl": "^6.6.0",
-    "nuxt": "^4.6.1",
+    "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0",
-    "vue": "^3.5.43",
+    "vue": "^3.5.47",
     "zod": "^4.6.1"
   },
   "overrides": {
@@ -38,14 +40,17 @@
     "esbuild@0.27.7": true
   },
   "devDependencies": {
+    "@iconify-json/flagpack": "^1.2.10",
     "@iconify-json/lucide": "^1.2.129",
+    "@nuxt/devtools": "^4.3.0",
     "@nuxt/eslint": "^1.17.0",
+    "@nuxt/test-utils": "^4.5.0",
     "@vite-pwa/nuxt": "^2.0.5",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "@vue/test-utils": "^2.5.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
     "happy-dom": "^20.14.6",
     "vitest": "^5.0.3",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.1"
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   estadoBloque,
   indiceFicha,
+  limitesNavegacion,
   mensajeErrorFicha,
   normalizarIata,
   periodoEvento,
@@ -14,18 +15,35 @@ import { fichaFixture } from './fixtures';
 describe('presentación del módulo turístico', () => {
   it('el índice sigue las secciones de la guía y agrega el mapa solo si hay puntos', () => {
     expect(indiceFicha(fichaFixture()).map(e => e.id)).toEqual([
-      'resumen', 'mapa', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar',
+      'resumen', 'clima', 'mapa', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar',
     ]);
+    // Sin guía el resumen ya lo dice: no va el bloque «Guía» vacío.
     expect(indiceFicha(fichaFixture({ guia: null })).map(e => e.id)).toEqual([
-      'resumen', 'guia', 'datos', 'eventos', 'llegar',
+      'resumen', 'clima', 'datos', 'eventos', 'llegar',
     ]);
+    // Con guía sin secciones, o mientras carga, va el bloque genérico.
+    const sinSecciones = fichaFixture();
+    sinSecciones.guia!.secciones = [];
+    expect(indiceFicha(sinSecciones).map(e => e.id)).toContain('guia');
+    expect(indiceFicha(null).map(e => e.id)).toContain('guia');
   });
 
   it('el mapa usa solo los listados con coordenadas', () => {
     expect(puntosAtracciones(fichaFixture().guia)).toEqual([
-      { nombre: 'Cabildo', descripcion: null, seccion: 'Ver', lat: -34.6, lon: -58.37 },
+      { nombre: 'Cabildo', descripcion: null, clave: 'ver', seccion: 'Ver', lat: -34.6, lon: -58.37, imagen: null },
     ]);
     expect(puntosAtracciones(null)).toEqual([]);
+  });
+
+  it('el mapa solo se recorre alrededor de lo que muestra, con un margen mínimo', () => {
+    expect(limitesNavegacion([])).toBeNull();
+    // Un solo punto: el margen mínimo de 0,2° evita un mapa que no se pueda mover.
+    const [[oeste, sur], [este, norte]] = limitesNavegacion([{ lat: -34.6, lon: -58.4 }])!;
+    expect([oeste, sur, este, norte].map((v) => Number(v.toFixed(2)))).toEqual([-58.6, -34.8, -58.2, -34.4]);
+    // Puntos separados: el margen es la mitad del tamaño en cada eje.
+    expect(limitesNavegacion([{ lat: 48, lon: 2 }, { lat: 49, lon: 3 }])).toEqual([[1.5, 47.5], [3.5, 49.5]]);
+    // Nunca sale del mundo que MapLibre puede proyectar.
+    expect(limitesNavegacion([{ lat: 84.9, lon: 179.9 }])![1]).toEqual([180, 85]);
   });
 
   it('cada bloque distingue carga, error de su fuente, vacío y listo', () => {

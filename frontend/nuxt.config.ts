@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: "2026-10-07",
+  compatibilityDate: "2026-11-23",
 
   devtools: { enabled: true },
 
@@ -13,9 +13,44 @@ export default defineNuxtConfig({
 
   experimental: {
     viewTransition: true,
+
+    // DX: plugin de TypeScript de Nuxt (dxup) y un único watcher compartido con Vite.
+    typescriptPlugin: true,
+    watcher: "builder",
+
+    // Tipa las rutas de navegación y sus parámetros; complementa el diagnóstico NUXT_B4025.
+    typedPages: true,
+
+    // Producción: matcher de rutas construido una sola vez (no registramos rutas en runtime),
+    // error.vue renderizado en la misma request, boundary de SSR, preloads al prefetch y 404 temprano.
+    staticRoutes: true,
+    inlineErrorRendering: true,
+    ssrErrorBoundary: true,
+    prefetchPreloadTags: true,
+    early404: true,
+
+    // Cliente y servidor compilan en paralelo. Si @vite-pwa necesita leer el output del otro
+    // entorno, desactivar con parallelBuild: false.
+    viteEnvironmentApi: true,
   },
 
-  modules: ["@nuxt/ui", "@nuxt/eslint", "@vite-pwa/nuxt"],
+  modules: ["@nuxt/ui", "@nuxt/image", "@nuxt/eslint", "@vite-pwa/nuxt"],
+
+  // Las fuentes se descargan en el build y se sirven desde el propio dominio (sin conexión
+  // a Google en cada visita). Las familias son las que usa app/assets/css/theme.css.
+  fonts: {
+    families: [
+      { name: "Geist", provider: "google", weights: [400, 500, 600, 700, 800] },
+      { name: "Plus Jakarta Sans", provider: "google", weights: [400, 500, 600, 700], styles: ["normal", "italic"] },
+      { name: "JetBrains Mono", provider: "google", weights: [400, 500, 600, 700] },
+    ],
+  },
+
+  // Las fotos de turismo vienen de Wikimedia Commons: @nuxt/image las redimensiona y
+  // convierte desde el servidor. Sin este permiso, ipx rechaza los orígenes externos.
+  image: {
+    domains: ["upload.wikimedia.org"],
+  },
 
   // Todos los componentes de cada feature se registran por nombre; los nombres son únicos en el proyecto.
   components: [
@@ -42,7 +77,7 @@ export default defineNuxtConfig({
   icon: {
     localApiEndpoint: "/_icons",
     serverBundle: {
-      collections: ["lucide"],
+      collections: ["lucide", "flagpack"],
     },
   },
 
@@ -154,12 +189,6 @@ export default defineNuxtConfig({
       link: [
         { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
-          crossorigin: "",
-        },
       ],
     },
   },

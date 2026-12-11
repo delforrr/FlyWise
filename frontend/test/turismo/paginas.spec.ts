@@ -4,10 +4,16 @@ import { reactive } from 'vue';
 import BloqueFicha from '../../app/features/turismo/components/BloqueFicha.vue';
 import DatosPracticosDestino from '../../app/features/turismo/components/DatosPracticosDestino.vue';
 import EventosDestino from '../../app/features/turismo/components/EventosDestino.vue';
+import ClimaDestino from '../../app/features/turismo/components/ClimaDestino.vue';
+import GraficoClimaMensual from '../../app/features/turismo/components/GraficoClimaMensual.vue';
+import GaleriaDestino from '../../app/features/turismo/components/GaleriaDestino.vue';
+import IntroduccionDestino from '../../app/features/turismo/components/IntroduccionDestino.vue';
 import IndiceFicha from '../../app/features/turismo/components/IndiceFicha.vue';
 import LlegadasDestino from '../../app/features/turismo/components/LlegadasDestino.vue';
 import PortadaDestino from '../../app/features/turismo/components/PortadaDestino.vue';
 import SeccionGuia from '../../app/features/turismo/components/SeccionGuia.vue';
+import CreditosFotos from '../../app/features/turismo/components/CreditosFotos.vue';
+import MosaicoDestinos from '../../app/features/turismo/components/MosaicoDestinos.vue';
 import TarjetaCiudad from '../../app/features/turismo/components/TarjetaCiudad.vue';
 import PaginaDestino from '../../app/pages/destinos/[iata].vue';
 import PaginaIndice from '../../app/pages/destinos/index.vue';
@@ -15,8 +21,8 @@ import { ciudadIndice, fichaFixture } from './fixtures';
 import { stubsUi } from './stubs';
 
 const global = {
-  stubs: { ...stubsUi, MapaAtracciones: true },
-  components: { BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad },
+  stubs: { ...stubsUi, MapaAtracciones: true, MiniMapaUbicacion: true },
+  components: { ClimaDestino, GraficoClimaMensual, GaleriaDestino, IntroduccionDestino, BloqueFicha, DatosPracticosDestino, EventosDestino, IndiceFicha, LlegadasDestino, PortadaDestino, SeccionGuia, TarjetaCiudad, MosaicoDestinos, CreditosFotos },
 };
 const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
 
@@ -42,7 +48,7 @@ describe('página de destino', () => {
     await flushPromises();
     expect(fetcher).toHaveBeenCalledWith('/api/destinos/EZE', expect.objectContaining({ query: { origen: 'MIA' } }));
     expect(wrapper.get('nav[aria-label="Secciones del destino"]').findAll('a').map(a => a.attributes('href'))).toEqual([
-      '#resumen', '#mapa', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
+      '#resumen', '#clima', '#mapa', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
     ]);
     expect(wrapper.get('#eventos [role="alert"]').text()).toContain('La fuente no respondió');
     expect(wrapper.get('#datos').text()).toContain('peso argentino (ARS)');
@@ -74,12 +80,14 @@ describe('índice de destinos', () => {
   it('lista las ciudades destacadas y busca por ciudad o IATA', async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn((url: string) => Promise.resolve(url === '/api/destinos/destacados'
-      ? [ciudadIndice('EZE', 'Buenos Aires')]
+      ? [ciudadIndice('EZE', 'Buenos Aires', { foto: fichaFixture().portada })]
       : [ciudadIndice('MAD', 'Madrid')]));
     preparar(fetcher);
     const wrapper = mount(PaginaIndice, { global });
     await flushPromises();
     expect(wrapper.get('a[href="/destinos/EZE"]').text()).toContain('Buenos Aires');
+    // Las tarjetas son enlaces: la atribución de cada foto va en los créditos.
+    expect(wrapper.get('a[href="https://commons.wikimedia.org/wiki/File:X.jpg"]').text()).toBe('Pablo Dodda');
     await wrapper.get('input').setValue('mad');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();

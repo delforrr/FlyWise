@@ -59,6 +59,27 @@ describe('buscarGuia', () => {
     expect(seguridad.parrafos[0]).toMatch(/criminalidad/);
   });
 
+  it('la galería toma las fotos de las secciones turísticas, sin planos', async () => {
+    const wikitexto = [
+      '{{Top}}\n[[File:Vista.jpg|thumb|Vista general]]\nX es una ciudad con museos, parques y mercados que se recorren a pie.',
+      '== Llegar ==\n[[File:Tren.jpg|thumb|Estación]]',
+      '== Ver ==\n[[File:Museo.jpg|thumb|Museo]]\n[[File:Plano del metro.png|thumb|Metro]]',
+      '== Comer ==\n[[File:Plato.jpg|thumb|Plato típico]]',
+    ].join('\n');
+    const pedir = jest.fn(() =>
+      Promise.resolve({ parse: { title: 'X', wikitext: wikitexto } }),
+    );
+    const guia = await buscarGuia(
+      { ciudad: 'X', paisEs: 'Y', paisEn: null, articulos: { es: 'X' } },
+      pedir,
+    );
+    expect(guia?.archivos?.map((a) => a.archivo)).toEqual([
+      'Vista.jpg',
+      'Museo.jpg',
+      'Plato.jpg',
+    ]);
+  });
+
   it('cae al inglés rotulado si el español no tiene listados', async () => {
     const { pedir, pedidos } = api({
       'es:Buenos Aires': parse('Buenos Aires', '{{top|intro=Capital.}}'),

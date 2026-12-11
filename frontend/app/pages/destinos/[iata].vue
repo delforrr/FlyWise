@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import AeropuertoDestino from "~/features/turismo/components/AeropuertoDestino.vue";
 import { useFichaDestino } from "~/features/turismo/composables/useFichaDestino";
+import { useAtraccionElegida } from "~/features/turismo/composables/useAtraccionElegida";
+import { useSeccionActiva } from "~/features/turismo/composables/useSeccionActiva";
 import {
   normalizarIata,
+  bloqueGuiaSinSecciones,
   estadoBloque,
   indiceFicha,
   puntosAtracciones,
@@ -14,11 +17,8 @@ definePageMeta({ layout: "contenido" });
 const route = useRoute();
 const iata = computed(() => String(route.params.iata ?? "").toUpperCase());
 const origen = computed(() => normalizarIata(route.query.origen));
-const { ficha, estado, mensajeError, puedeReintentar, cargar } = useFichaDestino();
-const recargar = () => cargar(iata.value, origen.value);
-// Una navegación a otra ciudad (o con otro origen) cancela la lectura anterior.
-watch([iata, origen], recargar);
-onMounted(recargar);
+const { ficha, estado, mensajeError, puedeReintentar, cargar } = useFichaDestino(iata, origen);
+const recargar = () => void cargar();
 
 useSeoMeta({
   title: () => `${ficha.value?.ciudad.nombre ?? iata.value} — Destinos FlyWise`,
@@ -28,8 +28,12 @@ useSeoMeta({
 const guia = computed(() => ficha.value?.guia ?? null);
 const puntos = computed(() => puntosAtracciones(guia.value));
 const indice = computed(() => indiceFicha(ficha.value));
+const activa = useSeccionActiva(() => indice.value.map((entrada) => entrada.id));
+const galeria = computed(() => ficha.value?.galeria ?? []);
+const { elegir } = useAtraccionElegida();
 const datos = computed(() => ficha.value?.datosPracticos ?? null);
 const eventos = computed(() => ficha.value?.eventos ?? null);
+const clima = computed(() => ficha.value?.clima ?? null);
 const llegadas = computed(() => ficha.value?.llegadas ?? null);
 const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?.secciones.length));
 </script>
@@ -46,96 +50,127 @@ const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?
     </UEmpty>
   </div>
 
-  <div v-else class="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
-    <aside class="sticky top-[calc(var(--header-bottom,5rem)+0.5rem)] z-10 -mx-3 mb-4 bg-background/90 px-3 py-2 backdrop-blur lg:mx-0 lg:mb-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-      <IndiceFicha :entradas="indice" />
-    </aside>
+  <div v-else class="space-y-6">
+    <PortadaDestino :ficha="ficha" :iata="iata" />
 
-    <div class="min-w-0 space-y-5">
-      <PortadaDestino :ficha="ficha" :iata="iata" />
+    <div class="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
+      <aside class="sticky top-[calc(var(--header-bottom,5rem)+0.5rem)] z-10 -mx-3 mb-4 bg-background/90 px-3 py-2 backdrop-blur lg:mx-0 lg:mb-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <IndiceFicha :entradas="indice" :activa="activa" />
+      </aside>
 
-      <BloqueFicha
-        v-if="puntos.length"
-        id="mapa"
-        titulo="Mapa de atracciones"
-        icono="i-lucide-map-pin"
-        estado="listo"
-        mensaje-vacio=""
-      >
-        <ClientOnly>
-          <MapaAtracciones v-if="ficha" :puntos="puntos" :centro="ficha.ciudad.centro" :aeropuertos="ficha.ciudad.aeropuertos" />
-          <template #fallback><USkeleton class="h-72 w-full rounded-xl sm:h-96" /></template>
-        </ClientOnly>
-      </BloqueFicha>
+      <div class="min-w-0 space-y-5">
+        <IntroduccionDestino :ficha="ficha" />
 
-      <template v-if="guia?.secciones.length">
         <BloqueFicha
-          v-for="seccion in guia.secciones"
-          :id="`seccion-${seccion.clave}`"
-          :key="seccion.clave"
-          :titulo="SECCIONES_GUIA[seccion.clave].titulo"
-          :icono="SECCIONES_GUIA[seccion.clave].icono"
+          v-if="galeria.length"
+          id="galeria"
+          titulo="Fotos"
+          icono="i-lucide-images"
           estado="listo"
           mensaje-vacio=""
         >
-          <div :lang="guia.idioma">
-            <SeccionGuia :seccion="seccion" :lista-id="`lista-${seccion.clave}`" />
-          </div>
-          <template #fuente>
-            Fuente: <a :href="guia.url" target="_blank" rel="noopener noreferrer" class="underline">Wikivoyage — {{ guia.titulo }}</a>
-            <template v-if="guia.idioma === 'en'"> (en inglés)</template>
-            · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer license" class="underline">{{ guia.licencia }}</a>
+          <GaleriaDestino :fotos="galeria" :ciudad="ficha?.ciudad.nombre ?? iata" />
+          <template #fuente>Fotos de Wikimedia Commons elegidas por la guía de Wikivoyage. Tocá una para verla en grande con su autor y licencia.</template>
+        </BloqueFicha>
+
+        <BloqueFicha
+          id="clima"
+          titulo="Clima"
+          icono="i-lucide-cloud-sun"
+          :estado="estadoBloque(ficha, 'clima', !clima?.dias.length && !clima?.actual)"
+          mensaje-vacio="No hay pronóstico para esta ciudad."
+          mensaje-error="El servicio del clima no respondió. Probá recargar en unos minutos."
+        >
+          <ClimaDestino v-if="clima" :clima="clima" />
+          <template v-if="clima" #fuente>
+            Datos: <a :href="clima.url" target="_blank" rel="noopener noreferrer" class="underline">Open-Meteo</a> · {{ clima.licencia }}.
+            Pronóstico actualizado cada hora; promedios mensuales del reanálisis ERA5 de los últimos 5 años.
           </template>
         </BloqueFicha>
-      </template>
-      <BloqueFicha
-        v-else
-        id="guia"
-        titulo="Guía"
-        icono="i-lucide-book-open"
-        :estado="estadoGuia"
-        mensaje-vacio="Wikivoyage no tiene qué ver, hacer o comer para este destino."
-        mensaje-error="La guía de Wikivoyage no respondió. Probá recargar en unos minutos."
-      />
 
-      <BloqueFicha
-        id="datos"
-        titulo="Datos prácticos"
-        icono="i-lucide-clipboard-list"
-        :estado="estadoBloque(ficha, 'datos', !datos)"
-        mensaje-vacio="Wikidata no tiene datos prácticos para esta ciudad."
-      >
-        <DatosPracticosDestino v-if="datos" :datos="datos" />
-        <template v-if="datos" #fuente>
-          Fuente: <a :href="datos.url" target="_blank" rel="noopener noreferrer" class="underline">Wikidata</a> · {{ datos.licencia }}
+        <BloqueFicha
+          v-if="puntos.length"
+          id="mapa"
+          titulo="Mapa de atracciones"
+          icono="i-lucide-map-pin"
+          estado="listo"
+          mensaje-vacio=""
+        >
+          <ClientOnly>
+            <MapaAtracciones v-if="ficha" :puntos="puntos" :centro="ficha.ciudad.centro" :aeropuertos="ficha.ciudad.aeropuertos" />
+            <template #fallback><USkeleton class="h-72 w-full rounded-xl sm:h-96" /></template>
+          </ClientOnly>
+        </BloqueFicha>
+
+        <template v-if="guia?.secciones.length">
+          <BloqueFicha
+            v-for="seccion in guia.secciones"
+            :id="`seccion-${seccion.clave}`"
+            :key="seccion.clave"
+            :titulo="SECCIONES_GUIA[seccion.clave].titulo"
+            :icono="SECCIONES_GUIA[seccion.clave].icono"
+            estado="listo"
+            mensaje-vacio=""
+          >
+            <div :lang="guia.idioma">
+              <SeccionGuia :seccion="seccion" :lista-id="`lista-${seccion.clave}`" @ver-en-mapa="elegir" />
+            </div>
+            <template #fuente>
+              Fuente: <a :href="guia.url" target="_blank" rel="noopener noreferrer" class="underline">Wikivoyage — {{ guia.titulo }}</a>
+              <template v-if="guia.idioma === 'en'"> (en inglés)</template>
+              · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer license" class="underline">{{ guia.licencia }}</a>
+            </template>
+          </BloqueFicha>
         </template>
-      </BloqueFicha>
+        <BloqueFicha
+          v-else-if="bloqueGuiaSinSecciones(ficha)"
+          id="guia"
+          titulo="Guía"
+          icono="i-lucide-book-open"
+          :estado="estadoGuia"
+          mensaje-vacio="Wikivoyage no tiene qué ver, hacer o comer para este destino."
+          mensaje-error="La guía de Wikivoyage no respondió. Probá recargar en unos minutos."
+        />
 
-      <BloqueFicha
-        id="eventos"
-        titulo="Eventos y alertas"
-        icono="i-lucide-siren"
-        :estado="estadoBloque(ficha, 'eventos', !eventos?.eventos.length)"
-        mensaje-vacio="Sin desastres naturales informados cerca en los últimos 30 días."
-      >
-        <EventosDestino v-if="eventos" :eventos="eventos.eventos" />
-        <template v-if="eventos" #fuente>
-          Fuente: <a :href="eventos.url" target="_blank" rel="noopener noreferrer" class="underline">GDACS</a>
-          (Sistema Global de Alertas y Coordinación de Desastres). Informativo: consultá a las autoridades locales.
-        </template>
-      </BloqueFicha>
+        <BloqueFicha
+          id="datos"
+          titulo="Datos prácticos"
+          icono="i-lucide-clipboard-list"
+          :estado="estadoBloque(ficha, 'datos', !datos)"
+          mensaje-vacio="Wikidata no tiene datos prácticos para esta ciudad."
+        >
+          <DatosPracticosDestino v-if="datos" :datos="datos" />
+          <template v-if="datos" #fuente>
+            Fuente: <a :href="datos.url" target="_blank" rel="noopener noreferrer" class="underline">Wikidata</a> · {{ datos.licencia }}
+          </template>
+        </BloqueFicha>
 
-      <AeropuertoDestino v-for="aeropuerto in ficha?.ciudad.aeropuertos ?? []" :key="aeropuerto.id" :aeropuerto="aeropuerto" />
+        <BloqueFicha
+          id="eventos"
+          titulo="Eventos y alertas"
+          icono="i-lucide-siren"
+          :estado="estadoBloque(ficha, 'eventos', !eventos?.eventos.length)"
+          mensaje-vacio="Sin desastres naturales informados cerca en los últimos 30 días."
+        >
+          <EventosDestino v-if="eventos" :eventos="eventos.eventos" />
+          <template v-if="eventos" #fuente>
+            Fuente: <a :href="eventos.url" target="_blank" rel="noopener noreferrer" class="underline">GDACS</a>
+            (Sistema Global de Alertas y Coordinación de Desastres). Informativo: consultá a las autoridades locales.
+          </template>
+        </BloqueFicha>
 
-      <BloqueFicha
-        id="llegar"
-        titulo="Llegar en avión"
-        icono="i-lucide-plane-landing"
-        :estado="estadoBloque(ficha, 'llegadas', !llegadas?.llegadas.length)"
-        mensaje-vacio="No hay vuelos directos a esta ciudad en el catálogo."
-      >
-        <LlegadasDestino v-if="llegadas && ficha" :llegadas="llegadas" :ciudad="ficha.ciudad.nombre" />
-      </BloqueFicha>
+        <AeropuertoDestino v-for="aeropuerto in ficha?.ciudad.aeropuertos ?? []" :key="aeropuerto.id" :aeropuerto="aeropuerto" />
+
+        <BloqueFicha
+          id="llegar"
+          titulo="Llegar en avión"
+          icono="i-lucide-plane-landing"
+          :estado="estadoBloque(ficha, 'llegadas', !llegadas?.llegadas.length)"
+          mensaje-vacio="No hay vuelos directos a esta ciudad en el catálogo."
+        >
+          <LlegadasDestino v-if="llegadas && ficha" :llegadas="llegadas" :ciudad="ficha.ciudad.nombre" />
+        </BloqueFicha>
+      </div>
     </div>
   </div>
 </template>

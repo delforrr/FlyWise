@@ -1,4 +1,5 @@
 import { ref, computed } from "vue";
+import { useDebounceFn, useEventListener } from "@vueuse/core";
 
 // Estado reactivo singleton a nivel módulo
 const isMobileOrTouch = ref<boolean>(false);
@@ -79,20 +80,18 @@ export function detectMobileOrTouch(): boolean {
 /** Observación ligada al ciclo de vida del mapa; devuelve su limpieza. */
 export function observeMapPerformance(): () => void {
   if (typeof window === "undefined") return () => {};
-  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  let activo = true;
   const refresh = () => {
+    if (!activo) return;
     isMobileOrTouch.value = detectMobileOrTouch();
     nativeDpr.value = window.devicePixelRatio || 1;
   };
-  const onResize = () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(refresh, 150);
-  };
-  window.addEventListener("resize", onResize, { passive: true });
+  const onResize = useDebounceFn(refresh, 150);
+  const stopListener = useEventListener(window, "resize", onResize, { passive: true });
   onResize();
   return () => {
-    clearTimeout(resizeTimer);
-    window.removeEventListener("resize", onResize);
+    activo = false;
+    stopListener();
   };
 }
 

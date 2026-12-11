@@ -27,6 +27,7 @@ import { crearOfertaFixture } from './helpers/oferta-fixture.js';
 interface Ficha {
   ciudad: { iata: string; nombre: string; aeropuertos: { iata: string }[] };
   portada: { autor: string } | null;
+  galeria: { leyenda: string | null }[] | null;
   guia: { idioma: string; secciones: { clave: string }[] } | null;
   datosPracticos: { prefijo: string } | null;
   eventos: { eventos: { id: string; distanciaKm: number }[] } | null;
@@ -37,6 +38,11 @@ interface Ficha {
       destacada: boolean;
       otp15: number | null;
     }[];
+  } | null;
+  clima: {
+    dias: unknown[];
+    mensual: unknown[] | null;
+    mejorEpoca: { meses: number[] } | null;
   } | null;
   errores: string[];
 }
@@ -53,6 +59,31 @@ const feature = (eventid: number, lat: number, lon: number) => ({
   },
 });
 
+/** Respuesta por lotes de Commons: solo el primer título es una foto apta para la galería. */
+function lote(titulos: string) {
+  const [primero, ...resto] = titulos.split('|');
+  const pagina = (title: string, mime: string) => ({
+    title,
+    imageinfo: [
+      {
+        thumburl: `https://upload.wikimedia.org/x/${encodeURIComponent(title)}`,
+        descriptionurl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(title)}`,
+        mime,
+        width: 3000,
+        height: 2000,
+      },
+    ],
+  });
+  return {
+    query: {
+      pages: [
+        pagina(primero, 'image/jpeg'),
+        ...resto.map((t) => pagina(t, 'image/svg+xml')),
+      ],
+    },
+  };
+}
+
 /** fetch de prueba: responde las fuentes con fixtures reales, sin red. */
 function fetchFalso(pedidos: string[], wikivoyage429: { activo: boolean }) {
   const json = (cuerpo: unknown, status = 200) =>
@@ -63,7 +94,15 @@ function fetchFalso(pedidos: string[], wikivoyage429: { activo: boolean }) {
     if (url.hostname === 'query.wikidata.org')
       return json(fixtureTurismo('wikidata-ciudades'));
     if (url.hostname === 'commons.wikimedia.org')
-      return json(fixtureTurismo('commons-portada'));
+      return json(
+        url.searchParams.get('iiprop')?.includes('size')
+          ? lote(url.searchParams.get('titles') ?? '')
+          : fixtureTurismo('commons-portada'),
+      );
+    if (url.hostname === 'api.open-meteo.com')
+      return json(fixtureTurismo('open-meteo-pronostico'));
+    if (url.hostname === 'archive-api.open-meteo.com')
+      return json(fixtureTurismo('open-meteo-historico'));
     if (url.hostname === 'www.gdacs.org')
       // Una inundación a ~12 km del centro de Buenos Aires y otra a miles de km.
       return json({ features: [feature(1, -34.5, -58.4), feature(2, 40, 0)] });
@@ -187,9 +226,17 @@ describe('Módulo turístico por HTTP', () => {
         expect(ficha.ciudad.nombre).toBe('Buenos Aires');
         expect(ficha.portada?.autor).toMatch(/Pablo Dodda/);
         expect(ficha.guia?.idioma).toBe('es');
+        // Galería: las imágenes del artículo, con la leyenda de su epígrafe.
+        expect(ficha.galeria).toEqual([
+          expect.objectContaining({ leyenda: 'Museo del Prado' }),
+        ]);
         expect(ficha.datosPracticos?.prefijo).toBe('+54');
         expect(ficha.eventos?.eventos.map((e) => e.id)).toEqual(['FL-1']);
         expect(ficha.eventos?.eventos[0].distanciaKm).toBeLessThan(20);
+        // Clima: cinco días de pronóstico y los doce promedios del histórico.
+        expect(ficha.clima?.dias).toHaveLength(5);
+        expect(ficha.clima?.mensual).toHaveLength(12);
+        expect(ficha.clima?.mejorEpoca?.meses.length).toBeGreaterThan(0);
         expect(ficha.llegadas?.periodo).toBe('2099-10');
         expect(
           ficha.llegadas?.llegadas.map((l) => [
@@ -231,7 +278,18 @@ describe('Módulo turístico por HTTP', () => {
           .query({ q: 'qzp' })
           .expect(200)) as { body: { iata: string; ciudad: string }[] };
         expect(porIata[0]).toMatchObject({ ciudad: 'Otra Qz' });
-        await api.get('/destinos/destacados').expect(200);
+        const { body: destacados } = (await api
+          .get('/destinos/destacados')
+          .expect(200)) as {
+          body: { iata: string; nombreEs: string | null; foto: unknown }[];
+        };
+        // Cada ciudad trae su nombre de Wikidata y la miniatura de Commons.
+        expect(destacados.find((c) => c.iata === 'QZA')).toMatchObject({
+          nombreEs: 'Buenos Aires',
+          foto: expect.objectContaining({
+            autor: expect.stringMatching(/Pablo Dodda/),
+          }),
+        });
 
         await api.get('/destinos/QZX').expect(404);
         await api.get('/destinos/QZAA').expect(400);

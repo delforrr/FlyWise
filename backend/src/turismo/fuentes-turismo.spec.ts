@@ -55,7 +55,7 @@ describe('FuentesTurismo', () => {
     expect((await fuentes.guia(lugar))?.secciones[0].listados).toHaveLength(1);
     expect(await fuentes.guia(lugar)).not.toBeNull();
     expect(pedir).toHaveBeenCalledTimes(1);
-    expect(ttls('turismo-guia')).toEqual([TTL.guia]);
+    expect(ttls('turismo-guia-v4')).toEqual([TTL.guia]);
   });
 
   it('«sin guía» confirmado por la fuente se guarda un día', async () => {
@@ -63,7 +63,7 @@ describe('FuentesTurismo', () => {
       Promise.resolve({ error: { code: 'missingtitle' } }),
     );
     expect(await fuentes.guia(lugar)).toBeNull();
-    expect(ttls('turismo-guia')).toEqual([TTL.ausente]);
+    expect(ttls('turismo-guia-v4')).toEqual([TTL.ausente]);
   });
 
   it('un 429 no se guarda como «sin guía»: se recuerda el fallo lo que pidió la fuente', async () => {
@@ -74,7 +74,7 @@ describe('FuentesTurismo', () => {
     await expect(fuentes.guia(lugar)).rejects.toThrow('HTTP 429');
     // El fallo guardado evita volver a pedir en ráfaga.
     expect(pedir).toHaveBeenCalledTimes(1);
-    expect(ttls('turismo-guia')).toEqual([90]);
+    expect(ttls('turismo-guia-v4')).toEqual([90]);
   });
 
   it('el tiempo de un fallo se acota entre 1 y 15 minutos', async () => {
@@ -117,5 +117,32 @@ describe('FuentesTurismo', () => {
     const fuentes = new FuentesTurismo(pedir);
     expect(await fuentes.eventos(null)).toEqual([]);
     expect(pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('el pronóstico se guarda una hora y los promedios mensuales 30 días, por coordenada redondeada', async () => {
+    const { fuentes, pedir, ttls } = crear((url) =>
+      Promise.resolve(
+        url.includes('archive')
+          ? {
+              daily: {
+                time: ['2025-01-01'],
+                temperature_2m_max: [30],
+                temperature_2m_min: [20],
+                precipitation_sum: [5],
+              },
+            }
+          : { daily: { time: [] } },
+      ),
+    );
+    const ahora = new Date('2026-12-09T12:00:00Z');
+    await fuentes.pronostico({ lat: -34.6037, lon: -58.3816 });
+    await fuentes.pronostico({ lat: -34.6011, lon: -58.3799 });
+    expect(
+      await fuentes.climaMensual({ lat: -34.6, lon: -58.38 }, ahora),
+    ).toEqual([{ mes: 1, maxima: 30, minima: 20, lluvia: 5 }]);
+    // Las dos primeras coordenadas redondean al mismo punto: un solo pedido de pronóstico.
+    expect(pedir).toHaveBeenCalledTimes(2);
+    expect(ttls('turismo-pronostico')).toEqual([TTL.pronostico]);
+    expect(ttls('turismo-clima-mensual')).toEqual([TTL.climaMensual]);
   });
 });

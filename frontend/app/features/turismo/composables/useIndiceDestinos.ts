@@ -1,6 +1,5 @@
-import { shallowRef } from 'vue';
+import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
-import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
 import { createTurismoService } from '../services/turismoService';
 import type { CiudadIndice } from '../types/turismo';
 
@@ -9,45 +8,44 @@ export const MINIMO_BUSQUEDA_DESTINOS = 2;
 
 type Estado = 'idle' | 'pending' | 'success' | 'error';
 
-/** Índice de destinos: las ciudades más conectadas y la búsqueda por ciudad o IATA. */
-export function useIndiceDestinos() {
+const estadoDe = (status: string): Estado => (status === 'idle' ? 'pending' : (status as Estado));
+
+/**
+ * Índice de destinos: las ciudades más conectadas y la búsqueda por ciudad o IATA, ambas con
+ * `useAsyncData`. Los destacados llegan en el HTML del servidor (el mosaico se pinta sin
+ * esperar al cliente); la búsqueda usa el término como clave, así que cada término nuevo
+ * reemplaza la lectura anterior. `termino` llega ya diferido desde la página.
+ */
+export function useIndiceDestinos(termino: MaybeRefOrGetter<string>) {
   const servicio = createTurismoService(useBackendRequest({ notificarError: false }));
-  const lecturaBusqueda = useSolicitudVigente();
-  const destacados = shallowRef<CiudadIndice[]>([]);
-  const estadoDestacados = shallowRef<Estado>('idle');
-  const resultados = shallowRef<CiudadIndice[]>([]);
-  const estadoBusqueda = shallowRef<Estado>('idle');
 
-  async function cargarDestacados() {
-    estadoDestacados.value = 'pending';
-    try {
-      destacados.value = await servicio.destacados();
-      estadoDestacados.value = 'success';
-    } catch {
-      estadoDestacados.value = 'error';
-    }
-  }
+  const lecturaDestacados = useAsyncData(
+    'destinos:destacados',
+    (_nuxtApp, { signal }) => servicio.destacados(signal),
+    { lazy: true, default: () => [] as CiudadIndice[] },
+  );
 
-  /** Con menos de `MINIMO_BUSQUEDA_DESTINOS` caracteres se vuelve al listado de destacados. */
-  async function buscar(texto: string) {
-    const termino = texto.trim();
-    if (termino.length < MINIMO_BUSQUEDA_DESTINOS) {
-      lecturaBusqueda.cancelar();
-      resultados.value = [];
-      estadoBusqueda.value = 'idle';
-      return;
-    }
-    const signal = lecturaBusqueda.iniciar();
-    estadoBusqueda.value = 'pending';
-    try {
-      const encontrados = await servicio.buscar(termino, signal);
-      if (signal.aborted) return;
-      resultados.value = encontrados;
-      estadoBusqueda.value = 'success';
-    } catch {
-      if (!signal.aborted) estadoBusqueda.value = 'error';
-    }
-  }
+  /** El término a buscar, o null si es corto: entonces se vuelve al listado de destacados. */
+  const consulta = computed(() => {
+    const texto = toValue(termino).trim();
+    return texto.length >= MINIMO_BUSQUEDA_DESTINOS ? texto : null;
+  });
+  const lecturaBusqueda = useAsyncData(
+    () => `destinos:buscar:${consulta.value ?? ''}`,
+    (_nuxtApp, { signal }) => (consulta.value ? servicio.buscar(consulta.value, signal) : Promise.resolve([])),
+    { lazy: true, default: () => [] as CiudadIndice[] },
+  );
 
-  return { destacados, estadoDestacados, resultados, estadoBusqueda, cargarDestacados, buscar };
+  const destacados = computed(() => lecturaDestacados.data.value ?? []);
+  const estadoDestacados = computed(() => estadoDe(lecturaDestacados.status.value));
+  const resultados = computed(() => (consulta.value ? lecturaBusqueda.data.value ?? [] : []));
+  const estadoBusqueda = computed<Estado>(() => (consulta.value ? estadoDe(lecturaBusqueda.status.value) : 'idle'));
+
+  return {
+    destacados,
+    estadoDestacados,
+    resultados,
+    estadoBusqueda,
+    cargarDestacados: () => lecturaDestacados.refresh(),
+  };
 }
