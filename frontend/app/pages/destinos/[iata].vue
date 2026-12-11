@@ -51,6 +51,8 @@ const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?
   </div>
 
   <div v-else class="space-y-6">
+    <UButton to="/destinos" label="Volver a destinos" icon="i-lucide-arrow-left" size="sm" variant="link" color="neutral" class="px-0" />
+
     <PortadaDestino :ficha="ficha" :iata="iata" />
 
     <div class="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
