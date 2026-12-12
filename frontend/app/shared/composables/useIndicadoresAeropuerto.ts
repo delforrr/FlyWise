@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { onMounted, ref, shallowRef, watch } from 'vue';
 import { createIndicadoresAeropuertoService } from '../services/indicadoresAeropuertoService';
 import type { IndicadoresAeropuerto } from '../types/indicadoresAeropuerto';
 import { useBackendRequest } from './useBackendRequest';
@@ -45,7 +45,9 @@ export function useIndicadoresAeropuerto(aeropuertoId: () => string, { esperaMs 
     else void leer(id);
   }
 
-  onMounted(() => watch(aeropuertoId, pedir, { immediate: true }));
-  onUnmounted(() => clearTimeout(espera));
+  onMounted(() => watch(aeropuertoId, (id, _anterior, limpiar) => {
+    limpiar(() => clearTimeout(espera));
+    pedir(id);
+  }, { immediate: true }));
   return { datos, estado };
 }

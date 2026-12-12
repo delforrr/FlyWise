@@ -55,7 +55,7 @@ export class ProcesosProcessor
     if (!pipelineId || !plan || !job.id) return;
     const disparo = { ...plan, id: job.id };
     return operaciones
-      ? this.operaciones.ejecutar(pipelineId, undefined, [], disparo)
+      ? this.operaciones.ejecutar(pipelineId, undefined, [], { disparo })
       : this.procesos.ejecutar(pipelineId, undefined, disparo);
   }
 }

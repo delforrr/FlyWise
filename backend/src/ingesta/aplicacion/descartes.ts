@@ -10,5 +10,14 @@ const PROPORCION_DESCARTE_EXCESIVO = 0.25;
 export const descarteExcesivo = (procesadas: number, descartadas: number) =>
   descartadas > (procesadas + descartadas) * PROPORCION_DESCARTE_EXCESIVO;
 
+/**
+ * Porcentaje de filas analizadas que se cargaron (RF-06.1), con un decimal.
+ * Las excluidas a propósito no entran: no son ni éxito ni error. Sin filas analizadas, null.
+ */
+export function tasaExito(procesadas: number, conError: number): number | null {
+  const analizadas = procesadas + Math.max(0, conError);
+  return analizadas ? Math.round((1000 * procesadas) / analizadas) / 10 : null;
+}
+
 export const recortarMuestra = (muestra: string) =>
   muestra.slice(0, LARGO_MAXIMO_MUESTRA);

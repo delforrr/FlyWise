@@ -33,7 +33,7 @@ export class PaisesService {
 
   async buscarPorNombre(nombre: string) {
     const pais = await this.repository.buscarPorNombre(nombre);
-    if (!pais) throw new NotFoundException(`País "${nombre}" no encontrado`);
+    if (!pais) throw new NotFoundException('País no encontrado');
     // El conteo se calcula junto con el filtro y se ordena aquí: en SQL se recalcularía por fila.
     const aeropuertos = (await this.repository.aeropuertosVigentes(pais.id))
       .map(sumarCantidadesRutas)

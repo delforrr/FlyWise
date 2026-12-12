@@ -13,6 +13,7 @@ import {
   type PlanOag,
 } from './aplicacion/presupuesto-oag.js';
 import { fijarConsumoOag, leerConsumoOag } from './presupuesto-oag.js';
+import { esperaCuotaOag } from './cuota-oag.js';
 
 /** Plan gratuito de OAG: 1.000 llamadas por mes. */
 export const LIMITE_MENSUAL_OAG_POR_DEFECTO = 1000;
@@ -56,6 +57,13 @@ export class ConsumoOagService {
 
   get limite() {
     return this.plan.limite;
+  }
+
+  /** Milisegundos que OAG pidió esperar antes de volver a llamarlo; 0 sin credencial o si Redis no responde. */
+  esperaMs(): Promise<number> {
+    const clave = this.clave();
+    if (!clave) return Promise.resolve(0);
+    return esperaCuotaOag(this.redis.getClient(), clave).catch(() => 0);
   }
 
   /** Sin credencial no hay suscripción que consuma: el mes figura sin uso. */

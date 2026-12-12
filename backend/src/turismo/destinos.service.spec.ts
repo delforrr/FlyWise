@@ -29,7 +29,8 @@ const wikidata: CiudadWikidata = {
   nombre: 'Buenos Aires',
   iatas: ['AEP', 'EZE'],
   coordenadas: { lat: -34.6, lon: -58.38 },
-  archivoPortada: 'BA.jpg',
+  archivoPortada: 'BA banner.jpg',
+  archivoFoto: 'BA.jpg',
   articulos: { es: 'Buenos Aires', en: 'Buenos Aires' },
   iso3: 'ARG',
   datos: {
@@ -39,6 +40,26 @@ const wikidata: CiudadWikidata = {
     enchufes: [],
     prefijo: '+54',
   },
+};
+const ciudadIndice = {
+  iata: 'EZE',
+  ciudad: 'Buenos Aires',
+  pais: 'Argentina',
+  codigoIsoPais: 'AR',
+  aeropuertos: [
+    { iata: 'EZE', nombre: 'Ezeiza' },
+    { iata: 'AEP', nombre: 'Aeroparque' },
+  ],
+  cantidadRutas: 120,
+};
+const foto = {
+  url: 'https://upload.wikimedia.org/x/960px-BA.jpg',
+  ancho: 960,
+  alto: 540,
+  pagina: 'https://commons.wikimedia.org/wiki/File:BA.jpg',
+  autor: 'Autor',
+  licencia: 'CC BY 2.0',
+  licenciaUrl: null,
 };
 const llegada = (origenIata: string): LlegadaDirecta => ({
   origenId: origenIata.toLowerCase(),
@@ -79,7 +100,27 @@ function crear(aeropuertos = [aeropuerto('EZE'), aeropuerto('AEP')]) {
     ),
     guia: jest.fn(() => Promise.resolve(null)),
     portada: jest.fn(() => Promise.resolve(null)),
+    galeria: jest.fn<
+      (archivos: string[], ancho?: number) => Promise<Record<string, unknown>>
+    >(() => Promise.resolve({})),
+    imagenesEntidades: jest.fn<
+      (ids: string[]) => Promise<Record<string, string>>
+    >(() => Promise.resolve({})),
     eventos: jest.fn(() => Promise.resolve([inundacion])),
+    pronostico: jest.fn(() =>
+      Promise.resolve({
+        zonaHoraria: 'America/Argentina/Buenos_Aires',
+        actual: null,
+        dias: [],
+      }),
+    ),
+    climaMensual: jest.fn(() =>
+      Promise.resolve([
+        { mes: 1, maxima: 30, minima: 20, lluvia: 100 },
+        { mes: 4, maxima: 23, minima: 13, lluvia: 60 },
+        { mes: 7, maxima: 15, minima: 6, lluvia: 60 },
+      ]),
+    ),
   };
   const otp = {
     leerPuntualidad: jest.fn(() =>
@@ -166,6 +207,112 @@ describe('DestinosService', () => {
     expect(ficha.llegadas?.llegadas).toHaveLength(2);
   });
 
+  it('la portada es la foto de la ciudad y la galería suma las imágenes de la guía', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      fuente: 'Wikivoyage',
+      secciones: [],
+      archivos: [{ archivo: 'Obelisco.jpg', leyenda: 'El Obelisco' }],
+    } as never);
+    fuentes.galeria.mockResolvedValue({ 'Obelisco.jpg': foto });
+    const ficha = await servicio.consultar('EZE');
+    expect(fuentes.portada).toHaveBeenCalledWith('BA.jpg');
+    // La foto de Wikidata ya es la portada: no se repite en la galería.
+    expect(fuentes.galeria).toHaveBeenCalledWith(['Obelisco.jpg']);
+    expect(ficha.galeria).toEqual([{ ...foto, leyenda: 'El Obelisco' }]);
+    expect(ficha.guia).not.toHaveProperty('archivos');
+  });
+
+  it('si Commons falla, la galería queda en null y se informa', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      secciones: [],
+      archivos: [{ archivo: 'Obelisco.jpg', leyenda: null }],
+    } as never);
+    fuentes.galeria.mockRejectedValue(new Error('Commons 429'));
+    const ficha = await servicio.consultar('EZE');
+    expect(ficha.galeria).toBeNull();
+    expect(ficha.errores).toEqual(['galeria']);
+  });
+
+  it('el clima suma el pronóstico, los promedios y la mejor época con su fuente', async () => {
+    const { servicio, fuentes } = crear();
+    const ficha = await servicio.consultar('EZE');
+    expect(fuentes.pronostico).toHaveBeenCalledWith(ficha.ciudad.centro);
+    expect(ficha.clima).toMatchObject({
+      zonaHoraria: 'America/Argentina/Buenos_Aires',
+      mejorEpoca: { meses: [4], criterio: 'rango' },
+      fuente: 'Open-Meteo',
+      licencia: 'CC BY 4.0',
+    });
+  });
+
+  it('sin promedios el clima sigue sin mejor época; sin pronóstico, el bloque falla', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.climaMensual.mockRejectedValue(new Error('archivo caído'));
+    const sinHistorico = await servicio.consultar('EZE');
+    expect(sinHistorico.clima).toMatchObject({
+      mensual: null,
+      mejorEpoca: null,
+    });
+    expect(sinHistorico.errores).toEqual([]);
+    fuentes.pronostico.mockRejectedValue(new Error('Open-Meteo 503'));
+    const sinPronostico = await servicio.consultar('EZE');
+    expect(sinPronostico.clima).toBeNull();
+    expect(sinPronostico.errores).toEqual(['clima']);
+  });
+
+  it('las atracciones visibles llevan la foto propia o la de su entidad en Wikidata', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      secciones: [
+        {
+          clave: 'ver',
+          parrafos: [],
+          listados: [
+            { nombre: 'Cabildo', archivo: 'cabildo.jpg', wikidata: null },
+            { nombre: 'Colón', archivo: null, wikidata: 'Q1' },
+          ],
+        },
+      ],
+      archivos: [],
+    } as never);
+    fuentes.imagenesEntidades.mockResolvedValue({ Q1: 'Teatro Colón.jpg' });
+    fuentes.galeria.mockResolvedValue({
+      'Cabildo.jpg': foto,
+      'Teatro Colón.jpg': foto,
+    });
+    const ficha = await servicio.consultar('EZE');
+    expect(fuentes.imagenesEntidades).toHaveBeenCalledWith(['Q1']);
+    expect(fuentes.galeria).toHaveBeenCalledWith(
+      ['Cabildo.jpg', 'Teatro Colón.jpg'],
+      480,
+    );
+    expect(ficha.guia?.secciones[0].listados).toEqual([
+      { nombre: 'Cabildo', imagen: foto },
+      { nombre: 'Colón', imagen: foto },
+    ]);
+  });
+
+  it('si las fotos de atracciones fallan, los listados siguen sin foto y sin error', async () => {
+    const { servicio, fuentes } = crear();
+    fuentes.guia.mockResolvedValue({
+      secciones: [
+        {
+          clave: 'ver',
+          parrafos: [],
+          listados: [{ nombre: 'Colón', wikidata: 'Q1' }],
+        },
+      ],
+    } as never);
+    fuentes.imagenesEntidades.mockRejectedValue(new Error('SPARQL 429'));
+    const ficha = await servicio.consultar('EZE');
+    expect(ficha.guia?.secciones[0].listados).toEqual([
+      { nombre: 'Colón', imagen: null },
+    ]);
+    expect(ficha.errores).toEqual([]);
+  });
+
   it('responde 404 si no existe y 409 si el código es ambiguo', async () => {
     await expect(crear([]).servicio.consultar('XXX')).rejects.toBeInstanceOf(
       NotFoundException,
@@ -175,6 +322,33 @@ describe('DestinosService', () => {
         'EZE',
       ),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('el índice suma el nombre de Wikidata y una miniatura de la portada', async () => {
+    const { servicio, repository, fuentes } = crear();
+    repository.ciudades.mockResolvedValue([ciudadIndice] as never);
+    fuentes.portada.mockResolvedValue(foto as never);
+    const [ciudad] = await servicio.destacados();
+    expect(ciudad).toEqual({ ...ciudadIndice, nombreEs: 'Buenos Aires', foto });
+    expect(fuentes.ciudadWikidata).toHaveBeenCalledWith(
+      ['EZE', 'AEP'],
+      'Buenos Aires',
+    );
+    expect(fuentes.portada).toHaveBeenCalledWith('BA.jpg', 960);
+  });
+
+  it('una fuente caída deja la ciudad sin foto pero no rompe la lista', async () => {
+    const { servicio, repository, fuentes } = crear();
+    repository.ciudades.mockResolvedValue([ciudadIndice] as never);
+    fuentes.ciudadWikidata.mockRejectedValue(new Error('SPARQL 429'));
+    expect(await servicio.buscar('buenos')).toEqual([
+      { ...ciudadIndice, nombreEs: null, foto: null },
+    ]);
+    fuentes.ciudadWikidata.mockResolvedValue(wikidata);
+    fuentes.portada.mockRejectedValue(new Error('Commons caído'));
+    expect(await servicio.buscar('buenos')).toEqual([
+      { ...ciudadIndice, nombreEs: 'Buenos Aires', foto: null },
+    ]);
   });
 
   it('busca con el texto recortado y destaca con su propio límite', async () => {

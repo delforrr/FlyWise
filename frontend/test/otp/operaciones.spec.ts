@@ -86,7 +86,7 @@ beforeEach(() => {
   );
 });
 describe("Consulta de operaciones", () => {
-  it("consulta el mes en curso por defecto y marca la demora con el color OTP", async () => {
+  it("sin cobertura consulta el mes en curso y marca la demora con el color OTP", async () => {
     request.mockImplementation(async () => ({
       datos: [
         { ...vuelo, id: "v1", estado: "ARRIVED", demoraLlegadaMinutos: 10 },
@@ -104,13 +104,13 @@ describe("Consulta de operaciones", () => {
     expect(chips.map((chip) => chip.attributes("data-color"))).toEqual(["success", "error"]);
   });
 
-  it("elige el mes con el selector nativo y no ofrece meses futuros", async () => {
+  it("elige el mes de una lista que no ofrece meses futuros", async () => {
     const mesActual = new Date().toISOString().slice(0, 7);
     const anio = mesActual.slice(0, 4);
     const wrapper = montar();
     await flushPromises();
-    const campo = wrapper.get('input[aria-label="Mes UTC"]');
-    expect(campo.attributes("max")).toBe(mesActual);
+    const campo = wrapper.get('select[aria-label="Mes UTC"]');
+    expect(campo.find("option").attributes("value")).toBe(mesActual);
     await campo.setValue(`${anio}-01`);
     await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
     await flushPromises();
@@ -126,7 +126,7 @@ describe("Consulta de operaciones", () => {
       query: expect.objectContaining({ fuente: undefined }),
     }));
     const fuente = wrapper.findAll("select").find((s) => s.text().includes("Todas las fuentes"))!;
-    expect(fuente.findAll("option").map((o) => o.text())).toEqual(["Todas las fuentes", "OAG", "BTS"]);
+    expect(fuente.findAll("option").map((o) => o.text())).toEqual(["Todas las fuentes", "OAG", "BTS", "ANAC Brasil"]);
     await fuente.setValue("OAG");
     await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
     await flushPromises();

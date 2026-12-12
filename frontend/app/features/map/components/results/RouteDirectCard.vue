@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearPorcentaje, formatearDistancia } from "~/shared/utils/formato";
 import { computed, ref, watch } from "vue";
 import type { TabsItem } from "@nuxt/ui";
 import { useRouteContext } from "../../composables/useRouteContext";
@@ -38,7 +39,7 @@ const tabs = computed<TabsItem[]>(() => {
   if (context.value?.actividad) items.push({ label: "Actividad ANAC", value: "actividad", slot: "actividad" });
   if (context.value?.indicadores.length) items.push({ label: "EUROCONTROL", value: "indicadores", slot: "indicadores" });
   // Sin OTP-15 propio la pestaña solo aparece si no hay otro dato que mostrar.
-  if (hayPuntualidad.value || !items.length) items.unshift({ label: "Puntualidad OTP-15", value: "otp", slot: "otp" });
+  if (hayPuntualidad.value || !items.length) items.unshift({ label: "Puntualidad", value: "otp", slot: "otp" });
   return items;
 });
 watch(tabs, (items) => {
@@ -99,7 +100,7 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
           <span>Distancia:</span>
         </span>
         <span class="font-bold text-text-main tabular-nums">
-          {{ route.distanciaKm.toLocaleString() }} km
+          {{ formatearDistancia(route.distanciaKm) }}
         </span>
       </div>
 
@@ -119,13 +120,13 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
           <div class="flex items-center justify-between text-2xs font-mono">
             <div class="flex items-center gap-1.5 text-text-muted">
               <UIcon name="i-lucide-gauge" class="w-3.5 h-3.5 text-text-dim" />
-              <span>Puntualidad OTP-15</span>
+              <span>Puntualidad</span>
             </div>
             <div class="flex items-center gap-2">
               <span
                 :class="['font-mono tabular-nums font-bold text-xs', estiloOtp.texto]"
               >
-                {{ resultado.otp15 === null ? estiloOtp.etiqueta : `${resultado.otp15.toFixed(1)}%` }}
+                {{ resultado.otp15 === null ? estiloOtp.etiqueta : formatearPorcentaje(resultado.otp15) }}
               </span>
             </div>
           </div>
@@ -146,9 +147,10 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
           </dl>
           <!-- Resumen compacto; el gráfico con ejes se abre al tocarlo (sirve con teclado y táctil). -->
           <UPopover v-if="hayTendencia" :content="{ side: 'top' }">
-            <button
-              type="button"
-              class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg pt-1 text-2xs font-mono text-text-dim hover:text-text-main"
+            <UButton
+              color="neutral"
+              variant="link"
+              class="w-full justify-between gap-2 rounded-lg px-0 pb-0 pt-1 font-mono text-2xs font-normal text-text-dim hover:text-text-main"
               aria-label="Ver tendencia mensual"
               data-testid="tendencia-tramo"
             >
@@ -158,10 +160,10 @@ const estiloOtp = computed(() => PRESENTACION_NIVEL[resultado.value.nivel]);
                 <span class="tabular-nums">{{ variacion }}</span>
                 <UIcon name="i-lucide-maximize-2" class="size-3" />
               </span>
-            </button>
+            </UButton>
             <template #content>
               <div class="w-80 max-w-[90vw] p-3">
-                <p class="mb-1 text-xs font-semibold text-text-main">OTP-15 mensual</p>
+                <p class="mb-1 text-xs font-semibold text-text-main">Puntualidad por mes</p>
                 <GraficoTendencia :puntos="delPar" />
               </div>
             </template>

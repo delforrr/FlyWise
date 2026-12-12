@@ -1,13 +1,38 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.service.js';
 import {
+  ANCHO_GALERIA,
+  ANCHO_PORTADA,
   interpretarImagen,
+  interpretarImagenes,
   urlInformacionImagen,
+  urlInformacionImagenes,
 } from './adaptador/commons.js';
 import { interpretarEventos, urlEventos } from './adaptador/gdacs.js';
+import {
+  type Coordenadas,
+  interpretarHistorico,
+  interpretarPronostico,
+  redondear,
+  urlHistorico,
+  urlPronostico,
+} from './adaptador/open-meteo.js';
 import { ErrorFuente, type PedirJson } from './adaptador/pedir-json.js';
-import { elegirCiudad, urlConsultaCiudades } from './adaptador/wikidata.js';
+import {
+  elegirCiudad,
+  interpretarImagenesEntidades,
+  interpretarSitelinks,
+  urlConsultaCiudades,
+  urlImagenesEntidades,
+  urlSitelinksEntidades,
+} from './adaptador/wikidata.js';
+import {
+  encabezadosTravelpayouts,
+  interpretarPreciosMensuales,
+  urlPreciosMensuales,
+} from './adaptador/travelpayouts.js';
 import { buscarGuia, type LugarBuscado } from './adaptador/wikivoyage.js';
+import { promediosMensuales } from './dominio/clima.js';
 import { unirEventos, VENTANA_EVENTOS_DIAS } from './dominio/eventos.js';
 
 /** Token del cliente HTTP de las fuentes; las pruebas lo reemplazan por uno sin red. */
@@ -19,6 +44,11 @@ export const TTL = {
   guia: 7 * DIA,
   wikidata: 7 * DIA,
   eventos: 3600,
+  pronostico: 3600,
+  /** Travelpayouts renueva sus precios cacheados varias veces al día. */
+  precios: 12 * 3600,
+  /** Los promedios de cinco años cambian una vez al año. */
+  climaMensual: 30 * DIA,
   /** «No hay artículo/ciudad» es definitivo pero puede crearse: se vuelve a mirar al día. */
   ausente: DIA,
   /** Un fallo se recuerda poco: evita martillar una fuente caída o que pidió esperar. */
@@ -58,36 +88,104 @@ export class FuentesTurismo {
     @Optional() private readonly cache?: LecturasCacheService,
   ) {}
 
+  /** `iatas` con el aeropuerto principal (el más conectado) primero: desempata la ciudad. */
   ciudadWikidata(iatas: string[], nombreCatalogo: string) {
     const ordenados = [...iatas].sort();
+    const [principal] = iatas;
     return this.consultar(
       'turismo-wikidata',
-      { iatas: ordenados, nombreCatalogo },
+      { iatas: ordenados, nombreCatalogo, principal },
       (ciudad) => (ciudad ? TTL.wikidata : TTL.ausente),
       async () =>
         elegirCiudad(
           await this.pedir(urlConsultaCiudades(ordenados)),
           nombreCatalogo,
+          principal,
         ),
     );
   }
 
   guia(lugar: LugarBuscado) {
     return this.consultar(
-      'turismo-guia',
+      // v4: los listados guardan su foto y su entidad de Wikidata (v3 pulió la
+      // puntuación; v2 sumó las imágenes del artículo).
+      'turismo-guia-v4',
       lugar,
       (guia) => (guia ? TTL.guia : TTL.ausente),
       () => buscarGuia(lugar, this.pedir),
     );
   }
 
-  portada(archivo: string) {
+  /** Imagen de Commons al ancho pedido: la portada de la ficha o la miniatura del índice. */
+  portada(archivo: string, ancho = ANCHO_PORTADA) {
     return this.consultar(
       'turismo-portada',
-      { archivo },
+      { archivo, ancho },
       (portada) => (portada ? TTL.guia : TTL.ausente),
       async () =>
-        interpretarImagen(await this.pedir(urlInformacionImagen(archivo))),
+        interpretarImagen(
+          await this.pedir(urlInformacionImagen(archivo, ancho)),
+        ),
+    );
+  }
+
+  /**
+   * Fotos aptas entre `archivos` (títulos normalizados), en un solo pedido: la galería
+   * (1280 px) o las miniaturas de los listados (480 px).
+   */
+  galeria(archivos: string[], ancho = ANCHO_GALERIA) {
+    return this.consultar(
+      'turismo-galeria',
+      ancho === ANCHO_GALERIA ? { archivos } : { archivos, ancho },
+      () => TTL.guia,
+      async () =>
+        interpretarImagenes(
+          await this.pedir(urlInformacionImagenes(archivos, ancho)),
+        ),
+    );
+  }
+
+  /** Foto de Wikidata (P18) de las atracciones de la guía, en una consulta. */
+  imagenesEntidades(ids: string[]) {
+    const ordenados = [...ids].sort();
+    return this.consultar(
+      'turismo-imagenes-entidades',
+      { ids: ordenados },
+      () => TTL.wikidata,
+      async () =>
+        interpretarImagenesEntidades(
+          await this.pedir(urlImagenesEntidades(ordenados)),
+        ),
+    );
+  }
+
+  /** Popularidad (sitelinks de Wikidata) de las atracciones del itinerario, en una consulta. */
+  popularidadEntidades(ids: string[]) {
+    const ordenados = [...new Set(ids)].sort();
+    return this.consultar(
+      'turismo-sitelinks',
+      { ids: ordenados },
+      () => TTL.wikidata,
+      async () =>
+        interpretarSitelinks(
+          await this.pedir(urlSitelinksEntidades(ordenados)),
+        ),
+    );
+  }
+
+  /** Precio más bajo por mes del tramo; el token no forma parte de la clave de caché. */
+  preciosMensuales(origen: string, destino: string, token: string) {
+    return this.consultar(
+      'turismo-precios',
+      { origen, destino },
+      () => TTL.precios,
+      async () =>
+        interpretarPreciosMensuales(
+          await this.pedir(
+            urlPreciosMensuales(origen, destino),
+            encabezadosTravelpayouts(token),
+          ),
+        ),
     );
   }
 
@@ -112,6 +210,33 @@ export class FuentesTurismo {
       iso3 ? leer(iso3) : [],
     ]);
     return unirEventos(globales, delPais);
+  }
+
+  /** Tiempo actual y de los próximos días; se renueva cada hora. */
+  pronostico(centro: Coordenadas) {
+    return this.consultar(
+      'turismo-pronostico',
+      redondear(centro),
+      () => TTL.pronostico,
+      async () =>
+        interpretarPronostico(await this.pedir(urlPronostico(centro))),
+    );
+  }
+
+  /**
+   * Promedios mensuales de los últimos años completos. Se guardan los 12 promedios y no
+   * los ≈ 1.800 días que los producen.
+   */
+  climaMensual(centro: Coordenadas, ahora = new Date()) {
+    return this.consultar(
+      'turismo-clima-mensual',
+      { ...redondear(centro), hasta: ahora.getUTCFullYear() - 1 },
+      () => TTL.climaMensual,
+      async () =>
+        promediosMensuales(
+          interpretarHistorico(await this.pedir(urlHistorico(centro, ahora))),
+        ),
+    );
   }
 
   private async consultar<T>(

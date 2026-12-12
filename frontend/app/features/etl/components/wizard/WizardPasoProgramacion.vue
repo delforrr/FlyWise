@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import { TAMANOS_LOTE, type FormularioPipeline } from "../../utils/pipelineWizard";
 import EtlScheduleFields from "~/shared/components/servicio/EtlScheduleFields.vue";
 
@@ -11,7 +12,12 @@ const REINTENTOS = [
   { valor: 2, label: "2 reintentos (Backoff exponencial)" },
   { valor: 5, label: "5 reintentos" },
 ];
-const cantidad = (filas: number) => `${filas.toLocaleString()} filas`;
+const opcionesReintentos = computed(() => {
+  const items = REINTENTOS.map((r) => ({ label: r.label, value: r.valor }));
+  const actual = form.value.maximoReintentos;
+  return items.some((i) => i.value === actual) ? items : [{ label: `${actual} reintentos`, value: actual }, ...items];
+});
+const cantidad = (filas: number) => `${formatearCantidad(filas)} filas`;
 </script>
 
 <template>
@@ -27,9 +33,9 @@ const cantidad = (filas: number) => `${filas.toLocaleString()} filas`;
       <div class="flex items-center justify-between">
         <div>
           <span class="block text-xs font-bold text-text-main">Filas por tanda</span>
-          <span class="text-2xs text-text-muted">Los datos se guardan de a tandas. El valor sugerido sirve en casi todos los casos.</span>
+          <span class="text-xs text-text-muted">Los datos se guardan de a tandas. El valor sugerido sirve en casi todos los casos.</span>
         </div>
-        <UBadge color="primary" variant="subtle" size="sm" class="font-mono font-bold">{{ cantidad(form.tamanoLote) }}</UBadge>
+        <UBadge color="primary" variant="subtle" size="sm" class=" font-bold">{{ cantidad(form.tamanoLote) }}</UBadge>
       </div>
       <UFieldGroup class="flex w-full">
         <UButton
@@ -38,7 +44,7 @@ const cantidad = (filas: number) => `${filas.toLocaleString()} filas`;
           :variant="form.tamanoLote === tamano ? 'solid' : 'outline'"
           :color="form.tamanoLote === tamano ? 'primary' : 'neutral'"
           size="xs"
-          class="flex-1 cursor-pointer justify-center font-mono"
+          class="flex-1 cursor-pointer justify-center"
           @click="form.tamanoLote = tamano"
         >
           {{ cantidad(tamano) }}
@@ -48,17 +54,14 @@ const cantidad = (filas: number) => `${filas.toLocaleString()} filas`;
 
     <div class="grid grid-cols-2 gap-3">
       <div>
-        <label for="etl-maximoReintentos" class="mb-1 block text-2xs font-semibold text-text-muted">Reintentos si falla:</label>
-        <select
+        <label for="etl-maximoReintentos" class="mb-1 block text-xs font-semibold text-text-muted">Reintentos si falla:</label>
+        <USelect
           id="etl-maximoReintentos"
-          v-model.number="form.maximoReintentos"
-          class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-        >
-          <option v-if="!REINTENTOS.some(r => r.valor === form.maximoReintentos)" :value="form.maximoReintentos">
-            {{ form.maximoReintentos }} reintentos
-          </option>
-          <option v-for="reintento in REINTENTOS" :key="reintento.valor" :value="reintento.valor">{{ reintento.label }}</option>
-        </select>
+          v-model="form.maximoReintentos"
+          :items="opcionesReintentos"
+          size="sm"
+          class="w-full"
+        />
       </div>
     </div>
   </div>

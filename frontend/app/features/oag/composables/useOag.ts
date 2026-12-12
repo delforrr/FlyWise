@@ -1,23 +1,16 @@
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useCargasFuente } from '~/shared/composables/useCargasFuente';
-import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
+import { useTramosFuente } from '~/shared/composables/useTramosFuente';
 import { mensajeError } from '~/shared/utils/errores';
 import { createCargasVuelosService, type SolicitudCargaVuelos } from '~/shared/services/cargasVuelos';
 import { createOagService } from '../services/oagService';
-import type { CampaniaOag, CodigoSinReconocer, FiltrosOag, PuntualidadTramo } from '../types/oag';
+import type { CampaniaOag, CodigoSinReconocer } from '../types/oag';
 
 /** Panel OAG: cada lectura y acción presenta su propio error (`notificarError: false`). */
 export function useOag() {
   const servicio = createOagService(useBackendRequest({ notificarError: false }));
-  const filtros = reactive<FiltrosOag>({ periodo: '', origenId: null, destinoId: null, aerolineaId: null });
-  const listado = useListadoPaginado<PuntualidadTramo>({
-    automatico: false,
-    leer: ({ pagina, signal }) => (filtros.periodo
-      ? servicio.puntualidad(filtros, pagina, signal)
-      : Promise.resolve({ datos: [], total: 0, pagina: 1, limite: 20 })),
-    mensajeError: causa => mensajeError(causa, 'No se pudo consultar la puntualidad'),
-  });
+  const { filtros, listado, abrirEn } = useTramosFuente('/administracion/oag');
   const sinReconocer = shallowRef<CodigoSinReconocer[]>([]);
   const errorVinculos = ref('');
 
@@ -38,7 +31,7 @@ export function useOag() {
 
   /** Tras publicar, los datos abren en el último mes cargado. */
   async function releer() {
-    filtros.periodo = cargas.estado.value?.ultimoPeriodo ?? '';
+    abrirEn(cargas.estado.value?.ultimoPeriodo);
     await Promise.all([listado.reiniciar(), cargarVinculos(), cargarCampania()]);
   }
 
@@ -80,7 +73,7 @@ export function useOag() {
   /** Actualizar conserva el mes elegido. */
   async function actualizar() {
     await cargas.actualizar();
-    filtros.periodo ||= cargas.estado.value?.ultimoPeriodo ?? '';
+    if (!filtros.anio) abrirEn(cargas.estado.value?.ultimoPeriodo);
     await Promise.all([listado.cargar(), cargarVinculos(), cargarCampania()]);
   }
 

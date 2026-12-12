@@ -28,7 +28,30 @@ export function formatearCantidad(valor: number | null | undefined): string {
   return valor == null ? 'Sin dato' : numero.format(valor);
 }
 
-/** Latitud y longitud con su hemisferio (p. ej. «34.82°S», «58.54°W») a partir de [lon, lat] SRID 4326. */
+const porcentaje1 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** «79,5 %» (espacio duro para que no se corte la línea). */
+export function formatearPorcentaje(valor: number): string {
+  return `${porcentaje1.format(valor)}\u00a0%`;
+}
+
+const tamano = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const UNIDADES = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+
+/** «1,5 GB»: tamaño en bytes con la unidad binaria más cómoda de leer. */
+export function formatearTamano(bytes: number): string {
+  const exponente = Math.min(UNIDADES.length - 1, Math.max(0, Math.floor(Math.log2(Math.max(bytes, 1)) / 10)));
+  return `${tamano.format(bytes / 1024 ** exponente)}\u00a0${UNIDADES[exponente]}`;
+}
+
+const kilometros = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+
+/** «10.087 km»: la distancia de una ruta no necesita decimales. */
+export function formatearDistancia(km: number): string {
+  return `${kilometros.format(km)} km`;
+}
+
+/** Latitud y longitud con su hemisferio (p. ej. «34.82°S», «58.54°W») a partir de [lon, lat] (WGS 84). */
 export function partesCoordenadas([longitud, latitud]: Coordenadas, decimales = 2) {
   const grados = (valor: number, positivo: string, negativo: string) =>
     `${Math.abs(valor).toFixed(decimales)}°${valor >= 0 ? positivo : negativo}`;

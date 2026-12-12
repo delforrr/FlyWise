@@ -15,7 +15,7 @@ export function rutaMapaFixture(
   const o = typeof origen === "string" ? extremoFixture(origen) : origen;
   const d = typeof destino === "string" ? extremoFixture(destino) : destino;
   return {
-    id: `${o.id}/${d.id}/${escalas}`, origen: o, destino: d, distanciaKm: 100, distanciaNm: 54, escalas, aerolineas,
+    id: `${o.id}/${d.id}/${escalas}`, origen: o, destino: d, distanciaKm: 100, escalas, aerolineas,
     puntualidad: puntualidadFixture(otp15, nivel),
   };
 }

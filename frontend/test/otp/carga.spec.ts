@@ -7,9 +7,8 @@ vi.mock("~/shared/composables/useBackendRequest", () => ({
   useBackendRequest: () => request,
 }));
 
-function montarModal(alcance: "mensual" | "tramo") {
+function montarModal() {
   return mount(CargaVuelosModal, {
-    props: { alcance },
     global: {
       stubs: {
         UModal: { template: '<div><slot name="body" /></div>' },
@@ -40,22 +39,6 @@ function montarModal(alcance: "mensual" | "tramo") {
   });
 }
 
-it("solicita el mes publicado sin enviar período", async () => {
-  request.mockResolvedValue({ ultimoMesCerrado: "2026-10", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: "2026-08" });
-  const wrapper = montarModal("mensual");
-  try {
-    await flushPromises();
-    expect(wrapper.text()).toContain("Cobertura de prueba");
-    expect(wrapper.text()).toContain("último mes publicado (2026-08)");
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(wrapper.emitted("iniciar")).toEqual([[{ alcance: "mensual" }]]);
-  } finally {
-    wrapper.unmount();
-    request.mockReset();
-  }
-});
-
 it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", async () => {
   vi.useFakeTimers();
   const origenId = "7d60a727-012d-4790-8921-1f87a73ba325";
@@ -68,7 +51,7 @@ it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", asy
     if (path === "/aeropuertos/buscar") return [aeropuertos[opciones?.query?.q ?? ""]].filter(Boolean);
     return { ultimoMesCerrado: "2024-02", coberturaMensual: "Cobertura de prueba", ultimoMesMensual: null };
   });
-  const wrapper = montarModal("tramo");
+  const wrapper = montarModal();
   try {
     await flushPromises();
     const origen = wrapper.get('[aria-label="Origen de la carga"]');
@@ -93,9 +76,7 @@ it("aplica debounce, conserva el nombre elegido y emite el mes de la fecha", asy
     expect(origen.get("output").text()).toBe("EZE · Ezeiza");
     expect(destino.get("output").text()).toBe("COR · Córdoba");
 
-    const fecha = wrapper.get('input[type="date"]');
-    expect(fecha.attributes("max")).toBe("2024-02-29");
-    await fecha.setValue("2024-02-29");
+    // Sin tocar el selector, la carga de un tramo usa el último mes cerrado.
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(wrapper.emitted("iniciar")).toEqual([[{ alcance: "tramo", periodo: "2024-02", origenId, destinoId }]]);

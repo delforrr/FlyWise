@@ -34,7 +34,14 @@ const isMappingComplete = computed(() => {
   return mappedRequiredCount.value === totalRequiredCount.value;
 });
 
-const transformOptions = [
+/** Reka UI no admite `""` como valor de opción, por eso «sin asignar» usa un centinela. */
+const SIN_ASIGNAR = "__sin_asignar__";
+const opcionesColumnas = computed(() => [
+  { label: "-- Sin asignar --", value: SIN_ASIGNAR },
+  ...props.detectedColumns.map((col) => ({ label: col, value: col })),
+]);
+
+const transformOptions: { label: string; value: NonNullable<FieldMappingRule["transform"]> }[] = [
   { label: "Sin transformación", value: "none" },
   { label: "A Mayúsculas (UPPERCASE)", value: "uppercase" },
   { label: "Limpiar espacios (Trim)", value: "trim" },
@@ -118,7 +125,7 @@ function autoDetectMapping() {
         <h4 class="font-bold text-text-main text-xs">
           Columnas
         </h4>
-        <p class="text-2xs text-text-muted">
+        <p class="text-xs text-text-muted">
           Indicá qué columna del archivo corresponde a cada dato.
         </p>
       </div>
@@ -129,7 +136,7 @@ function autoDetectMapping() {
           color="success"
           variant="subtle"
           size="sm"
-          class="font-mono text-3xs gap-1 shrink-0"
+          class="font-mono text-xs gap-1 shrink-0"
         >
           <UIcon name="i-lucide-check-circle" class="w-3.5 h-3.5" />
           Obligatorios: {{ mappedRequiredCount }}/{{ totalRequiredCount }}
@@ -139,7 +146,7 @@ function autoDetectMapping() {
           color="error"
           variant="subtle"
           size="sm"
-          class="font-mono text-3xs gap-1 shrink-0"
+          class="font-mono text-xs gap-1 shrink-0"
         >
           <UIcon name="i-lucide-alert-circle" class="w-3.5 h-3.5" />
           Obligatorios: {{ mappedRequiredCount }}/{{ totalRequiredCount }} (Faltan {{ totalRequiredCount - mappedRequiredCount }})
@@ -176,7 +183,7 @@ function autoDetectMapping() {
             <span class="font-bold text-text-main text-xs">
               {{ target.label }}
             </span>
-            <span class="font-mono text-3xs text-text-dim">
+            <span class="font-mono text-xs text-text-dim">
               ({{ target.key }})
             </span>
             <UBadge
@@ -184,23 +191,23 @@ function autoDetectMapping() {
               color="error"
               variant="subtle"
               size="xs"
-              class="font-mono text-3xs"
+              class="font-mono text-xs"
             >
               Requerido *
             </UBadge>
             <span
               v-if="target.required && (!getMappingForField(target.key).columnaOrigen || !getMappingForField(target.key).columnaOrigen.trim())"
-              class="text-3xs font-medium text-rose-500 ml-1 hidden sm:inline"
+              class="text-xs font-medium text-rose-500 ml-1 hidden sm:inline"
             >
               (Sin asignar)
             </span>
           </div>
-          <span class="text-3xs font-mono text-text-muted">
+          <span class="text-xs font-mono text-text-muted">
             Tipo: {{ target.type }}
           </span>
         </div>
 
-        <p class="text-2xs text-text-muted">
+        <p class="text-xs text-text-muted">
           {{ target.descripcion }}
         </p>
 
@@ -208,7 +215,7 @@ function autoDetectMapping() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <!-- Columna Origen -->
           <div>
-            <label :for="`${mapperId}-source-${target.key}`" class="block text-3xs font-semibold text-text-muted mb-1">
+            <label :for="`${mapperId}-source-${target.key}`" class="block text-xs font-semibold text-text-muted mb-1">
               Columna del archivo:
             </label>
             <UInput
@@ -222,53 +229,30 @@ function autoDetectMapping() {
                 (val) => updateRule(target.key, { columnaOrigen: String(val) })
               "
             />
-            <select
+            <USelect
               v-else
               :id="`${mapperId}-source-${target.key}`"
-              :value="getMappingForField(target.key).columnaOrigen"
-              class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main font-mono focus:border-primary focus:outline-none"
-              @change="
-                (e) =>
-                  updateRule(target.key, {
-                    columnaOrigen: (e.target as HTMLSelectElement).value,
-                  })
-              "
-            >
-              <option value="">-- Sin asignar --</option>
-              <option
-                v-for="col in detectedColumns"
-                :key="col"
-                :value="col"
-              >
-                {{ col }}
-              </option>
-            </select>
+              :model-value="getMappingForField(target.key).columnaOrigen || SIN_ASIGNAR"
+              :items="opcionesColumnas"
+              size="sm"
+              class="w-full font-mono text-xs"
+              @update:model-value="(val) => updateRule(target.key, { columnaOrigen: val === SIN_ASIGNAR ? '' : String(val) })"
+            />
           </div>
 
           <!-- Transformación -->
           <div>
-            <label :for="`${mapperId}-transform-${target.key}`" class="block text-3xs font-semibold text-text-muted mb-1">
+            <label :for="`${mapperId}-transform-${target.key}`" class="block text-xs font-semibold text-text-muted mb-1">
               Transformación / Normalización:
             </label>
-            <select
+            <USelect
               :id="`${mapperId}-transform-${target.key}`"
-              :value="getMappingForField(target.key).transform || 'none'"
-              class="w-full rounded-md border border-border-subtle bg-surface-accent px-2.5 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-              @change="
-                (e) =>
-                  updateRule(target.key, {
-                    transform: (e.target as HTMLSelectElement).value as FieldMappingRule['transform'],
-                  })
-              "
-            >
-              <option
-                v-for="opt in transformOptions"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </option>
-            </select>
+              :model-value="getMappingForField(target.key).transform || 'none'"
+              :items="transformOptions"
+              size="sm"
+              class="w-full"
+              @update:model-value="(val) => updateRule(target.key, { transform: val })"
+            />
           </div>
         </div>
       </div>

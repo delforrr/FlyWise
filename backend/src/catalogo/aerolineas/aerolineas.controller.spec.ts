@@ -53,7 +53,7 @@ describe('AerolineasController', () => {
   });
 
   it('should call findByCode and return specific aerolinea', async () => {
-    const res = await controller.buscarPorCodigo('AR');
+    const res = await controller.buscarPorCodigo({ codigo: 'AR' });
     expect(airlinesService.buscarPorCodigo).toHaveBeenCalledWith('AR');
     expect(res).toEqual(mockAirline);
   });

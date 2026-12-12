@@ -13,6 +13,8 @@ export interface CargaFuente {
   intento: number;
   filasProcesadas: number;
   filasDescartadas: number;
+  /** Porcentaje de filas analizadas que se cargaron; null sin filas analizadas. */
+  tasaExitoPercent: number | null;
   progresoPercent: number | null;
   causa: CausaFallo | null;
   mensajeError: string | null;
@@ -37,6 +39,7 @@ export interface AdaptadorFuente {
   estado: (signal?: AbortSignal) => Promise<EstadoFuente>;
   ejecuciones: (signal?: AbortSignal) => Promise<CargaFuente[]>;
   /** `opcion` es lo propio de la fuente: mes o producto. */
-  ejecutar: (opcion?: string) => Promise<unknown>;
+  /** Falta cuando la fuente se carga desde el diálogo de Cargas. */
+  ejecutar?: (opcion?: string) => Promise<unknown>;
   reintentar: (ejecucionId: string) => Promise<unknown>;
 }

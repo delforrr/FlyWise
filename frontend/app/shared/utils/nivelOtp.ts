@@ -1,4 +1,5 @@
 import type { NivelOtp, ResultadoOtp } from '~/shared/types/route';
+import { formatearPorcentaje } from './formato';
 
 type ColorSemantico = 'success' | 'warning' | 'error' | 'neutral';
 
@@ -27,18 +28,18 @@ const SIN_RESULTADO: Omit<PresentacionNivel, 'etiqueta'> = {
 
 export const PRESENTACION_NIVEL: Record<NivelOtp, PresentacionNivel> = {
   ALTA: {
-    etiqueta: 'Alta', rango: '> 85%', color: 'success', icono: 'i-lucide-shield-check', punto: 'bg-success',
+    etiqueta: 'Alta', rango: '> 85 %', color: 'success', icono: 'i-lucide-shield-check', punto: 'bg-success',
     texto: 'text-emerald-500 dark:text-emerald-400', borde: 'border-l-emerald-500', rgb: [16, 185, 129],
   },
   MEDIA: {
-    etiqueta: 'Media', rango: '60% – 85%', color: 'warning', icono: 'i-lucide-alert-triangle', punto: 'bg-warning',
+    etiqueta: 'Media', rango: '60 – 85 %', color: 'warning', icono: 'i-lucide-alert-triangle', punto: 'bg-warning',
     texto: 'text-amber-500 dark:text-amber-400', borde: 'border-l-amber-500', rgb: [245, 158, 11],
   },
   BAJA: {
-    etiqueta: 'Baja', rango: '< 60%', color: 'error', icono: 'i-lucide-clock-alert', punto: 'bg-error',
+    etiqueta: 'Baja', rango: '< 60 %', color: 'error', icono: 'i-lucide-clock-alert', punto: 'bg-error',
     texto: 'text-rose-500 dark:text-rose-400', borde: 'border-l-rose-500', rgb: [239, 68, 68],
   },
-  SIN_OTP: { ...SIN_RESULTADO, etiqueta: 'Sin datos de OTP' },
+  SIN_OTP: { ...SIN_RESULTADO, etiqueta: 'Sin datos' },
   SIN_DATOS: { ...SIN_RESULTADO, etiqueta: 'Sin datos' },
 };
 
@@ -50,7 +51,7 @@ export const tieneResultado = (nivel: NivelOtp): nivel is NivelConResultado =>
 
 /** Texto accesible del resultado publicado, sin recalcularlo. */
 export function textoOtp({ otp15, nivel }: ResultadoOtp) {
-  return otp15 === null ? PRESENTACION_NIVEL[nivel].etiqueta.toLowerCase() : `${otp15.toFixed(1)}% OTP-15`;
+  return otp15 === null ? PRESENTACION_NIVEL[nivel].etiqueta.toLowerCase() : `puntualidad ${formatearPorcentaje(otp15)}`;
 }
 
 /** Grupos visibles: sin OTP y sin datos comparten el gris de ausencia. */

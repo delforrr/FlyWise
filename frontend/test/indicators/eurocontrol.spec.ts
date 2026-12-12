@@ -70,7 +70,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     }
   });
 
-  it("muestra cero, fuente y contadores sin confundir indicadores con OTP de rutas", async () => {
+  it("muestra cero sin desplegables de metodología ni confundir indicadores con OTP de rutas", async () => {
     fetcher.mockImplementation(async (path: string) =>
       /\/(fuentes|sin-correspondencia|ejecuciones|estado)$/.test(path)
         ? path.endsWith("/estado") ? estadoFuente() : []
@@ -107,8 +107,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("0,0 %");
     expect(wrapper.text()).toContain("EUROCONTROL");
-    expect(wrapper.text()).toContain("15:59");
-    expect(wrapper.text()).toContain("No son cancelaciones");
+    expect(wrapper.text()).not.toContain("atribución");
     await wrapper.get('select[aria-label="Granularidad"]').setValue("WK");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -198,7 +197,8 @@ describe("Indicadores EUROCONTROL en Admin", () => {
     });
     await flushPromises();
     expect(wrapper.find("aside").exists()).toBe(false);
-    await wrapper.findAll("button").find((b) => b.text() === "Puntualidad por país y aeropuerto")!.trigger("click");
+    expect(wrapper.text()).toContain("Puntualidad por país y aeropuerto");
+    await wrapper.findAll("button").find((b) => b.text() === "Editar configuración")!.trigger("click");
     expect(wrapper.get("aside").text()).toBe("EUROCONTROL|EUROCONTROL: aeropuertos|0 4 1 * *");
     await guardar({
       proveedor: "EUROCONTROL", nombre: "Aeropuertos", parametros: {},
@@ -213,7 +213,7 @@ describe("Indicadores EUROCONTROL en Admin", () => {
 });
 
 describe("Importación EUROCONTROL", () => {
-  it("avisa con acceso a Monitoreo y se actualiza sola hasta que la carga termina", async () => {
+  it("avisa y se actualiza sola hasta que la carga termina", async () => {
     vi.useFakeTimers();
     const add = vi.fn();
     vi.stubGlobal("useToast", () => ({ add }));
@@ -234,9 +234,7 @@ describe("Importación EUROCONTROL", () => {
       await flushPromises();
       await wrapper.get('[data-menu="Ambos productos"]').trigger("click");
       await flushPromises();
-      expect(add).toHaveBeenCalledWith(expect.objectContaining({
-        actions: [expect.objectContaining({ to: "/admin#actividad-reciente" })],
-      }));
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ color: 'success' }));
       expect(fetcher.mock.calls.filter(([, opciones]) => opciones?.method === "POST")).toHaveLength(2);
       expect(wrapper.text()).toContain("En curso");
       estado = "completed";

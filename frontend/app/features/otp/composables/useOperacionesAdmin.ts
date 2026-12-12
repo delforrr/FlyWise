@@ -2,6 +2,7 @@ import { reactive, ref } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useListadoPaginado } from '~/shared/composables/useListadoPaginado';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
+import { createBtsService } from '../services/btsService';
 import { createVuelosService, type FiltrosOperaciones } from '../services/vuelosService';
 import type { DetalleOperacion, Vuelo } from '../types/operaciones';
 import type { Periodo } from '~/shared/types/periodo';
@@ -10,10 +11,11 @@ import { mensajeError } from '~/shared/utils/errores';
 const mensaje = (causa: unknown) => mensajeError(causa, 'No pudimos completar la consulta.');
 
 /** Consulta de operaciones con filtros, paginación y el detalle de una operación elegida. */
-export function useOperacionesAdmin() {
+export function useOperacionesAdmin(periodoInicial?: Periodo) {
   const servicio = createVuelosService(useBackendRequest());
+  const bts = createBtsService(useBackendRequest({ notificarError: false }));
   const filtros = reactive<FiltrosOperaciones>({
-    periodo: new Date().toISOString().slice(0, 7),
+    periodo: periodoInicial ?? new Date().toISOString().slice(0, 7),
     origenId: null,
     destinoId: null,
     aerolineaId: null,
@@ -25,7 +27,18 @@ export function useOperacionesAdmin() {
     leer: ({ pagina, signal }) => servicio.listar(filtros, pagina, signal),
     mensajeError: mensaje,
   });
-  /** Una consulta terminada sin filas ni error se muestra como estado vacío, no como tabla vacía. */
+  /** El mes en curso suele estar vacío: sin mes pedido, se abre el último publicado. */
+  async function iniciar() {
+    if (!periodoInicial) {
+      try {
+        const ultimo = (await bts.cobertura()).map((mes) => mes.periodo).sort().at(-1);
+        if (ultimo) filtros.periodo = ultimo;
+      } catch {
+        // Sin cobertura se consulta el mes actual; la consulta informa su propio error.
+      }
+    }
+    await cargar();
+  }
 
   /** Tras una carga completada se consulta el mes cargado. */
   async function mostrarPeriodo(periodo: Periodo) {
@@ -62,7 +75,7 @@ export function useOperacionesAdmin() {
   }
 
   return {
-    registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina, mostrarPeriodo,
+    registros, total, pagina, filtros, cargando, error, cargar, iniciar, buscar, irAPagina, mostrarPeriodo,
     abierta, detalle, cargandoDetalle, errorDetalle, abrir, cerrar,
   };
 }

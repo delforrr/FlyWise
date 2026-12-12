@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EjecucionesRepository } from '../ejecuciones/ejecuciones.repository.js';
 import { HistorialEjecucionesRepository } from '../ejecuciones/historial-ejecuciones.repository.js';
-import { descarteExcesivo } from '../aplicacion/descartes.js';
+import { descarteExcesivo, tasaExito } from '../aplicacion/descartes.js';
 import { progresoEjecucion } from '../aplicacion/progreso-ejecucion.js';
 import { timestampToDate } from '../../infraestructura/postgres/timestamp.js';
 import { exigirEjecucion } from './existencia.js';
@@ -37,6 +37,10 @@ export class HistorialProcesos {
             job.filasProcesadas,
             job.filasDescartadas - job.filasExcluidas,
           ),
+        tasaExitoPercent: tasaExito(
+          job.filasProcesadas,
+          job.filasDescartadas - job.filasExcluidas,
+        ),
         iniciadoEn,
         finalizadoEn,
         durationMs:

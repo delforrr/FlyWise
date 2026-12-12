@@ -173,7 +173,7 @@ describe("Actividad ANAC", () => {
     });
     expect(wrapper.find("aside").exists()).toBe(false);
     await flushPromises();
-    await wrapper.findAll("button").find((b) => b.text() === "Configurar")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "Editar configuración")!.trigger("click");
     expect(wrapper.get("aside").text()).toBe("Asistente ANAC: ANAC: actividad aeroportuaria");
     await guardar({
       proveedor: "ANAC", nombre: "ANAC mensual", parametros: { fichaUrl: " " + guardada.fichaUrl + " " },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
+import DatosTramos from "~/shared/components/fuente/DatosTramos.vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import type { SolicitudCargaVuelos } from "~/shared/services/cargasVuelos";
@@ -10,11 +11,10 @@ import { useOag } from "../composables/useOag";
 import { useProgresoOag } from "../composables/useProgresoOag";
 import OagCampania from "./OagCampania.vue";
 import OagConsumo from "./OagConsumo.vue";
-import OagDatos from "./OagDatos.vue";
 import OagProgreso from "./OagProgreso.vue";
 
-/** Con qué pestaña abrir, p. ej. al llegar para ver una carga en curso. */
-defineProps<{ pestanaInicial?: "cargas" }>();
+/** La página rellena «configuracion» con la del servicio, que es de otra feature. */
+defineSlots<{ configuracion: () => unknown }>();
 const { filtros, listado, cargas, bloqueo, sinReconocer, errorVinculos, campania, iniciar, actualizar, cargarTramo, detener } = useOag();
 const { registros, total, pagina, cargando: cargandoDatos, error: errorDatos } = listado;
 const { estado: estadoFuente, cargas: cargasFuente, cargando, guardando, error, ejecutar } = cargas;
@@ -60,23 +60,23 @@ onMounted(iniciar);
 <template>
   <PanelFuente
     nombre="OAG"
-    :pestana-inicial="pestanaInicial"
     :estado="estado"
     :error="error"
     :cargando="cargando"
     :guardando="guardando"
     @actualizar="actualizar"
   >
-    <template #configurar>
-      <UButton color="neutral" variant="outline" to="/admin/servicios">Configurar</UButton>
-    </template>
     <template #importar>
       <UButton color="neutral" variant="outline" icon="i-lucide-route" :disabled="guardando || cargando || !!bloqueo" data-testid="cargar-tramo" @click="eligiendoTramo = true">Cargar un tramo</UButton>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando || cargando || !!bloqueo" @click="importar">Importar</UButton>
+      <!-- Junto a las demás acciones de la fuente: se ve desde cualquier pestaña mientras la carga sigue. -->
+      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" aria-label="Detener la carga de OAG" @click="confirmando = true">
+        Detener
+      </UButton>
     </template>
 
     <template #datos>
-      <OagDatos
+      <DatosTramos
         v-model="filtros"
         :filas="registros"
         :total="total"
@@ -84,18 +84,16 @@ onMounted(iniciar);
         :cargando="cargandoDatos"
         :error="errorDatos"
         @consultar="listado.reiniciar()"
+        @reintentar="listado.cargar()"
         @pagina="listado.irAPagina"
       />
     </template>
 
     <template #cargas>
-      <p class="text-sm text-text-muted">Importar muestrea las rutas más populares que faltan del mes; los tramos configurados en Servicios van primero.</p>
+      <p class="text-sm text-text-muted">Importar muestrea las rutas más populares que faltan del mes; los tramos configurados en Cargas van primero.</p>
       <OagCampania v-if="campania" :campania="campania" />
       <UAlert v-if="bloqueo" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="bloqueo" />
       <UAlert v-if="errorProgreso" color="error" variant="subtle" :description="errorProgreso" role="alert" />
-      <UButton v-if="activa" color="warning" variant="outline" icon="i-lucide-circle-stop" data-testid="detener-oag" @click="confirmando = true">
-        Detener y publicar lo leído
-      </UButton>
       <template v-if="progreso">
         <OagConsumo :consumo="progreso.consumo" :guardando="guardandoConsumo" :error="errorConsumo" @fijar="fijarConsumo" />
         <OagProgreso :vista="progreso" :en-curso="enCurso" />
@@ -113,12 +111,18 @@ onMounted(iniciar);
       </ul>
       <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay códigos sin reconocer" />
     </template>
+
+    <template #configuracion><slot name="configuracion" /></template>
   </PanelFuente>
-  <UModal v-model:open="confirmando" title="¿Detener la carga?" description="No se harán más llamadas a OAG y se publicará lo leído. Los tramos sin leer quedan pendientes para la próxima tanda.">
+  <UModal
+    v-model:open="confirmando"
+    :ui="{ footer: 'justify-end' }"
+    title="¿Detener la carga de OAG?"
+    description="No se piden más datos a OAG. Lo que ya se leyó se guarda y se publica; los tramos sin leer quedan pendientes para la próxima carga.">
     <template #footer>
-      <UButton color="warning" data-testid="confirmar-detener" @click="confirmarDetencion">Detener y publicar</UButton>
       <UButton color="neutral" variant="ghost" @click="confirmando = false">Seguir cargando</UButton>
+      <UButton color="warning" icon="i-lucide-circle-stop" data-testid="confirmar-detener" @click="confirmarDetencion">Detener</UButton>
     </template>
   </UModal>
-  <CargaVuelosModal v-if="eligiendoTramo" alcance="tramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
+  <CargaVuelosModal v-if="eligiendoTramo" @cerrar="eligiendoTramo = false" @iniciar="importarTramo" />
 </template>

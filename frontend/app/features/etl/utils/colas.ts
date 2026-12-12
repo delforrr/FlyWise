@@ -3,6 +3,7 @@ const NOMBRES: Record<string, string> = {
   'metrics-queue': 'Puntualidad',
   'bts-queue': 'BTS',
   'oag-queue': 'OAG',
+  'anac-brasil-queue': 'ANAC Brasil',
   'actividad-queue': 'ANAC (actividad)',
   'eurocontrol-queue': 'EUROCONTROL',
 };

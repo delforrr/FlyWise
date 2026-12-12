@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { computed } from "vue";
 import { formatearCantidad, formatearCoordenadas } from "~/shared/utils/formato";
@@ -14,7 +15,7 @@ const props = defineProps<{
 // Espera antes de pedir: pasar el cursor por encima no dispara lecturas.
 const { datos } = useIndicadoresAeropuerto(() => props.airport.id, { esperaMs: 250 });
 
-// Coordenadas geográficas estándar SRID 4326 (WGS 84): [lon, lat]
+// [lon, lat] (WGS 84).
 const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.coordenadas, 4));
 </script>
 
@@ -41,11 +42,9 @@ const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.c
       </p>
     </div>
 
-    <!-- Coordenadas Geográficas SRID 4326 -->
-    <div class="flex items-center justify-between text-3xs font-mono tabular-nums text-text-dim pt-1 border-t border-border-subtle/40">
-      <span class="text-text-dim/80 uppercase tracking-wider text-4xs">SRID 4326:</span>
-      <span class="font-medium text-text-muted">{{ formattedCoordinates }}</span>
-    </div>
+    <p class="text-2xs font-mono tabular-nums text-text-muted pt-1 border-t border-border-subtle/40">
+      {{ formattedCoordinates }}
+    </p>
 
     <dl
       v-if="datos?.puntualidad || datos?.actividad"
@@ -57,7 +56,7 @@ const formattedCoordinates = computed(() => formatearCoordenadas(props.airport.c
         <dd class="text-right tabular-nums text-text-main">{{ textoPuntualidad(datos.puntualidad.semanal) }}</dd>
       </template>
       <template v-if="datos.actividad">
-        <dt>Despegues · {{ datos.actividad.periodo }}</dt>
+        <dt>Despegues en {{ nombreMes(datos.actividad.periodo).toLowerCase() }}</dt>
         <dd class="text-right tabular-nums text-text-main">{{ formatearCantidad(datos.actividad.despegues) }}</dd>
       </template>
     </dl>

@@ -1,12 +1,16 @@
+import { Injectable } from '@nestjs/common';
 import { desplazamiento } from '../../../common/utilidades/paginacion.js';
-import type { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
+import { PrismaService } from '../../../infraestructura/postgres/prisma.service.js';
 import { SERVICIO_ANAC_ID } from '../../../ingesta/servicios/servicios.constants.js';
+import { ahoraUtc } from '../../../infraestructura/postgres/timestamp.js';
+
+export type EstadoCorrespondencia = 'pendiente' | 'vinculada' | 'rechazada';
 
 export interface FiltroCorrespondencias {
   periodo: string;
   pagina: number;
   limite: number;
-  estado?: 'pendiente' | 'vinculada';
+  estado?: EstadoCorrespondencia;
 }
 
 /**
@@ -65,13 +69,10 @@ export async function correspondenciasAnac(
         movimientos,
         aeropuertoId: identidad?.aeropuertoId ?? null,
         nombre: identidad?.aeropuerto?.nombre ?? null,
+        rechazado: !identidad?.aeropuertoId && Boolean(identidad?.rechazadoEn),
       };
     })
-    .filter(
-      (fila) =>
-        !filtro.estado ||
-        (filtro.estado === 'vinculada') === (fila.aeropuertoId !== null),
-    )
+    .filter((fila) => !filtro.estado || estadoDe(fila) === filtro.estado)
     .sort(
       (a, b) =>
         b.movimientos - a.movimientos || a.codigo.localeCompare(b.codigo),
@@ -81,4 +82,70 @@ export async function correspondenciasAnac(
     datos: filas.slice(desde, desde + filtro.limite),
     total: filas.length,
   };
+}
+
+function estadoDe(fila: {
+  aeropuertoId: string | null;
+  rechazado: boolean;
+}): EstadoCorrespondencia {
+  if (fila.aeropuertoId) return 'vinculada';
+  return fila.rechazado ? 'rechazada' : 'pendiente';
+}
+
+/** Rechazos de códigos ANAC: un código rechazado deja de pedirse y no se vincula solo. */
+@Injectable()
+export class RechazosAnacRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Rechaza los códigos pendientes del mes; devuelve cuántos rechazó. */
+  async rechazarPendientes(periodo: string) {
+    const { datos } = await correspondenciasAnac(this.prisma, {
+      periodo,
+      estado: 'pendiente',
+      pagina: 1,
+      limite: Number.MAX_SAFE_INTEGER,
+    });
+    const codigos = datos.map((fila) => fila.codigo);
+    if (!codigos.length) return 0;
+    const rechazadoEn = ahoraUtc();
+    return this.prisma.db.transaction(async (tx) => {
+      const modelo = tx.orm.public.IdentidadAeropuerto;
+      await modelo.createAndCount(
+        codigos.map((identificador) => ({
+          proveedor: 'ANAC' as const,
+          identificador,
+          observacion: {},
+          rechazadoEn,
+        })),
+        { onConflict: 'skip' },
+      );
+      await modelo
+        .where({ proveedor: 'ANAC', aeropuertoId: null, rechazadoEn: null })
+        .where((i) => i.identificador.in(codigos))
+        .updateAndCount({ rechazadoEn });
+      return codigos.length;
+    });
+  }
+
+  /** Rechaza o restaura un código sin vincular; `false` si ya está vinculado o no existe. */
+  async cambiarRechazo(codigo: string, rechazado: boolean) {
+    const modelo = this.prisma.models.IdentidadAeropuerto;
+    const rechazadoEn = rechazado ? ahoraUtc() : null;
+    if (rechazado)
+      await modelo.createAndCount(
+        [
+          {
+            proveedor: 'ANAC',
+            identificador: codigo,
+            observacion: {},
+            rechazadoEn,
+          },
+        ],
+        { onConflict: 'skip' },
+      );
+    const cambios = await modelo
+      .where({ proveedor: 'ANAC', identificador: codigo, aeropuertoId: null })
+      .updateAndCount({ rechazadoEn });
+    return cambios > 0;
+  }
 }

@@ -12,6 +12,8 @@ RUN npm run build
 FROM node:24-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/.output ./.output
+# La salida es de solo lectura en ejecución: basta con no correr como root.
+USER node
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000

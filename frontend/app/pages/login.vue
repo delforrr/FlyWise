@@ -4,7 +4,7 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "FlyWise — Iniciar Sesión",
+  title: "Iniciar sesión · FlyWise",
   description: "Acceso administrativo al sistema FlyWise.",
 });
 </script>

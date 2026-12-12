@@ -29,9 +29,11 @@ const grupos = computed(() => gruposPara(user.value?.rol).map(({ grupo, seccione
   })),
 })));
 /** Barra: un desplegable por tema. Menú lateral: los mismos temas como encabezados. */
-const barra = computed(() => grupos.value.map(({ grupo, enlaces }) => ({
-  label: grupo, children: enlaces, active: enlaces.some((enlace) => enlace.to === route.path),
-})));
+const barra = computed(() => grupos.value.map(({ grupo, enlaces }) => {
+  const active = enlaces.some((enlace) => enlace.to === route.path);
+  const [unico] = enlaces;
+  return enlaces.length === 1 && unico ? { label: unico.label, to: unico.to, active } : { label: grupo, children: enlaces, active };
+}));
 const lateral = computed(() => grupos.value.map(({ grupo, enlaces }) => [{ label: grupo, type: "label" as const }, ...enlaces]));
 </script>
 

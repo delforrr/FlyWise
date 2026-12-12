@@ -6,6 +6,7 @@ import type {
 import { RegistroEjecutores } from '../../ingesta/procesos/registro-ejecutores.js';
 import { mesCalendarioAnterior } from '../../operaciones/dominio/periodos.js';
 import { BtsService } from './bts.service.js';
+import { SERVICIO_BTS } from './servicio-bts.js';
 import { PublicacionBts } from './publicacion-bts.service.js';
 
 @Injectable()
@@ -24,6 +25,7 @@ export class EjecutorBts implements EjecutorOperaciones {
     private readonly publicacion: PublicacionBts,
   ) {
     registro.registrarOperaciones(this);
+    registro.registrarServicios([SERVICIO_BTS]);
   }
 
   /** BTS publica con meses de demora: el disparo carga el último mes ya publicado. */

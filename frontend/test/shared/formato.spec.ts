@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatearCoordenadas, formatearFecha, partesCoordenadas } from '~/shared/utils/formato';
+import { formatearCoordenadas, formatearFecha, formatearTamano, partesCoordenadas } from '~/shared/utils/formato';
 
 describe('coordenadas', () => {
   it('formatea [lon, lat] con hemisferio y los decimales pedidos', () => {
@@ -18,5 +18,14 @@ describe('formatearFecha', () => {
     expect(formatearFecha('2026-10-01T12:00:00Z')).toMatch(/1 oct 2026/);
     expect(formatearFecha(null)).toBe('—');
     expect(formatearFecha('no es una fecha')).toBe('—');
+  });
+});
+
+describe('formatearTamano', () => {
+  it('elige la unidad binaria y usa coma decimal', () => {
+    expect(formatearTamano(0)).toBe('0\u00a0B');
+    expect(formatearTamano(512)).toBe('512\u00a0B');
+    expect(formatearTamano(1536)).toBe('1,5\u00a0KB');
+    expect(formatearTamano(3 * 1024 ** 3)).toBe('3\u00a0GB');
   });
 });

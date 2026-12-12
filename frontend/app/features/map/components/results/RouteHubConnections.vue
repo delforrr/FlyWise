@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearDistancia } from "~/shared/utils/formato";
 import { computed, ref } from "vue";
 import type { FlightRoute } from "~/shared/types/route";
 import {
@@ -93,7 +94,7 @@ function resetFilters() {
         <span
           class="text-xs font-bold font-mono text-text-main tabular-nums mt-0.5"
         >
-          {{ maxDistanceKm.toLocaleString() }} km
+          {{ formatearDistancia(maxDistanceKm) }}
         </span>
       </UCard>
     </div>
@@ -120,7 +121,7 @@ function resetFilters() {
         </div>
 
         <span class="text-3xs font-mono text-text-dim">
-          Click para auditar
+          Elegí una para ver el detalle
         </span>
       </div>
 

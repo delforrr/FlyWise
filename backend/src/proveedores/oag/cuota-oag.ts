@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import type { Redis } from 'ioredis';
 import type { CuotaOag } from './adaptador/flight-info.js';
+import { FalloTransitorioOag } from './adaptador/errores-oag.js';
+
+/** Lo más que se aguarda con el trabajo abierto; una espera mayor se informa como fallo. */
+const MAX_ESPERA_ABIERTA_MS = 120_000;
 
 const llaveDe = (clave: string) =>
   `flywise:oag:cuota:${createHash('sha256').update(clave).digest('hex')}`;
@@ -38,6 +42,17 @@ export function cuotaOag(
           ),
         );
         if (espera <= 0) return;
+        // OAG puede pedir días: dormir dejaba la carga «en curso» sin avance ni motivo.
+        if (espera > Math.max(MAX_ESPERA_ABIERTA_MS, intervaloMs)) {
+          const hasta = Date.now() + espera;
+          const fecha = new Date(hasta).toISOString().slice(0, 16);
+          throw new FalloTransitorioOag(
+            `OAG pidió esperar hasta el ${fecha.replace('T', ' ')} UTC (cuota)`,
+            hasta,
+            undefined,
+            'CUOTA',
+          );
+        }
         await setTimeout(espera);
       }
     },

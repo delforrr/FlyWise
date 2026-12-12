@@ -20,7 +20,7 @@ describe("OtpBadge — presentación del nivel publicado", () => {
   ])("presenta %s con su resultado, color e icono", (nivel, otp15, etiqueta, color, icono, punto) => {
     const wrapper = montar({ nivel, otp15 });
     expect(wrapper.text()).toContain(etiqueta);
-    expect(wrapper.text()).toContain(`${otp15.toFixed(1)}% OTP-15`);
+    expect(wrapper.text()).toContain(`${otp15.toFixed(1).replace(".", ",")}\u00a0%`);
     expect(wrapper.findComponent(UBadgeStub).props("color")).toBe(color);
     expect(wrapper.findComponent(UIconStub).props("name")).toBe(icono);
     expect(wrapper.find(`.${punto}`).exists()).toBe(true);
@@ -32,26 +32,26 @@ describe("OtpBadge — presentación del nivel publicado", () => {
   });
 
   it.each([
-    ["ALTA", "> 85%"],
-    ["MEDIA", "60% – 85%"],
-    ["BAJA", "< 60%"],
+    ["ALTA", "> 85 %"],
+    ["MEDIA", "60 – 85 %"],
+    ["BAJA", "< 60 %"],
   ])("sin resultado muestra el rango de la leyenda para %s", (nivel, rango) => {
     expect(montar({ nivel }).text()).toContain(rango);
   });
 
   it("expone una etiqueta accesible con el resultado", () => {
     const badge = montar({ nivel: "ALTA", otp15: 88.5 }).findComponent(UBadgeStub);
-    expect(badge.props("ariaLabel")).toBe("Confiabilidad Alta: 88.5% OTP-15");
+    expect(badge.props("ariaLabel")).toBe("Puntualidad Alta: 88,5\u00a0%");
   });
 
   it("distingue una muestra sin OTP de la ausencia de datos, ambas en neutro", () => {
     const sinOtp = montar({ nivel: "SIN_OTP", otp15: null });
     const sinDatos = montar({ nivel: "SIN_DATOS", otp15: null });
-    expect(sinOtp.text()).toContain("Sin datos de OTP");
+    expect(sinOtp.text()).toContain("Sin datos");
     expect(sinDatos.text()).toBe("Sin datos");
     for (const w of [sinOtp, sinDatos]) {
       expect(w.findComponent(UBadgeStub).props("color")).toBe("neutral");
-      expect(w.text()).not.toContain("0.0%");
+      expect(w.text()).not.toContain("0,0\u00a0%");
     }
   });
 });

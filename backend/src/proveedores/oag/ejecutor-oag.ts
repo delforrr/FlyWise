@@ -32,6 +32,9 @@ export class EjecutorOag implements EjecutorOperaciones {
     registro.registrarServicios([SERVICIO_OAG]);
   }
 
+  readonly esperaCuotaHasta: EjecutorOperaciones['esperaCuotaHasta'] = () =>
+    this.campania.esperaCuotaHasta();
+
   readonly cargaPorTramo: EjecutorOperaciones['cargaPorTramo'] = (
     consulta,
     solicitanteId,

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import TextoDesplazable from "~/shared/components/data/TextoDesplazable.vue";
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import { computed } from "vue";
 import type { Aeropuerto } from "~/shared/types/airport";
-import { formatearCoordenadas } from "~/shared/utils/formato";
-import AnimatedCounter from "~/shared/components/ui/AnimatedCounter.vue";
+import { formatearCoordenadas, formatearDistancia } from "~/shared/utils/formato";
 const { countryName } = useCountryLocale();
 
 defineProps<{
@@ -26,77 +24,54 @@ const emit = defineEmits<{
 // Distance comes from the selected route's PostGIS query.
 const { selectedRouteData } = useFlightSelection();
 const distanciaKm = computed(() => selectedRouteData.value?.distanciaKm ?? null);
-
-const distanciaNm = computed(() => selectedRouteData.value?.distanciaNm ?? null);
 </script>
 
 <template>
   <div
     class="flex flex-col items-stretch p-3 border-b border-border-subtle bg-surface-card/85 dark:bg-surface-base/85 backdrop-blur-md"
   >
-    <!-- Zona 1: Identificación de Ruta, Baliza y Controles de Ventana -->
-    <div class="flex items-center justify-between gap-2 w-full">
-      <div class="flex items-center gap-2 overflow-hidden min-w-0">
-        <div
-          class="w-2.5 h-2.5 rounded-full bg-primary animate-pulse shrink-0"
-        />
-        <div class="truncate">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3
-              class="text-xs font-bold font-mono text-text-main uppercase tracking-wider truncate flex items-center gap-1.5"
-            >
-              <template v-if="selectedOrigin && selectedDestination">
-                <span class="font-mono tabular-nums tracking-tight">{{ originAirport?.iata ?? "Origen" }}</span>
-                <span class="text-primary font-bold">➔</span>
-                <span class="font-mono tabular-nums tracking-tight">{{ destinationAirport?.iata ?? "Destino" }}</span>
-              </template>
-              <template v-else-if="selectedOrigin">
-                <span>Hub</span>
-                <span
-                  class="font-mono tabular-nums tracking-tight text-primary"
-                  >{{ originAirport?.iata ?? "Origen" }}</span
-                >
-              </template>
-              <template v-else>
-                <span>Destino</span>
-                <span
-                  class="font-mono tabular-nums tracking-tight text-primary"
-                  >{{ destinationAirport?.iata ?? "Destino" }}</span
-                >
-              </template>
-            </h3>
+    <div class="flex items-start justify-between gap-2 w-full">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 class="text-base font-bold text-text-main flex items-center gap-1.5">
+            <template v-if="selectedOrigin && selectedDestination">
+              <span class="font-mono">{{ originAirport?.iata ?? "Origen" }}</span>
+              <UIcon name="i-lucide-arrow-right" class="size-4 text-primary" aria-label="a" />
+              <span class="font-mono">{{ destinationAirport?.iata ?? "Destino" }}</span>
+            </template>
+            <template v-else-if="selectedOrigin">
+              Salidas de <span class="font-mono text-primary">{{ originAirport?.iata ?? "Origen" }}</span>
+            </template>
+            <template v-else>
+              Llegadas a <span class="font-mono text-primary">{{ destinationAirport?.iata ?? "Destino" }}</span>
+            </template>
+          </h3>
 
-            <!-- Botón para regresar a la vista de Hub si ambos están seleccionados -->
-            <UButton
-              v-if="selectedOrigin && selectedDestination"
-              icon="i-lucide-arrow-left"
-              variant="subtle"
-              color="neutral"
-              size="xs"
-              class="font-mono text-3xs text-primary hover:text-primary/80 shrink-0 cursor-pointer"
-              title="Volver al listado de conexiones del Hub"
-              aria-label="Volver al listado de conexiones del Hub"
-              @click="emit('backToHub')"
-            >
-              Ver salidas de {{ originAirport?.iata ?? "Origen" }}
-            </UButton>
-          </div>
-
-          <TextoDesplazable class="mt-0.5 text-xs text-text-muted leading-snug">
-            <template v-if="originAirport && destinationAirport">
-              {{ originAirport.nombre }} ({{ originAirport.ciudad }}) ➔
-              {{ destinationAirport.nombre }} ({{ destinationAirport.ciudad }})
-            </template>
-            <template v-else-if="originAirport">
-              {{ originAirport.nombre }} · {{ originAirport.ciudad }},
-              {{ countryName(originAirport.pais, originAirport.codigoIsoPais) }}
-            </template>
-            <template v-else-if="destinationAirport">
-              Llegadas a {{ destinationAirport.nombre }} ·
-              {{ destinationAirport.ciudad }}
-            </template>
-          </TextoDesplazable>
+          <UButton
+            v-if="selectedOrigin && selectedDestination"
+            icon="i-lucide-arrow-left"
+            variant="subtle"
+            color="neutral"
+            size="xs"
+            class="shrink-0"
+            @click="emit('backToHub')"
+          >
+            Ver salidas de {{ originAirport?.iata ?? "Origen" }}
+          </UButton>
         </div>
+
+        <p class="mt-0.5 text-xs text-text-muted leading-snug">
+          <template v-if="originAirport && destinationAirport">
+            {{ originAirport.ciudad }} a {{ destinationAirport.ciudad }}
+          </template>
+          <template v-else-if="originAirport">
+            {{ originAirport.nombre }}, {{ originAirport.ciudad }},
+            {{ countryName(originAirport.pais, originAirport.codigoIsoPais) }}
+          </template>
+          <template v-else-if="destinationAirport">
+            {{ destinationAirport.nombre }}, {{ destinationAirport.ciudad }}
+          </template>
+        </p>
       </div>
 
       <!-- Zona de Controles con divisor nítido de 1px -->
@@ -144,92 +119,19 @@ const distanciaNm = computed(() => selectedRouteData.value?.distanciaNm ?? null)
       </div>
     </div>
 
-    <!-- Zona 2: Telemetría y Contadores (Distancia km/nm, Coordenadas, Conexiones) -->
-    <div
-      class="flex items-center justify-between gap-2 pt-2 mt-1.5 border-t border-border-subtle/50 text-3xs text-text-muted w-full overflow-hidden"
-    >
-      <!-- Par Origen y Destino con cálculo de distancia y coordenadas -->
-      <template v-if="selectedOrigin && selectedDestination">
-        <div
-          v-if="distanciaKm !== null"
-          class="flex items-center gap-1.5 shrink-0"
-        >
-          <UIcon
-            name="i-lucide-navigation"
-            class="w-3 h-3 text-primary shrink-0"
-          />
-          <AnimatedCounter
-            :value="distanciaKm"
-            suffix=" km"
-            format-locale
-            class="font-semibold text-text-main"
-          />
-          <AnimatedCounter
-            :value="distanciaNm ?? 0"
-            prefix="("
-            suffix=" nm)"
-            format-locale
-            class="text-text-muted"
-          />
-        </div>
-
-        <div
-          v-if="distanciaKm !== null"
-          class="h-3 w-px bg-border-subtle/60 shrink-0"
-        />
-
-        <div
-          class="truncate font-mono tabular-nums tracking-tight text-3xs text-text-muted"
-          :title="`Origen: ${formatearCoordenadas(originAirport?.coordenadas)} | Destino: ${formatearCoordenadas(destinationAirport?.coordenadas)}`"
-        >
-          <span>{{ formatearCoordenadas(originAirport?.coordenadas) }}</span>
-        </div>
-
-        <div v-if="matchingCount !== undefined" class="h-3 w-px bg-border-subtle/60 shrink-0" />
-
-        <div v-if="matchingCount !== undefined" class="flex items-center gap-1 shrink-0">
-          <span
-            class="font-mono tabular-nums tracking-tight font-bold text-text-main"
-          >
-            {{ matchingCount }}
-          </span>
-          <span class="text-text-dim text-3xs">
-            {{ matchingCount === 1 ? "ruta" : "rutas" }}
-          </span>
-        </div>
-      </template>
-
-      <!-- Exploración mononodal (Solo Origen o Solo Destino) -->
-      <template v-else-if="originAirport || destinationAirport">
-        <div class="flex items-center gap-1.5 truncate">
-          <UIcon
-            name="i-lucide-map-pin"
-            class="w-3 h-3 text-primary shrink-0"
-          />
-          <span
-            class="font-mono tabular-nums tracking-tight text-text-muted truncate"
-          >
-            {{
-              formatearCoordenadas(
-                originAirport?.coordenadas || destinationAirport?.coordenadas,
-              )
-            }}
-          </span>
-        </div>
-
-        <div v-if="matchingCount !== undefined" class="h-3 w-px bg-border-subtle/60 shrink-0" />
-
-        <div v-if="matchingCount !== undefined" class="flex items-center gap-1 shrink-0">
-          <span
-            class="font-mono tabular-nums tracking-tight font-bold text-text-main"
-          >
-            {{ matchingCount }}
-          </span>
-          <span class="text-text-dim text-3xs">
-            {{ matchingCount === 1 ? "conexión" : "conexiones" }}
-          </span>
-        </div>
-      </template>
+    <!-- Un dato por columna; sin telemetría decorativa. -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 mt-2 border-t border-border-subtle/50 text-2xs text-text-muted font-mono tabular-nums">
+      <span v-if="selectedOrigin && selectedDestination && distanciaKm !== null" class="font-semibold text-text-main">
+        {{ formatearDistancia(distanciaKm) }}
+      </span>
+      <span :title="originAirport && destinationAirport ? `Destino: ${formatearCoordenadas(destinationAirport.coordenadas)}` : undefined">
+        {{ formatearCoordenadas((originAirport ?? destinationAirport)?.coordenadas) }}
+      </span>
+      <span v-if="matchingCount !== undefined" class="ml-auto font-sans">
+        {{ matchingCount }}
+        <template v-if="selectedOrigin && selectedDestination">{{ matchingCount === 1 ? "ruta" : "rutas" }}</template>
+        <template v-else>{{ matchingCount === 1 ? "conexión" : "conexiones" }}</template>
+      </span>
     </div>
   </div>
 </template>

@@ -4,6 +4,6 @@ import type { ResumenRed } from '../types/resumen';
 /** Lecturas públicas del resumen de métricas de la red. */
 export function createResumenService(request: BackendRequest) {
   return {
-    resumen: () => request<ResumenRed>('/metricas/resumen'),
+    resumen: (signal?: AbortSignal) => request<ResumenRed>('/metricas/resumen', { signal }),
   };
 }

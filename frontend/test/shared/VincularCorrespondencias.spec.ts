@@ -1,10 +1,16 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import VincularCorrespondencias from '../../app/shared/components/data/VincularCorrespondencias.vue';
+import type { RechazoCorrespondencias } from '../../app/shared/types/correspondencia';
 
 interface Fila { codigo: string }
 
 const stubs = {
+  ConfirmModal: {
+    props: ['open', 'title', 'error'],
+    emits: ['confirm'],
+    template: '<div v-if="open" role="alertdialog" :aria-label="title"><slot /><p v-if="error">{{ error }}</p><button @click="$emit(\'confirm\')">Confirmar</button></div>',
+  },
   UButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
   UFormField: { template: '<div><slot /></div>' },
   UAlert: { props: ['description'], template: '<div role="alert">{{ description }}</div>' },
@@ -18,7 +24,7 @@ const stubs = {
   },
 };
 
-function montar(props: Partial<{ filas: Fila[]; total: number; soloLectura: boolean; vincular: (fila: Fila, id: string) => Promise<unknown> }> = {}) {
+function montar(props: Partial<{ filas: Fila[]; total: number; soloLectura: boolean; vincular: (fila: Fila, id: string) => Promise<unknown>; rechazo: RechazoCorrespondencias<Fila> }> = {}) {
   return mount(VincularCorrespondencias<Fila>, {
     props: {
       pagina: 1,
@@ -68,5 +74,41 @@ describe('VincularCorrespondencias', () => {
     expect(montar({ soloLectura: true }).findAll('button').some((b) => b.text() === 'Vincular')).toBe(false);
     expect(montar().find('[data-test="paginacion"]').exists()).toBe(false);
     expect(montar({ total: 45 }).get('[data-test="paginacion"]').text()).toBe('1/45');
+  });
+
+  const boton = (wrapper: ReturnType<typeof montar>, texto: string) => wrapper.findAll('button').find((b) => b.text() === texto);
+  const rechazo = (cambios: Partial<RechazoCorrespondencias<Fila>> = {}): RechazoCorrespondencias<Fila> => ({
+    rechazados: false, nombre: 'códigos', cambiar: vi.fn().mockResolvedValue(undefined), rechazarTodo: vi.fn().mockResolvedValue(3), ...cambios,
+  });
+
+  it('rechaza todos los pendientes tras confirmar e informa cuántos', async () => {
+    const opciones = rechazo();
+    const wrapper = montar({ rechazo: opciones });
+    await boton(wrapper, 'Rechazar todo')!.trigger('click');
+    expect(wrapper.get('[role="alertdialog"]').attributes('aria-label')).toBe('¿Rechazar todos los códigos pendientes?');
+    await boton(wrapper, 'Confirmar')!.trigger('click');
+    await flushPromises();
+    expect(opciones.rechazarTodo).toHaveBeenCalledOnce();
+    expect(wrapper.get('[role="status"]').text()).toBe('Se rechazaron 3 códigos.');
+    expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+  });
+
+  it('si rechazar todo falla, el error queda en la confirmación abierta', async () => {
+    const wrapper = montar({ rechazo: rechazo({ rechazarTodo: vi.fn().mockRejectedValue(Object.assign(new Error('[PATCH] /api/x: 500'), { statusCode: 500 })) }) });
+    await boton(wrapper, 'Rechazar todo')!.trigger('click');
+    await boton(wrapper, 'Confirmar')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[role="alertdialog"]').text()).toContain('No se pudo guardar el rechazo.');
+  });
+
+  it('en la lista de rechazados ofrece restaurar en lugar de vincular o rechazar todo', async () => {
+    const opciones = rechazo({ rechazados: true });
+    const wrapper = montar({ rechazo: opciones });
+    expect(boton(wrapper, 'Vincular')).toBeUndefined();
+    expect(boton(wrapper, 'Rechazar todo')).toBeUndefined();
+    await boton(wrapper, 'Restaurar')!.trigger('click');
+    await flushPromises();
+    expect(opciones.cambiar).toHaveBeenCalledWith({ codigo: 'AER' }, false);
+    expect(wrapper.get('[role="status"]').text()).toBe('Código restaurado a pendientes.');
   });
 });

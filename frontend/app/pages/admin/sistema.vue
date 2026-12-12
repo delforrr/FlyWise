@@ -6,7 +6,7 @@ import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistem
 definePageMeta({ layout: "admin" });
 
 useSeoMeta({
-  title: "FlyWise — Sistema",
+  title: "Sistema · FlyWise",
   description: "Colas de trabajo y métricas del sistema.",
 });
 
@@ -36,7 +36,7 @@ onUnmounted(() => enVivo.detener());
           Actualizar datos
         </UButton>
       </div>
-      <EtlMetricasSistema :estadisticas="metricas.estadisticas.value" :cargando="metricas.cargando.value" :error="metricas.error.value" />
+      <EtlMetricasSistema :estadisticas="metricas.estadisticas.value" :cargando="metricas.cargando.value" :error="metricas.error.value" @reintentar="metricas.cargar()" />
     </div>
   </div>
 </template>

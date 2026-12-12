@@ -1,6 +1,5 @@
 import type { EstadoEjecucion } from '~/shared/types/ejecucion';
-import type { EventoEjecucion } from '../services/etlService';
-import type { EjecucionHistorial, EtlLogEntry, ProcesoEtl, StoredPipeline } from '../types/etl';
+import type { EjecucionHistorial, ProcesoEtl, StoredPipeline } from '../types/etl';
 import type { EjecucionActiva } from '../types/monitoreo';
 import { describirProgramacion } from '~/shared/utils/programacion';
 
@@ -10,8 +9,8 @@ const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
 };
 
 /** Estado visible de un servicio: una ejecución activa manda; después, un resultado con problemas; después, la pausa. */
-function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefined): ProcesoEtl['estado'] {
-  if (ejecucion?.estado === 'running' || ejecucion?.estado === 'pending') return 'running';
+function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefined, esperaCuota: boolean): ProcesoEtl['estado'] {
+  if (ejecucion?.estado === 'running' || ejecucion?.estado === 'pending') return esperaCuota ? 'espera' : 'running';
   // Un problema sigue a la vista aunque el servicio esté pausado.
   if (ejecucion?.estado === 'failed') return 'error';
   if (ejecucion?.conAdvertencias) return 'advertencia';
@@ -41,7 +40,8 @@ export function describirProximaEjecucion(proxima: string | null | undefined, pr
 /** Sobrescribe el avance de un servicio con el de su ejecución activa que llega por el stream. */
 export function aplicarAvanceVivo(proceso: ProcesoEtl, activas: readonly EjecucionActiva[]): ProcesoEtl {
   const viva = activas.find(e => e.servicioId === proceso.id && e.id === proceso.latestJobId);
-  if (!viva) return proceso;
+  // Una carga que espera la cuota sigue abierta pero no avanza: el stream no la reactiva.
+  if (!viva || proceso.estado === 'espera') return proceso;
   return {
     ...proceso,
     estado: 'running',
@@ -63,7 +63,7 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     lastRunAt: ejecucion?.finalizadoEn ?? ejecucion?.iniciadoEn ?? null,
     filasCargadas: ejecucion?.filasProcesadas ?? 0,
     intento: ejecucion?.intento ?? 0,
-    estado: estadoProceso(guardado.pausado, ejecucion),
+    estado: estadoProceso(guardado.pausado, ejecucion, !!guardado.esperaCuotaHasta),
     estadoEjecucion: ejecucion?.estado,
     filasProcesadas: ejecucion?.filasProcesadas ?? 0,
     filasDescartadas: ejecucion?.filasDescartadas ?? 0,
@@ -71,21 +71,10 @@ export function procesoDesdeApi(guardado: StoredPipeline, historial: EjecucionHi
     totalEstimatedRows: ejecucion?.filasTotales ?? 0,
     progressPercent: progresoDe(ejecucion),
     lastSyncAt: ejecucion?.finalizadoEn ?? null,
+    proximaEjecucion: guardado.proximaEjecucion,
     nextScheduledSync: describirProximaEjecucion(guardado.proximaEjecucion, programacion),
     scheduleDescription: programacion,
     averageSpeedRowsPerSec: ejecucion?.durationMs ? Math.round(ejecucion.filasProcesadas * 1000 / ejecucion.durationMs) : 0,
     currentStepMessage: ejecucion?.mensajeError ?? (ejecucion && MENSAJE_PASO[ejecucion.estado]) ?? 'Listo para ejecutar.',
   };
-}
-
-/** Eventos de una ejecución como entradas del registro en vivo. */
-export function registrosDeEjecucion(ejecucion: EjecucionHistorial, eventos: EventoEjecucion[], guardados: StoredPipeline[]): EtlLogEntry[] {
-  const pipelineName = guardados.find(p => p.id === ejecucion.servicioId)?.nombre ?? ejecucion.proveedor;
-  return eventos.map(e => ({
-    ...e,
-    timestamp: e.creadoEn,
-    procesoId: ejecucion.servicioId,
-    fuente: ejecucion.proveedor,
-    pipelineName,
-  }));
 }

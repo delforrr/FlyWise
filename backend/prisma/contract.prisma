@@ -16,6 +16,7 @@ enum Proveedor {
   BTS = "BTS"
   ANAC = "ANAC"
   EUROCONTROL = "EUROCONTROL"
+  ANAC_BRASIL = "ANAC_BRASIL"
   PERSONALIZADO = "Personalizado"
 }
 
@@ -75,6 +76,8 @@ model Usuario {
 model Servicio {
   id             String          @id @onCreate(uuid())
   nombre         String
+  // Identificador legible y estable para las URL de la administración; no cambia al renombrar.
+  slug           String          @unique
   proveedor      Proveedor
   entidadDestino EntidadDestino  @map("entidad_destino")
   descripcion    String          @default("")
@@ -91,6 +94,7 @@ model Servicio {
 
   @@index([proveedor, archivadoEn], map: "servicios_proveedor_idx")
   @@check(expression: sql`(length(btrim(nombre)) > 0)`, name: "ck_servicios_nombre_check")
+  @@check(expression: sql`(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)`, name: "ck_servicios_slug_check")
   @@check(expression: sql`(jsonb_typeof(configuracion) = 'object'::text)`, name: "ck_servicios_configuracion_check")
   @@map("servicios")
 }
@@ -130,6 +134,7 @@ model Ejecucion {
   movimientos MovimientoAeropuerto[]
   indicadores IndicadorExterno[]
   preparacionBts PreparacionBts[]
+  preparacionAnacBrasil PreparacionAnacBrasil[]
 
   @@index([servicioId, creadoEn], map: "ejecuciones_servicio_idx")
   @@index([estado], map: "ejecuciones_estado_idx")
@@ -279,10 +284,12 @@ model IdentidadAerolinea {
   identificador String
   aerolineaId   String?    @map("aerolinea_id")
   observacion   Jsonb
+  rechazadoEn   TimestampString(3)? @map("rechazado_en")
   aerolinea     Aerolinea? @relation(fields: [aerolineaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@id([proveedor, identificador])
   @@index([aerolineaId], map: "identidades_aerolinea_aerolinea_idx")
+  @@index([proveedor, rechazadoEn], map: "identidades_aerolinea_pendientes_idx")
   @@map("identidades_aerolinea")
 }
 
@@ -427,4 +434,17 @@ model PreparacionBts {
 
   @@id([ejecucionId, identidad])
   @@map("preparacion_bts")
+}
+
+// Operaciones de un mes del VRA (ANAC Brasil) ya validadas, a la espera de pasar a vuelos
+// en una sola transacción: así un mes a medio cargar nunca queda visible.
+model PreparacionAnacBrasil {
+  ejecucionId String    @map("ejecucion_id")
+  identidad   String
+  numeroFila  Int       @map("numero_fila")
+  observacion Jsonb
+  ejecucion   Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+  @@id([ejecucionId, identidad])
+  @@map("preparacion_anac_brasil")
 }

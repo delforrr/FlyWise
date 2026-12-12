@@ -2,27 +2,30 @@ import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { createResumenService } from '../services/resumenService';
 import type { ResumenRed } from '../types/resumen';
 
-/** Resumen público de la red para la portada, con estados de carga, error y sin datos. */
+/**
+ * Resumen público de la red para la portada. Se resuelve con `useAsyncData`: el HTML del
+ * servidor ya trae el promedio y la hidratación reutiliza el payload en lugar de repetir la
+ * lectura.
+ */
 export function useResumenRed() {
   const servicio = createResumenService(useBackendRequest({ notificarError: false }));
-  const resumen = useState<ResumenRed | null>('metricas-resumen', () => null);
-  const cargando = useState('metricas-resumen-cargando', () => false);
-  const error = useState('metricas-resumen-error', () => false);
+  const { data: resumen, status } = useAsyncData<ResumenRed | null>(
+    'resumen-red',
+    (_nuxtApp, { signal }) => servicio.resumen(signal),
+    {
+      // El servidor espera la lectura para pintar el HTML; en el cliente, la navegación no
+      // se bloquea y la portada muestra su estado de carga.
+      lazy: true,
+      default: () => null,
+      // Volver a la portada dentro de la misma navegación reutiliza lo ya resuelto.
+      getCachedData: (key, nuxtApp) =>
+        (nuxtApp.payload.data[key] as ResumenRed | null | undefined) ?? undefined,
+    },
+  );
+  const cargando = computed(() => status.value === 'pending');
+  const error = computed(() => status.value === 'error');
   /** Hay resumen pero sin período publicado: la red todavía no tiene puntualidad. */
-  const sinDatos = computed(() => resumen.value !== null && resumen.value.otp15 === null);
+  const sinDatos = computed(() => resumen.value != null && resumen.value.otp15 === null);
 
-  async function cargar() {
-    if (cargando.value || resumen.value) return;
-    cargando.value = true;
-    error.value = false;
-    try {
-      resumen.value = await servicio.resumen();
-    } catch {
-      error.value = true;
-    } finally {
-      cargando.value = false;
-    }
-  }
-
-  return { resumen, cargando, error, sinDatos, cargar };
+  return { resumen, cargando, error, sinDatos };
 }

@@ -8,6 +8,19 @@ import type { OperacionBts } from '../adaptador/operacion-bts.js';
 import type { ConsultaBtsDto, CorrespondenciaBtsDto } from '../dto/bts.dto.js';
 import type { ContextoBts } from '../progreso-bts.js';
 import { verificarIntentoBts } from './verificar-intento.js';
+import { ahoraUtc } from '../../../infraestructura/postgres/timestamp.js';
+
+type TipoIdentidadBts = ConsultaBtsDto['tipo'];
+
+/** Pendientes: sin rechazar; rechazadas: con fecha de rechazo. */
+function conRechazo<Condicion>(
+  rechazadoEn: { isNull(): Condicion; isNotNull(): Condicion },
+  estado: ConsultaBtsDto['estado'],
+): Condicion {
+  return estado === 'rechazada'
+    ? rechazadoEn.isNotNull()
+    : rechazadoEn.isNull();
+}
 
 /** Identidades BTS (aeropuertos y operadores) y su correspondencia con el catálogo. */
 @Injectable()
@@ -38,7 +51,7 @@ export class IdentidadesBtsRepository {
     const pendientes = this.prisma.models.IdentidadAerolinea.where({
       proveedor: 'BTS',
       aerolineaId: null,
-    });
+    }).where((i) => conRechazo(i.rechazadoEn, dto.estado));
     const [filas, { total }] = await Promise.all([
       pendientes
         .select('identificador', 'observacion')
@@ -55,7 +68,7 @@ export class IdentidadesBtsRepository {
     const pendientes = this.prisma.models.IdentidadAeropuerto.where({
       proveedor: 'BTS',
       aeropuertoId: null,
-    });
+    }).where((i) => conRechazo(i.rechazadoEn, dto.estado));
     const [filas, { total }] = await Promise.all([
       pendientes
         .select('identificador', 'observacion')
@@ -82,6 +95,48 @@ export class IdentidadesBtsRepository {
           : await resolverAeropuerto(tx, dto.identificador, dto.entidadId);
       return cambio;
     });
+  }
+
+  /**
+   * Rechaza todas las identidades pendientes del tipo y devuelve cuántas. Una identidad
+   * rechazada deja de listarse, no se vincula sola y sus filas se siguen descartando.
+   */
+  rechazarPendientes(tipo: TipoIdentidadBts) {
+    const rechazadoEn = ahoraUtc();
+    return this.prisma.db.transaction(async (tx) => {
+      await bloquear(tx, 'bts');
+      const filtro = { proveedor: 'BTS' as const, rechazadoEn: null };
+      return tipo === 'operadores'
+        ? tx.orm.public.IdentidadAerolinea.where({
+            ...filtro,
+            aerolineaId: null,
+          }).updateAndCount({ rechazadoEn })
+        : tx.orm.public.IdentidadAeropuerto.where({
+            ...filtro,
+            aeropuertoId: null,
+          }).updateAndCount({ rechazadoEn });
+    });
+  }
+
+  /** Rechaza o restaura una identidad sin vincular; `false` si no existe o ya está vinculada. */
+  async cambiarRechazo(
+    tipo: TipoIdentidadBts,
+    identificador: string,
+    rechazado: boolean,
+  ) {
+    const rechazadoEn = rechazado ? ahoraUtc() : null;
+    const clave = { proveedor: 'BTS' as const, identificador };
+    const cambios =
+      tipo === 'operadores'
+        ? await this.prisma.models.IdentidadAerolinea.where({
+            ...clave,
+            aerolineaId: null,
+          }).updateAndCount({ rechazadoEn })
+        : await this.prisma.models.IdentidadAeropuerto.where({
+            ...clave,
+            aeropuertoId: null,
+          }).updateAndCount({ rechazadoEn });
+    return cambios > 0;
   }
 
   async correspondencias(lote: OperacionBts[]) {
@@ -142,7 +197,7 @@ export class IdentidadesBtsRepository {
             SELECT i.identificador, min(a.id) AS entidad
             FROM identidades_aeropuerto i
             JOIN aeropuertos a ON a.iata=i.observacion->>'codigo' AND a.archivado_en IS NULL
-            WHERE i.proveedor='BTS' AND i.aeropuerto_id IS NULL
+            WHERE i.proveedor='BTS' AND i.aeropuerto_id IS NULL AND i.rechazado_en IS NULL
               AND i.identificador IN (
                 SELECT y.identificador FROM jsonb_to_recordset(${input}::jsonb) x("origenBts" text,"destinoBts" text)
                 CROSS JOIN LATERAL (VALUES(x."origenBts"),(x."destinoBts")) y(identificador)
@@ -169,7 +224,7 @@ export class IdentidadesBtsRepository {
             SELECT i.identificador, min(a.id) AS entidad
             FROM identidades_aerolinea i
             JOIN aerolineas a ON a.iata=i.observacion->>'codigo' AND a.archivado_en IS NULL AND a.activa IS DISTINCT FROM false
-            WHERE i.proveedor='BTS' AND i.aerolinea_id IS NULL
+            WHERE i.proveedor='BTS' AND i.aerolinea_id IS NULL AND i.rechazado_en IS NULL
               AND i.identificador IN (
                 SELECT x."operadorBts" FROM jsonb_to_recordset(${input}::jsonb) x("operadorBts" text)
               )
@@ -206,7 +261,7 @@ async function resolverOperador(
   })
     .where((i) => or(i.aerolineaId.isNull(), i.aerolineaId.eq(entidadId)))
     .select('identificador')
-    .update({ aerolineaId: entidadId });
+    .update({ aerolineaId: entidadId, rechazadoEn: null });
   return cambio ? 'resuelto' : 'conflicto';
 }
 
@@ -232,6 +287,6 @@ async function resolverAeropuerto(
   })
     .where((i) => or(i.aeropuertoId.isNull(), i.aeropuertoId.eq(entidadId)))
     .select('identificador')
-    .update({ aeropuertoId: entidadId });
+    .update({ aeropuertoId: entidadId, rechazadoEn: null });
   return cambio ? 'resuelto' : 'conflicto';
 }

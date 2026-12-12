@@ -10,7 +10,6 @@ export function mapRutaMapa(ruta: RutaMapaApi): FlightRoute {
     origen: mapAeropuerto(ruta.origen),
     destino: mapAeropuerto(ruta.destino),
     distanciaKm: ruta.distanciaKm ?? 0,
-    distanciaNm: ruta.distanciaNm ?? 0,
     aerolineas,
     primaryAirline: aerolineas.length > 1 ? `${aerolineas.length} aerolíneas` : aerolineas[0]?.nombreAerolinea ?? 'Desconocida',
     flightType: ruta.escalas === 0 ? 'direct' : 'connecting',

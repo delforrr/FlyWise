@@ -1,0 +1,236 @@
+[
+  {
+    "id": "column.public.servicios.slug",
+    "label": "Add column \"slug\" to \"servicios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "slug",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"slug\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "servicios",
+          "slug"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"slug\" on \"servicios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"slug\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" ADD COLUMN \"slug\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"slug\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "servicios",
+          "slug"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"slug\" on \"servicios\""
+        }
+      },
+      {
+        "description": "verify column \"slug\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "servicios",
+          "slug",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.servicios_slug",
+    "label": "Completar el slug de los servicios existentes",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Slugs fijos de los servicios del sistema",
+        "sql": "UPDATE servicios SET slug = CASE id\n              WHEN '00000000-0000-4000-8000-000000000003' THEN 'openflights-aerolineas'\n              WHEN '00000000-0000-4000-8000-000000000004' THEN 'openflights-rutas'\n              WHEN '00000000-0000-4000-8000-000000000010' THEN 'ourairports-paises'\n              WHEN '00000000-0000-4000-8000-000000000011' THEN 'ourairports-aeropuertos'\n              WHEN '00000000-0000-4000-8000-000000000020' THEN 'oag'\n              WHEN '00000000-0000-4000-8000-000000000030' THEN 'anac'\n              WHEN '00000000-0000-4000-8000-000000000040' THEN 'eurocontrol-network'\n              WHEN '00000000-0000-4000-8000-000000000041' THEN 'eurocontrol-stakeholder'\n              WHEN '00000000-0000-4000-8000-000000000050' THEN 'bts'\n            END WHERE slug IS NULL"
+      },
+      {
+        "description": "Slug derivado del nombre para los demás servicios",
+        "sql": "WITH base AS (\n                SELECT id, coalesce(nullif(btrim(regexp_replace(lower(translate(nombre,\n                  'áàäâéèëêíìïîóòöôúùüûñçÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ', 'aaaaeeeeiiiioooouuuuncaaaaeeeeiiiioooouuuunc')),\n                  '[^a-z0-9]+', '-', 'g'), '-'), ''), 'fuente') AS slug\n                FROM servicios WHERE slug IS NULL\n              ), numerado AS (\n                SELECT id, slug, row_number() OVER (PARTITION BY slug ORDER BY id) AS orden FROM base\n              )\n              UPDATE servicios s SET slug = CASE\n                WHEN n.orden = 1\n                  AND n.slug NOT IN ('anac', 'eurocontrol', 'bts', 'oag')\n                  AND NOT EXISTS (SELECT 1 FROM servicios o WHERE o.slug = n.slug)\n                THEN n.slug\n                ELSE n.slug || '-' || left(replace(s.id, '-', ''), 8)\n              END\n              FROM numerado n WHERE s.id = n.id"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.servicios.slug",
+    "label": "Set NOT NULL on \"servicios\".\"slug\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "slug",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"slug\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "servicios",
+          "slug"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"slug\" on \"servicios\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"slug\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"servicios\" WHERE \"slug\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "servicios",
+            "column": "slug",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"slug\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" ALTER COLUMN \"slug\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"slug\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "servicios",
+          "slug",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.servicios.ck_servicios_slug_check_b8846fb6",
+    "label": "Add check constraint \"ck_servicios_slug_check_b8846fb6\" on \"servicios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "ck_servicios_slug_check_b8846fb6",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ck_servicios_slug_check_b8846fb6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ck_servicios_slug_check_b8846fb6",
+          "public",
+          "\"public\".\"servicios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ck_servicios_slug_check_b8846fb6\" on \"servicios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"ck_servicios_slug_check_b8846fb6\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" ADD CONSTRAINT \"ck_servicios_slug_check_b8846fb6\" CHECK ((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"ck_servicios_slug_check_b8846fb6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "ck_servicios_slug_check_b8846fb6",
+          "public",
+          "\"public\".\"servicios\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.servicios.servicios_slug_key",
+    "label": "Add unique constraint on \"servicios\" (slug)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "servicios_slug_key",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"servicios_slug_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "servicios_slug_key",
+          "public",
+          "\"public\".\"servicios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"servicios_slug_key\" on \"servicios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"servicios_slug_key\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" ADD CONSTRAINT \"servicios_slug_key\" UNIQUE (\"slug\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"servicios_slug_key\" exists on (slug)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "servicios_slug_key",
+          "public",
+          "\"public\".\"servicios\"",
+          "u",
+          "[\"slug\"]"
+        ]
+      }
+    ]
+  }
+]

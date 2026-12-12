@@ -1,4 +1,4 @@
-import { ConsultaCatalogoDto } from '../../common/dto/consulta-catalogo.dto.js';
+import { ConsultaCambiosDto } from './dto/consulta-cambios.dto.js';
 import {
   CrearServicioOperacionesDto,
   EjecutarServicioDto,
@@ -134,7 +134,14 @@ export class ProcesosController {
     @Body() dto: EjecutarServicioDto,
   ) {
     const autorizadas = dto?.autorizarCambioFuente ?? [];
-    const operacion = await this.operaciones.ejecutar(id, user.id, autorizadas);
+    const operacion = await this.operaciones.ejecutar(
+      id,
+      user.id,
+      autorizadas,
+      {
+        periodo: dto?.periodo,
+      },
+    );
     if (operacion) return operacion;
     if (autorizadas.length)
       throw new BadRequestException(
@@ -164,13 +171,9 @@ export class ProcesosController {
   @Get('procesos/:id/cambios-de-fuente')
   cambiosDeFuente(
     @Param() { id }: ProcesoIdDto,
-    @Query() consulta: ConsultaCatalogoDto,
+    @Query() consulta: ConsultaCambiosDto,
   ) {
-    return this.operaciones.cambiosDisponibles(
-      id,
-      consulta.pagina,
-      consulta.limite,
-    );
+    return this.operaciones.cambiosDisponibles(id, consulta);
   }
   @Get('procesos/:id/historial')
   historialServicio(@Param() { id }: ProcesoIdDto) {

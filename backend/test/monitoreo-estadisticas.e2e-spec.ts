@@ -89,6 +89,10 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       .set('Authorization', `Bearer ${tokens.ADMIN}`)
       .expect(200)) as Cuerpo<{
       totales: Record<string, number>;
+      almacenamiento: {
+        baseBytes: number;
+        tablas: { tabla: string; bytes: number; filasEstimadas: number }[];
+      };
       fuentes: { proveedor: string; registros: number }[];
       latencias: unknown[];
     }>;
@@ -106,6 +110,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     expect(body.fuentes.map((f) => f.proveedor)).toEqual([
       'BTS',
       'OAG',
+      'ANAC_BRASIL',
       'ANAC',
       'EUROCONTROL',
       'OurAirports',
@@ -113,6 +118,11 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       'Personalizado',
     ]);
     expect(Array.isArray(body.latencias)).toBe(true);
+    expect(body.almacenamiento.baseBytes).toBeGreaterThan(0);
+    expect(body.almacenamiento.tablas.length).toBeGreaterThan(0);
+    expect(body.almacenamiento.tablas.length).toBeLessThanOrEqual(8);
+    const pesos = body.almacenamiento.tablas.map((t) => t.bytes);
+    expect(pesos).toEqual([...pesos].sort((a, b) => b - a));
   });
 
   it('estadísticas: el aporte de una fuente sale de sus ejecuciones publicadas', async () => {
@@ -143,6 +153,48 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       ejecucionId: ejecucion.id,
       estado: 'completed',
     });
+  });
+
+  it('historial global: una fuente muy activa no esconde la última carga de otra', async () => {
+    const prisma = app.get(PrismaService);
+    const [rutas, oag] = await Promise.all([
+      servicioFixture(prisma.db, 'rutas'),
+      servicioFixture(prisma.db, 'OAG'),
+    ]);
+    const vieja = await prisma.models.Ejecucion.create({
+      servicioId: rutas,
+      estado: 'completed',
+      creadoEn: '2000-01-01 00:00:00',
+      iniciadoEn: '2000-01-01 00:00:00',
+      finalizadoEn: '2000-01-01 00:00:01',
+    });
+    const creadas = [vieja.id];
+    for (let i = 0; i < 21; i++) {
+      const nueva = await prisma.models.Ejecucion.create({
+        servicioId: oag,
+        estado: 'completed',
+        creadoEn: `2098-01-01 00:00:${String(i).padStart(2, '0')}`,
+        iniciadoEn: '2098-01-01 00:00:00',
+        finalizadoEn: '2098-01-01 00:01:00',
+      });
+      creadas.push(nueva.id);
+    }
+    try {
+      const { body } = (await request(app.getHttpServer())
+        .get('/etl/historial')
+        .set('Authorization', `Bearer ${tokens.ADMIN}`)
+        .expect(200)) as Cuerpo<{ id: string; servicioId: string }[]>;
+      const ultimaRutas = body.find((job) => job.servicioId === rutas);
+      expect(ultimaRutas?.id).toBeDefined();
+      expect(body.filter((job) => job.servicioId === oag).length).toBe(20);
+      const posiciones = body.map((job) => job.id);
+      expect(posiciones.indexOf(ultimaRutas!.id)).toBeGreaterThan(
+        posiciones.indexOf(creadas[21]),
+      );
+    } finally {
+      for (const id of creadas)
+        await prisma.models.Ejecucion.where({ id }).delete();
+    }
   });
 
   it('OAG: el estado informa credencial, pausa y espera de cuota solo a ADMIN', async () => {
@@ -236,6 +288,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     };
     expect(instantanea.colas.map((c) => c.nombre).sort()).toEqual([
       'actividad-queue',
+      'anac-brasil-queue',
       'bts-queue',
       'etl-queue',
       'eurocontrol-queue',

@@ -16,6 +16,8 @@ import { observeMapPerformance, useMapPerformance } from './useMapPerformance';
 const mapInstance = shallowRef<Map | null>(null);
 const overlayInstance = shallowRef<MapboxOverlay | null>(null);
 const isLoaded = ref<boolean>(false);
+/** El mapa no pudo crearse (p. ej. sin WebGL): la vista lo informa en lugar de esperar para siempre. */
+const falloInicio = ref<boolean>(false);
 const currentPitch = ref<number>(0);
 const currentZoom = ref<number>(0);
 const currentBearing = ref<number>(0);
@@ -69,6 +71,7 @@ export const useFlightMap = () => {
   /** Crea MapLibre en el contenedor y le acopla Deck.gl. Solo en el cliente. */
   function initMap(container: HTMLElement | string, options?: Partial<typeof CAMARA_INICIAL>): void {
     if (!container || mapInstance.value) return;
+    falloInicio.value = false;
     try {
       stopPerformanceTracking = observeMapPerformance();
       const map = createBaseMap(
@@ -101,17 +104,18 @@ export const useFlightMap = () => {
       else map.once('load', handleReady);
       resilienceTimer = setTimeout(() => {
         if (isLoaded.value || !mapInstance.value) return;
-        console.info(`[FlyWise useFlightMap] Fallback de seguridad (${ESPERA_CARGA_MS}ms) activado: forzando isLoaded.`);
         handleReady();
       }, ESPERA_CARGA_MS);
 
-      map.on('error', (e) => console.warn('[MapLibre Warning]', e));
+      // Con un listener propio MapLibre no registra como error cada tesela que falla; queda como aviso.
+      map.on('error', (e) => console.warn('[MapLibre]', e.error ?? e));
       map.on('pitch', () => { currentPitch.value = map.getPitch(); });
       map.on('zoom', () => { currentZoom.value = map.getZoom(); });
       map.on('rotate', () => { currentBearing.value = map.getBearing(); });
     } catch (err) {
       destroyMap();
-      console.error('[FlyWise useFlightMap] Error al inicializar MapLibre / Deck.gl:', err);
+      falloInicio.value = true;
+      console.error('[FlyWise] No se pudo iniciar el mapa (MapLibre / Deck.gl):', err);
     }
   }
 
@@ -147,6 +151,7 @@ export const useFlightMap = () => {
     mapInstance,
     overlayInstance,
     isLoaded,
+    falloInicio,
     currentPitch,
     pitch: currentPitch,
     currentZoom,

@@ -29,7 +29,12 @@ const marcados = computed(() => new Set(
 ));
 const describir = (valor: string) => (conDatos.value.has(valor.slice(5)) ? "con datos" : "sin datos publicados");
 
-const periodoUsado = computed(() => (periodoVigente.value ? nombreMes(periodoVigente.value).toLowerCase() : null));
+/**
+ * Fuera del mapa (bienvenida) todavía no hubo lectura: sin mes elegido, el último publicado lo dicen
+ * las opciones. Así no se afirma «Sin datos publicados» al lado del promedio de ese mismo mes.
+ */
+const periodoMostrado = computed(() => periodoVigente.value ?? (mes.value ? null : opciones.value?.periodoInicial ?? null));
+const periodoUsado = computed(() => (periodoMostrado.value ? nombreMes(periodoMostrado.value).toLowerCase() : null));
 const leyenda = computed(() => {
   if (!periodoUsado.value) return mes.value ? "Sin datos publicados para ese mes" : "Sin datos publicados";
   return mes.value ? `Datos de ${periodoUsado.value}` : `Último mes publicado: ${periodoUsado.value}`;
@@ -99,9 +104,9 @@ const calendario = computed(() => ({
         </UButton>
       </SelectorMesPopover>
       <span
-        class="hidden whitespace-nowrap rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-2xs font-semibold capitalize text-primary xl:inline"
+        class="hidden whitespace-nowrap rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-2xs font-semibold text-primary xl:inline"
         aria-live="polite"
-      >{{ periodoUsado ?? "Sin datos" }}</span>
+      >{{ periodoUsado ? `Datos de ${periodoUsado}` : "Sin datos" }}</span>
     </div>
     <UButton
       v-if="mes" icon="i-lucide-x" color="neutral" variant="ghost" size="xs"

@@ -1,23 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import CargaVuelosModal from "~/shared/components/fuente/CargaVuelosModal.vue";
+import { onMounted } from "vue";
+import DatosTramos from "~/shared/components/fuente/DatosTramos.vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
-import type { SolicitudCargaVuelos } from "~/shared/services/cargasVuelos";
-import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import { usePanelBts } from "../composables/usePanelBts";
 import CorrespondenciasBts from "./CorrespondenciasBts.vue";
 
-/** Con qué pestaña abrir, p. ej. al llegar para ver una carga en curso. */
-defineProps<{ pestanaInicial?: "cargas" }>();
-const { meses, errorMeses, cargas, actualizar } = usePanelBts();
-const { estado, cargas: historial, cargando, guardando, error, ejecutar, reintentar } = cargas;
-const eligiendo = ref(false);
-
-function importar({ periodo }: SolicitudCargaVuelos) {
-  eligiendo.value = false;
-  void ejecutar(periodo);
-}
+/** La página rellena «configuracion» con la del servicio, que es de otra feature. */
+defineSlots<{ configuracion: () => unknown }>();
+const { cargas, filtros, listado, actualizar } = usePanelBts();
+const { registros, total, pagina, cargando: cargandoDatos, error: errorDatos } = listado;
+const { estado, cargas: historial, cargando, guardando, error, reintentar } = cargas;
 
 onMounted(actualizar);
 </script>
@@ -25,7 +18,7 @@ onMounted(actualizar);
 <template>
   <PanelFuente
     nombre="BTS"
-    :pestana-inicial="pestanaInicial"
+    ocultar-exito
     :estado="estado"
     :error="error"
     :cargando="cargando"
@@ -34,29 +27,31 @@ onMounted(actualizar);
     @reintentar="reintentar"
   >
     <template #importar>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando || cargando" data-testid="importar-bts" @click="eligiendo = true">Importar</UButton>
+      <!-- Un solo diálogo de carga: el de Cargas. -->
+      <UButton color="neutral" variant="outline" icon="i-lucide-download" to="/admin?cargar=BTS" data-testid="importar-bts">Cargar mes</UButton>
     </template>
 
     <template #datos>
-      <UAlert v-if="errorMeses" color="error" variant="subtle" :description="errorMeses" role="alert" />
-      <ul v-else-if="meses.length" class="divide-y divide-border-subtle text-sm" aria-label="Meses publicados de BTS">
-        <li v-for="mes in meses" :key="mes.periodo" class="flex flex-wrap justify-between gap-2 py-2">
-          <span class="font-medium">{{ mes.periodo }}</span>
-          <span class="text-text-muted">
-            {{ formatearCantidad(mes.filas) }} operaciones · {{ formatearCantidad(mes.descartadas) }} descartadas · publicado {{ formatearFechaHora(mes.publicadoEn) }}
-          </span>
-        </li>
-      </ul>
-      <UEmpty v-else variant="naked" icon="i-lucide-calendar-x" title="Todavía no hay meses publicados" />
-      <UButton to="/admin/vuelos" color="neutral" variant="outline" size="sm" icon="i-lucide-plane">Consultar vuelos</UButton>
+      <DatosTramos
+        v-model="filtros"
+        :filas="registros"
+        :total="total"
+        :pagina="pagina"
+        :cargando="cargandoDatos"
+        :error="errorDatos"
+        @consultar="listado.reiniciar()"
+        @reintentar="listado.cargar()"
+        @pagina="listado.irAPagina"
+      />
     </template>
 
     <template #cargas>
-      <p class="text-sm text-text-muted">Importar carga un mes completo de operaciones domésticas de EE. UU.</p>
+      <p class="text-sm text-text-muted">Cada carga trae un mes completo de operaciones domésticas de EE. UU.</p>
+      <h3 class="text-sm font-semibold">Cargas</h3>
       <HistorialCargas :cargas="historial" :cargando="cargando" :guardando="guardando" @reintentar="reintentar" />
     </template>
 
     <template #vinculaciones><CorrespondenciasBts /></template>
+    <template #configuracion><slot name="configuracion" /></template>
   </PanelFuente>
-  <CargaVuelosModal v-if="eligiendo" alcance="mensual" @cerrar="eligiendo = false" @iniciar="importar" />
 </template>

@@ -36,16 +36,16 @@ async function mutar(accion: () => Promise<string>, alternativo: string) {
 
 const cambiarRechazo = (identity: PendingIdentity, rechazado: boolean) => mutar(async () => {
   await reject(identity, rechazado);
-  return rechazado ? 'Aeropuerto descartado. No volverá a aparecer.' : 'Aeropuerto restaurado.';
-}, rechazado ? 'No se pudo descartar.' : 'No se pudo restaurar.');
+  return rechazado ? 'Aeropuerto rechazado. No volverá a aparecer.' : 'Aeropuerto restaurado.';
+}, rechazado ? 'No se pudo rechazar.' : 'No se pudo restaurar.');
 
 const rechazarTodo = () => mutar(async () => {
   const { rechazadas } = await rejectAll();
   confirmandoMasivo.value = false;
   return rechazadas
-    ? `Se descartaron ${rechazadas}. Podés recuperarlos desde «Ver descartados».`
-    : 'No había nada para descartar.';
-}, 'No se pudieron descartar.');
+    ? `Se rechazaron ${rechazadas}. Podés recuperarlos desde «Ver rechazados».`
+    : 'No había nada para rechazar.';
+}, 'No se pudieron rechazar.');
 
 async function toggleVista() {
   verRechazadas.value = !verRechazadas.value;
@@ -63,12 +63,12 @@ watch(total, (cantidad) => { if (!verRechazadas.value) emit('pendientes', cantid
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-base font-semibold">
-          {{ verRechazadas ? 'Descartados' : 'Sin vincular' }}
+          {{ verRechazadas ? 'Rechazados' : 'Sin vincular' }}
         </h2>
         <div class="flex flex-wrap items-center gap-2">
-          <UButton v-if="!verRechazadas && identities.length" color="error" variant="outline" :disabled="loading || saving" @click="confirmandoMasivo = true">Descartar todo</UButton>
+          <UButton v-if="!verRechazadas && identities.length" color="error" variant="outline" :disabled="loading || saving" @click="confirmandoMasivo = true">Rechazar todo</UButton>
           <UButton icon="i-lucide-eye" color="neutral" variant="outline" :disabled="loading || saving" @click="toggleVista">
-            {{ verRechazadas ? 'Ver sin vincular' : 'Ver descartados' }}
+            {{ verRechazadas ? 'Ver sin vincular' : 'Ver rechazados' }}
           </UButton>
           <UButton icon="i-lucide-refresh-cw" variant="outline" color="neutral" :loading="loading" @click="load">Actualizar</UButton>
         </div>
@@ -86,29 +86,29 @@ watch(total, (cantidad) => { if (!verRechazadas.value) emit('pendientes', cantid
         entidad="aeropuertos"
         :vincular="resolve"
         :solo-lectura="verRechazadas"
-        :etiqueta="verRechazadas ? 'Aeropuertos descartados' : 'Aeropuertos sin vincular'"
+        :etiqueta="verRechazadas ? 'Aeropuertos rechazados' : 'Aeropuertos sin vincular'"
         :vacio="verRechazadas
-          ? { titulo: 'No hay descartados' }
+          ? { titulo: 'No hay rechazados' }
           : { titulo: 'No hay aeropuertos pendientes de vincular', descripcion: 'Si una carga no reconoce un aeropuerto, aparece acá.' }"
         @update:pagina="irAPagina"
         @vinculada="notice = 'Vínculo guardado.'"
       >
         <template #acciones="{ fila }">
           <UButton v-if="verRechazadas" color="neutral" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, false)">Restaurar</UButton>
-          <UButton v-else icon="i-lucide-x" color="error" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Descartar</UButton>
+          <UButton v-else icon="i-lucide-x" color="error" variant="outline" size="sm" :disabled="saving" @click="cambiarRechazo(fila, true)">Rechazar</UButton>
         </template>
       </VincularCorrespondencias>
     </div>
     <ConfirmModal
       v-model:open="confirmandoMasivo"
-      title="¿Descartar todos los aeropuertos sin vincular?"
-      confirm-label="Descartar todo"
+      title="¿Rechazar todos los aeropuertos sin vincular?"
+      confirm-label="Rechazar todo"
       :loading="saving"
       :error="fallo"
       @confirm="rechazarTodo"
     >
       <p class="text-sm text-text-muted">
-        Se descartan todos, no solo los de esta página. Podés restaurarlos desde «Ver descartados».
+        Se rechazan todos, no solo los de esta página. Podés restaurarlos desde «Ver rechazados».
       </p>
     </ConfirmModal>
   </UCard>

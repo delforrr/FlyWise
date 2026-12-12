@@ -31,7 +31,6 @@ const oferta = (
   destino: extremo(destino),
   aerolinea: { iata: aerolinea.slice(0, 2), nombre: aerolinea },
   distanciaKm: 10,
-  distanciaNm: 5.4,
   escalas,
 });
 

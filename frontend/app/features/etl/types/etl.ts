@@ -1,6 +1,7 @@
 import type { EjecucionEtl, EstadoEjecucion, ProveedorOperaciones } from '~/shared/types/ejecucion';
 import type { Periodo } from '~/shared/types/periodo';
-export type PipelineStatus = 'idle' | 'running' | 'pausado' | 'error' | 'success' | 'advertencia';
+/** `espera`: hay una carga abierta, pero el proveedor pidió esperar por su cuota y no avanza. */
+export type PipelineStatus = 'idle' | 'running' | 'espera' | 'pausado' | 'error' | 'success' | 'advertencia';
 
 export type PipelineId = string;
 
@@ -102,7 +103,6 @@ export interface ProbeEndpointResult {
 
 export interface ServicioOperaciones {
   proveedor: ProveedorOperaciones;
-  periodo: Periodo;
   origenId?: string;
   destinoId?: string;
   tramos?: { origenId: string; destinoId: string }[];
@@ -112,6 +112,8 @@ export interface ProcesoEtl {
   operacion?: ServicioOperaciones;
   intento?: number;
   id: PipelineId;
+  /** Identificador legible y estable de la URL (`/admin/fuentes/<slug>`); lo asigna el backend. */
+  slug: string;
   latestJobId?: string;
   estadoEjecucion?: EstadoEjecucion;
   pausado?: boolean;
@@ -132,6 +134,10 @@ export interface ProcesoEtl {
   lastRunAt?: string | null;
   filasCargadas?: number;
   nextScheduledSync: string;
+  /** Próxima ejecución del cron en ISO 8601, para ordenar. */
+  proximaEjecucion?: string | null;
+  /** Hasta cuándo el proveedor pidió esperar por su cuota (ISO 8601); null o ausente si no hay espera. */
+  esperaCuotaHasta?: string | null;
   scheduleDescription: string;
   averageSpeedRowsPerSec: number;
   currentStepMessage?: string;
@@ -144,24 +150,9 @@ export interface ProcesoEtl {
 }
 
 export interface EtlGlobalMetrics {
-  totalAeroRecords: number;
-  activeJobsCount: number;
-  totalDiscardedCount: number;
-  successRatePercent: number;
-  systemHealth: 'optimal' | 'syncing' | 'attention_needed';
+  /** `loading` hasta la primera respuesta: no se afirma «Al día» sin haber consultado. */
+  systemHealth: 'loading' | 'optimal' | 'syncing' | 'attention_needed';
   lastGlobalSync: string;
-}
-
-export interface EtlLogEntry {
-  intento?: number;
-  fuente?: string;
-  id: string;
-  timestamp: string;
-  procesoId: PipelineId;
-  pipelineName: string;
-  nivel: 'info' | 'success' | 'warn' | 'error';
-  mensaje: string;
-  detail?: string;
 }
 
 export interface PoblacionOperacion {
@@ -171,6 +162,8 @@ export interface PoblacionOperacion {
 }
 
 export interface TriggerSyncOptions {
+  /** Mes a cargar en un servicio de operaciones. */
+  periodo?: Periodo;
   procesoId: PipelineId;
   autorizarCambioFuente?: PoblacionOperacion[];
   /** Solo servicios de tipo archivo: el CSV que se sube y se ejecuta. */
@@ -184,11 +177,14 @@ export type EjecucionHistorial = EjecucionEtl & {
   durationMs: number | null;
   /** Completada, pero descartó más del 25 % de las filas. */
   conAdvertencias?: boolean;
+  /** Filas cargadas sobre las analizadas (sin las excluidas); null sin filas analizadas. */
+  tasaExitoPercent?: number | null;
 };
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
 export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;
-export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {
+export type StoredPipeline = Pick<ProcesoEtl, 'id' | 'slug' | 'operacion' | 'nombre' | 'proveedor' | 'descripcion' | 'entidadDestino' | 'esSistema' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion'> & {
   pausado: boolean;
   /** Próxima ejecución real del cron (ISO 8601); null si no está programado. */
   proximaEjecucion?: string | null;
+  esperaCuotaHasta?: string | null;
 };

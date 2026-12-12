@@ -1,3 +1,4 @@
+import { USelect, UStepper, URadioGroup } from '../shared/stubsNuxtUi';
 import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -39,7 +40,7 @@ function openWizard() {
         UButton: defineComponent({ template: '<button type="button"><slot /></button>' }),
         UInput: defineComponent({ props: ['modelValue'], template: '<input :value="modelValue">' }),
       },
-      stubs: { UIcon: true, USelect: true, USelectMenu: true, UFormField: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
+      stubs: { UIcon: true, USelect, UStepper, URadioGroup, USelectMenu: true, UFormField: true, UTextarea: true, USwitch: true, UBadge: true, UCheckbox: true, UFieldGroup: true, EtlEndpointProbeCard: true, EtlSchemaMapper: true },
     },
   });
 }
@@ -126,19 +127,22 @@ it('terminar de guardar un pipeline anterior no cierra el editor actual', async 
   });
   const { useEtlData } = await import('~/features/etl/composables/useEtlData');
   await useEtlData().refresh();
-  const { default: Services } = await import('~/pages/admin/servicios.vue');
-  const { default: ServiceTable } = await import('~/features/etl/components/EtlServiceTable.vue');
+  for (const global of ['definePageMeta', 'useSeoMeta']) vi.stubGlobal(global, vi.fn());
+  vi.stubGlobal('useRoute', () => ({ query: {} }));
+  vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }));
+  const { default: Services } = await import('~/pages/admin/index.vue');
+  const { default: ServiceTable } = await import('~/features/etl/components/EtlPipelineList.vue');
   const wrapper = mount(Services, { shallow: true, global: {
-    stubs: { UButton: true, UIcon: true, UBadge: true, UCard: true, UAlert: true },
+    stubs: { UButton: true, UIcon: true, UBadge: true, UCard: true, UAlert: true, ModalesFuente: false },
   } });
   const table = wrapper.findComponent(ServiceTable);
   const wizard = wrapper.findComponent(Wizard);
-  table.vm.$emit('edit', first);
+  table.vm.$emit('accion', 'editar', first);
   await wrapper.vm.$nextTick();
   expect(wizard.props('pipelineToEdit')).toEqual(first);
   wizard.vm.$emit('save', first);
   wizard.vm.$emit('close');
-  table.vm.$emit('edit', second);
+  table.vm.$emit('accion', 'editar', second);
   finishSave();
   await flushPromises();
   expect(wizard.props('pipelineToEdit')).toEqual(second);

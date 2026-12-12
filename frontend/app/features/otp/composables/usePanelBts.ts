@@ -1,36 +1,31 @@
-import { ref, shallowRef } from 'vue';
 import { useBackendRequest } from '~/shared/composables/useBackendRequest';
 import { useCargasFuente } from '~/shared/composables/useCargasFuente';
-import { createCargasVuelosService } from '~/shared/services/cargasVuelos';
-import type { Periodo } from '~/shared/types/periodo';
-import { mensajeError } from '~/shared/utils/errores';
-import { createBtsService, type MesPublicadoBts } from '../services/btsService';
+import { useTramosFuente } from '~/shared/composables/useTramosFuente';
+import { createBtsService } from '../services/btsService';
 
-/** Panel BTS: meses publicados, carga mensual e historial. */
+/** Panel BTS: tramos con métricas e historial de cargas. */
 export function usePanelBts() {
   const servicio = createBtsService(useBackendRequest({ notificarError: false }));
-  const vuelos = createCargasVuelosService(useBackendRequest({ notificarError: false }));
-  const meses = shallowRef<MesPublicadoBts[]>([]);
-  const errorMeses = ref('');
-
-  async function cargarMeses() {
-    errorMeses.value = '';
-    try {
-      meses.value = await servicio.cobertura();
-    } catch (causa) {
-      errorMeses.value = mensajeError(causa, 'No se pudieron consultar los meses publicados');
-    }
-  }
+  const { filtros, listado, abrirEn } = useTramosFuente('/administracion/bts');
 
   const cargas = useCargasFuente({
     estado: servicio.estado,
     ejecuciones: servicio.cargas,
-    // Sin período, el backend toma el último mes que publicó BTS.
-    ejecutar: (periodo?: Periodo) => vuelos.iniciar({ alcance: 'mensual', ...(periodo && { periodo }) }),
     reintentar: servicio.reintentar,
-  }, 'BTS', cargarMeses);
+  }, 'BTS', releer);
 
-  const actualizar = () => Promise.all([cargas.actualizar(), cargarMeses()]);
+  /** Tras publicar, los datos abren en el último mes cargado. */
+  async function releer() {
+    abrirEn(cargas.estado.value?.ultimoPeriodo);
+    await listado.reiniciar();
+  }
 
-  return { meses, errorMeses, cargas, actualizar };
+  /** Actualizar conserva el período elegido. */
+  async function actualizar() {
+    await cargas.actualizar();
+    if (!filtros.anio) abrirEn(cargas.estado.value?.ultimoPeriodo);
+    await listado.cargar();
+  }
+
+  return { cargas, filtros, listado, actualizar };
 }

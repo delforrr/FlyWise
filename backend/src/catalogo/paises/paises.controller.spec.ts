@@ -45,7 +45,7 @@ describe('PaisesController', () => {
   });
 
   it('should call findByName and return specific pais', async () => {
-    const res = await controller.buscarPorNombre('Argentina');
+    const res = await controller.buscarPorNombre({ nombre: 'Argentina' });
     expect(countriesService.buscarPorNombre).toHaveBeenCalledWith('Argentina');
     expect(res).toEqual(mockCountry);
   });

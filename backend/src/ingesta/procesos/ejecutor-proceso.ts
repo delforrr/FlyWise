@@ -23,9 +23,13 @@ export interface EjecutorCatalogo {
   procesar: (intento: IntentoCatalogo) => Promise<unknown>;
 }
 
-/** Alcance configurado de un servicio de operaciones (OAG o BTS). */
+/** Proveedores que cargan operaciones (vuelos) y publican puntualidad. */
+export const PROVEEDORES_OPERACIONES = ['OAG', 'BTS', 'ANAC_BRASIL'] as const;
+export type ProveedorOperaciones = (typeof PROVEEDORES_OPERACIONES)[number];
+
+/** Alcance configurado de un servicio de operaciones. */
 export interface ConfiguracionOperaciones {
-  proveedor: 'OAG' | 'BTS';
+  proveedor: ProveedorOperaciones;
   periodo: string;
   origenId?: string;
   destinoId?: string;
@@ -71,6 +75,11 @@ export interface EjecutorOperaciones {
    * zona del servicio; un proveedor que publica con demora devuelve su último mes publicado.
    */
   periodoProgramado?: (zonaHoraria: string) => Promise<string>;
+  /**
+   * Hasta cuándo el proveedor pidió no llamarlo por su cuota (ISO 8601); null si se puede ya.
+   * Una carga en curso queda en espera hasta entonces y así se muestra.
+   */
+  esperaCuotaHasta?: () => Promise<string | null>;
   /** Carga de un mes completo, si el proveedor la ofrece. */
   readonly cargaMensual?: {
     cobertura: string;

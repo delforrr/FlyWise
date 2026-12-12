@@ -28,6 +28,19 @@ export interface UltimaEjecucionFuente {
   finalizadoEn: string | null;
 }
 
+export interface TablaAlmacenamiento {
+  tabla: string;
+  /** Datos, índices y TOAST de la tabla. */
+  bytes: number;
+  /** Estimación de PostgreSQL (último ANALYZE); exacta no hace falta para dimensionar. */
+  filasEstimadas: number;
+}
+
+export interface AlmacenamientoSistema {
+  baseBytes: number;
+  tablas: TablaAlmacenamiento[];
+}
+
 /** Cifras agregadas del sistema; solo lectura. */
 @Injectable()
 export class EstadisticasRepository {
@@ -128,5 +141,42 @@ export class EstadisticasRepository {
         })
         .build(),
     );
+  }
+
+  /** Tamaño de la base y de sus 8 tablas más pesadas (RF-06.2); el resto queda en el total. */
+  async almacenamiento(): Promise<AlmacenamientoSistema> {
+    const { db } = this.prisma;
+    const [base, tablas] = await Promise.all([
+      db.query(
+        db.raw.sql`SELECT pg_database_size(current_database())::text AS bytes`
+          .returnsRow({ bytes: 'pg/text@1' })
+          .build(),
+      ),
+      db.query(
+        db.raw.sql`
+          SELECT c.relname::text AS tabla,
+            pg_total_relation_size(c.oid)::text AS bytes,
+            GREATEST(c.reltuples, 0)::int8::text AS filas
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind = 'r'
+          ORDER BY pg_total_relation_size(c.oid) DESC
+          LIMIT 8
+        `
+          .returnsRow({
+            tabla: 'pg/text@1',
+            bytes: 'pg/text@1',
+            filas: 'pg/text@1',
+          })
+          .build(),
+      ),
+    ]);
+    return {
+      baseBytes: Number(base[0]?.bytes ?? 0),
+      tablas: tablas.map((fila) => ({
+        tabla: fila.tabla,
+        bytes: Number(fila.bytes),
+        filasEstimadas: Number(fila.filas),
+      })),
+    };
   }
 }

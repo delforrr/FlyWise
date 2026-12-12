@@ -1,29 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { Coordenadas } from "~/shared/types/geo";
-import { partesCoordenadas } from "~/shared/utils/formato";
 import { useMapPerformance } from "../../composables/useMapPerformance";
 
 const performance = useMapPerformance();
 const { hoveredEntity } = useFlightSelection();
 
-const isRoute = computed(() => hoveredEntity.value?.tipo === "route");
 const routeData = computed(() => (hoveredEntity.value?.tipo === "route" ? hoveredEntity.value.data : null));
 const airportData = computed(() => (hoveredEntity.value?.tipo === "airport" ? hoveredEntity.value.data : null));
-
-// Telemetría de coordenadas geográficas (LAT / LON)
-const telemetryCoordinates = computed<string | null>(() => {
-  let punto: Coordenadas | null = airportData.value?.coordenadas ?? null;
-  if (!punto && routeData.value) {
-    // Punto medio aritmético, solo como referencia visual del arco.
-    const [origLon, origLat] = routeData.value.origen.coordenadas;
-    const [destLon, destLat] = routeData.value.destino.coordenadas;
-    punto = [(origLon + destLon) / 2, (origLat + destLat) / 2];
-  }
-  if (!punto) return null;
-  const { latitud, longitud } = partesCoordenadas(punto);
-  return `LAT ${latitud} / LON ${longitud}`;
-});
 
 // Parámetros de colisión y márgenes de seguridad para pantalla
 const TOOLTIP_WIDTH = 288;
@@ -78,22 +61,6 @@ const tooltipStyle = computed(() => {
       :style="tooltipStyle"
       class="fixed top-0 left-0 z-50 pointer-events-none w-72 p-3 bg-surface-elevated/95 backdrop-blur-xl border border-white/10 dark:border-white/15 shadow-2xl rounded-xl will-change-transform"
     >
-      <!-- Telemetría superior con retícula crosshair -->
-      <div
-        v-if="telemetryCoordinates"
-        class="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-white/10 dark:border-white/10 font-mono tabular-nums text-3xs text-text-dim select-none"
-      >
-        <div class="flex items-center gap-1.5 text-text-dim/80">
-          <UIcon name="i-lucide-crosshair" class="w-3.5 h-3.5 text-primary/80 shrink-0" />
-          <span class="tracking-wider uppercase text-4xs font-semibold">
-            {{ isRoute ? 'CORREDOR' : 'TELEMETRÍA' }}
-          </span>
-        </div>
-        <span class="tracking-tight text-text-dim font-medium">
-          {{ telemetryCoordinates }}
-        </span>
-      </div>
-
       <RouteTooltipContent v-if="routeData" :route="routeData" />
       <AirportTooltipContent v-else-if="airportData" :airport="airportData" />
     </div>

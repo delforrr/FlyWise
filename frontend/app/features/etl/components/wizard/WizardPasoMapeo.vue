@@ -18,7 +18,7 @@ defineProps<{ columnasDetectadas: string[]; faltantes: string[]; mostrarFaltante
       <UIcon name="i-lucide-alert-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
       <div class="space-y-1">
         <span class="block font-bold text-text-main">Faltan campos obligatorios por mapear</span>
-        <p class="text-2xs leading-relaxed text-text-muted">
+        <p class="text-xs leading-relaxed text-text-muted">
           Debes mapear una columna de origen para cada uno de los campos requeridos:
           <strong class="font-semibold text-rose-600 dark:text-rose-400">{{ faltantes.join(", ") }}</strong>.
         </p>

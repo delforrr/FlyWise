@@ -2,14 +2,15 @@
 import { onMounted, ref } from "vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
+import ResumenConfiguracion from "~/shared/components/fuente/ResumenConfiguracion.vue";
 import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
 import { EUROCONTROL } from "~/shared/utils/proveedoresIndicadores";
+import { filasProgramacion } from "~/shared/utils/programacion";
 import { useEurocontrol } from "../composables/useEurocontrol";
 import type { Fuente } from "../types/eurocontrol";
 import { NOMBRE_PRODUCTO, OPCIONES_PRODUCTO } from "../utils/presentacionEurocontrol";
 import EurocontrolFiltros from "./EurocontrolFiltros.vue";
-import EurocontrolFuentes from "./EurocontrolFuentes.vue";
 import EurocontrolIndicadores from "./EurocontrolIndicadores.vue";
 
 const {
@@ -29,10 +30,6 @@ const valorDe = ({ producto, nombre, expresionCron, zonaHoraria, pausado }: Fuen
 const guardar = ({ nombre, expresionCron, zonaHoraria, pausado }: ValorServicio) =>
   guardarFuente(configurando.value!.producto, { nombre, expresionCron, zonaHoraria, pausado });
 
-const opcionesConfigurar = () => fuentes.value.map(fuente => ({
-  label: NOMBRE_PRODUCTO[fuente.producto],
-  onSelect: () => { configurando.value = fuente; },
-}));
 const OPCIONES_IMPORTAR = [
   { label: "Ambos productos", onSelect: () => ejecutar() },
   ...OPCIONES_PRODUCTO.map(({ label, value }) => ({ label, onSelect: () => ejecutar(value) })),
@@ -50,11 +47,6 @@ onMounted(actualizar);
     @actualizar="actualizar"
     @reintentar="reintentar"
   >
-    <template #configurar>
-      <UDropdownMenu :items="opcionesConfigurar()">
-        <UButton color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down" :disabled="!fuentes.length">Configurar</UButton>
-      </UDropdownMenu>
-    </template>
     <template #importar>
       <UDropdownMenu :items="OPCIONES_IMPORTAR">
         <UButton color="neutral" icon="i-lucide-download" trailing-icon="i-lucide-chevron-down" :disabled="guardando">Importar</UButton>
@@ -78,7 +70,6 @@ onMounted(actualizar);
 
     <template #cargas>
       <p v-if="aviso" role="status" class="text-sm">{{ aviso }}</p>
-      <EurocontrolFuentes :fuentes="fuentes" @pausar="alternarPausa" @configurar="configurando = $event" />
       <HistorialCargas :cargas="historial" :cargando="cargandoCargas" :guardando="guardando" @reintentar="reintentar" />
     </template>
 
@@ -93,6 +84,14 @@ onMounted(actualizar);
         </li>
       </ul>
       <UEmpty v-else variant="naked" icon="i-lucide-link" title="No hay entidades sin correspondencia" />
+    </template>
+
+    <template #configuracion>
+      <ResumenConfiguracion
+        v-for="fuente in fuentes" :key="fuente.producto"
+        :titulo="NOMBRE_PRODUCTO[fuente.producto]" :filas="filasProgramacion(fuente)" :pausado="fuente.pausado"
+        @editar="configurando = fuente" @alternar="alternarPausa(fuente)" />
+      <UEmpty v-if="!fuentes.length" variant="naked" icon="i-lucide-settings" title="Todavía no hay productos configurados" />
     </template>
   </PanelFuente>
   <ConfiguracionServicioModal

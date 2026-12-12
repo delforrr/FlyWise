@@ -13,22 +13,25 @@ export function useConexionesEscala(par: () => ParEscalas) {
   const resultado = shallowRef<ConexionesEscala | null>(null);
   const estado = shallowRef<'pending' | 'success' | 'error'>('pending');
 
+  async function consultar() {
+    const { origenId, destinoId, periodo } = par();
+    lectura.cancelar();
+    resultado.value = null;
+    estado.value = 'pending';
+    const signal = lectura.iniciar();
+    try {
+      const respuesta = await servicio.escalas({ origenId, destinoId, ...(periodo ? { periodo } : {}) }, signal);
+      if (signal.aborted) return;
+      resultado.value = respuesta;
+      estado.value = 'success';
+    } catch {
+      if (!signal.aborted) estado.value = 'error';
+    }
+  }
+
   onMounted(() => {
-    watch(() => [par().origenId, par().destinoId, par().periodo] as const, async ([origenId, destinoId, periodo]) => {
-      lectura.cancelar();
-      resultado.value = null;
-      estado.value = 'pending';
-      const signal = lectura.iniciar();
-      try {
-        const respuesta = await servicio.escalas({ origenId, destinoId, ...(periodo ? { periodo } : {}) }, signal);
-        if (signal.aborted) return;
-        resultado.value = respuesta;
-        estado.value = 'success';
-      } catch {
-        if (!signal.aborted) estado.value = 'error';
-      }
-    }, { immediate: true, flush: 'sync' });
+    watch(() => [par().origenId, par().destinoId, par().periodo] as const, () => void consultar(), { immediate: true, flush: 'sync' });
   });
 
-  return { resultado, estado };
+  return { resultado, estado, reintentar: consultar };
 }

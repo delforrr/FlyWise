@@ -6,8 +6,11 @@ import { admitirDisparo } from '../servicios/admision-operaciones.js';
 import { serviciosDe } from '../servicios/servicios.js';
 import type { Proveedor } from '../aplicacion/configuracion-proceso.js';
 import { CATALOG_TARGETS } from './dto/proceso.dto.js';
+import { slugDeNombre, slugLibre } from '../aplicacion/slug-servicio.js';
 
 const MAX_SERVICIOS_LISTADOS = 1000;
+/** Intentos de alta cuando otra alta simultánea toma el mismo slug. */
+const INTENTOS_SLUG = 3;
 const DISPAROS_OMITIDOS_RECIENTES = 20;
 /** Tamaño de página al recorrer los servicios programables. */
 const PAGINA_SERVICIOS = 100;
@@ -49,8 +52,27 @@ export class ServiciosRepository {
     return this.catalogos.where({ id }).first();
   }
 
-  crear(datos: DatosNuevos) {
-    return this.prisma.models.Servicio.create(datos);
+  /** Crea el servicio con el primer slug libre derivado de su nombre. */
+  async crear(datos: Omit<DatosNuevos, 'slug'>) {
+    const base = slugDeNombre(datos.nombre);
+    for (let intento = 1; ; intento += 1) {
+      const slug = slugLibre(base, await this.slugsQueEmpiezanCon(base));
+      try {
+        return await this.prisma.models.Servicio.create({ ...datos, slug });
+      } catch (error) {
+        if (intento >= INTENTOS_SLUG || !esSlugRepetido(error)) throw error;
+      }
+    }
+  }
+
+  private async slugsQueEmpiezanCon(base: string) {
+    // La base solo tiene [a-z0-9-]: no contiene comodines de LIKE.
+    const filas = await this.prisma.models.Servicio.where((servicio) =>
+      servicio.slug.like(`${base}%`),
+    )
+      .select('slug')
+      .all();
+    return new Set(filas.map(({ slug }) => slug));
   }
 
   /** Actualiza un servicio de catálogo no archivado; null si no existe. */
@@ -173,4 +195,13 @@ export class ServiciosRepository {
       calcular(await tx.orm.public.Servicio.where({ id }).forUpdate().first()),
     );
   }
+}
+
+function esSlugRepetido(error: unknown) {
+  return (
+    error instanceof Error &&
+    'sqlState' in error &&
+    error.sqlState === '23505' &&
+    String(error.message).includes('servicios_slug_key')
+  );
 }

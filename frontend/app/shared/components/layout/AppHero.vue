@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearPorcentaje } from "~/shared/utils/formato";
 import { nombreMes } from "~/shared/utils/mesObservado";
 import { PRESENTACION_NIVEL } from "~/shared/utils/nivelOtp";
 
@@ -12,8 +13,7 @@ const props = withDefaults(defineProps<Props>(), {
   class: "",
 });
 
-const { resumen, cargando, error, sinDatos, cargar } = useResumenRed();
-onMounted(() => { void cargar(); });
+const { resumen, cargando, error, sinDatos } = useResumenRed();
 const periodo = computed(() => (resumen.value?.periodo ? nombreMes(resumen.value.periodo).toLowerCase() : null));
 const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SIN_DATOS']?.texto ?? 'text-text-main');
 </script>
@@ -40,7 +40,7 @@ const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SI
         <p
           class="text-sm sm:text-base text-text-muted max-w-2xl leading-relaxed mt-1"
         >
-          Auditoría de demoras y puntualidad histórica por aerolínea y ruta.
+          Mirá cuánto se demoran los vuelos de cada ruta y aerolínea.
           Conocé la puntualidad histórica de la ruta que vas a volar.
         </p>
       </div>
@@ -95,7 +95,7 @@ const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SI
                 <h3
                   class="text-xs font-mono uppercase tracking-wider text-text-dim"
                 >
-                  Estándar OTP-15
+                  Llegan a horario
                 </h3>
               </div>
             </div>
@@ -115,7 +115,7 @@ const claseNivel = computed(() => PRESENTACION_NIVEL[resumen.value?.nivel ?? 'SI
                     class="text-2xl font-display font-extrabold tracking-tight tabular-nums leading-none"
                     :class="claseNivel"
                     data-testid="otp-red"
-                    >{{ resumen.otp15?.toFixed(1) }}%</span
+                    >{{ resumen.otp15 == null ? "—" : formatearPorcentaje(resumen.otp15) }}</span
                   >
                   <span class="text-xs text-text-muted">Promedio de la red · {{ periodo }}</span>
                 </div>

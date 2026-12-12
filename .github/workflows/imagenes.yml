@@ -1,5 +1,7 @@
-# Construye las imágenes fuera de la VM, que no tiene memoria para compilar.
-name: Imágenes de despliegue
+# En main: calidad → imágenes → despliegue en la VM. Las imágenes se construyen fuera
+# de la VM, que no tiene memoria para compilar. Cada una sale con la etiqueta del commit
+# (permite volver atrás desplegando un SHA anterior) y con :latest.
+name: Imágenes y despliegue
 
 on:
   push:
@@ -8,26 +10,17 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  migraciones:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npx prisma contract emit
-      - run: npm test -- src/migraciones.spec.ts
+  calidad:
+    uses: ./.github/workflows/calidad.yml
 
   imagen:
-    needs: migraciones
+    needs: calidad
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         include:
@@ -47,8 +40,44 @@ jobs:
         with:
           context: ${{ matrix.contexto }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.nombre }}:latest
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.nombre }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.nombre }}:latest
           # Solo la usa el frontend: nombre del servicio api en la red de Compose.
           build-args: FLYWISE_API_URL=http://api:3001
           cache-from: type=gha,scope=${{ matrix.nombre }}
           cache-to: type=gha,scope=${{ matrix.nombre }},mode=max
+
+  desplegar:
+    needs: imagen
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Un despliegue a la vez; el siguiente espera en lugar de cortar uno a medio migrar.
+    concurrency:
+      group: despliegue-vm
+      cancel-in-progress: false
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_USER: ${{ secrets.VM_USER }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_vm
+          chmod 600 ~/.ssh/id_vm
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+      # La VM no tiene el repositorio: se le copian los archivos de deploy/ (nunca su .env).
+      - name: Copiar deploy/
+        run: >
+          scp -i ~/.ssh/id_vm
+          deploy/docker-compose.prod.yml deploy/actualizar.sh deploy/Caddyfile
+          "$VM_USER@$VM_HOST:deploy/"
+      - name: Actualizar la VM
+        run: ssh -i ~/.ssh/id_vm "$VM_USER@$VM_HOST" "FLYWISE_TAG=$GITHUB_SHA bash deploy/actualizar.sh"
+      # La API tarda en quedar sana en la VM chica (start_period de 60 s): hasta 5 minutos.
+      - name: Verificar /api/salud
+        run: curl --fail --silent --show-error --max-time 10 --retry 30 --retry-delay 10 --retry-all-errors "https://$VM_HOST/api/salud"

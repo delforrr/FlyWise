@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { RedisService } from '../../infraestructura/redis/redis.service.js';
 import { OAG_CLAVE_ENTORNO } from './adaptador/flight-info.js';
 import type { EstadoFuenteDto } from '../comun/estado-fuente.dto.js';
-import { esperaCuotaOag } from './cuota-oag.js';
+import { ConsumoOagService } from './consumo-oag.service.js';
 import { ListadoOag } from './listado-oag.service.js';
 import { SolicitudesOagRepository } from './infraestructura/solicitudes-oag.repository.js';
 
@@ -13,7 +12,7 @@ export class EstadoOagService {
   constructor(
     private readonly solicitudes: SolicitudesOagRepository,
     private readonly entorno: ConfigService,
-    private readonly redis: RedisService,
+    private readonly consumo: ConsumoOagService,
     private readonly listado: ListadoOag,
   ) {}
 
@@ -21,9 +20,7 @@ export class EstadoOagService {
     const clave = this.entorno.get<string>(OAG_CLAVE_ENTORNO)?.trim();
     const [sistema, esperaCuotaMs, cargas] = await Promise.all([
       this.solicitudes.servicioSistema(),
-      clave
-        ? esperaCuotaOag(this.redis.getClient(), clave).catch(() => 0)
-        : Promise.resolve(0),
+      this.consumo.esperaMs(),
       this.listado.listar(),
     ]);
     return {

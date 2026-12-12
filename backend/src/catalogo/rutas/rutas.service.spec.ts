@@ -126,7 +126,8 @@ describe('RutasService', () => {
       expect(res[0].origen.coordenadas).toEqual([-58.5358, -34.8222]);
       expect(res[0].destino.coordenadas).toEqual([-80.2906, 25.7959]);
       expect(res[0].distanciaKm).toBe(7098.5);
-      expect(res[0].distanciaNm).toBeCloseTo(7098.5 / 1.852, 0);
+      // La distancia se expone solo en kilómetros.
+      expect(res[0]).not.toHaveProperty('distanciaNm');
     });
   });
 
@@ -286,7 +287,6 @@ describe('RutasService', () => {
     const rutas = await service.explorar({});
     expect(prismaService.db.query).toHaveBeenCalledTimes(1);
     expect(rutas.map((route) => route.distanciaKm)).toEqual([7098.5, 1000]);
-    expect(rutas[1].distanciaNm).toBe(540);
   });
 
   describe('buscarDirecta', () => {

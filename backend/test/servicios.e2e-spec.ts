@@ -123,11 +123,10 @@ describe('Servicios de operaciones', () => {
           const datos = {
             nombre: 'BTS mensual',
             proveedor: 'BTS',
-            periodo: '2026-08',
           };
           const porDefecto = await api
             .post(base + '/operaciones')
-            .send({ nombre: 'OAG sin tramo', periodo: datos.periodo })
+            .send({ nombre: 'OAG sin tramo' })
             .expect(400);
           expect(porDefecto.body).toMatchObject({
             message: 'Seleccioná al menos un tramo',
@@ -153,7 +152,7 @@ describe('Servicios de operaciones', () => {
           await api.post(`${servicio}/ejecutar`).send({}).expect(409);
           await api
             .patch(`${base}/operaciones/${id}`)
-            .send({ ...datos, periodo: '2026-09', pausado: false })
+            .send({ ...datos, pausado: false })
             .expect(200);
           const [origen, destino] = await Promise.all(
             ['origen', 'destino'].map((nombre) =>
@@ -179,7 +178,7 @@ describe('Servicios de operaciones', () => {
             fuentes: ['OAG', 'BTS'],
           });
           const cambios = await api
-            .get(`${servicio}/cambios-de-fuente`)
+            .get(`${servicio}/cambios-de-fuente?periodo=2026-09`)
             .expect(200);
           expect(cambios.body).toMatchObject({
             total: 1,
@@ -193,7 +192,7 @@ describe('Servicios de operaciones', () => {
           });
           const corrida = await api
             .post(`${servicio}/ejecutar`)
-            .send({})
+            .send({ periodo: '2026-09' })
             .expect(201);
           const { ejecucionId } = corrida.body as { ejecucionId: string };
           expect(add).toHaveBeenCalledWith(

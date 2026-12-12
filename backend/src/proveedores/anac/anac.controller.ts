@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Get,
   Param,
@@ -28,7 +29,10 @@ import {
   CorrespondenciaAnacDto,
   OpcionesActividadDto,
   PeriodoAnacDto,
+  RechazoCodigoAnacDto,
+  RechazoPendientesAnacDto,
 } from './dto/anac.dto.js';
+import { RechazosAnacRepository } from './infraestructura/correspondencias.repository.js';
 import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
 
 @ApiTags('Actividad ANAC')
@@ -39,7 +43,10 @@ import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
 @Roles('ADMIN')
 @Controller('administracion/actividad-anac')
 export class AnacController {
-  constructor(private readonly service: AnacService) {}
+  constructor(
+    private readonly service: AnacService,
+    private readonly rechazos: RechazosAnacRepository,
+  ) {}
   @Get()
   @ApiOperation({
     summary: 'Movimientos observados del mes publicado, con filtros',
@@ -130,6 +137,18 @@ export class AnacController {
   })
   correspondencias(@Query() dto: ConsultaCorrespondenciasDto) {
     return this.service.correspondencias(dto);
+  }
+  @Patch('correspondencias/rechazar-todo')
+  @ApiOperation({ summary: 'Rechaza todos los códigos pendientes del mes' })
+  async rechazarTodo(@Body() dto: RechazoPendientesAnacDto) {
+    return { rechazadas: await this.rechazos.rechazarPendientes(dto.periodo) };
+  }
+  @Patch('correspondencias/rechazo')
+  @ApiOperation({ summary: 'Rechaza o restaura un código sin vincular' })
+  async rechazar(@Body() dto: RechazoCodigoAnacDto) {
+    if (!(await this.rechazos.cambiarRechazo(dto.codigo, dto.rechazado)))
+      throw new ConflictException('Código inexistente o ya vinculado');
+    return dto;
   }
   @Patch('correspondencias')
   @ApiOperation({

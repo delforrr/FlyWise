@@ -9,10 +9,11 @@ import { colorDemora, etiquetasEstado, fuentesOperacion } from "../utils/present
 import DetalleOperacionModal from "./DetalleOperacionModal.vue";
 import SelectorMesOperaciones from "./SelectorMesOperaciones.vue";
 
+const props = defineProps<{ periodoInicial?: string }>();
 const {
-  registros, total, pagina, filtros, cargando, error, cargar, buscar, irAPagina,
+  registros, total, pagina, filtros, cargando, error, cargar, iniciar, buscar, irAPagina,
   abierta, detalle, cargandoDetalle, errorDetalle, abrir, cerrar,
-} = useOperacionesAdmin();
+} = useOperacionesAdmin(props.periodoInicial);
 const resultados = [
   { label: "Todos los resultados", value: "todos" },
   ...(Object.keys(etiquetasEstado) as EstadoOperacion[]).map((value) => ({ label: etiquetasEstado[value], value })),
@@ -23,10 +24,9 @@ const columnas: TableColumn<Vuelo>[] = [
   { id: "ruta", header: "Ruta y operador" },
   { id: "resultado", header: "Resultado" },
   { id: "demora", header: "Demora", meta: { class: { th: "text-right", td: "text-right tabular-nums" } } },
-  { accessorKey: "fuente", header: "Procedencia" },
   { id: "detalle", header: "Detalle", meta: { class: { th: "text-right", td: "text-right" } } },
 ];
-onMounted(cargar);
+onMounted(iniciar);
 </script>
 
 <template>
@@ -35,7 +35,7 @@ onMounted(cargar);
       <div>
         <h1 id="operaciones-titulo" class="text-2xl font-semibold">Vuelos</h1>
         <p class="mt-1 text-sm text-text-muted">
-          Operaciones del mes elegido, de la más reciente a la más antigua. El OTP se calcula al publicar; aquí solo se consulta. Las cargas se piden en Indicadores.
+          Operaciones del mes elegido, de la más reciente a la más antigua. La puntualidad se calcula al publicar; acá solo se consulta.
         </p>
       </div>
     </header>
@@ -107,7 +107,7 @@ onMounted(cargar);
           :color="colorDemora(vuelo.demoraLlegadaMinutos)"
           variant="subtle"
           size="sm"
-          class="rounded-full font-mono tabular-nums"
+          class="rounded-full tabular-nums"
         >
           {{ vuelo.demoraLlegadaMinutos }} min
         </UBadge>

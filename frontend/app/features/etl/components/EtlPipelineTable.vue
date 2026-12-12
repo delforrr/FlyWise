@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import { computed } from "vue";
 import { usePaginaPorFiltro } from "~/shared/composables/usePaginaPorFiltro";
 import type { TableColumn } from "@nuxt/ui";
 import type { ProcesoEtl } from "../types/etl";
+import AccionesFuente from "./AccionesFuente.vue";
+import { rutaFuente } from "../utils/accionFuente";
+import { filasConErrores } from "../utils/resumenFilas";
+import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
 
 interface Props {
@@ -11,10 +16,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  "view-discarded": [proceso: ProcesoEtl];
-  "view-detail": [proceso: ProcesoEtl];
-}>();
+const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>();
 
 const itemsPerPage = 10;
 // Otro conjunto de procesos (filtro) vuelve a la primera página; un refresco de los mismos la conserva.
@@ -43,10 +45,9 @@ const columns: TableColumn<ProcesoEtl>[] = [
     id: "health",
     header: "Resultado",
   },
-  {
-    id: "actions",
-    header: "Detalle",
-  },
+  { id: "ultima", header: "Última carga" },
+  { id: "proxima", header: "Programación" },
+  { id: "actions", header: "" },
 ];
 </script>
 
@@ -68,10 +69,10 @@ const columns: TableColumn<ProcesoEtl>[] = [
             <UIcon :name="row.original.icon" class="w-4 h-4" />
           </div>
           <div class="min-w-0">
-            <span class="font-bold text-text-main block truncate text-xs">
+            <NuxtLink :to="rutaFuente(row.original)" class="block truncate text-sm font-medium text-text-main underline-offset-4 hover:underline">
               {{ row.original.nombre }}
-            </span>
-            <span class="text-2xs text-text-muted block truncate font-mono">
+            </NuxtLink>
+            <span class="text-xs text-text-muted block truncate">
               {{ row.original.proveedor }}
             </span>
           </div>
@@ -92,7 +93,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           "
           class="space-y-1 min-w-28"
         >
-          <div class="flex items-center justify-between text-2xs font-mono">
+          <div class="flex items-center justify-between text-xs">
             <span class="text-text-muted">Avance</span>
             <span class="font-bold text-text-main tabular-nums">
               {{ row.original.progressPercent === null ? "Total pendiente" : `${row.original.progressPercent}%` }}
@@ -105,61 +106,48 @@ const columns: TableColumn<ProcesoEtl>[] = [
             class="h-1 rounded-full"
           />
         </div>
+        <span v-else-if="row.original.estado === 'espera'" class="flex items-center gap-1 text-xs text-warning">
+          <UIcon name="i-lucide-hourglass" class="size-3.5 shrink-0" />
+          Sigue el {{ formatearFechaHora(row.original.esperaCuotaHasta) }}
+        </span>
         <span
           v-else-if="row.original.estado === 'success'"
-          class="text-2xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
+          class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1"
         >
           <UIcon name="i-lucide-check" class="w-3.5 h-3.5" />
           Completa
         </span>
-        <span v-else-if="row.original.estado === 'advertencia'" class="text-2xs text-warning">
-          {{ (row.original.filasDescartadas - (row.original.filasExcluidas ?? 0)).toLocaleString("es-AR") }} filas con errores
+        <span v-else-if="row.original.estado === 'advertencia'" class="text-xs text-warning">
+          {{ formatearCantidad(filasConErrores(row.original)) }} filas con errores
         </span>
-        <span v-else-if="row.original.estado === 'error'" class="text-2xs text-error">
+        <span v-else-if="row.original.estado === 'error'" class="text-xs text-error">
           La carga falló
         </span>
-        <span v-else class="text-2xs font-mono text-text-dim">
+        <span v-else class="text-xs text-text-dim">
           Pendiente
         </span>
       </template>
 
-      <!-- 4. Acciones -->
+      <template #ultima-cell="{ row }">
+        <span v-if="row.original.lastRunAt" class="tabular-nums">{{ formatearFechaHora(row.original.lastRunAt) }}</span>
+        <span v-else class="text-text-dim">Nunca se cargó</span>
+      </template>
+
+      <template #proxima-cell="{ row }">
+        <span class="text-text-muted">{{ row.original.pausado ? "Pausada" : row.original.scheduleDescription }}</span>
+      </template>
+
       <template #actions-cell="{ row }">
-        <div class="flex items-center justify-end gap-1.5 font-mono">
-          <!-- Botón Ver Detalle (Métricas de filas, última sync y próxima programada) -->
-          <UButton
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            icon="i-lucide-eye"
-            title="Ver detalle del proceso"
-            aria-label="Ver detalle del proceso"
-            class="cursor-pointer hover:bg-surface-accent"
-            @click="emit('view-detail', row.original)"
-          />
-
-          <!-- Botón Auditar Descartes (si existen descartes) -->
-          <UButton
-            v-if="row.original.filasDescartadas > 0"
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            icon="i-lucide-file-text"
-            title="Ver descartes"
-            aria-label="Ver descartes"
-            class="cursor-pointer"
-            @click="emit('view-discarded', row.original)"
-          />
-
-        </div>
+        <AccionesFuente :proceso="row.original" @accion="(tipo, proceso) => emit('accion', tipo, proceso)" />
       </template>
     </UTable>
 
     <!-- Paginación reactiva Nuxt UI -->
     <div
+      v-if="pipelines.length > itemsPerPage"
       class="p-3 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-surface-card"
     >
-      <span class="text-text-muted font-mono text-2xs">
+      <span class="text-text-muted text-xs">
         Mostrando
         {{ pipelines.length > 0 ? (page - 1) * itemsPerPage + 1 : 0 }} a
         {{ Math.min(page * itemsPerPage, pipelines.length) }} de

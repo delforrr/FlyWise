@@ -1,8 +1,14 @@
 import { ejecutaWorker } from '../../config/rol.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { PoblacionBtsDto } from '../../operaciones/otp/dto/poblacion-bts.dto.js';
+import type { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { ConsultasBts } from './consultas-bts.service.js';
-import type { ConsultaBtsDto, CorrespondenciaBtsDto } from './dto/bts.dto.js';
+import type {
+  ConsultaBtsDto,
+  CorrespondenciaBtsDto,
+  RechazoCorrespondenciaBtsDto,
+  RechazoPendientesBtsDto,
+} from './dto/bts.dto.js';
 import { EjecucionesBts, type OrigenBts } from './ejecuciones-bts.service.js';
 import type { FuenteMesBts } from './importar-mes-bts.service.js';
 import { ProcesarBts } from './procesar-bts.service.js';
@@ -58,12 +64,24 @@ export class BtsService implements OnModuleInit {
     return this.consultas.cobertura();
   }
 
+  tramos(consulta: ConsultaTramosDto) {
+    return this.consultas.tramos(consulta);
+  }
+
   pendientes(dto: ConsultaBtsDto) {
     return this.consultas.pendientes(dto);
   }
 
   resolver(dto: CorrespondenciaBtsDto) {
     return this.consultas.resolver(dto);
+  }
+
+  rechazarTodo(dto: RechazoPendientesBtsDto) {
+    return this.consultas.rechazarTodo(dto);
+  }
+
+  rechazar(dto: RechazoCorrespondenciaBtsDto) {
+    return this.consultas.rechazar(dto);
   }
 
   importar(

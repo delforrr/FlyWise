@@ -2,17 +2,19 @@ import { computed, ref, type Ref } from 'vue';
 import { useSolicitudVigente } from '~/shared/composables/useSolicitudVigente';
 import { datosError } from '~/shared/services/http';
 import type { ProcesoEtl, TriggerSyncOptions } from '../types/etl';
+import type { MuestraDescartada } from '~/shared/types/ejecucion';
+import { rutaHistorial, type AccionFuente } from '../utils/accionFuente';
 import { useEtlMonitoring } from './useEtlMonitoring';
 import { usePipelineCrud } from './usePipelineCrud';
 
 /**
- * Orquesta la gestión de servicios ETL: filtros, acciones masivas y los modales de alta,
- * edición, pausa, borrado, ejecución e historial. El asistente valida antes de emitir el
+ * Orquesta la gestión de servicios ETL: acciones masivas y los modales de alta,
+ * edición, pausa, borrado, ejecución y descartes. El asistente valida antes de emitir el
  * guardado, así que aquí no se vuelve a validar.
  */
 export function useServiciosPagina() {
   const crud = usePipelineCrud();
-  const { triggerSync } = useEtlMonitoring();
+  const { triggerSync, cargado, error, refresh, pipelines, loadSamples, iniciarCatalogo, globalMetrics } = useEtlMonitoring();
   const toast = useToast();
 
   const isWizardModalOpen = ref(false);
@@ -21,7 +23,12 @@ export function useServiciosPagina() {
   const apertura = useSolicitudVigente();
   let aperturaVigente = apertura.iniciar();
   const editarOperacion = ref(false);
-  const servicioHistorial = ref<ProcesoEtl | null>(null);
+  const procesoDescartes = ref<ProcesoEtl | null>(null);
+  const muestrasDescartes = ref<MuestraDescartada[]>([]);
+  async function verDescartes(proceso: ProcesoEtl) {
+    muestrasDescartes.value = await loadSamples(proceso);
+    procesoDescartes.value = proceso;
+  }
   const ejecutando = ref(false);
   const conflictoActivo = ref<string>();
   const pipelineToDelete = ref<ProcesoEtl | null>(null);
@@ -68,7 +75,7 @@ export function useServiciosPagina() {
 
   /** Reanudar es directo; pausar pide confirmación. */
   function handleToggleStatus(target: ProcesoEtl | string) {
-    const proceso = typeof target === 'string' ? crud.filteredServices.value.find(p => p.id === target) : target;
+    const proceso = typeof target === 'string' ? pipelines.value.find(p => p.id === target) : target;
     if (!proceso) return;
     if (proceso.pausado) {
       void crud.togglePipelineStatus(proceso.id);
@@ -133,7 +140,7 @@ export function useServiciosPagina() {
   const pipelineToDuplicate = ref<ProcesoEtl | null>(null);
   const isDuplicateModalOpen = abiertoCon(pipelineToDuplicate);
   function handleOpenDuplicate(id: string) {
-    pipelineToDuplicate.value = crud.filteredServices.value.find(p => p.id === id) ?? null;
+    pipelineToDuplicate.value = pipelines.value.find(p => p.id === id) ?? null;
   }
   async function handleConfirmDuplicate() {
     const original = pipelineToDuplicate.value;
@@ -144,24 +151,30 @@ export function useServiciosPagina() {
     if (copia) toast.add({ title: `Se creó «${original.nombre} (Copia)»`, color: 'success' });
   }
 
-  function limpiarFiltros() {
-    crud.selectedEntityFilter.value = 'all';
-    crud.selectedSourceTypeFilter.value = 'all';
-    crud.searchQuery.value = '';
+  function alElegir(accion: AccionFuente, proceso: ProcesoEtl) {
+    const acciones: Record<AccionFuente, () => unknown> = {
+      cargar: () => handleOpenTrigger(proceso),
+      descartes: () => verDescartes(proceso),
+      historial: () => navigateTo(rutaHistorial(proceso)),
+      avance: () => navigateTo(rutaHistorial(proceso)),
+      editar: () => handleOpenEdit(proceso),
+      duplicar: () => handleOpenDuplicate(proceso.id),
+      alternar: () => handleToggleStatus(proceso),
+      eliminar: () => handleOpenDelete(proceso),
+    };
+    void acciones[accion]();
   }
 
   return {
-    filteredServices: crud.filteredServices,
+    pipelines, iniciarCatalogo, globalMetrics, alElegir, procesoDescartes, muestrasDescartes,
     serviceStats: crud.serviceStats,
     catalogosPausados: crud.catalogosPausados,
-    selectedEntityFilter: crud.selectedEntityFilter,
-    selectedSourceTypeFilter: crud.selectedSourceTypeFilter,
-    searchQuery: crud.searchQuery,
     handleResumeAll, pipelineToDuplicate, isDuplicateModalOpen, handleOpenDuplicate, handleConfirmDuplicate,
-    isWizardModalOpen, pipelineToEdit, editarOperacion, servicioHistorial, ejecutando, conflictoActivo,
+    isWizardModalOpen, pipelineToEdit, editarOperacion, ejecutando, conflictoActivo,
     isDeleteModalOpen, pipelineToDelete, eliminando, isPauseModalOpen, pipelineToPause, isTriggerModalOpen, pipelineForTrigger,
     handleSyncAll, handlePauseAll, handleOpenCreate, handleOpenOperation, handleOpenEdit, handleOpenDelete,
     handleToggleStatus, handleConfirmPause, handleOpenTrigger, handleSavePipeline, handleConfirmDelete, handleConfirmTrigger,
-    limpiarFiltros,
+    /** Sin la primera respuesta no se puede decir «ninguna coincide»: la página distingue cargando y error. */
+    cargado, errorCarga: error, reintentarCarga: refresh,
   };
 }

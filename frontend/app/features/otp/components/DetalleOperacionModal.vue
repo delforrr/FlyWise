@@ -66,7 +66,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
                 <span class="text-text-muted">Demora de llegada</span>
                 <UBadge
                   v-if="detalle.demoraLlegadaMinutos !== null" :color="colorDemora(detalle.demoraLlegadaMinutos)" variant="subtle"
-                  class="font-mono tabular-nums rounded-full">{{ detalle.demoraLlegadaMinutos }} min</UBadge>
+                  class=" tabular-nums rounded-full">{{ detalle.demoraLlegadaMinutos }} min</UBadge>
                 <span v-else>Sin dato</span>
               </p>
             </div>
@@ -82,7 +82,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
           <section class="space-y-3 border-t border-border-subtle pt-4" aria-labelledby="otp-titulo">
             <h3 id="otp-titulo" class="flex items-center gap-2 font-semibold">
               <UIcon name="i-lucide-gauge" class="size-4 text-primary" aria-hidden="true" />
-              OTP de esta ruta y aerolínea · {{ detalle.fechaVuelo.slice(0, 7) }}
+              Puntualidad de esta ruta y aerolínea · {{ detalle.fechaVuelo.slice(0, 7) }}
             </h3>
             <template v-if="detalle.metrica">
               <p class="text-3xl font-semibold tabular-nums">
@@ -98,7 +98,7 @@ const porcentaje = (valor: number) => Math.round(valor * 100) / 100;
                 Actualización pendiente. Se conserva el último cálculo válido.
               </UBadge>
               <UAlert v-if="detalle.metrica.errorActualizacion" color="error" variant="soft" :description="detalle.metrica.errorActualizacion" role="alert" />
-              <UAlert v-else-if="detalle.metrica.conErrorActualizacion" color="error" variant="soft" description="La última actualización falló. Un administrador puede revisarla en Monitoreo." role="alert" />
+              <UAlert v-else-if="detalle.metrica.conErrorActualizacion" color="error" variant="soft" description="La última actualización falló. Un administrador puede revisarla en Cargas." role="alert" />
               <p class="text-sm text-text-muted">
                 Fuentes: {{ detalle.metrica.fuentes.join(", ") || "Sin operaciones vigentes" }} ·
                 Último cálculo: {{ detalle.metrica.actualizadoEn ? detalle.metrica.actualizadoEn + " UTC" : "Todavía no publicado" }}

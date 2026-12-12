@@ -60,10 +60,10 @@ export class ConsultaActividadDto extends PeriodoAnacDto {
   limite = 20;
 }
 export class ConsultaCorrespondenciasDto extends ConsultaActividadDto {
-  @ApiPropertyOptional({ enum: ['pendiente', 'vinculada'] })
+  @ApiPropertyOptional({ enum: ['pendiente', 'vinculada', 'rechazada'] })
   @IsOptional()
-  @IsIn(['pendiente', 'vinculada'])
-  estado?: 'pendiente' | 'vinculada';
+  @IsIn(['pendiente', 'vinculada', 'rechazada'])
+  estado?: 'pendiente' | 'vinculada' | 'rechazada';
 }
 export class OpcionesActividadDto {
   @ApiPropertyOptional({ description: 'Por defecto, el último mes publicado' })
@@ -105,4 +105,18 @@ export class CorrespondenciaAnacDto {
   @Matches(/^[A-Z0-9-]{1,30}$/)
   codigo!: string;
   @ApiProperty() @IsUUID() aeropuertoId!: string;
+}
+export class RechazoPendientesAnacDto {
+  @ApiProperty({ description: 'Mes cuyos códigos pendientes se rechazan' })
+  @Matches(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/)
+  periodo!: string;
+}
+export class RechazoCodigoAnacDto {
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[A-Z0-9-]{1,30}$/)
+  codigo!: string;
+  @ApiProperty({ description: 'false restaura el código a pendiente' })
+  @IsBoolean()
+  rechazado!: boolean;
 }

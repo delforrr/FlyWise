@@ -24,7 +24,7 @@ const valorInicial = computed<ValorServicio | null>(() => {
   return {
     proveedor,
     nombre: servicio.nombre,
-    parametros: { periodo: operacion?.periodo ?? '', ...(proveedor === 'OAG' && { tramos }) },
+    parametros: proveedor === 'OAG' ? { tramos } : {},
     expresionCron: servicio.configuracionProgramacion?.expresionCron ?? '',
     zonaHoraria: servicio.configuracionProgramacion?.zonaHoraria ?? 'UTC',
     pausado: servicio.pausado ?? true,
@@ -32,12 +32,11 @@ const valorInicial = computed<ValorServicio | null>(() => {
 });
 
 async function guardar({ proveedor, nombre, parametros, expresionCron, zonaHoraria, pausado }: ValorServicio) {
-  const { periodo, tramos } = parametros as { periodo: string; tramos?: TramoOag[] };
+  const { tramos } = parametros as { tramos?: TramoOag[] };
   await guardarServicio({
     nombre,
     pausado,
     proveedor: proveedor as ProveedorOperaciones,
-    periodo,
     expresionCron,
     zonaHoraria,
     ...(proveedor === 'OAG' && tramos && {

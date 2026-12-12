@@ -48,7 +48,7 @@ El módulo turístico (RF-04, `/api/destinos`) se describe en la sección 4.5.
 
 `GET /api/metricas/aeropuertos/:id/indicadores` (público, cacheado) devuelve `puntualidad` (llegadas de EUROCONTROL: semana, acumulado anual y tendencia) y `actividad` (despegues, aterrizajes y destinos del último mes ANAC); cada bloque es `null` si la fuente no publicó nada. Se muestra en la ficha de destino y en el tooltip del aeropuerto. `GET /api/metricas/mapa/contexto?origenId&destinoId[&periodo]` agrega a la tarjeta del tramo despegues por día y operadores; sin mes usa lo último publicado. La puntualidad de llegada de EUROCONTROL no es OTP-15: no se mezcla con él ni colorea arcos.
 
-**Administración de fuentes.** Los paneles de ANAC, EUROCONTROL, BTS y OAG (en Indicadores) comparten las pestañas Datos, Cargas y Vinculaciones. Un mes de BTS se importa desde su panel y un tramo suelto de OAG desde el suyo; Vuelos solo consulta. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
+**Administración de fuentes.** Cada fuente tiene su página en `/admin/fuentes/<slug>`, con un nombre legible y estable (por ejemplo `oag` u `ourairports-aeropuertos`). Los paneles de ANAC, EUROCONTROL, BTS, ANAC Brasil y OAG comparten las pestañas Datos, Historial, Pendientes de vincular y Configuración; las fuentes de catálogo y las propias muestran el resultado de la última carga, la próxima y sus errores, la carga en curso y el historial. Un mes de BTS se carga desde Cargas, un mes de ANAC Brasil desde su página (`/admin/fuentes/anac-brasil`) y un tramo suelto de OAG desde su página; Vuelos solo consulta. Cada carga fallida informa su causa (por ejemplo, período no publicado). ANAC vincula solo los aeródromos con código OACI conocido (listado oficial de 2022) y EUROCONTROL conserva las últimas 12 instantáneas por producto.
 
 ### Codificación Semántica de Rutas
 
@@ -75,6 +75,7 @@ Las consultas analíticas de rendimiento operan sobre la tupla:
 - **OurAirports:** Catálogo geoespacial de aeropuertos, códigos IATA e ICAO, coordenadas geográficas bajo estándar WGS 84 (SRID 4326), elevación y país.
 - **OpenFlights:** Mapeo de rutas globales, pares de conexión y aerolíneas activas.
 - **BTS TranStats** (Bureau of Transportation Statistics): Métricas mensuales de operaciones por ruta y aerolínea (vuelos, demoras y cancelaciones) con las que se publica la puntualidad OTP-15.
+- **ANAC Brasil, VRA** (Voo Regular Ativo, datos abiertos de `sistemas.anac.gov.br`): un CSV mensual con cada vuelo regular desde, hacia y dentro de Brasil, con horarios previstos y reales (hora de Brasília, UTC−3) y cancelaciones. Se carga desde 2020-01, se leen solo las líneas regulares de pasajeros (N e I), aeródromos y empresas se resuelven por código ICAO contra el catálogo, y alimenta la puntualidad OTP-15 sin pisar la métrica de otra fuente. ANAC publica cada mes hacia fines del siguiente; el servicio de sistema corre el día 5 y toma el último mes publicado.
 - **OAG** (API de pago, opcional): Métricas mensuales de operaciones por ruta y aerolínea; requiere `OAG_SUBSCRIPTION_KEY` y respeta la cuota del plan contratado. Sin clave, el resto del sistema funciona con las demás fuentes.
 - **ANAC:** Movimientos de aeropuertos (despegues y aterrizajes con fecha UTC, operador, clase y clasificación del vuelo), como actividad por aeropuerto; no alimenta la puntualidad por ruta.
 - **EUROCONTROL:** Indicadores de puntualidad y operación por aeropuerto y por red europea (libros Excel publicados), consultados como indicadores externos; no alimentan el OTP-15 por ruta.
@@ -140,7 +141,7 @@ flowchart TD
 - **HUD de Control:** Instrumental de navegación que incluye brújula dinámica, indicador de inclinación.
 - **Panel de Comando Global:** Acceso mediante la combinación de teclas `Cmd+K` o `Ctrl+K` para búsqueda rápida de aeropuertos, rutas directas y ejecución de atajos del sistema.
 - **Atajos de Teclado:** Controles rápidos para centrado cardinal norte, alternancia de vista tridimensional, apertura de búsqueda y despliegue del manual de atajos.
-- **Tooltips Dinámicos:** Inspección en tiempo real de arcos y nodos aeroportuarios con cálculo instantáneo de distancias ortodrómicas en kilómetros y millas náuticas, junto con coordenadas geográficas en formato SRID 4326.
+- **Tooltips Dinámicos:** Inspección en tiempo real de arcos y nodos aeroportuarios con la distancia en kilómetros y las coordenadas de cada aeropuerto.
 
 ### 4.2 Auditoría y Comparativa de Rutas
 
@@ -196,25 +197,34 @@ Todas las rutas `/admin/**` requieren una sesión, incluida la navegación direc
 
 ### 4.5 Módulo turístico (destinos por ciudad)
 
-Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa, la paleta de comandos (⌘K) y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
+Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega desde el botón «Explorar destino» de la tarjeta del par en el mapa y el ítem «Destinos» del menú. Una ciudad agrupa sus aeropuertos del catálogo: mismo país y mismo nombre de ciudad sin tildes, mayúsculas ni aclaraciones entre paréntesis (EZE y AEP son Buenos Aires). Cualquier IATA de la ciudad abre la misma ficha.
 
-- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas.
+- `GET /api/destinos?q=` busca ciudades por nombre (sin tildes) o IATA, con el IATA exacto primero. `GET /api/destinos/destacados` lista las 12 ciudades con más rutas. Cada ciudad trae `nombreEs` (Wikidata) y `foto` (miniatura de Commons con su atribución); si las fuentes no responden en 1,5 s (búsqueda) o 4 s (destacadas) salen en `null` y la consulta sigue en segundo plano para llenar la caché.
 - `GET /api/destinos/:iata[?origen=IATA]` arma la ficha:
-  - Introducción, portada con atribución y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones.
+  - Introducción, portada con atribución (la foto de la ciudad en Wikidata; el banner de Wikivoyage si no hay foto), galería de hasta 8 fotos del artículo con su epígrafe y las secciones Ver, Hacer, Comer, Salir, Comprar y Seguridad, con coordenadas para el mapa de atracciones. Los 8 primeros listados de cada sección llevan `imagen`: la de su `image=` o, si no tiene, la foto (P18) de su entidad de Wikidata; si esas fuentes fallan, siguen sin foto.
   - Datos prácticos: moneda, idiomas, huso horario, enchufes y prefijo telefónico.
   - Eventos naturales cercanos.
+  - Clima: el actual, el pronóstico de 5 días y los promedios mensuales de los últimos 5 años completos, con la «mejor época» (meses con máxima media entre 18 y 28 °C que no sean lluviosos: 50 mm o más y más de 1,5 veces la mediana anual; si ninguno cumple, los tres no lluviosos más templados).
   - «Llegar en avión»: las llegadas directas con el OTP-15 del último mes publicado. `origen` destaca el par que se venía mirando en el mapa.
-- Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `eventos`, `llegadas`), y el resto se muestra.
+- `GET /api/destinos/:iata/itinerario[?dias=1..5]` (RF-04.2, 3 días por defecto) sugiere qué visitar cada día:
+  - Toma los listados de Ver y Hacer con coordenadas. Si la guía en español no ubica ninguno, prueba la inglesa. Las ciudades enormes de Wikivoyage (Buenos Aires, Tokio) reparten sus listados en artículos por barrio y quedan sin itinerario.
+  - Las ordena por popularidad: la cantidad de Wikipedias y proyectos con artículo sobre el lugar (sitelinks de Wikidata). Sin entidad o sin respuesta de Wikidata vale 0 y manda el orden de la guía.
+  - Elige hasta 4 por día. Cada día arranca por la más popular que queda y suma las más cercanas a su grupo según las distancias de PostGIS (`ST_DistanceSphere`); dentro del día el recorrido va a la parada más cercana. Informa los km en línea recta entre paradas.
+  - Responde 503 si la guía no responde, para no confundir la caída con «sin atracciones».
+- `GET /api/destinos/:iata/precios[?origen=IATA]` (RF-04.1) da el precio más bajo de ida y vuelta por mes, en USD, desde `origen` (EZE si no se indica), del más barato al más caro. Sale de la Data API de Travelpayouts (lo que vieron los usuarios de Aviasales en los últimos días), así que es orientativo y puede no estar disponible al buscarlo. Necesita `TRAVELPAYOUTS_TOKEN`; sin él responde `configurado: false`. 503 si la fuente no responde.
+- Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `galeria`, `eventos`, `clima`, `llegadas`). Si solo faltan los promedios del clima, el bloque sigue sin «mejor época», y el resto se muestra.
 
 | Fuente | Uso | Licencia |
 |---|---|---|
 | [Wikivoyage](https://es.wikivoyage.org) | Introducción y secciones. Primero en español; si no hay guía útil, en inglés, con el aviso visible. Hasta 40 listados por sección (se ven 8 y «Ver todos»). | CC BY-SA 4.0, con atribución y enlace al artículo |
-| [Wikimedia Commons](https://commons.wikimedia.org) | Portada (banner de Wikivoyage o imagen de la ciudad). | La del archivo; se muestran autor, licencia y enlace |
-| [Wikidata](https://www.wikidata.org) | Ciudad de cada aeropuerto (P931), coordenadas, enlaces a los artículos y datos prácticos, en una sola consulta SPARQL. | CC0 1.0 |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Portada y fotos de las tarjetas (imagen de la ciudad o, si falta, banner de Wikivoyage) galería (imágenes del artículo, sin vectores, panorámicas ni miniaturas) y fotos de las atracciones (480 px). | La del archivo; se muestran autor, licencia y enlace |
+| [Wikidata](https://www.wikidata.org) | Ciudad de cada aeropuerto (P931), coordenadas, enlaces a los artículos y datos prácticos, en una sola consulta SPARQL. Sitelinks de las atracciones para el itinerario. | CC0 1.0 |
+| [Open-Meteo](https://open-meteo.com) | Clima actual y pronóstico (`/v1/forecast`), y reanálisis ERA5 diario (`archive-api`) para los promedios mensuales. Sin clave. | CC BY 4.0, con atribución |
+| [Travelpayouts](https://www.travelpayouts.com) (Aviasales Data API) | Precio orientativo más bajo por mes (`/v1/prices/monthly`, USD), con el token en el encabezado `x-access-token`. | Términos del programa de afiliados de Travelpayouts |
 | [GDACS](https://www.gdacs.org) | Sismos, ciclones, inundaciones, volcanes, sequías e incendios de los últimos 30 días o activos. Radio según severidad: 150 km (verde), 300 km (naranja), 1000 km (roja y ciclones naranjas o rojos). Las sequías cuentan por país afectado. No se muestran en el mapa. | Uso público con cita de la fuente |
 
 **Caché (Redis, `LecturasCacheService`):**
-- La guía, Wikidata y la portada se guardan 7 días, y los eventos 1 hora. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
+- La guía, Wikidata (también los sitelinks del itinerario), la portada y la galería se guardan 7 días, los precios 12 horas, los eventos y el pronóstico 1 hora, y los promedios mensuales del clima 30 días. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
 - «Sin guía» o «sin ciudad» solo se guarda si la fuente lo confirmó, y por 1 día.
 - Un fallo (caída, 5xx, 429) nunca se guarda como ausencia. Se recuerda entre 1 y 15 minutos (Retry-After si la fuente lo envía) para no insistir.
 - El cliente HTTP no reintenta: un 429 pausa ese host hasta que vence la espera.
@@ -337,11 +347,15 @@ leer ningún tramo.
 Ante otros fallos se publican los tramos completos y los demás quedan
 **interrumpidos**: una respuesta ilegible salta solo ese tramo (tres seguidas cortan
 la carga) y un fallo transitorio corta cuando se agotan los intentos. **Detener y
-publicar lo leído** (Indicadores → OAG → Cargas) deja de llamar a OAG y publica,
+publicar lo leído** (Cargas → OAG → Historial) deja de llamar a OAG y publica,
 aunque la carga esté esperando que se renueve la cuota. **Reintentar**
 una carga incompleta retoma el avance guardado, sin volver a gastar cuota en lo ya
 leído, mientras el trabajo siga en la cola. Una publicación BTS u otra fuente no se
 pisa sin autorizar el cambio de fuente.
+
+**Mes de una carga manual.** El servicio no guarda un mes: se elige al ejecutarlo
+(`periodo` en `POST /api/etl/procesos/:id/ejecutar`). Sin elegirlo, y en los disparos
+programados, BTS toma el último mes publicado y OAG el último mes cerrado.
 
 **Carga mensual.** El servicio OAG de sistema muestrea el último mes cerrado en
 lugar de leerlo entero: hasta 300 rutas dirigidas con una página en cada una de
@@ -379,7 +393,7 @@ Para cambiar el esquema: editar `prisma/contract.prisma`, generar con `npm run d
 
 Prisma 8 está fijado a las versiones RC del lockfile. La primera migración (`base`) corresponde al esquema que instalaban las versiones anteriores, así que esas bases se actualizan sin recrearse.
 
-El ETL importa países y aeropuertos desde OurAirports, y aerolíneas y rutas desde OpenFlights, por HTTPS con streams y upsert; las rutas resuelven sus extremos contra los aeropuertos de OurAirports por IATA/ICAO. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las métricas mensuales de OAG y BTS; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
+El ETL importa países y aeropuertos desde OurAirports, y aerolíneas y rutas desde OpenFlights, por HTTPS con streams y upsert; las rutas resuelven sus extremos contra los aeropuertos de OurAirports por IATA/ICAO. El constructor y el monitoreo consultan la API real. La puntualidad OTP-15 se publica a partir de las operaciones de OAG, BTS y ANAC Brasil; sin métrica publicada el mapa muestra "Sin datos". No se cargan datos de muestra ni se crea un administrador automáticamente.
 
 **Monitoreo y métricas (solo ADMIN).** `GET /api/etl/monitoreo/stream` es un stream SSE que emite cada 2 s un evento `instantanea` con los conteos de trabajos por cola (en espera, activos, completados, fallidos y demorados, más si la cola está pausada) y las ejecuciones en curso con su avance real; las colas se leen de Redis, sin depender de dónde corran los workers. Como `EventSource` no envía `Authorization`, el cliente lo consume con `fetch` y el JWT va por encabezado (`curl -N -H "Authorization: Bearer <jwt>" -H "Accept: text/event-stream" …`). `GET /api/administracion/estadisticas` devuelve los totales del sistema, el aporte por fuente y la latencia p50/p95 por endpoint (últimas 500 respuestas correctas de cada ruta plantilla, guardadas en Redis con vigencia de 7 días). `GET /api/administracion/oag/estado` informa si OAG tiene credencial, si está pausado y la espera de cuota. `GET /api/etl/procesos` agrega `proximaEjecucion` y `GET /api/etl/historial`, `progresoPercent` y `conAdvertencias` (completada, pero con más del 25 % de las filas descartadas). Los totales incluyen `paises`.
 
@@ -404,7 +418,7 @@ FLYWISE_ROL=api npm run start:prod       # desarrollo: FLYWISE_ROL=api npm run s
 npm run start:worker                      # desarrollo: npm run start:worker:dev
 ```
 
-El rol se lee de `FLYWISE_ROL` (`api`, `worker` o `todo`) exportada en el entorno o definida en `.env`; `main-worker.ts` fija `worker` por sí mismo. Ambos procesos comparten `DATABASE_URL`, Redis y `ETL_UPLOAD_DIR`. El worker es el único dueño de lo que debe ejecutarse una sola vez: procesadores de las colas (catálogos, BTS, OAG, ANAC, EUROCONTROL, OTP y `calentar-cache`), `upsertJobScheduler` de los crons y del barrido OTP (cada 5 s), siembra de servicios de sistema y recuperación de ejecuciones al arrancar. La API solo registra las colas para encolar; reprogramar un servicio desde el panel sigue llamando `upsertJobScheduler` desde la API (es un upsert idempotente). Arrancar el worker al menos una vez en una base nueva: sin él no se siembran los servicios de sistema. Se pueden levantar varios workers: las colas procesan con concurrencia global 1.
+El rol se lee de `FLYWISE_ROL` (`api`, `worker` o `todo`) exportada en el entorno o definida en `.env`; `main-worker.ts` fija `worker` por sí mismo. Ambos procesos comparten `DATABASE_URL`, Redis y `ETL_UPLOAD_DIR`. El worker es el único dueño de lo que debe ejecutarse una sola vez: procesadores de las colas (catálogos, BTS, OAG, ANAC, ANAC Brasil, EUROCONTROL, OTP y `calentar-cache`), `upsertJobScheduler` de los crons y del barrido OTP (cada 5 s), siembra de servicios de sistema y recuperación de ejecuciones al arrancar. La API solo registra las colas para encolar; reprogramar un servicio desde el panel sigue llamando `upsertJobScheduler` desde la API (es un upsert idempotente). Arrancar el worker al menos una vez en una base nueva: sin él no se siembran los servicios de sistema. Se pueden levantar varios workers: las colas procesan con concurrencia global 1.
 
 #### Calentamiento de la caché de lecturas
 
@@ -510,7 +524,7 @@ Las suites de catálogo usan un catálogo sintético versionado en `test/fixture
 
 ## 8. Despliegue en Azure (VM única, HTTPS)
 
-Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`) y se publican en `ghcr.io`.
+Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`), se publican en `ghcr.io` y se despliegan solas al hacer push a `main` (ver más abajo).
 
 Primera puesta en marcha:
 
@@ -529,24 +543,59 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo <correo>
 ```
 
-Después, desde `/admin/servicios`, ejecutar los catálogos y luego BTS.
+Después, desde `/admin` (Cargas), ejecutar los catálogos y luego BTS.
 
-### Actualizar
+### Integración y despliegue continuos
 
-Al hacer push a `main`, GitHub Actions construye las imágenes. Cuando termina, en la VM:
+| Workflow | Disparo | Qué hace |
+| --- | --- | --- |
+| `.github/workflows/calidad.yml` | push a `develop` o manual | Quality Gate: backend (build, lint, unitarias), e2e del backend con `npm run test:e2e:entorno` (PostGIS y Redis de `docker-compose.test.yml`) y frontend (build, lint, typecheck, arquitectura, pruebas). |
+| `.github/workflows/imagenes.yml` | push a `main` o manual | Corre `calidad.yml`; si pasa, construye `flywise-api` y `flywise-web` y las publica en `ghcr.io` con las etiquetas `:<sha del commit>` y `:latest`; luego despliega. |
+
+El job `desplegar` (solo en `main`) copia por SSH `docker-compose.prod.yml`, `actualizar.sh` y `Caddyfile` a `~/deploy/` en la VM (nunca su `.env`), ejecuta `FLYWISE_TAG=<sha> bash deploy/actualizar.sh` y comprueba `https://<VM_HOST>/api/salud` durante hasta 5 minutos. Dos despliegues nunca corren a la vez.
+
+Secrets del repositorio (Settings → Secrets and variables → Actions):
+
+| Secret | Valor |
+| --- | --- |
+| `VM_HOST` | Nombre DNS de la VM (el mismo de `DOMINIO`: también se usa para verificar `/api/salud` por HTTPS). |
+| `VM_USER` | Usuario SSH de la VM. |
+| `VM_SSH_KEY` | Clave privada de un par dedicado a CI (`ssh-keygen -t ed25519 -f flywise-ci -N ""`); su `.pub` va en `~/.ssh/authorized_keys` de la VM. |
+
+Si los paquetes de `ghcr.io` son privados, la VM necesita `docker login ghcr.io` (ver arriba) para poder descargarlos.
+
+`actualizar.sh` descarga las imágenes de la etiqueta `FLYWISE_TAG` (`latest` si no se indica), respalda la base en `~/respaldos/` (conserva los 3 últimos), aplica las migraciones y reinicia. Si la migración falla, la versión anterior sigue en marcha. Para actualizar a mano desde la VM: `bash deploy/actualizar.sh`.
+
+### Vuelta atrás
+
+Cada despliegue queda identificado por el SHA del commit. Para volver al anterior, en la VM:
 
 ```bash
-bash deploy/actualizar.sh
+FLYWISE_TAG=<sha anterior> bash deploy/actualizar.sh
 ```
 
-Descarga las imágenes, respalda la base en `~/respaldos/`, aplica las migraciones y reinicia. Si la migración falla, la versión anterior sigue en marcha. Si cambió algo dentro de `deploy/`, copiarlo antes con `scp -i <clave.pem> deploy/{docker-compose.prod.yml,actualizar.sh,Caddyfile} <usuario-vm>@<dominio>:deploy/`.
-
-Vuelta atrás: reconstruir las imágenes desde el commit anterior y, si hubo migración, restaurar el respaldo con la API detenida:
+El SHA de cada despliegue figura en la pestaña Actions o en `git log main`. Si la versión que se retira agregó migraciones, restaurar antes el respaldo previo con la API detenida (la imagen anterior no conoce esas migraciones):
 
 ```bash
 cd deploy
 docker compose -f docker-compose.prod.yml stop api web
 docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U flywise -d flywise_db --clean --if-exists < ~/respaldos/<archivo>.dump
+FLYWISE_TAG=<sha anterior> bash actualizar.sh
 ```
+
+### Respaldo manual (semana de la demo)
+
+Los respaldos automáticos viven en el mismo disco de la VM. Antes de la demo, o después de una carga importante, conviene guardar una copia fuera:
+
+```bash
+# En la VM
+cd deploy
+docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U flywise -Fc flywise_db > ~/respaldos/flywise_manual_$(date +%Y%m%d).dump
+
+# En la máquina local
+scp -i <clave.pem> <usuario-vm>@<dominio>:respaldos/flywise_manual_*.dump .
+```
+
+Se restaura con el `pg_restore` de la sección anterior.
 
 Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.

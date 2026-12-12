@@ -12,6 +12,10 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  PROVEEDORES_OPERACIONES,
+  type ProveedorOperaciones,
+} from '../ejecutor-proceso.js';
 import { PoblacionBtsDto } from '../../../operaciones/otp/dto/poblacion-bts.dto.js';
 
 class TramoServicioDto {
@@ -24,8 +28,7 @@ export const MAXIMO_TRAMOS_SERVICIO = 100;
 
 export class ServicioOperacionesDto {
   @IsString() @Length(1, 120) nombre!: string;
-  @IsIn(['OAG', 'BTS']) proveedor!: 'OAG' | 'BTS';
-  @EsPeriodo() periodo!: string;
+  @IsIn(PROVEEDORES_OPERACIONES) proveedor!: ProveedorOperaciones;
   @IsOptional() @IsBoolean() pausado?: boolean;
   @IsOptional() @IsString() @MaxLength(100) expresionCron?: string;
   @IsOptional() @IsString() @Length(1, 100) zonaHoraria?: string;
@@ -40,10 +43,13 @@ export class ServicioOperacionesDto {
 }
 
 export class CrearServicioOperacionesDto extends ServicioOperacionesDto {
-  override proveedor: 'OAG' | 'BTS' = 'OAG';
+  override proveedor: ProveedorOperaciones = 'OAG';
 }
 
 export class EjecutarServicioDto {
+  /** Mes a cargar; sin él, el último publicado (BTS) o cerrado (OAG). */
+  @IsOptional() @EsPeriodo() periodo?: string;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(1000)

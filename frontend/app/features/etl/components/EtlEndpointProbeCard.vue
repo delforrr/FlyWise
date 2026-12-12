@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableColumn } from "@nuxt/ui";
 import { useCopiado } from "~/shared/composables/useCopiado";
 import type {
   PipelineConnectionConfig,
@@ -17,6 +18,14 @@ const emit = defineEmits<{
   "test-conexion": [];
   "apply-detected-columns": [columns: string[]];
 }>();
+
+const columnasMuestra = computed<TableColumn<Record<string, unknown>>[]>(() =>
+  Object.keys(props.probeResult?.sampleRows[0] ?? {}).map((clave) => ({
+    accessorKey: clave,
+    header: clave,
+    cell: ({ row }) => String(row.original[clave] ?? ""),
+  })),
+);
 
 const { copiado, copiar } = useCopiado();
 const isCopied = computed(() => copiado.value !== null);
@@ -43,7 +52,7 @@ function copyEndpointUrl() {
           <span class="font-bold text-xs text-text-main block">
             Probar la conexión
           </span>
-          <span class="text-2xs text-text-muted">
+          <span class="text-xs text-text-muted">
             Comprobá que la dirección responde antes de guardar.
           </span>
         </div>
@@ -64,7 +73,7 @@ function copyEndpointUrl() {
 
     <!-- Indicador de URL a Consultar -->
     <div
-      class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-card border border-border-subtle font-mono text-2xs"
+      class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-card border border-border-subtle font-mono text-xs"
     >
       <div class="flex items-center gap-2 min-w-0">
         <UBadge color="neutral" variant="outline" size="xs" class="font-bold">
@@ -109,7 +118,7 @@ function copyEndpointUrl() {
           </div>
 
           <div
-            class="flex items-center gap-3 font-mono text-2xs text-text-muted"
+            class="flex items-center gap-3 font-mono text-xs text-text-muted"
           >
             <span>
               Demora:
@@ -140,7 +149,7 @@ function copyEndpointUrl() {
           class="pt-2 border-t border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
         >
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-2xs text-text-muted">
+            <span class="text-xs text-text-muted">
               Columnas detectadas:
             </span>
             <UBadge
@@ -149,7 +158,7 @@ function copyEndpointUrl() {
               color="neutral"
               variant="subtle"
               size="xs"
-              class="font-mono text-3xs"
+              class="font-mono text-xs"
             >
               {{ col }}
             </UBadge>
@@ -160,7 +169,7 @@ function copyEndpointUrl() {
             color="success"
             variant="outline"
             icon="i-lucide-wand-2"
-            class="cursor-pointer font-bold text-2xs shrink-0"
+            class="cursor-pointer font-bold text-xs shrink-0"
             @click="emit('apply-detected-columns', probeResult.detectedColumns)"
           >
             Vincular al Esquema
@@ -192,42 +201,13 @@ function copyEndpointUrl() {
         v-if="probeResult.sampleRows && probeResult.sampleRows.length > 0"
         class="space-y-1.5"
       >
-        <span class="text-2xs font-semibold text-text-muted block">
+        <span class="text-xs font-semibold text-text-muted block">
           Muestra de primeros registros (Head Sample):
         </span>
         <div
           class="rounded-lg border border-border-subtle bg-surface-card overflow-x-auto"
         >
-          <table class="w-full text-left font-mono text-2xs">
-            <thead
-              class="bg-surface-accent text-text-dim border-b border-border-subtle"
-            >
-              <tr>
-                <th
-                  v-for="(val, key) in probeResult.sampleRows[0]"
-                  :key="key"
-                  class="px-2.5 py-1.5 font-medium whitespace-nowrap"
-                >
-                  {{ key }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border-subtle/50 text-text-main">
-              <tr
-                v-for="(row, idx) in probeResult.sampleRows"
-                :key="idx"
-                class="hover:bg-surface-accent/50"
-              >
-                <td
-                  v-for="(val, key) in row"
-                  :key="key"
-                  class="px-2.5 py-1.5 whitespace-nowrap"
-                >
-                  {{ val }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <UTable :data="probeResult.sampleRows" :columns="columnasMuestra" :ui="{ root: 'font-mono text-xs' }" />
         </div>
       </div>
     </div>

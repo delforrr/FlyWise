@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatearCantidad } from "~/shared/utils/formato";
 import type { TargetEntity } from "../types/etl";
 import type { TotalesSistema } from "../types/monitoreo";
 import { ORDEN_CARGA } from "../utils/ordenCarga";
@@ -34,7 +35,7 @@ const siguiente = computed(() => pasos.value.find((paso) => !paso.cantidad)?.ent
           <UIcon :name="paso.cantidad ? 'i-lucide-circle-check' : 'i-lucide-circle'" :class="paso.cantidad ? 'text-success' : 'text-text-muted'" />
           {{ indice + 1 }}. {{ paso.etiqueta }}
         </p>
-        <p class="text-text-muted tabular-nums">{{ paso.cantidad ? `${paso.cantidad.toLocaleString("es-AR")} cargados` : "Sin datos" }}</p>
+        <p class="text-text-muted tabular-nums">{{ paso.cantidad ? `${formatearCantidad(paso.cantidad)} cargados` : "Sin datos" }}</p>
         <!-- Solo se puede iniciar el paso que sigue: los demás dependen de él o ya tienen datos. -->
         <UButton
           v-if="!paso.cantidad"
@@ -47,6 +48,5 @@ const siguiente = computed(() => pasos.value.find((paso) => !paso.cantidad)?.ent
         </UButton>
       </li>
     </ol>
-    <UButton to="/admin/servicios" class="mt-3" size="sm" color="neutral" variant="outline">Ir a Fuentes de datos</UButton>
   </UCard>
 </template>

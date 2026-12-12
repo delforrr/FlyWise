@@ -48,7 +48,7 @@ function mountExplorer(fetchRoutes: () => Promise<LecturaMapa>) {
         GlobalMapFilters: true, HudWrapper: true, SelectorAeropuerto: true,
         USeparator: true, UPopover: true, UCalendar: true,
         ClientOnly: true, FlightMap: true, MapTooltip: true, UIcon: true, RouteDirectCard: true,
-        UButton: { props: ['to', 'label'], template: '<a :data-to="to && JSON.stringify(to)">{{ label }}</a>' },
+        UButton: { props: ['to', 'label'], emits: ['click'], template: '<a :data-to="to && JSON.stringify(to)" @click="$emit(\'click\')">{{ label }}<slot /></a>' },
         RouteHubConnections: true, ConexionesConEscala: true,
       },
     },
@@ -104,12 +104,19 @@ it('mantiene la búsqueda más reciente pendiente y solo muestra vacío al compl
   expect(wrapper.find('conexiones-con-escala-stub').exists()).toBe(true);
 });
 
-it('muestra un error en lugar de un resultado vacío cuando falla la búsqueda', async () => {
-  const { wrapper } = mountExplorer(() => Promise.reject(new Error('Service unavailable')));
+it('muestra un error en lugar de un resultado vacío cuando falla la búsqueda, y permite reintentar', async () => {
+  let falla = true;
+  const { wrapper } = mountExplorer(() => (falla ? Promise.reject(new Error('Service unavailable')) : Promise.resolve(ida)));
 
   await flushPromises();
-  expect(wrapper.get('[role="alert"]').text()).toBe('No se pudieron consultar las rutas.');
+  const alerta = wrapper.get('[role="alert"]');
+  expect(alerta.text()).toContain('No se pudieron consultar las rutas.');
   expect(wrapper.text()).not.toContain('Sin rutas disponibles');
+
+  falla = false;
+  await alerta.get('a').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });
 
 it('solo anuncia conteos de rutas cuando hay una respuesta válida', async () => {

@@ -6,12 +6,10 @@ import { carga, estadoFuente, stubsPanel } from "../fixtures/fuente";
 const request = vi.hoisted(() => vi.fn());
 vi.mock("~/shared/composables/useBackendRequest", () => ({ useBackendRequest: () => request }));
 
-it("muestra los meses publicados e importa el mes elegido", async () => {
+it("no repite los meses publicados del historial y la carga lleva al diálogo único", async () => {
   request.mockImplementation(async (path: string) => {
     if (path === "/administracion/bts/estado") return estadoFuente({ ultimoPeriodo: "2026-08" });
     if (path === "/administracion/bts/cargas") return [carga()];
-    if (path === "/administracion/bts/cobertura")
-      return [{ periodo: "2026-08", ejecucionId: "e1", filas: 12, descartadas: 0, publicadoEn: "2026-10-01T00:00:00Z" }];
     return { datos: [], total: 0 };
   });
   const wrapper = mount(BtsPanel, {
@@ -19,22 +17,12 @@ it("muestra los meses publicados e importa el mes elegido", async () => {
       stubs: {
         ...stubsPanel,
         CorrespondenciasBts: true,
-        CargaVuelosModal: {
-          name: "CargaVuelosModal",
-          emits: ["iniciar", "cerrar"],
-          template: '<button data-test="confirmar" @click="$emit(\'iniciar\', { alcance: \'mensual\', periodo: \'2026-07\' })" />',
-        },
       },
     },
   });
   await flushPromises();
-  expect(wrapper.get('[aria-label="Meses publicados de BTS"]').text()).toContain("2026-08");
-  await wrapper.get('[data-testid="importar-bts"]').trigger("click");
-  await wrapper.get('[data-test="confirmar"]').trigger("click");
-  await flushPromises();
-  expect(request).toHaveBeenCalledWith("/administracion/cargas-vuelos", {
-    method: "POST",
-    body: { alcance: "mensual", periodo: "2026-07" },
-  });
+  expect(wrapper.text()).not.toContain("Meses publicados");
+  expect(request).not.toHaveBeenCalledWith("/administracion/bts/cobertura");
+  expect(wrapper.get('[data-testid="importar-bts"]').attributes("to")).toBe("/admin?cargar=BTS");
   wrapper.unmount();
 });

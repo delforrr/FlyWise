@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { onMounted } from "vue";
 import { useCambiosFuente } from "../composables/useCambiosFuente";
 import type { CambioFuente } from "../services/etlService";
 import type { PoblacionOperacion, ServicioOperaciones } from "../types/etl";
 
-const props = defineProps<{ procesoId: string; proveedor: ServicioOperaciones["proveedor"] }>();
+const props = defineProps<{ procesoId: string; periodo: string; proveedor: ServicioOperaciones["proveedor"] }>();
 const autorizadas = defineModel<PoblacionOperacion[]>({ required: true });
-const { cambios, total, cargando, error, pagina, limite, cargar } = useCambiosFuente(() => props.procesoId);
+const { cambios, total, cargando, error, pagina, limite, cargar } = useCambiosFuente(() => props.procesoId, () => props.periodo);
+
+onMounted(() => cargar(1));
 
 const clave = ({ origenId, destinoId, aerolineaId }: PoblacionOperacion) => JSON.stringify([origenId, destinoId, aerolineaId]);
 const fuenteActual = ({ ejecucion, fuentes }: CambioFuente) =>
@@ -19,9 +22,15 @@ function seleccionar({ origenId, destinoId, aerolineaId }: CambioFuente, activa:
 </script>
 
 <template>
-  <div class="space-y-3">
-    <UButton type="button" variant="outline" color="neutral" size="sm" :loading="cargando" @click="cargar(1)">Revisar cambios de fuente</UButton>
-    <p v-if="error" role="alert">{{ error }}</p>
+  <div v-if="error" class="flex flex-wrap items-center gap-3">
+    <p role="alert" class="text-sm text-warning">{{ error }}</p>
+    <UButton type="button" variant="outline" color="neutral" size="sm" :loading="cargando" @click="cargar(pagina)">Reintentar</UButton>
+  </div>
+  <div v-else-if="total" class="space-y-3">
+    <p class="text-sm text-text-muted">
+      {{ total === 1 ? "1 ruta y aerolínea de este mes ya tiene" : `${total} combinaciones de ruta y aerolínea de este mes ya tienen` }}
+      datos de otra fuente. Se conservan salvo las que marques para reemplazar.
+    </p>
     <UCheckbox
       v-for="cambio in cambios"
       :key="clave(cambio)"

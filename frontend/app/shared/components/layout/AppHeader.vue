@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { defaultWindow, useEventListener, useResizeObserver } from "@vueuse/core";
 import { useCountryLocale } from "../../composables/useCountryLocale";
-import { usePaletaComandosAbierta } from "../../composables/useEstadoUi";
 
 const { locale } = useCountryLocale();
 const languages = [
@@ -20,28 +20,22 @@ withDefaults(defineProps<Props>(), {
 // El panel de resultados y los controles se posicionan bajo el encabezado, sea cual sea su altura.
 // UHeader tiene varias raíces: su $el no es un elemento, así que se busca el <header> dentro de un envoltorio.
 const envoltorio = useTemplateRef<HTMLElement>("envoltorio");
-const elEncabezado = () => envoltorio.value?.querySelector("header") ?? envoltorio.value?.firstElementChild ?? null;
-let observador: ResizeObserver | undefined;
+const elEncabezado = () =>
+  envoltorio.value?.querySelector<HTMLElement>("header") ??
+  (envoltorio.value?.firstElementChild as HTMLElement | null) ??
+  null;
+const encabezado = computed(() => elEncabezado());
 function publicarAlto() {
-  const caja = elEncabezado()?.getBoundingClientRect();
+  const caja = encabezado.value?.getBoundingClientRect();
   if (caja) document.documentElement.style.setProperty("--header-bottom", `${Math.ceil(caja.bottom)}px`);
 }
-onMounted(() => {
-  publicarAlto();
-  const elemento = elEncabezado();
-  if (elemento) {
-    observador = new ResizeObserver(publicarAlto);
-    observador.observe(elemento);
-  }
-  window.addEventListener("resize", publicarAlto);
-});
+useResizeObserver(encabezado, publicarAlto);
+useEventListener(defaultWindow, "resize", publicarAlto);
+onMounted(publicarAlto);
 onBeforeUnmount(() => {
-  observador?.disconnect();
-  window.removeEventListener("resize", publicarAlto);
   document.documentElement.style.removeProperty("--header-bottom");
 });
 
-const isPaletteOpen = usePaletaComandosAbierta();
 const { isOpen: isGlobalFilterOpen } = useGlobalMap();
 </script>
 
@@ -110,21 +104,8 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
         label="Destinos"
         :ui="{ label: 'hidden sm:inline' }"
       />
-      <UButton
-        icon="i-lucide-command"
-        variant="ghost"
-        color="neutral"
-        class="hidden md:flex rounded-xl font-mono text-xs text-text-muted hover:text-text-main hover:bg-surface-accent border border-border-subtle/70 transition-all shrink-0 px-2 sm:px-2.5"
-        aria-label="Abrir paleta de comandos"
-        title="Buscar comandos (⌘K)"
-        @click="isPaletteOpen = true"
-      >
-        <span class="hidden 2xl:inline-flex items-center gap-0.5">
-          <UKbd value="meta" />
-          <UKbd value="k" />
-        </span>
-      </UButton>
       <UTabs
+        v-if="hasControls"
         v-model="locale"
         :items="languages"
         :content="false"
@@ -148,6 +129,4 @@ const { isOpen: isGlobalFilterOpen } = useGlobalMap();
     </template>
   </UHeader>
   </div>
-
-  <CommandPalette />
 </template>

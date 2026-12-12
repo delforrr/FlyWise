@@ -112,6 +112,7 @@ export class ActividadRepository {
       [
         {
           id: SERVICIO_ANAC_ID,
+          slug: 'anac',
           proveedor: 'ANAC',
           entidadDestino: 'actividad',
           descripcion: 'Movimientos mensuales publicados por ANAC.',
@@ -379,7 +380,7 @@ export class ActividadRepository {
         aeropuertoId,
         observacion: {},
       },
-      update: { aeropuertoId },
+      update: { aeropuertoId, rechazadoEn: null },
     });
   }
 }

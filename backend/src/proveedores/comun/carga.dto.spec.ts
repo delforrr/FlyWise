@@ -8,6 +8,7 @@ const ejecucion = {
   filasTotales: 0,
   filasProcesadas: 0,
   filasDescartadas: 0,
+  filasExcluidas: 0,
   resultado: { causa: 'NO_PUBLICADO' },
   mensajeError: 'sin datos',
   iniciadoEn: null,
@@ -33,5 +34,19 @@ describe('aCargaDto', () => {
     expect(
       aCargaDto({ ...ejecucion, estado: 'completed' }, detalle).causa,
     ).toBeNull();
+  });
+  it('calcula la tasa de éxito sin contar las filas excluidas a propósito', () => {
+    const carga = aCargaDto(
+      {
+        ...ejecucion,
+        estado: 'completed',
+        filasProcesadas: 90,
+        filasDescartadas: 30,
+        filasExcluidas: 20,
+      },
+      detalle,
+    );
+    expect(carga.tasaExitoPercent).toBe(90);
+    expect(aCargaDto(ejecucion, detalle).tasaExitoPercent).toBeNull();
   });
 });

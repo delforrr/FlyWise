@@ -25,6 +25,7 @@ import { RutasModule } from './catalogo/rutas/rutas.module.js';
 import { CatalogosModule } from './proveedores/catalogos/catalogos.module.js';
 import { OagModule } from './proveedores/oag/oag.module.js';
 import { BtsModule } from './proveedores/bts/bts.module.js';
+import { AnacBrasilModule } from './proveedores/anac-brasil/anac-brasil.module.js';
 import { MonitoreoModule } from './ingesta/monitoreo/monitoreo.module.js';
 import { ProcesosModule } from './ingesta/procesos/procesos.module.js';
 import { VuelosModule } from './operaciones/vuelos/vuelos.module.js';
@@ -53,6 +54,7 @@ import { TurismoModule } from './turismo/turismo.module.js';
     OagModule,
     CatalogosModule,
     BtsModule,
+    AnacBrasilModule,
     VuelosModule,
     OtpModule,
     IndicadoresAeropuertoModule,

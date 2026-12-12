@@ -125,6 +125,19 @@ export function useActividadAnac() {
     await identidades.cargar();
   }
 
+  /** Rechaza o restaura un código; la lista vuelve a la primera página. */
+  async function cambiarRechazo(identidad: Identidad, rechazado: boolean) {
+    await servicio.cambiarRechazo(identidad.codigo, rechazado);
+    await identidades.reiniciar();
+  }
+
+  /** Rechaza los códigos pendientes del mes elegido, no solo los de la página. */
+  async function rechazarTodo() {
+    const { rechazadas } = await servicio.rechazarTodo(filtros.periodo);
+    await identidades.reiniciar();
+    return rechazadas;
+  }
+
   async function iniciar() {
     await Promise.all([cargas.actualizar(), consultar(), cargarConfiguracion()]);
     await identidades.reiniciar();
@@ -134,6 +147,6 @@ export function useActividadAnac() {
     filtros, conectividad, opciones, resultado, vistaConectividad, pagina, cargandoDatos, errorDatos, consultar,
     cargas, mesPropuesto, configuracion, guardarConfiguracion,
     muestras, cargaMuestras, intentoMuestras, verMuestras,
-    estadoVinculo, identidades, vincular, iniciar,
+    estadoVinculo, identidades, vincular, cambiarRechazo, rechazarTodo, iniciar,
   };
 }

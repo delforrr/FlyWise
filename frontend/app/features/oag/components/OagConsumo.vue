@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nombreMes } from "~/shared/utils/mesObservado";
 import { computed, ref } from "vue";
 import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
 import type { ConsumoOag } from "../types/oag";
@@ -33,7 +34,7 @@ function guardar() {
 <template>
   <section class="space-y-2" aria-labelledby="consumo-oag-titulo">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 id="consumo-oag-titulo" class="text-sm font-semibold text-text-main">Cuota de {{ consumo.periodo }}</h3>
+      <h3 id="consumo-oag-titulo" class="text-sm font-semibold text-text-main">Cuota de {{ nombreMes(consumo.periodo).toLowerCase() }}</h3>
       <p class="text-sm text-text-muted" data-testid="consumo-oag">
         {{ formatearCantidad(consumo.usadas) }}
         <template v-if="consumo.limite > 0">de {{ formatearCantidad(consumo.limite) }} llamadas · quedan {{ formatearCantidad(consumo.restantes) }}</template>
@@ -41,7 +42,7 @@ function guardar() {
       </p>
     </div>
     <UProgress v-if="porcentaje !== null" :model-value="porcentaje" :color="color" size="sm" :aria-label="`Cuota usada: ${Math.round(porcentaje)} %`" />
-    <p class="text-2xs text-text-muted">Se renueva el {{ formatearFechaHora(consumo.renuevaEn) }} (mes calendario UTC).</p>
+    <p class="text-xs text-text-muted">Se renueva el {{ formatearFechaHora(consumo.renuevaEn) }} (mes calendario UTC).</p>
 
     <form v-if="corrigiendo" data-testid="form-consumo" class="flex flex-wrap items-end gap-2" @submit.prevent="guardar">
       <UFormField label="Llamadas usadas este mes" name="usadas" size="sm">

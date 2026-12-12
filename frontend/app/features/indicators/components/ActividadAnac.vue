@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import HistorialCargas from "~/shared/components/fuente/HistorialCargas.vue";
 import PanelFuente from "~/shared/components/fuente/PanelFuente.vue";
 import VincularCorrespondencias from "~/shared/components/data/VincularCorrespondencias.vue";
+import ResumenConfiguracion from "~/shared/components/fuente/ResumenConfiguracion.vue";
 import ConfiguracionServicioModal from "~/shared/components/servicio/ConfiguracionServicioModal.vue";
 import type { ValorServicio } from "~/shared/types/configuracionServicio";
-import type { CorrespondenciaPendiente } from "~/shared/types/correspondencia";
+import type { CorrespondenciaPendiente, RechazoCorrespondencias } from "~/shared/types/correspondencia";
 import { formatearCantidad } from "~/shared/utils/formato";
+import { filasProgramacion } from "~/shared/utils/programacion";
 import { ANAC } from "~/shared/utils/proveedoresIndicadores";
 import { useActividadAnac } from "../composables/useActividadAnac";
 import type { Identidad } from "../types/actividad";
@@ -18,17 +20,24 @@ const {
   filtros, conectividad, opciones, resultado, vistaConectividad, pagina, cargandoDatos, errorDatos, consultar,
   cargas, mesPropuesto, configuracion, guardarConfiguracion,
   muestras, cargaMuestras, intentoMuestras, verMuestras,
-  estadoVinculo, identidades, vincular, iniciar,
+  estadoVinculo, identidades, vincular, cambiarRechazo, rechazarTodo, iniciar,
 } = useActividadAnac();
 const { estado, cargas: historial, cargando, guardando, error, actualizar, ejecutar, reintentar } = cargas;
 const { registros, total, pagina: paginaIdentidades, cargando: cargandoIdentidades, error: errorIdentidades } = identidades;
 
-const VINCULOS = [{ label: "Pendientes", value: "pendiente" }, { label: "Vinculadas", value: "vinculada" }];
+const VINCULOS = [{ label: "Pendientes", value: "pendiente" }, { label: "Vinculadas", value: "vinculada" }, { label: "Rechazadas", value: "rechazada" }];
+/** Las vinculadas no se rechazan: la lista no ofrece la acción. */
+const rechazo = computed<RechazoCorrespondencias<Identidad> | undefined>(() => estadoVinculo.value === "vinculada" ? undefined : {
+  rechazados: estadoVinculo.value === "rechazada",
+  nombre: "códigos de aeropuerto",
+  cambiar: cambiarRechazo,
+  rechazarTodo,
+});
 /** Los códigos se muestran tal como los publica ANAC. */
 const describir = (identidad: Identidad): CorrespondenciaPendiente => ({
   clave: identidad.codigo,
   titulo: identidad.codigo,
-  detalle: `${formatearCantidad(identidad.movimientos)} movimientos · ${identidad.nombre ? `Vinculado con ${identidad.nombre}` : "Sin vincular"}`,
+  detalle: `${formatearCantidad(identidad.movimientos)} movimientos · ${identidad.nombre ? `Vinculado con ${identidad.nombre}` : identidad.rechazado ? "Rechazado" : "Sin vincular"}`,
 });
 const configurando = ref(false);
 const importando = ref(false);
@@ -43,6 +52,21 @@ const valorConfiguracion = (): ValorServicio | null => (configuracion.value ? {
   pausado: configuracion.value.pausado,
 } : null);
 
+const filasConfiguracion = computed(() => {
+  const actual = configuracion.value;
+  if (!actual) return [];
+  return [
+    { dato: "Nombre", valor: actual.nombre },
+    { dato: "Origen", valor: actual.fichaUrl || "Sin ficha" },
+    ...filasProgramacion(actual),
+  ];
+});
+/** Pausar o reanudar guarda la misma configuración con la pausa invertida. */
+async function alternarPausa() {
+  const valor = valorConfiguracion();
+  if (valor) await guardarConfiguracion({ ...valor, pausado: !valor.pausado }).catch(() => undefined);
+}
+
 async function importar(periodo: string) {
   importando.value = false;
   await ejecutar(periodo);
@@ -53,11 +77,8 @@ onMounted(iniciar);
 
 <template>
   <PanelFuente nombre="ANAC" :estado="estado" :error="error" :cargando="cargando" :guardando="guardando" @actualizar="actualizar" @reintentar="reintentar">
-    <template #configurar>
-      <UButton color="neutral" variant="outline" :disabled="!configuracion" @click="configurando = true">Configurar</UButton>
-    </template>
     <template #importar>
-      <UButton color="neutral" icon="i-lucide-download" :disabled="guardando" @click="importando = true">Importar</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-download" :disabled="guardando" @click="importando = true">Importar</UButton>
     </template>
 
     <template #datos>
@@ -119,9 +140,17 @@ onMounted(iniciar);
         :describir="describir"
         entidad="aeropuertos"
         :vincular="vincular"
+        :rechazo="rechazo"
         etiqueta="Códigos de aeropuerto ANAC"
-        :vacio="{ titulo: estadoVinculo === 'pendiente' ? 'No hay códigos pendientes' : 'Todavía no hay códigos vinculados' }"
+        :vacio="{ titulo: { pendiente: 'No hay códigos pendientes', vinculada: 'Todavía no hay códigos vinculados', rechazada: 'No hay códigos rechazados' }[estadoVinculo] }"
         @update:pagina="identidades.irAPagina" />
+    </template>
+
+    <template #configuracion>
+      <ResumenConfiguracion
+        v-if="configuracion" :filas="filasConfiguracion" :pausado="configuracion.pausado"
+        @editar="configurando = true" @alternar="alternarPausa" />
+      <USkeleton v-else class="h-32 w-full" aria-label="Cargando la configuración" />
     </template>
   </PanelFuente>
   <ImportarMesModal v-if="importando" :mes="mesPropuesto" @cerrar="importando = false" @importar="importar" />

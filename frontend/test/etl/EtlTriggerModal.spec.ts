@@ -1,8 +1,12 @@
 import { defineComponent } from 'vue';
-import { mount } from '@vue/test-utils';
-import { expect, it } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { expect, it, vi } from 'vitest';
 import EtlTriggerModal from '~/features/etl/components/EtlTriggerModal.vue';
 import type { ProcesoEtl } from '~/features/etl/types/etl';
+
+vi.mock('~/shared/composables/useBackendRequest', () => ({
+  useBackendRequest: () => async () => ({ ultimoMesCerrado: '2026-11', coberturaMensual: '', ultimoMesMensual: '2026-09' }),
+}));
 
 const servicio = (tipoFuente: 'archivo' | 'http_stream') => ({
   id: 'p1', nombre: 'Países', estado: 'idle', pausado: false,
@@ -18,7 +22,7 @@ function montar(proceso: ProcesoEtl) {
         UBadge: defineComponent({ template: '<span><slot /></span>' }),
         UButton: defineComponent({ props: ['disabled', 'loading'], emits: ['click'], template: '<button type="button" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' }),
       },
-      stubs: { EtlCambiosFuente: true },
+      stubs: { EtlCambiosFuente: true, SelectorMes: true, UFormField: { template: '<div><slot /></div>' } },
     },
   });
 }
@@ -55,4 +59,11 @@ it('un servicio pausado ofrece reanudar y ejecutar', () => {
   const wrapper = montar({ ...servicio('http_stream'), pausado: true });
   const boton = wrapper.findAll('button').find(b => b.text() === 'Reanudar y ejecutar');
   expect(boton?.attributes('disabled')).toBeUndefined();
+});
+
+it('un servicio de operaciones propone el último mes publicado y lo envía', async () => {
+  const wrapper = montar({ ...servicio('http_stream'), operacion: { proveedor: 'BTS' } } as ProcesoEtl);
+  await flushPromises();
+  await wrapper.findAll('button').find(b => b.text() === 'Ejecutar carga')!.trigger('click');
+  expect(wrapper.emitted('confirm')).toEqual([[{ procesoId: 'p1', periodo: '2026-09' }]]);
 });

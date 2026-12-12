@@ -36,7 +36,7 @@ const destinationAirport = computed(() => {
         </h2>
       </div>
       <p class="text-xs sm:text-sm text-text-muted">
-        Seleccioná un Origen y/o Destino para auditar una ruta de preferencia.
+        Seleccioná un Origen y/o Destino para ver la puntualidad de una ruta.
         Opcionalmente podés proceder para seleccionarla en el mapa global.
       </p>
     </div>

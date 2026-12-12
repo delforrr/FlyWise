@@ -1,4 +1,6 @@
+import { fixtureTurismo } from '../../../test/helpers/fixtures-turismo.js';
 import {
+  extraerArchivos,
   extraerIntroduccion,
   extraerListados,
   extraerParrafos,
@@ -35,6 +37,16 @@ describe('limpiarWikitexto', () => {
       ),
     ).toBe('A B la llanura —la Pampa—');
   });
+
+  it('no deja espacios ante la puntuación ni paréntesis vacíos donde había plantillas', () => {
+    expect(
+      limpiarWikitexto(
+        "Moscú (en ruso {{lang|ru|Москва}}: Москва, ''Moskva'' ) es la capital {{IPA|x}}. París y --con 3 millones-- sus suburbios ({{convert|1|km}}) .",
+      ),
+    ).toBe(
+      'Moscú (en ruso: Москва, Moskva) es la capital. París y — con 3 millones — sus suburbios.',
+    );
+  });
 });
 
 describe('extraerListados', () => {
@@ -51,12 +63,16 @@ describe('extraerListados', () => {
         url: 'http://www.museodelprado.es/',
         lat: 40.4138,
         lon: -3.6925,
+        archivo: null,
+        wikidata: null,
       },
       {
         nombre: 'Museo Sorolla',
         descripcion: 'Casa del pintor.',
         url: null,
         ...sinUbicacion,
+        archivo: null,
+        wikidata: null,
       },
     ]);
   });
@@ -80,7 +96,27 @@ describe('extraerListados', () => {
       descripcion: 'Colonial hall.',
       url: null,
       ...sinUbicacion,
+      archivo: null,
+      wikidata: null,
     });
+  });
+
+  it('lee la foto y la entidad de Wikidata del listado, solo si son válidas', () => {
+    const [prado, sorolla, otro] = extraerListados(
+      [
+        '{{ver|nombre=Prado|imagen=Archivo:Museo del Prado 2016.jpg|wikidata=q160112}}',
+        '{{see|name=Sorolla|image=Sorolla.svg|wikidata=Q460889}}',
+        '{{see|name=Otro|image=|wikidata=no-es-id}}',
+      ].join('\n'),
+      8,
+    );
+    expect(prado).toMatchObject({
+      archivo: 'Museo del Prado 2016.jpg',
+      wikidata: 'Q160112',
+    });
+    // Un vector no es una foto: queda la entidad para buscarle una.
+    expect(sorolla).toMatchObject({ archivo: null, wikidata: 'Q460889' });
+    expect(otro).toMatchObject({ archivo: null, wikidata: null });
   });
 
   it('ignora otras plantillas, descarta repetidos y respeta el límite', () => {
@@ -156,5 +192,35 @@ describe('extraerIntroduccion', () => {
 
   it('null si no hay texto útil', () => {
     expect(extraerIntroduccion('{{top}}\n== Ver ==\nx')).toBeNull();
+  });
+});
+
+describe('extraerArchivos', () => {
+  it('lee las imágenes del artículo real con su leyenda y sin opciones de formato', () => {
+    const { parse } = fixtureTurismo('wikivoyage-madrid-es') as {
+      parse: { wikitext: string };
+    };
+    const archivos = extraerArchivos(parse.wikitext, 3);
+    expect(archivos).toEqual([
+      { archivo: 'Madrid-1758045.jpg', leyenda: 'Museo del Prado' },
+      {
+        archivo: "Generation of '27 (15905145281).jpg",
+        leyenda: 'Interior del Museo Reina Sofía',
+      },
+      {
+        archivo: 'Parque del Retiro (26349390490).jpg',
+        leyenda: 'Jóvenes en el parque del Retiro',
+      },
+    ]);
+  });
+
+  it('respeta enlaces en la leyenda, quita repetidos y acepta archivos sin leyenda', () => {
+    const texto =
+      '[[File:Retiro_park.jpg|thumb|upright=1.2|Vista del [[Retiro|parque]]]]\n' +
+      '[[Image:Retiro park.jpg|thumb]]\n[[Archivo:Plaza.jpg|300px|derecha]]\n[[Madrid]]';
+    expect(extraerArchivos(texto, 10)).toEqual([
+      { archivo: 'Retiro park.jpg', leyenda: 'Vista del parque' },
+      { archivo: 'Plaza.jpg', leyenda: null },
+    ]);
   });
 });

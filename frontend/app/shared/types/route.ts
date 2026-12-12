@@ -36,7 +36,6 @@ export interface RutaMapaApi {
   origen: ExtremoRutaApi
   destino: ExtremoRutaApi
   distanciaKm: number | null
-  distanciaNm: number | null
   escalas: number
   aerolineas: AerolineaDeRuta[]
   puntualidad: PuntualidadRuta
@@ -60,8 +59,6 @@ export interface FlightRoute {
   origen: Aeropuerto
   destino: Aeropuerto
   distanciaKm: number
-  /** Millas náuticas calculadas por el backend junto con los km. */
-  distanciaNm: number
   aerolineas: RouteAirline[]
   primaryAirline: string
   flightType: 'direct' | 'connecting'

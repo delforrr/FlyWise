@@ -12,6 +12,7 @@ import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js
 import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { AnacController } from '../src/proveedores/anac/anac.controller.js';
 import { ActividadRepository } from '../src/proveedores/anac/infraestructura/actividad.repository.js';
+import { RechazosAnacRepository } from '../src/proveedores/anac/infraestructura/correspondencias.repository.js';
 import { AnacService } from '../src/proveedores/anac/anac.service.js';
 
 import { fixture } from './helpers/actividad-anac-fixture.js';
@@ -39,6 +40,7 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
           providers: [
             AnacService,
             ActividadRepository,
+            RechazosAnacRepository,
             ...proveedoresEjecuciones,
             { provide: getQueueToken('actividad-queue'), useValue: queue },
             {
@@ -154,6 +156,37 @@ describe('ANAC: movimientos y revisiones por HTTP', () => {
               pagina,
             });
           }
+          // Rechazar todo vacía los pendientes del mes; restaurar los devuelve.
+          const porEstado = async (estado: string) =>
+            (
+              await api
+                .get('/administracion/actividad-anac/correspondencias')
+                .query({ periodo: '2026-08', estado })
+                .expect(200)
+            ).body as { total: number; datos: { codigo: string }[] };
+          const pendientes = await porEstado('pendiente');
+          expect(pendientes.total).toBeGreaterThan(0);
+          await api
+            .patch(
+              '/administracion/actividad-anac/correspondencias/rechazar-todo',
+            )
+            .send({ periodo: '2026-08' })
+            .expect(200, { rechazadas: pendientes.total });
+          expect(await porEstado('pendiente')).toMatchObject({ total: 0 });
+          const rechazadas = await porEstado('rechazada');
+          expect(rechazadas.total).toBe(pendientes.total);
+          for (const { codigo } of rechazadas.datos)
+            await api
+              .patch('/administracion/actividad-anac/correspondencias/rechazo')
+              .send({ codigo, rechazado: false })
+              .expect(200);
+          expect(await porEstado('pendiente')).toMatchObject({
+            total: pendientes.total,
+          });
+          await api
+            .patch('/administracion/actividad-anac/correspondencias/rechazo')
+            .send({ codigo: 'NOEXISTE', rechazado: false })
+            .expect(409);
           await api
             .get('/administracion/actividad-anac')
             .query({ periodo: '2026-13' })

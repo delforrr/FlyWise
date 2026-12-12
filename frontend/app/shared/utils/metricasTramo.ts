@@ -5,9 +5,10 @@ const minutos = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 export const resumenCancelacion = (tasa: number | null) => (tasa === 0 ? 'Sin cancelaciones' : textoCancelacion(tasa));
 
 /** "3,2 %" o "—" sin base; el valor ya viene calculado por el backend. */
-export function textoCancelacion(tasa: number | null) {
-  return tasa === null ? '—' : `${porcentaje.format(tasa)} %`;
+export function textoPorcentaje(valor: number | null) {
+  return valor === null ? '—' : `${porcentaje.format(valor)} %`;
 }
+export const textoCancelacion = textoPorcentaje;
 
 /** "12 min" (demora) o "5 min antes" (adelanto); "—" sin base. */
 export function textoDemora(demoraMin: number | null) {

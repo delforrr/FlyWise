@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import type { ProcesoEtl } from "../types/etl";
+import type { AccionFuente } from "../utils/accionFuente";
+import { tieneProblema } from "../utils/estadoEtl";
 import EtlPipelineCard from "./EtlPipelineCard.vue";
 import EtlPipelineTable from "./EtlPipelineTable.vue";
 import EtlPipelineNavigator from "./EtlPipelineNavigator.vue";
@@ -8,34 +10,28 @@ import EtlPipelineNavigator from "./EtlPipelineNavigator.vue";
 interface Props {
   pipelines: ProcesoEtl[];
   cargando?: boolean;
+  /** Pestaña abierta al llegar desde un enlace. */
+  filtroInicial?: "has_issues";
 }
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  "view-discarded": [proceso: ProcesoEtl];
-  "view-detail": [proceso: ProcesoEtl];
-}>();
+const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>();
 
 // Vista por defecto: "table", opcionalmente "cards"
 const viewMode = useState<"table" | "cards">("etl_view_mode", () => "table");
-const currentFilter = ref<"all" | "running" | "success" | "has_issues">(
-  "all",
-);
+/** Una carga que espera la cuota sigue abierta: cuenta como en ejecución. */
+const enEjecucion = (p: ProcesoEtl) => p.estado === "running" || p.estado === "espera";
+const currentFilter = ref<"all" | "running" | "success" | "has_issues">(props.filtroInicial ?? "all");
 const searchQuery = ref("");
 
 const filteredPipelines = computed(() => {
   return props.pipelines.filter((p) => {
-    if (currentFilter.value === "running" && p.estado !== "running")
+    if (currentFilter.value === "running" && !enEjecucion(p))
       return false;
     if (currentFilter.value === "success" && p.estado !== "success")
       return false;
-    if (
-      currentFilter.value === "has_issues" &&
-      p.filasDescartadas === 0 &&
-      !["error", "advertencia"].includes(p.estado)
-    )
-      return false;
+    if (currentFilter.value === "has_issues" && !tieneProblema(p)) return false;
 
     if (searchQuery.value.trim() !== "") {
       const q = searchQuery.value.toLowerCase();
@@ -51,11 +47,9 @@ const filteredPipelines = computed(() => {
 
 const counts = computed(() => ({
   all: props.pipelines.length,
-  running: props.pipelines.filter((p) => p.estado === "running").length,
+  running: props.pipelines.filter(enEjecucion).length,
   success: props.pipelines.filter((p) => p.estado === "success").length,
-  has_issues: props.pipelines.filter(
-    (p) => p.filasDescartadas > 0 || ["error", "advertencia"].includes(p.estado),
-  ).length,
+  has_issues: props.pipelines.filter(tieneProblema).length,
 }));
 
 const filterTabs = computed(() => [
@@ -63,7 +57,7 @@ const filterTabs = computed(() => [
   { label: "En ejecución", value: "running", count: counts.value.running },
   { label: "Al día", value: "success", count: counts.value.success },
   {
-    label: "Incidencias",
+    label: "Con problemas",
     value: "has_issues",
     count: counts.value.has_issues,
   },
@@ -96,8 +90,8 @@ const filterTabs = computed(() => [
           <UTooltip text="Vista en Lista / Tabla">
             <UButton
               size="xs"
-              :variant="viewMode === 'table' ? 'solid' : 'outline'"
-              :color="viewMode === 'table' ? 'primary' : 'neutral'"
+              :variant="viewMode === 'table' ? 'soft' : 'outline'"
+              color="neutral"
               icon="i-lucide-list"
               aria-label="Vista de lista / tabla"
               class="cursor-pointer"
@@ -108,8 +102,8 @@ const filterTabs = computed(() => [
           <UTooltip text="Vista en Tarjetas">
             <UButton
               size="xs"
-              :variant="viewMode === 'cards' ? 'solid' : 'outline'"
-              :color="viewMode === 'cards' ? 'primary' : 'neutral'"
+              :variant="viewMode === 'cards' ? 'soft' : 'outline'"
+              color="neutral"
               icon="i-lucide-layout-grid"
               aria-label="Vista de tarjetas"
               class="cursor-pointer"
@@ -125,9 +119,9 @@ const filterTabs = computed(() => [
       <!-- Vista 1: Lista -->
       <EtlPipelineTable
         v-if="viewMode === 'table'"
+        class="hidden md:block"
         :pipelines="filteredPipelines"
-        @view-discarded="emit('view-discarded', $event)"
-        @view-detail="emit('view-detail', $event)"
+        @accion="(tipo, proceso) => emit('accion', tipo, proceso)"
       />
 
       <!-- Vista 2: Tarjetas -->
@@ -136,8 +130,7 @@ const filterTabs = computed(() => [
           v-for="p in filteredPipelines"
           :key="p.id"
           :proceso="p"
-          @view-discarded="emit('view-discarded', $event)"
-          @view-detail="emit('view-detail', $event)"
+        @accion="(tipo, proceso) => emit('accion', tipo, proceso)"
         />
       </div>
     </div>

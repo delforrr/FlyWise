@@ -14,6 +14,7 @@ import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
+import { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { BtsService } from './bts.service.js';
 import { ListadoBts } from './listado-bts.service.js';
 import {
@@ -22,6 +23,8 @@ import {
   CorrespondenciaBtsDto,
   EjecucionBtsParams,
   EjecutarBtsDto,
+  RechazoCorrespondenciaBtsDto,
+  RechazoPendientesBtsDto,
 } from './dto/bts.dto.js';
 
 @ApiTags('BTS mensual')
@@ -60,10 +63,32 @@ export class BtsController {
   cobertura() {
     return this.bts.cobertura();
   }
+  @ApiOperation({
+    summary:
+      'OTP-15, cancelación y demora de BTS por tramo y aerolínea, del mes o año',
+  })
+  @Get('puntualidad')
+  puntualidad(@Query() consulta: ConsultaTramosDto) {
+    return this.bts.tramos(consulta);
+  }
   @ApiOperation({ summary: 'Lista las identidades BTS sin correspondencia' })
   @Get('correspondencias')
   pendientes(@Query() dto: ConsultaBtsDto) {
     return this.bts.pendientes(dto);
+  }
+  @ApiOperation({
+    summary: 'Rechaza todas las identidades BTS pendientes del tipo',
+  })
+  @Patch('correspondencias/rechazar-todo')
+  rechazarTodo(@Body() dto: RechazoPendientesBtsDto) {
+    return this.bts.rechazarTodo(dto);
+  }
+  @ApiOperation({
+    summary: 'Rechaza o restaura una identidad BTS sin vincular',
+  })
+  @Patch('correspondencias/rechazo')
+  rechazar(@Body() dto: RechazoCorrespondenciaBtsDto) {
+    return this.bts.rechazar(dto);
   }
   @ApiOperation({ summary: 'Asocia una identidad BTS con el catálogo' })
   @Patch('correspondencias')

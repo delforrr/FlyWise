@@ -59,6 +59,13 @@ class EnvironmentVariables {
   @IsOptional()
   TRUST_PROXY: number = 0;
 
+  // Token de la Data API de Travelpayouts (precios orientativos, RF-04.1). Sin él la ficha
+  // muestra el bloque de precios como no configurado (vacío cuenta como ausente: el compose
+  // de producción lo pasa así cuando no se define).
+  @IsString()
+  @IsOptional()
+  TRAVELPAYOUTS_TOKEN?: string;
+
   @IsInt()
   @Min(1)
   @Max(1000)

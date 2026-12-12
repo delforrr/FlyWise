@@ -1,46 +1,37 @@
 <script setup lang="ts">
-import type { ProcesoEtl, TargetEntity } from "~/features/etl/types/etl";
-import type { MuestraDescartada } from "~/shared/types/ejecucion";
-import { useEtlMonitoring } from "~/features/etl/composables/useEtlMonitoring";
-import EtlPuestaEnMarcha from "~/features/etl/components/EtlPuestaEnMarcha.vue";
+import type { TargetEntity } from "~/features/etl/types/etl";
+import { useServiciosPagina } from "~/features/etl/composables/useServiciosPagina";
 import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistema";
+import { proximaCarga } from "~/features/etl/utils/proximaCarga";
+import EtlServiceManagementHeader from "~/features/etl/components/EtlServiceManagementHeader.vue";
+import EtlPuestaEnMarcha from "~/features/etl/components/EtlPuestaEnMarcha.vue";
 import EtlPipelineList from "~/features/etl/components/EtlPipelineList.vue";
-import EtlPipelineDetailModal from "~/features/etl/components/EtlPipelineDetailModal.vue";
+import ModalesFuente from "~/features/etl/components/ModalesFuente.vue";
+import { PUBLICADAS } from "~/features/etl/utils/fuentesPublicadas";
+import SourceIdentities from "~/features/catalog/components/SourceIdentities.vue";
 
-/** Estado, incidencias y actividad. La única acción es la primera carga guiada; el resto vive en Fuentes de datos. */
 definePageMeta({
   layout: "admin",
 });
 
 useSeoMeta({
-  title: "FlyWise — Resumen de cargas",
-  description: "Cómo están los datos de FlyWise y qué pasó en las últimas cargas.",
+  title: "Cargas · FlyWise",
+  description: "De dónde salen los datos de FlyWise, cómo fue cada carga y qué necesita atención.",
 });
 
-const { pipelines, error, logs, globalMetrics, clearLogs, loadSamples, isRefreshing, iniciarCatalogo } = useEtlMonitoring();
-const route = useRoute();
+/** `pagina` agrupa el estado que también usan los diálogos. */
+const pagina = reactive(useServiciosPagina());
+const {
+  handleResumeAll, handleSyncAll, handlePauseAll, handleOpenTrigger, alElegir, iniciarCatalogo, reintentarCarga,
+} = pagina;
+const pipelines = computed(() => pagina.pipelines);
+
+const proxima = computed(() => proximaCarga(pipelines.value));
+
 const metricasSistema = useMetricasSistema();
 onMounted(() => void metricasSistema.cargar());
 // Una carga que termina puede haber completado un paso de la puesta en marcha.
-watch(() => globalMetrics.value.lastGlobalSync, () => void metricasSistema.cargar());
-const actividad = useTemplateRef<HTMLElement>("actividad");
-onMounted(() => {
-  let actividadEnfocada = false;
-  watchEffect(() => {
-    if (route.hash !== "#actividad-reciente") {
-      actividadEnfocada = false;
-      return;
-    }
-    if (isRefreshing.value || !actividad.value || actividadEnfocada) return;
-    actividadEnfocada = true;
-    actividad.value.focus({ preventScroll: true });
-    actividad.value.scrollIntoView();
-  }, { flush: "post" });
-});
-
-const fallidas = computed(() => pipelines.value.filter((pipeline) => pipeline.estado === "error"));
-
-const conProblemas = computed(() => pipelines.value.filter((p) => p.estado === "error" || p.estado === "advertencia").length);
+watch(() => pagina.globalMetrics.lastGlobalSync, () => void metricasSistema.cargar());
 
 const catalogosCargando = computed(() => pipelines.value.flatMap((p) => (p.estado === "running" && p.entidadDestino ? [p.entidadDestino] : [])));
 const iniciando = ref<TargetEntity>();
@@ -51,65 +42,84 @@ async function iniciarPaso(entidad: TargetEntity) {
   iniciando.value = undefined;
 }
 
-const procesoDescartes = ref<ProcesoEtl | null>(null);
-const muestrasDescartes = ref<MuestraDescartada[]>([]);
-const detalleId = ref<ProcesoEtl["id"]>();
-const procesoDetalle = computed(() => pipelines.value.find((proceso) => proceso.id === detalleId.value) ?? null);
+/** `?cargar=BTS` llega desde otra pantalla: abre el diálogo de esa fuente una sola vez. */
+const route = useRoute();
+const router = useRouter();
+const detenerPedido = watchEffect(() => {
+  const proveedor = route.query.cargar;
+  if (typeof proveedor !== "string" || !pagina.cargado) return;
+  const proceso = pipelines.value.find((p) => p.operacion?.proveedor === proveedor);
+  if (proceso) handleOpenTrigger(proceso);
+  void router.replace({ query: {} });
+  void nextTick(() => detenerPedido());
+});
 
-async function verDescartes(proceso: ProcesoEtl) {
-  detalleId.value = undefined;
-  muestrasDescartes.value = await loadSamples(proceso);
-  procesoDescartes.value = proceso;
-}
+const eligiendoCategoria = ref(false);
+const sinVincular = ref(0);
 </script>
 
 <template>
-  <div class="space-y-8">
-    <UAlert v-if="error" color="error" variant="subtle" title="No se pudo actualizar el resumen" :description="error" />
-    <EtlHeaderMetrics :metricas="globalMetrics" :con-problemas="conProblemas" />
+  <div class="space-y-6">
+    <EtlServiceManagementHeader
+      :stats="pagina.cargado ? pagina.serviceStats : undefined"
+      :proxima="proxima"
+      :pausados="pagina.catalogosPausados"
+      @create="eligiendoCategoria = true"
+      @sync-all="handleSyncAll"
+      @pause-all="handlePauseAll"
+      @resume-all="handleResumeAll"
+    />
+
+    <UAlert
+      v-if="pagina.errorCarga"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-circle-alert"
+      title="No se pudieron consultar las fuentes"
+      :description="pagina.errorCarga"
+      :actions="[{ label: 'Reintentar', color: 'neutral', variant: 'outline', onClick: () => void reintentarCarga() }]"
+    />
+    <UAlert
+      v-if="sinVincular"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-unlink"
+      :title="`Hay ${sinVincular} aeropuertos sin vincular`"
+      :actions="[{ label: 'Revisar', color: 'neutral', variant: 'outline', to: '#correspondencias-titulo' }]"
+    />
+
     <EtlPuestaEnMarcha
       :totales="metricasSistema.estadisticas.value?.totales ?? null"
       :cargando="iniciando ? [iniciando, ...catalogosCargando] : catalogosCargando"
       @iniciar="iniciarPaso"
     />
 
-    <UAlert
-      v-for="pipeline in fallidas"
-      :key="pipeline.id"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :title="pipeline.nombre + ' · La carga falló'"
-      :description="pipeline.currentStepMessage"
-      :actions="[{ label: 'Ir a Fuentes de datos', color: 'neutral', variant: 'outline', to: '/admin/servicios' }]"
-    />
+    <div v-if="!pagina.cargado && !pagina.errorCarga" class="space-y-2" role="status" aria-label="Cargando fuentes">
+      <USkeleton v-for="fila in 4" :key="fila" class="h-14 w-full" />
+    </div>
+    <EtlPipelineList v-else-if="pagina.cargado" :pipelines="pipelines" :filtro-inicial="route.query.estado === 'problemas' ? 'has_issues' : undefined" @accion="alElegir" />
 
-    <section class="space-y-4" aria-labelledby="fuentes-titulo">
-      <h2 id="fuentes-titulo" class="text-lg font-semibold">Fuentes</h2>
-      <EtlPipelineList
-        v-if="!error || pipelines.length"
-        :pipelines="pipelines"
-        :cargando="isRefreshing && !pipelines.length"
-        @view-discarded="verDescartes"
-        @view-detail="detalleId = $event.id"
-      />
+    <section aria-labelledby="publicadas-titulo" class="space-y-2">
+      <h2 id="publicadas-titulo" class="text-lg font-semibold">Indicadores de vuelos</h2>
+      <ul class="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-card">
+        <li v-for="fuente in PUBLICADAS" :key="fuente.id">
+          <NuxtLink :to="`/admin/fuentes/${fuente.id}`" class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-accent">
+            <span><span class="block text-sm font-medium">{{ fuente.nombre }}</span><span class="block text-xs text-text-muted">{{ fuente.descripcion }}</span></span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-text-muted" />
+          </NuxtLink>
+        </li>
+      </ul>
     </section>
 
-    <section id="actividad-reciente" ref="actividad" tabindex="-1" aria-label="Actividad reciente" class="scroll-mt-32">
-      <EtlLiveLogFeed :logs="logs" @clear-logs="clearLogs" />
+    <!-- Códigos de las fuentes sin vínculo con el catálogo -->
+    <section aria-labelledby="correspondencias-titulo" class="space-y-3">
+      <div>
+        <h2 id="correspondencias-titulo" class="text-lg font-semibold">Datos sin vincular</h2>
+        <p class="mt-1 text-sm text-text-muted">Aeropuertos o aerolíneas que una carga no reconoció. Indicá a cuál corresponden. Los códigos de BTS se vinculan en la ficha de BTS.</p>
+      </div>
+      <SourceIdentities @pendientes="sinVincular = $event" />
     </section>
 
-    <EtlPipelineDetailModal
-      :is-open="!!procesoDetalle"
-      :proceso="procesoDetalle"
-      @close="detalleId = undefined"
-      @view-discarded="verDescartes"
-    />
-    <EtlDiscardedModal
-      :is-open="!!procesoDescartes"
-      :proceso="procesoDescartes"
-      :muestras="muestrasDescartes"
-      @close="procesoDescartes = null"
-    />
+    <ModalesFuente v-model:eligiendo="eligiendoCategoria" :pagina="pagina" />
   </div>
 </template>

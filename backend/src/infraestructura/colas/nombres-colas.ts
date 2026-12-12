@@ -7,6 +7,7 @@ export const NOMBRES_COLAS = {
   eurocontrol: 'eurocontrol-queue',
   bts: 'bts-queue',
   oag: 'oag-queue',
+  anacBrasil: 'anac-brasil-queue',
 } as const;
 
 export type NombreCola = (typeof NOMBRES_COLAS)[keyof typeof NOMBRES_COLAS];
