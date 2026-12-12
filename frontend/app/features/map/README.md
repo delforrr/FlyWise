@@ -1,15 +1,23 @@
 # Mapa de vuelos
 
-`useFlightMap` es la interface compartida por la vista, los controles, el buscador y
-los atajos. Posee una sola instancia de MapLibre y Deck.gl. Los eventos del mapa y la
+Hay una sola instancia de MapLibre y Deck.gl. Su estado y los movimientos de cámara
+viven en `useMapaCompartido`, que usan los controles del HUD y los atajos. Ese módulo
+solo importa tipos de esas librerías, porque los controles y la página también se
+renderizan en el servidor. `useFlightMap` agrega el motor: crea y destruye el mapa y
+redibuja las capas. Lo usa solo `FlightMap.client.vue`. Los eventos del mapa y la
 observación del perfil se crean en `initMap` y se detienen en `destroyMap`.
+
+`npm run check:arquitectura` falla si un componente, página, plugin o middleware que
+no sea `.client` llega a MapLibre o Deck.gl, directamente o a través de otros módulos.
+Eso los metería en el bundle del servidor.
 
 ## Responsabilidades
 
 | Archivo | Responsabilidad |
 | --- | --- |
 | `components/FlightMap.client.vue` | Contenedor DOM, montaje, dimensiones, sincronización reactiva y limpieza de sus RAF. |
-| `composables/useFlightMap.ts` | Estado compartido, creación y destrucción del mapa y redibujado de capas. |
+| `composables/useMapaCompartido.ts` | Estado compartido del mapa y cámara (`useCamaraMapa`), sin MapLibre ni Deck.gl en tiempo de ejecución. |
+| `composables/useFlightMap.ts` | Creación y destrucción del mapa y redibujado de capas (solo cliente). |
 | `utils/maplibreRuntime.ts` | Worker empaquetado por Vite, creación de MapLibre y aplicación de capacidades gráficas. |
 | `utils/mapUtils.ts` | Estilos del mapa base y colores OTP. |
 | `utils/flightOverlay.ts` | Overlay de Deck.gl, resolución e interacción con rutas y aeropuertos. |

@@ -1,9 +1,5 @@
-import { jest } from '@jest/globals';
 import { escribirCatalogo } from '../../catalogo/compartido/escritura-catalogo.js';
-import { OtpService } from '../../operaciones/otp/otp.service.js';
-import { OtpRepository } from '../../operaciones/otp/infraestructura/otp.repository.js';
 import type { Database, Transaction } from '../postgres/db.js';
-import type { PrismaService } from '../postgres/prisma.service.js';
 import { alCambiar, type DominioCache } from './cambios-publicados.js';
 import { mockBloqueo } from '../../../test/helpers/prisma-mock.js';
 
@@ -46,22 +42,5 @@ describe('Avisos de cambio tras el commit', () => {
       ),
     ).rejects.toThrow('fallo de escritura');
     expect(eventos).toEqual([]);
-  });
-
-  it('recalcularPendientes avisa por cada lote confirmado y no si no hubo cambios', async () => {
-    const transaction = jest
-      .fn<() => Promise<number>>()
-      .mockResolvedValueOnce(0);
-    const metricas = new OtpService(
-      new OtpRepository({
-        db: { transaction },
-      } as unknown as PrismaService),
-    );
-    expect(await metricas.recalcularPendientes()).toBe(0);
-    expect(eventos).toEqual([]);
-
-    transaction.mockResolvedValueOnce(3);
-    expect(await metricas.recalcularPendientes()).toBe(3);
-    expect(eventos).toEqual(['aviso:metricas']);
   });
 });

@@ -1,4 +1,4 @@
-import { useFlightMap } from "./useFlightMap";
+import { useMapaCompartido } from "./useMapaCompartido";
 import { useFlightSelection } from "~/features/map/composables/useFlightSelection";
 import { useFiltroGlobalAbierto } from "./useGlobalMap";
 
@@ -7,7 +7,7 @@ import { useFiltroGlobalAbierto } from "./useGlobalMap";
  * Esc deselecciona, F encuadra, M alterna 3D, N orienta al norte, + / = y - hacen zoom.
  */
 export function useShortcuts() {
-  const { toggle3D, resetNorth, zoomIn, zoomOut } = useFlightMap();
+  const { toggle3D, resetNorth, zoomIn, zoomOut } = useMapaCompartido();
   const { triggerFit, clearSelection } = useFlightSelection();
   const globalFilter = useFiltroGlobalAbierto();
 

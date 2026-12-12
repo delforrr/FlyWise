@@ -265,14 +265,13 @@ describe('ANAC Brasil (VRA) por HTTP y jobs', () => {
             }).all(),
           ).toEqual([]);
 
-          // El barrido de recuperación publica la lista y el outbox de OTP calcula la métrica.
+          // El barrido de recuperación publica la lista y calcula la métrica en la misma transacción.
           await module.get(RecuperacionAnacBrasil).recuperar();
           expect(
             await tx.orm.public.Ejecucion.select('estado').first({
               id: ejecucionId,
             }),
           ).toEqual({ estado: 'completed' });
-          await module.get(OtpService).recalcularPendientes();
           const metrica = await tx.orm.public.MetricaRuta.where({
             origenId: origen.id,
             destinoId: destino.id,
@@ -284,7 +283,6 @@ describe('ANAC Brasil (VRA) por HTTP y jobs', () => {
             vuelosTotales: 31,
             vuelosCancelados: 1,
             vuelosPuntuales: 15,
-            pendiente: false,
           });
 
           const cargas = (

@@ -1,12 +1,13 @@
 import { JwtService } from '@nestjs/jwt';
 import { Redis } from 'ioredis';
-import { RedisService } from '../../infraestructura/redis/redis.service.js';
-import { SesionesRefrescoService } from './sesiones-refresco.service.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { SesionesRefrescoService } from '../src/acceso/autenticacion/sesiones-refresco.service.js';
 
 describe('SesionesRefrescoService (Redis)', () => {
   const client = new Redis({
-    host: '127.0.0.1',
-    port: 6379,
+    // El Redis aislado de las e2e (docker-compose.test.yml), nunca el de desarrollo.
+    host: process.env.REDIS_HOST ?? 'localhost',
+    port: Number(process.env.REDIS_PORT ?? 6379),
     lazyConnect: true,
     maxRetriesPerRequest: 1,
   });

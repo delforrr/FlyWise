@@ -1,6 +1,14 @@
 import { acumularPuntualidad, resumirPuntualidad } from '../dominio/otp.js';
 import type { Operacion } from '../../dominio/operacion.js';
 
+/** Clave de publicación de OTP-15: una aerolínea en un par dirigido durante un mes (AAAA-MM). */
+export type Poblacion = {
+  origenId: string;
+  destinoId: string;
+  aerolineaId: string;
+  periodo: string;
+};
+
 type FilaOtp = Pick<Operacion, 'estado' | 'demoraLlegadaMinutos'> & {
   fuente: string;
 };

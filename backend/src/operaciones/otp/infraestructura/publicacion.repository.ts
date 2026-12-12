@@ -8,7 +8,7 @@ import type {
 } from '../../../infraestructura/postgres/db.js';
 import { publicarOtp } from '../aplicacion/publicar-otp.js';
 
-import type { Poblacion } from '../aplicacion/recalcular-pendientes.js';
+import type { Poblacion } from '../aplicacion/publicar-otp.js';
 
 export async function leerPublicacionesDelTramo(
   tx: Database | Transaction,
@@ -121,8 +121,6 @@ export async function escribirPublicacion(
           fuentes,
           ejecucionId: autoridad.ejecucionId || null,
           actualizadoEn: ahoraUtc(),
-          pendiente: false,
-          errorActualizacion: null,
         };
         await tx.orm.public.MetricaRuta.select('periodo').upsert({
           create: { ...clave, ...valores },

@@ -22,15 +22,7 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    # sesion.spec.ts y sesiones-refresco.service.spec.ts usan un Redis real en 127.0.0.1:6379,
-    # como el de desarrollo.
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 30
+    # Las unitarias no necesitan infraestructura: lo que usa Redis o PostgreSQL corre en backend-e2e.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

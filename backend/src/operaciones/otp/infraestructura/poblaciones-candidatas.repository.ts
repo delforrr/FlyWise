@@ -3,7 +3,7 @@ import type { Transaction } from '../../../infraestructura/postgres/db.js';
 import { ultimoDiaDelMes } from '../../../infraestructura/postgres/timestamp.js';
 import { admiteFuente } from '../dominio/autoridad-publicacion.js';
 import { escribirPublicacion } from './publicacion.repository.js';
-import type { Poblacion } from '../aplicacion/recalcular-pendientes.js';
+import type { Poblacion } from '../aplicacion/publicar-otp.js';
 
 type Clave = Omit<Poblacion, 'periodo'>;
 type Tramo = Pick<Clave, 'origenId' | 'destinoId'>;

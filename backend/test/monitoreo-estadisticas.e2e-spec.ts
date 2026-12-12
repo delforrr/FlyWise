@@ -292,7 +292,6 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       'bts-queue',
       'etl-queue',
       'eurocontrol-queue',
-      'metrics-queue',
       'oag-queue',
     ]);
     expect(Object.keys(instantanea.colas[0].trabajos).sort()).toEqual([

@@ -38,15 +38,15 @@ Varias fuentes aportan vuelos con puntualidad: BTS (EE. UU.), OAG (resto del mun
 - **En contra:**
   - Republicar una población exige volver a leer sus vuelos.
   - Una fuente nueva no puede «mejorar» una población existente sin la autorización manual.
-- **Mecanismo latente (barrido de pendientes):**
-  - El worker programa cada 5 s el trabajo `recalcular` de la cola OTP. Ese trabajo vuelve a publicar las filas de `metricas_ruta` con `pendiente = true`: las que tienen publicación externa se limpian y las demás se publican como «Administrativa» (sin ejecución).
-  - La columna y el barrido vienen de una versión anterior, en la que cada operación cargada marcaba su población como pendiente: era un *outbox* persistente que tolera perder la notificación de la cola.
-  - **Hoy ningún flujo de producción marca filas como pendientes**; solo lo hace el helper de pruebas `test/helpers/marcar-pendiente.ts`. El barrido corre y no encuentra trabajo.
-  - Queda como deuda decidir si se reactiva (por ejemplo, para recalcular tras una edición manual del catálogo) o se elimina junto con la columna, en una migración.
+- **Barrido de pendientes, retirado (2026-12):**
+  - Una versión anterior marcaba como pendiente (`metricas_ruta.pendiente`) la población de cada operación cargada, y un trabajo de la cola `metrics-queue`, programado cada 5 s, la recalculaba. Si el recálculo fallaba, el mensaje quedaba en `error_actualizacion`. Era un *outbox* persistente que toleraba perder la notificación de la cola.
+  - Desde que la publicación recalcula la población dentro de la transacción que la publica (punto 3), ningún flujo marcaba filas: el barrido corría sin encontrar trabajo. La base de desarrollo no tenía filas pendientes ni con error.
+  - Se eliminaron el barrido, la cola y las dos columnas (migración `20261212T1846_sin_barrido_pendientes`), en un solo paso. Al desplegar, la API anterior puede fallar unos segundos entre la migración y el reinicio, y volver a una imagen anterior exige restaurar el respaldo previo a migrar. Se aceptó por ser una sola VM sin cargas durante el despliegue.
+  - El worker borra de Redis la cola retirada al arrancar (`COLAS_RETIRADAS` en `infraestructura/colas/colas-retiradas.ts`). Si no, el programador persistido seguiría creando trabajos sin worker.
+  - Si alguna vez hace falta recalcular por otra causa (por ejemplo, una edición manual del catálogo), se publica de nuevo la población desde su ejecución vigente, como en el punto 3.
 
 ## Dónde está en el código
 
 - `backend/src/operaciones/otp/dominio/otp.ts` y `autoridad-publicacion.ts`: reglas.
 - `backend/src/operaciones/otp/infraestructura/poblaciones-candidatas.repository.ts` y `publicacion.repository.ts`: publicación transaccional.
-- `backend/src/operaciones/otp/otp.processor.ts`, `aplicacion/recalcular-pendientes.ts` e `infraestructura/metricas-pendientes.repository.ts`: barrido de pendientes.
 - [Diagrama de carga y publicación](../diagrams/04-carga-publicacion.mermaid).

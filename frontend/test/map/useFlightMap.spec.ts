@@ -229,7 +229,7 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
       flightMap.fitRoute([-58.53, -34.82], [-80.29, 25.79]);
 
       expect(mockFitBounds).toHaveBeenCalledWith(
-        expect.any(Object),
+        [[-80.29, -34.82], [-58.53, 25.79]],
         expect.objectContaining({
           pitch: 35,
           duration: 1600,

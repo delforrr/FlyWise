@@ -2,7 +2,6 @@ import { Test } from '@nestjs/testing';
 import type { ExecutionContext } from '@nestjs/common';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { Queue, QueueEvents, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { createDatabase } from '../src/infraestructura/postgres/db.js';
 import { PrismaService } from '../src/infraestructura/postgres/prisma.service.js';
@@ -13,12 +12,10 @@ import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
 import { ConsultaOperacionesService } from '../src/operaciones/vuelos/consulta-operaciones.service.js';
 import { OtpController } from '../src/operaciones/otp/otp.controller.js';
 import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
-import { marcarPendiente } from './helpers/marcar-pendiente.js';
 import { publicarPoblacionesCandidatas } from '../src/operaciones/otp/infraestructura/poblaciones-candidatas.repository.js';
 import { crearValidationPipe } from '../src/common/validacion/validation-pipe.js';
 import { OtpRepository } from '../src/operaciones/otp/infraestructura/otp.repository.js';
 import { OtpService } from '../src/operaciones/otp/otp.service.js';
-import { OtpProcessor } from '../src/operaciones/otp/otp.processor.js';
 import { ubicacionAeropuerto } from '../src/catalogo/aeropuertos/ubicacion.js';
 import type { Operacion } from '../src/operaciones/dominio/operacion.js';
 import {
@@ -122,7 +119,6 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
             idRegistroFuente: randomUUID(),
             ejecucionId: ingesta.id,
           });
-          await marcarPendiente(tx, { ...base, ...datos });
           return vuelo;
         };
         // Publica el mes con la autoridad de la ingesta, como al cerrar una carga BTS.
@@ -132,36 +128,16 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
             { periodo, ejecucionId: ingesta.id, fuente: 'BTS' },
             () => true,
           );
-        const nombreCola = `metricas-test-${randomUUID()}`;
-        const connection = {
-          host: process.env.REDIS_HOST ?? 'localhost',
-          port: Number(process.env.REDIS_PORT ?? 6379),
-        };
-        const cola = new Queue(nombreCola, { connection });
-        const eventos = new QueueEvents(nombreCola, { connection });
-        const processor = new OtpProcessor(module.get(OtpService), cola);
-        const worker = new Worker(nombreCola, () => processor.process(), {
-          connection,
-        });
-        const recalcular = async () => {
-          const job = await cola.add('recalcular', {});
-          await job.waitUntilFinished(eventos, 15000);
-        };
         const detalle = async (id: string) =>
           cuerpo<Record<string, unknown> & { metrica: unknown }>(
             await api.get(`${vuelos}/${id}`).expect(200),
           );
         try {
-          await eventos.waitUntilReady();
           const vigente = await sembrar({});
           await sembrar({ numeroVuelo: 'FW2', demoraLlegadaMinutos: 40 });
-          expect((await detalle(vigente.id)).metrica).toMatchObject({
-            pendiente: true,
-            actualizadoEn: null,
-          });
+          // Sin publicar, la operación todavía no tiene métrica mensual.
+          expect((await detalle(vigente.id)).metrica).toBeNull();
           await publicar('2020-01');
-          // Con autoridad externa vigente, el recálculo solo limpia la marca.
-          await recalcular();
 
           // Lectura unificada: la operación trae su métrica mensual publicada.
           const leida = await detalle(vigente.id);
@@ -173,8 +149,6 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
               vuelosTotales: 2,
               vuelosPuntuales: 1,
               otp15: 50,
-              pendiente: false,
-              errorActualizacion: null,
               fuentes: ['BTS'],
             },
           });
@@ -271,22 +245,6 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
             vuelosPuntuales: 1,
             otp15: 50,
           });
-          await sembrar({ ...marzo, numeroVuelo: 'FW4' });
-          await module
-            .get(OtpService)
-            .registrarError(new Error('Error de actualización fixture'));
-          expect((await detalle(ultima.id)).metrica).toMatchObject({
-            pendiente: true,
-            errorActualizacion: 'Error de actualización fixture',
-          });
-          const publica = cuerpo<PaginaHttp<unknown>>(
-            await api
-              .get(metricas)
-              .query({ periodo: '2020-03', ...ruta })
-              .expect(200),
-          ).datos[0];
-          expect(publica).not.toHaveProperty('errorActualizacion');
-          expect(publica).not.toHaveProperty('pendiente');
 
           await api.get(vuelos).query({ limite: 101 }).expect(400);
           await api.get(vuelos).query({ archivo: 'todos' }).expect(400);
@@ -300,16 +258,7 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           expect((await detalle(vigente.id)).metrica).toMatchObject({
             vuelosTotales: 2,
           });
-          // Ni el mensaje interno del worker ni la procedencia ETL llegan al OPERATOR.
-          const conError = await detalle(ultima.id);
-          expect(conError.metrica).toMatchObject({
-            pendiente: true,
-            conErrorActualizacion: true,
-          });
-          expect(conError.metrica).not.toHaveProperty('errorActualizacion');
-          expect(JSON.stringify(conError)).not.toContain(
-            'Error de actualización fixture',
-          );
+          // La procedencia ETL no llega al OPERATOR.
           const ingerida = cuerpo<PaginaHttp<Record<string, unknown>>>(
             await api
               .get(vuelos)
@@ -326,10 +275,6 @@ describe('Operaciones y OTP mensual de solo lectura por HTTP', () => {
           rol = undefined;
           await api.get(vuelos).expect(403);
         } finally {
-          await worker.close();
-          await eventos.close();
-          await cola.obliterate();
-          await cola.close();
           await app.close();
         }
         throw rollback;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { margenAdaptativo, margenGlobal } from '../../app/features/map/utils/camaraMapa';
+import { limitesDe, margenAdaptativo, margenGlobal } from '../../app/features/map/utils/camaraMapa';
 import { cambioPorClic, objetoDelMapa } from '../../app/features/map/utils/seleccionDesdeMapa';
 import type { Aeropuerto } from '../../app/shared/types/airport';
 import type { FlightRoute } from '../../app/shared/types/route';
@@ -37,5 +37,16 @@ describe('márgenes de cámara', () => {
     expect(margenAdaptativo(375)).toEqual({ top: 90, bottom: 330, left: 24, right: 24 });
     expect(margenGlobal(375)).toEqual({ top: 110, bottom: 170, left: 48, right: 60 });
     expect(margenGlobal(1440)).toEqual({ top: 120, bottom: 130, left: 48, right: 60 });
+  });
+});
+
+describe('límites de cámara', () => {
+  it('devuelve la caja suroeste–noreste que contiene todos los puntos', () => {
+    expect(limitesDe([[-58.5, -34.8], [-80.3, 25.8], [2.5, 49]])).toEqual([[-80.3, -34.8], [2.5, 49]]);
+    expect(limitesDe([[10, 20]])).toEqual([[10, 20], [10, 20]]);
+  });
+
+  it('rechaza una lista vacía en lugar de devolver límites inválidos', () => {
+    expect(() => limitesDe([])).toThrow(RangeError);
   });
 });

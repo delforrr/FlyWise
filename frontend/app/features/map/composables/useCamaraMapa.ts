@@ -1,8 +1,7 @@
-import * as maplibregl from 'maplibre-gl';
 import type { Map } from 'maplibre-gl';
 import type { Ref, ShallowRef } from 'vue';
 import { useCatalog } from '~/features/map/composables/useCatalog';
-import { margenAdaptativo, margenGlobal, type MargenCamara } from '../utils/camaraMapa';
+import { limitesDe, margenAdaptativo, margenGlobal, type MargenCamara } from '../utils/camaraMapa';
 import { useGlobalMap } from './useGlobalMap';
 import { useMapPerformance } from './useMapPerformance';
 import type { Coordenadas } from '~/shared/types/geo';
@@ -32,11 +31,7 @@ export function useCamaraMapa(mapa: ShallowRef<Map | null>, inclinacion: Ref<num
       flyToAirport(aeropuerto.coordenadas, 5);
       return;
     }
-    const limites = new maplibregl.LngLatBounds(aeropuerto.coordenadas, aeropuerto.coordenadas);
-    for (const ruta of conectadas) {
-      limites.extend(ruta.origen.coordenadas);
-      limites.extend(ruta.destino.coordenadas);
-    }
+    const limites = limitesDe([aeropuerto.coordenadas, ...conectadas.flatMap(r => [r.origen.coordenadas, r.destino.coordenadas])]);
     mapa.value.fitBounds(limites, { padding: margenAdaptativo(), pitch: inclinar(35), duration: 1600, essential: true });
   }
 
@@ -55,8 +50,7 @@ export function useCamaraMapa(mapa: ShallowRef<Map | null>, inclinacion: Ref<num
       else if (selectedDestination.value) return fitHub(selectedDestination.value);
     }
     if (!origen || !destino) return;
-    const limites = new maplibregl.LngLatBounds(origen, origen);
-    limites.extend(destino);
+    const limites = limitesDe([origen, destino]);
     mapa.value.fitBounds(limites, {
       padding: opciones?.padding ?? margenAdaptativo(),
       pitch: inclinar(opciones?.pitch ?? 35),
@@ -70,11 +64,7 @@ export function useCamaraMapa(mapa: ShallowRef<Map | null>, inclinacion: Ref<num
     if (!mapa.value || selectedOrigin.value || selectedDestination.value) return;
     const rutas = globalMap.visibleRoutes.value;
     if (!rutas.length) return;
-    const limites = new maplibregl.LngLatBounds();
-    for (const ruta of rutas) {
-      limites.extend(ruta.origen.coordenadas);
-      limites.extend(ruta.destino.coordenadas);
-    }
+    const limites = limitesDe(rutas.flatMap(r => [r.origen.coordenadas, r.destino.coordenadas]));
     mapa.value.fitBounds(limites, { padding: margenGlobal(), maxZoom: 5, pitch: inclinar(30), duration: 1200 });
   }
 

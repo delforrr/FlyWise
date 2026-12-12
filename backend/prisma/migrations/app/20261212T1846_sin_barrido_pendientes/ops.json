@@ -1,0 +1,102 @@
+[
+  {
+    "id": "dropColumn.metricas_ruta.error_actualizacion",
+    "label": "Drop column \"error_actualizacion\" from \"metricas_ruta\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "error_actualizacion",
+        "table": "metricas_ruta"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"error_actualizacion\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "metricas_ruta",
+          "error_actualizacion"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"error_actualizacion\" on \"metricas_ruta\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"error_actualizacion\"",
+        "sql": "ALTER TABLE \"public\".\"metricas_ruta\" DROP COLUMN \"error_actualizacion\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"error_actualizacion\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "metricas_ruta",
+          "error_actualizacion"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"error_actualizacion\" on \"metricas_ruta\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.metricas_ruta.pendiente",
+    "label": "Drop column \"pendiente\" from \"metricas_ruta\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "pendiente",
+        "table": "metricas_ruta"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"pendiente\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "metricas_ruta",
+          "pendiente"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"pendiente\" on \"metricas_ruta\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"pendiente\"",
+        "sql": "ALTER TABLE \"public\".\"metricas_ruta\" DROP COLUMN \"pendiente\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"pendiente\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "metricas_ruta",
+          "pendiente"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"pendiente\" on \"metricas_ruta\""
+        }
+      }
+    ]
+  }
+]

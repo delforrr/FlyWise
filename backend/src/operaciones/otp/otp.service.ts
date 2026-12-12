@@ -1,8 +1,6 @@
 import { enLotes } from '../../common/utilidades/lotes.js';
-import { LOTE_METRICAS_PENDIENTES } from './aplicacion/recalcular-pendientes.js';
 import { OtpRepository } from './infraestructura/otp.repository.js';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { avisarCambio } from '../../infraestructura/cache/cambios-publicados.js';
 import { LecturasCacheService } from '../../infraestructura/cache/lecturas-cache.service.js';
 import { periodoParaFecha, periodosCerradosMapa } from '../dominio/periodos.js';
 import { clasificarOtp, porcentajeOtp } from './dominio/otp.js';
@@ -26,21 +24,6 @@ export class OtpService {
     // Opcional: sin caché (pruebas, otros procesos) la lectura va directa a la base.
     @Optional() private readonly cache?: LecturasCacheService,
   ) {}
-
-  async recalcularPendientes() {
-    let total = 0;
-    for (;;) {
-      const lote = await this.repository.recalcularLote();
-      total += lote;
-      // Cada lote ya está confirmado: publicó métricas visibles al mapa.
-      if (lote > 0) await avisarCambio('metricas');
-      if (lote < LOTE_METRICAS_PENDIENTES) return total;
-    }
-  }
-
-  registrarError(error: unknown) {
-    return this.repository.registrarError(error);
-  }
 
   /**
    * Período que usa una lectura del mapa: el mes explícito, el que corresponde a
