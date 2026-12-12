@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AeropuertoDestino from "~/features/turismo/components/AeropuertoDestino.vue";
+import ItinerarioDestino from "~/features/turismo/components/ItinerarioDestino.vue";
 import { useFichaDestino } from "~/features/turismo/composables/useFichaDestino";
+import { DIAS_ITINERARIO, useItinerario } from "~/features/turismo/composables/useItinerario";
 import { useAtraccionElegida } from "~/features/turismo/composables/useAtraccionElegida";
 import { useSeccionActiva } from "~/features/turismo/composables/useSeccionActiva";
 import {
@@ -35,6 +37,7 @@ const datos = computed(() => ficha.value?.datosPracticos ?? null);
 const eventos = computed(() => ficha.value?.eventos ?? null);
 const clima = computed(() => ficha.value?.clima ?? null);
 const llegadas = computed(() => ficha.value?.llegadas ?? null);
+const { dias, itinerario, estado: estadoItinerario, actualizando, reintentar: reintentarItinerario } = useItinerario(iata);
 const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?.secciones.length));
 </script>
 
@@ -102,6 +105,27 @@ const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?
             <MapaAtracciones v-if="ficha" :puntos="puntos" :centro="ficha.ciudad.centro" :aeropuertos="ficha.ciudad.aeropuertos" />
             <template #fallback><USkeleton class="h-72 w-full rounded-xl sm:h-96" /></template>
           </ClientOnly>
+        </BloqueFicha>
+
+        <BloqueFicha
+          v-if="guia"
+          id="itinerario"
+          titulo="Itinerario sugerido"
+          icono="i-lucide-route"
+          :estado="estadoItinerario"
+          mensaje-vacio="La guía no ubica sus atracciones en el mapa: no hay datos para armar un itinerario."
+          mensaje-error="No se pudo armar el itinerario porque la guía no respondió."
+        >
+          <ItinerarioDestino v-if="itinerario" v-model:dias="dias" :itinerario="itinerario" :opciones="DIAS_ITINERARIO" :actualizando="actualizando" :con-mapa="puntos.length > 0" @ver-en-mapa="elegir" />
+          <template v-if="itinerario?.guia" #fuente>
+            Las atracciones más populares de
+            <a :href="itinerario.guia.url" target="_blank" rel="noopener noreferrer" class="underline">Wikivoyage — {{ itinerario.guia.titulo }}</a>
+            <template v-if="itinerario.guia.idioma === 'en'"> (en inglés)</template>
+            ({{ itinerario.guia.licencia }}), ordenadas por la cantidad de Wikipedias que las tratan (Wikidata) y agrupadas por cercanía. Distancias en línea recta.
+          </template>
+          <template #accion-error>
+            <UButton size="xs" variant="subtle" color="neutral" icon="i-lucide-rotate-ccw" label="Reintentar" class="mt-2" @click="reintentarItinerario()" />
+          </template>
         </BloqueFicha>
 
         <template v-if="guia?.secciones.length">

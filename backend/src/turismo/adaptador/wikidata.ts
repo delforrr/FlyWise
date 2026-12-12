@@ -203,21 +203,33 @@ export function elegirCiudad(
 
 const ENTIDAD = /^Q\d+$/;
 
-/**
- * Foto (P18) de varias entidades, como las atracciones de la guía. Solo se interpolan
- * identificadores `Q<número>` validados.
- */
-export function urlImagenesEntidades(ids: string[]) {
-  const valores = ids
+/** `wd:Q1 wd:Q2` para un `VALUES`; solo pasan identificadores `Q<número>` validados. */
+const valoresEntidades = (ids: string[]) =>
+  ids
     .filter((id) => ENTIDAD.test(id))
     .map((id) => `wd:${id}`)
     .join(' ');
-  const consulta = `SELECT ?item (SAMPLE(?imagen) AS ?foto) WHERE {
-  VALUES ?item { ${valores} }
+const urlSparql = (consulta: string) =>
+  `https://query.wikidata.org/sparql?${new URLSearchParams({ query: consulta, format: 'json' }).toString()}`;
+
+/** Foto (P18) de varias entidades, como las atracciones de la guía. */
+export function urlImagenesEntidades(ids: string[]) {
+  return urlSparql(`SELECT ?item (SAMPLE(?imagen) AS ?foto) WHERE {
+  VALUES ?item { ${valoresEntidades(ids)} }
   ?item wdt:P18 ?imagen.
 }
-GROUP BY ?item`;
-  return `https://query.wikidata.org/sparql?${new URLSearchParams({ query: consulta, format: 'json' }).toString()}`;
+GROUP BY ?item`);
+}
+
+/**
+ * Cantidad de artículos sobre cada entidad en Wikipedias y proyectos hermanos
+ * (sitelinks): la medida de popularidad del itinerario.
+ */
+export function urlSitelinksEntidades(ids: string[]) {
+  return urlSparql(`SELECT ?item ?enlaces WHERE {
+  VALUES ?item { ${valoresEntidades(ids)} }
+  ?item wikibase:sitelinks ?enlaces.
+}`);
 }
 
 const ENTIDAD_URL = /^https?:\/\/www\.wikidata\.org\/entity\//;
@@ -235,4 +247,20 @@ export function interpretarImagenesEntidades(
     if (id && archivo && FOTO.test(archivo)) archivos[id] = archivo;
   }
   return archivos;
+}
+
+/** Sitelinks por entidad (`Q123` → 87); las que no aparecen no tienen artículos. */
+export function interpretarSitelinks(
+  respuesta: unknown,
+): Record<string, number> {
+  const filas =
+    (respuesta as { results?: { bindings?: Fila[] } })?.results?.bindings ?? [];
+  const enlaces: Record<string, number> = {};
+  for (const fila of filas) {
+    const id = ultimoTramo(valor(fila, 'item'), ENTIDAD_URL);
+    const cantidad = Number(valor(fila, 'enlaces'));
+    if (id && Number.isInteger(cantidad) && cantidad >= 0)
+      enlaces[id] = cantidad;
+  }
+  return enlaces;
 }

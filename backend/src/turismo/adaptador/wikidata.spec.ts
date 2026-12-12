@@ -6,7 +6,9 @@ import {
   nombreComparable,
   urlConsultaCiudades,
   interpretarImagenesEntidades,
+  interpretarSitelinks,
   urlImagenesEntidades,
+  urlSitelinksEntidades,
 } from './wikidata.js';
 
 describe('consultaCiudades', () => {
@@ -147,5 +149,31 @@ describe('imágenes de entidades', () => {
         },
       }),
     ).toEqual({ Q160112: 'Museo del Prado 2016.jpg' });
+  });
+});
+
+describe('sitelinks de entidades', () => {
+  it('interpola solo identificadores Q válidos', () => {
+    const consulta = new URL(
+      urlSitelinksEntidades(['Q90', 'Q1} DROP']),
+    ).searchParams.get('query');
+    expect(consulta).toContain('VALUES ?item { wd:Q90 }');
+    expect(consulta).toContain('wikibase:sitelinks');
+    expect(consulta).not.toContain('DROP');
+  });
+
+  it('devuelve la cantidad por entidad y descarta valores inválidos', () => {
+    const fila = (id: string, enlaces: string) => ({
+      item: { value: `http://www.wikidata.org/entity/${id}` },
+      enlaces: { value: enlaces },
+    });
+    expect(
+      interpretarSitelinks({
+        results: {
+          bindings: [fila('Q90', '312'), fila('Q2', 'x'), fila('Q3', '0')],
+        },
+      }),
+    ).toEqual({ Q90: 312, Q3: 0 });
+    expect(interpretarSitelinks(null)).toEqual({});
   });
 });

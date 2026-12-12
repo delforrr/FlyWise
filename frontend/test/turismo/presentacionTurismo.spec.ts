@@ -15,7 +15,7 @@ import { fichaFixture } from './fixtures';
 describe('presentación del módulo turístico', () => {
   it('el índice sigue las secciones de la guía y agrega el mapa solo si hay puntos', () => {
     expect(indiceFicha(fichaFixture()).map(e => e.id)).toEqual([
-      'resumen', 'clima', 'mapa', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar',
+      'resumen', 'clima', 'mapa', 'itinerario', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar',
     ]);
     // Sin guía el resumen ya lo dice: no va el bloque «Guía» vacío.
     expect(indiceFicha(fichaFixture({ guia: null })).map(e => e.id)).toEqual([

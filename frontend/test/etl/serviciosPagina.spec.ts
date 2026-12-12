@@ -8,12 +8,15 @@ vi.mock('~/features/etl/services/monitoreoService', async (original) => ({
 }));
 vi.mock('~/shared/composables/useBackendRequest', () => ({ useBackendRequest: () => request }));
 
+// La página se importa al cargar el archivo y no dentro de la prueba: transformarla tarda
+// varios segundos con la suite en paralelo y consumía el plazo de 5 s de la primera prueba.
+const { default: Cargas } = await import('~/pages/admin/index.vue');
+
 async function montar() {
   vi.stubGlobal('definePageMeta', vi.fn());
   vi.stubGlobal('useSeoMeta', vi.fn());
   vi.stubGlobal('useRoute', () => ({ query: {} }));
   vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }));
-  const { default: Cargas } = await import('~/pages/admin/index.vue');
   return mount(Cargas, { shallow: true, global: {
     stubs: {
       UAlert: { props: ['title', 'description'], template: '<div role="alert">{{ title }} {{ description }}</div>' },

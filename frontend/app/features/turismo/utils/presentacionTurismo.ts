@@ -145,6 +145,7 @@ export function indiceFicha(ficha: FichaDestino | null): EntradaIndice[] {
     ...(ficha?.galeria?.length ? [{ id: 'galeria', titulo: 'Fotos', icono: 'i-lucide-images' }] : []),
     { id: 'clima', titulo: 'Clima', icono: 'i-lucide-cloud-sun' },
     ...(puntosAtracciones(ficha?.guia ?? null).length ? [{ id: 'mapa', titulo: 'Mapa', icono: 'i-lucide-map-pin' }] : []),
+    ...(ficha?.guia ? [{ id: 'itinerario', titulo: 'Itinerario', icono: 'i-lucide-route' }] : []),
     ...(secciones?.length ? secciones : bloqueGuiaSinSecciones(ficha) ? [{ id: 'guia', titulo: 'Guía', icono: 'i-lucide-book-open' }] : []),
     { id: 'datos', titulo: 'Datos prácticos', icono: 'i-lucide-clipboard-list' },
     { id: 'eventos', titulo: 'Eventos', icono: 'i-lucide-siren' },

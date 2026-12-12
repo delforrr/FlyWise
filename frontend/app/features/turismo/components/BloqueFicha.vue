@@ -40,6 +40,7 @@ const oculto = useRevelar(seccion);
       <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {{ mensajeError ?? "La fuente no respondió. El resto de la página sigue disponible; probá recargar más tarde." }}
     </p>
+    <slot v-if="estado === 'error'" name="accion-error" />
     <p v-else-if="estado === 'vacio'" class="text-sm text-text-muted">{{ mensajeVacio }}</p>
     <slot v-else />
     <footer v-if="estado === 'listo' && $slots.fuente" class="mt-4 border-t border-border-subtle/70 pt-2 text-2xs text-text-muted">

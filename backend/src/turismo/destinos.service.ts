@@ -1,10 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { LecturasCacheService } from '../infraestructura/cache/lecturas-cache.service.js';
 import { OtpService } from '../operaciones/otp/otp.service.js';
 import {
@@ -19,7 +13,6 @@ import {
   type CiudadDestino,
   centroCiudad,
   ordenarLlegadas,
-  resolverCiudad,
   type AeropuertoCiudad,
 } from './dominio/destino.js';
 import { mesesAgradables } from './dominio/clima.js';
@@ -31,6 +24,7 @@ import {
 } from './dominio/fotos-listados.js';
 import { armarGaleria, candidatasGaleria } from './dominio/galeria.js';
 import { FuentesTurismo } from './fuentes-turismo.js';
+import { aeropuertosDeCiudad, lugarDeGuia } from './lugar-turistico.js';
 import { completarConPlazo } from './resumen-ciudades.js';
 
 /** Bloques de la página que dependen de una fuente y pueden faltar sin ocultar el resto. */
@@ -87,16 +81,6 @@ const SIN_FOTOS: FotosListados = { deEntidad: {}, imagenes: {} };
 function archivoDePortada(wikidata: CiudadWikidata | null) {
   return wikidata?.archivoFoto ?? wikidata?.archivoPortada ?? null;
 }
-const nombresPaisEn = new Intl.DisplayNames(['en'], { type: 'region' });
-
-function paisEnIngles(iso2: string | null) {
-  try {
-    return iso2 ? (nombresPaisEn.of(iso2.toUpperCase()) ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Módulo turístico: la ciudad sale del catálogo (agrupa sus aeropuertos) y cada bloque
  * de la página viene de su fuente. Una fuente que falla se informa en `errores` y deja
@@ -172,7 +156,10 @@ export class DestinosService {
   }
 
   async consultar(iata: string, origen?: string) {
-    const aeropuertos = await this.aeropuertos(iata.toUpperCase());
+    const aeropuertos = await aeropuertosDeCiudad(
+      this.repository,
+      iata.toUpperCase(),
+    );
     const [principal] = aeropuertos;
     const errores: BloqueDestino[] = [];
     const intentar = <T>(bloque: BloqueDestino, trabajo: Promise<T>) =>
@@ -287,21 +274,6 @@ export class DestinosService {
     return armarGaleria(candidatas, fotos);
   }
 
-  private async aeropuertos(iata: string) {
-    const resuelta = resolverCiudad(
-      await this.repository.aeropuertosDeCiudad(iata),
-    );
-    if (resuelta.tipo === 'ambigua')
-      throw new ConflictException(
-        `El código ${iata} corresponde a más de un aeropuerto`,
-      );
-    if (resuelta.tipo === 'inexistente')
-      throw new NotFoundException(
-        `Aeropuerto con código ${iata} no encontrado`,
-      );
-    return resuelta.aeropuertos;
-  }
-
   private ciudad(
     aeropuertos: AeropuertoCiudad[],
     centro: { lat: number; lon: number },
@@ -327,13 +299,7 @@ export class DestinosService {
   }
 
   private guia(principal: AeropuertoCiudad, wikidata: CiudadWikidata | null) {
-    return this.fuentes.guia({
-      ciudad: principal.ciudad,
-      paisEs: principal.pais,
-      paisEn: paisEnIngles(principal.codigoIsoPais),
-      // Con Wikidata se usan sus enlaces exactos (o se sabe que no hay artículo).
-      ...(wikidata && { articulos: wikidata.articulos }),
-    });
+    return this.fuentes.guia(lugarDeGuia(principal, wikidata));
   }
 
   private async eventos(

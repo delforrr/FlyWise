@@ -1,5 +1,5 @@
 import type { BackendRequest } from '~/shared/services/http';
-import type { CiudadIndice, FichaDestino } from '../types/turismo';
+import type { CiudadIndice, FichaDestino, ItinerarioDestino } from '../types/turismo';
 
 /** Lecturas públicas del módulo turístico. */
 export function createTurismoService(request: BackendRequest) {
@@ -12,5 +12,7 @@ export function createTurismoService(request: BackendRequest) {
         query: { origen: origen ?? undefined },
         signal,
       }),
+    itinerario: (iata: string, dias: number, signal?: AbortSignal) =>
+      request<ItinerarioDestino>(`/destinos/${encodeURIComponent(iata)}/itinerario`, { query: { dias }, signal }),
   };
 }

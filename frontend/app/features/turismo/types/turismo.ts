@@ -195,3 +195,33 @@ export interface FichaDestino {
   llegadas: LlegadasDestino | null;
   errores: BloqueDestino[];
 }
+
+/** Parada del itinerario sugerido (`GET /destinos/:iata/itinerario`). */
+export interface ParadaItinerario {
+  nombre: string;
+  descripcion: string | null;
+  url: string | null;
+  lat: number;
+  lon: number;
+  clave: 'ver' | 'hacer';
+  /** Sitelinks de Wikidata: en cuántas Wikipedias y proyectos tiene artículo; 0 sin entidad. */
+  popularidad: number;
+  /** Km en línea recta desde la parada anterior del día; null en la primera. */
+  kmDesdeAnterior: number | null;
+  wikidataUrl: string | null;
+  imagen: Imagen | null;
+}
+
+export interface DiaItinerario {
+  dia: number;
+  paradas: ParadaItinerario[];
+  km: number;
+}
+
+export interface ItinerarioDestino {
+  ciudad: string;
+  dias: number;
+  /** Guía de la que salen las paradas (la inglesa si la española no las ubica); null sin guía. */
+  guia: Pick<GuiaDestino, 'titulo' | 'url' | 'idioma' | 'licencia'> | null;
+  itinerario: DiaItinerario[];
+}

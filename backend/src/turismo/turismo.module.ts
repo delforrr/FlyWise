@@ -5,12 +5,14 @@ import { DestinosController } from './destinos.controller.js';
 import { DestinosRepository } from './destinos.repository.js';
 import { DestinosService } from './destinos.service.js';
 import { FuentesTurismo, PEDIR_JSON_TURISMO } from './fuentes-turismo.js';
+import { ItinerarioService } from './itinerario.service.js';
 
 @Module({
   imports: [OtpModule],
   controllers: [DestinosController],
   providers: [
     DestinosService,
+    ItinerarioService,
     DestinosRepository,
     FuentesTurismo,
     { provide: PEDIR_JSON_TURISMO, useFactory: () => crearPedirJson() },

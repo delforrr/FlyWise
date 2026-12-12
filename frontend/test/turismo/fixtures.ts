@@ -1,4 +1,4 @@
-import type { CiudadIndice, ClimaDestino, FichaDestino, LlegadaDestino, ListadoTuristico } from '../../app/features/turismo/types/turismo';
+import type { CiudadIndice, ClimaDestino, FichaDestino, ItinerarioDestino, LlegadaDestino, ListadoTuristico, ParadaItinerario } from '../../app/features/turismo/types/turismo';
 
 export const listado = (nombre: string, extra: Partial<ListadoTuristico> = {}): ListadoTuristico => ({
   nombre, descripcion: null, url: null, lat: null, lon: null, ...extra,
@@ -62,6 +62,24 @@ export function climaFixture(extra: Partial<ClimaDestino> = {}): ClimaDestino {
     fuente: 'Open-Meteo',
     licencia: 'CC BY 4.0',
     url: 'https://open-meteo.com/',
+    ...extra,
+  };
+}
+
+export const parada = (nombre: string, extra: Partial<ParadaItinerario> = {}): ParadaItinerario => ({
+  nombre, descripcion: null, url: null, lat: -34.6, lon: -58.38, clave: 'ver', popularidad: 0,
+  kmDesdeAnterior: null, wikidataUrl: null, imagen: null, ...extra,
+});
+
+export function itinerarioFixture(extra: Partial<ItinerarioDestino> = {}): ItinerarioDestino {
+  return {
+    ciudad: 'Buenos Aires',
+    dias: 2,
+    guia: { titulo: 'Buenos Aires', url: 'https://en.wikivoyage.org/wiki/Buenos_Aires', idioma: 'en', licencia: 'CC BY-SA 4.0' },
+    itinerario: [
+      { dia: 1, km: 1.4, paradas: [parada('Cabildo', { popularidad: 40 }), parada('Casa Rosada', { kmDesdeAnterior: 1.4 })] },
+      { dia: 2, km: 0, paradas: [parada('Caminito', { popularidad: 25 })] },
+    ],
     ...extra,
   };
 }

@@ -17,7 +17,7 @@ import MosaicoDestinos from '../../app/features/turismo/components/MosaicoDestin
 import TarjetaCiudad from '../../app/features/turismo/components/TarjetaCiudad.vue';
 import PaginaDestino from '../../app/pages/destinos/[iata].vue';
 import PaginaIndice from '../../app/pages/destinos/index.vue';
-import { ciudadIndice, fichaFixture } from './fixtures';
+import { ciudadIndice, fichaFixture, itinerarioFixture } from './fixtures';
 import { stubsUi } from './stubs';
 
 const global = {
@@ -26,8 +26,9 @@ const global = {
 };
 const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
 
-function preparar(fetcher: ReturnType<typeof vi.fn>) {
-  vi.stubGlobal('$fetch', fetcher);
+/** El itinerario se pide aparte: responde su fixture y el resto lo atiende `fetcher`. */
+function preparar(fetcher: ReturnType<typeof vi.fn>, itinerario: () => Promise<unknown> = () => Promise.resolve(itinerarioFixture())) {
+  vi.stubGlobal('$fetch', (url: string, opciones?: unknown) => (url.endsWith('/itinerario') ? itinerario() : fetcher(url, opciones)));
   vi.stubGlobal('useRoute', () => ruta);
   vi.stubGlobal('definePageMeta', vi.fn());
   vi.stubGlobal('useSeoMeta', vi.fn());
@@ -48,13 +49,28 @@ describe('página de destino', () => {
     await flushPromises();
     expect(fetcher).toHaveBeenCalledWith('/api/destinos/EZE', expect.objectContaining({ query: { origen: 'MIA' } }));
     expect(wrapper.get('nav[aria-label="Secciones del destino"]').findAll('a').map(a => a.attributes('href'))).toEqual([
-      '#resumen', '#clima', '#mapa', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
+      '#resumen', '#clima', '#mapa', '#itinerario', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
     ]);
+    expect(wrapper.get('#itinerario').text()).toContain('Día 1');
+    expect(wrapper.get('#itinerario footer').text()).toContain('(en inglés)');
     expect(wrapper.get('#eventos [role="alert"]').text()).toContain('La fuente no respondió');
     expect(wrapper.get('#datos').text()).toContain('peso argentino (ARS)');
     expect(wrapper.get('#seccion-ver').text()).toContain('Cabildo');
     expect(wrapper.get('#seccion-ver footer').text()).toContain('CC BY-SA 4.0');
     expect(wrapper.get('#llegar').text()).toContain('MIA → EZE');
+  });
+
+  it('si el itinerario falla, solo ese bloque queda en error y se puede reintentar', async () => {
+    const itinerario = vi.fn().mockRejectedValueOnce({ statusCode: 503 }).mockResolvedValue(itinerarioFixture());
+    preparar(vi.fn().mockResolvedValue(fichaFixture()), itinerario);
+    const wrapper = mount(PaginaDestino, { global });
+    await flushPromises();
+    expect(wrapper.get('#itinerario [role="alert"]').text()).toContain('la guía no respondió');
+    expect(wrapper.get('#seccion-ver').text()).toContain('Cabildo');
+    await wrapper.get('#itinerario button').trigger('click');
+    await flushPromises();
+    expect(itinerario).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('#itinerario').text()).toContain('Casa Rosada');
   });
 
   it('un código inexistente muestra el motivo sin ofrecer reintentar', async () => {

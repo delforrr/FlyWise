@@ -16,6 +16,7 @@ import { crearPedirJson } from '../src/turismo/adaptador/pedir-json.js';
 import { DestinosController } from '../src/turismo/destinos.controller.js';
 import { DestinosRepository } from '../src/turismo/destinos.repository.js';
 import { DestinosService } from '../src/turismo/destinos.service.js';
+import { ItinerarioService } from '../src/turismo/itinerario.service.js';
 import {
   FuentesTurismo,
   PEDIR_JSON_TURISMO,
@@ -162,6 +163,87 @@ async function sembrar(tx: Transaction) {
   });
 }
 
+/** La API de destinos sobre la transacción de la prueba, con las fuentes respondidas por `fetch`. */
+async function crearApp(tx: Transaction, fetch: typeof globalThis.fetch) {
+  const module = await Test.createTestingModule({
+    controllers: [DestinosController],
+    providers: [
+      DestinosService,
+      ItinerarioService,
+      DestinosRepository,
+      FuentesTurismo,
+      OtpService,
+      OtpRepository,
+      { provide: PEDIR_JSON_TURISMO, useValue: crearPedirJson({ fetch }) },
+      {
+        provide: PrismaService,
+        useValue: {
+          models: tx.orm.public,
+          db: {
+            sql: tx.sql,
+            raw: tx.raw,
+            orm: tx.orm,
+            toSql: tx.toSql.bind(tx),
+            query: tx.query.bind(tx),
+          },
+        },
+      },
+    ],
+  }).compile();
+  const app = module.createNestApplication();
+  app.useGlobalPipes(crearValidationPipe());
+  await app.init();
+  return app;
+}
+
+/** Guía con atracciones ubicadas: dos en el centro, una en La Boca y una sin entidad. */
+const GUIA_ITINERARIO = {
+  parse: {
+    title: 'Ciudad Qzñ',
+    wikitext: [
+      'Introducción.',
+      '== Ver ==',
+      '* {{ver|nombre=Obelisco|lat=-34.6037|long=-58.3816|wikidata=Q200}}',
+      '* {{ver|nombre=Caminito|lat=-34.6393|long=-58.3627|wikidata=Q300}}',
+      '* {{ver|nombre=Plaza de Mayo|lat=-34.6083|long=-58.3712}}',
+      '== Hacer ==',
+      '* {{hacer|nombre=Teatro Colón|lat=-34.6011|long=-58.3833|wikidata=Q400}}',
+      '* {{hacer|nombre=Sin ubicación|wikidata=Q500}}',
+    ].join('\n'),
+  },
+};
+
+/** Fuentes del itinerario: ciudad y sitelinks de Wikidata, la guía y Commons sin fotos. */
+function fetchItinerario(sitelinksCaidos: { activo: boolean }) {
+  const json = (cuerpo: unknown, status = 200) =>
+    Promise.resolve(new Response(JSON.stringify(cuerpo), { status }));
+  const fila = (id: string, enlaces: number) => ({
+    item: { value: `http://www.wikidata.org/entity/${id}` },
+    enlaces: { value: String(enlaces) },
+  });
+  return (entrada: string) => {
+    const url = new URL(entrada);
+    const consulta = url.searchParams.get('query') ?? '';
+    if (url.hostname === 'query.wikidata.org' && consulta.includes('sitelinks'))
+      return sitelinksCaidos.activo
+        ? json({}, 503)
+        : json({
+            results: {
+              bindings: [fila('Q300', 120), fila('Q200', 80), fila('Q400', 95)],
+            },
+          });
+    if (url.hostname === 'query.wikidata.org')
+      return json(
+        consulta.includes('P18')
+          ? { results: { bindings: [] } }
+          : fixtureTurismo('wikidata-ciudades'),
+      );
+    if (url.hostname === 'commons.wikimedia.org')
+      return json({ query: { pages: [] } });
+    return json(GUIA_ITINERARIO);
+  };
+}
+
 describe('Módulo turístico por HTTP', () => {
   const db = createDatabase();
   afterAll(() => db.close());
@@ -176,41 +258,10 @@ describe('Módulo turístico por HTTP', () => {
     try {
       await db.transaction(async (tx) => {
         await sembrar(tx);
-        const module = await Test.createTestingModule({
-          controllers: [DestinosController],
-          providers: [
-            DestinosService,
-            DestinosRepository,
-            FuentesTurismo,
-            OtpService,
-            OtpRepository,
-            {
-              provide: PEDIR_JSON_TURISMO,
-              useValue: crearPedirJson({
-                fetch: fetchFalso(
-                  pedidos,
-                  wikivoyage429,
-                ) as unknown as typeof fetch,
-              }),
-            },
-            {
-              provide: PrismaService,
-              useValue: {
-                models: tx.orm.public,
-                db: {
-                  sql: tx.sql,
-                  raw: tx.raw,
-                  orm: tx.orm,
-                  toSql: tx.toSql.bind(tx),
-                  query: tx.query.bind(tx),
-                },
-              },
-            },
-          ],
-        }).compile();
-        app = module.createNestApplication();
-        app.useGlobalPipes(crearValidationPipe());
-        await app.init();
+        app = await crearApp(
+          tx,
+          fetchFalso(pedidos, wikivoyage429) as unknown as typeof fetch,
+        );
         const api = request(app.getHttpServer() as Server);
 
         const { body: ficha } = (await api
@@ -296,6 +347,93 @@ describe('Módulo turístico por HTTP', () => {
         await api.get('/destinos/QZA').query({ origen: 'xx' }).expect(400);
         await api.get('/destinos').query({ q: 'q' }).expect(400);
         expect(pedidos).not.toContain('travel.gc.ca');
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    } finally {
+      await app?.close();
+    }
+  }, 30000);
+
+  it('sugiere un itinerario por días con las atracciones más populares', async () => {
+    const rollback = new Error('rollback itinerario');
+    let app: INestApplication | undefined;
+    const sitelinksCaidos = { activo: false };
+    interface Itinerario {
+      dias: number;
+      guia: { titulo: string } | null;
+      itinerario: {
+        dia: number;
+        km: number;
+        paradas: {
+          nombre: string;
+          popularidad: number;
+          kmDesdeAnterior: number | null;
+          wikidataUrl: string | null;
+        }[];
+      }[];
+    }
+    try {
+      await db.transaction(async (tx) => {
+        await sembrar(tx);
+        app = await crearApp(
+          tx,
+          fetchItinerario(sitelinksCaidos) as unknown as typeof fetch,
+        );
+        const api = request(app.getHttpServer() as Server);
+        const leer = async (dias?: number) =>
+          (
+            (await api
+              .get('/destinos/QZA/itinerario')
+              .query(dias ? { dias } : {})
+              .expect(200)) as { body: Itinerario }
+          ).body;
+
+        const tresDias = await leer();
+        expect(tresDias.dias).toBe(3);
+        expect(tresDias.guia?.titulo).toBe('Ciudad Qzñ');
+        // Cuatro con ubicación en tres días: arranca por la más popular y no se pierde ninguna.
+        const paradas = tresDias.itinerario.flatMap((d) => d.paradas);
+        expect(paradas.map((p) => p.nombre).sort()).toEqual([
+          'Caminito',
+          'Obelisco',
+          'Plaza de Mayo',
+          'Teatro Colón',
+        ]);
+        expect(paradas[0]).toMatchObject({
+          nombre: 'Caminito',
+          popularidad: 120,
+          kmDesdeAnterior: null,
+          wikidataUrl: 'https://www.wikidata.org/wiki/Q300',
+        });
+
+        // En un día, el recorrido mide las distancias con PostGIS: Obelisco–Colón ≈ 0,3 km.
+        const [unDia] = (await leer(1)).itinerario;
+        expect(unDia.paradas.map((p) => p.nombre)).toEqual([
+          'Caminito',
+          'Plaza de Mayo',
+          'Obelisco',
+          'Teatro Colón',
+        ]);
+        expect(unDia.paradas[3].kmDesdeAnterior).toBeGreaterThan(0.2);
+        expect(unDia.paradas[3].kmDesdeAnterior).toBeLessThan(0.5);
+        expect(unDia.km).toBeGreaterThan(4);
+
+        // Sin popularidad de Wikidata, el itinerario sale igual con el orden de la guía.
+        sitelinksCaidos.activo = true;
+        const [sinPopularidad] = (await leer(1)).itinerario;
+        expect(sinPopularidad.paradas[0].nombre).toBe('Obelisco');
+
+        await api
+          .get('/destinos/QZA/itinerario')
+          .query({ dias: 0 })
+          .expect(400);
+        await api
+          .get('/destinos/QZA/itinerario')
+          .query({ dias: 6 })
+          .expect(400);
+        await api.get('/destinos/QZX/itinerario').expect(404);
         throw rollback;
       });
     } catch (error) {

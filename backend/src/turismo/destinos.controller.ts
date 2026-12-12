@@ -1,6 +1,8 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { DestinosService } from './destinos.service.js';
+import { ConsultaItinerarioDto } from './dto/consulta-itinerario.dto.js';
+import { ItinerarioService } from './itinerario.service.js';
 import { CodigoIataDto } from './dto/codigo-iata.dto.js';
 import {
   BuscarDestinosDto,
@@ -10,7 +12,10 @@ import {
 @ApiTags('Destinos')
 @Controller('destinos')
 export class DestinosController {
-  constructor(private readonly destinos: DestinosService) {}
+  constructor(
+    private readonly destinos: DestinosService,
+    private readonly itinerarios: ItinerarioService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -43,5 +48,20 @@ export class DestinosController {
     @Query() { origen }: ConsultaDestinoDto,
   ) {
     return this.destinos.consultar(iata, origen);
+  }
+
+  @Get(':iata/itinerario')
+  @ApiOperation({
+    summary: 'Itinerario sugerido por días con las atracciones más populares',
+    description:
+      'Atracciones de «Ver» y «Hacer» de Wikivoyage con ubicación, rankeadas por sitelinks de ' +
+      'Wikidata y agrupadas por cercanía (PostGIS), hasta 4 por día. 503 si la guía no responde.',
+  })
+  @ApiParam({ name: 'iata', example: 'MAD' })
+  itinerario(
+    @Param() { iata }: CodigoIataDto,
+    @Query() { dias }: ConsultaItinerarioDto,
+  ) {
+    return this.itinerarios.itinerario(iata, dias);
   }
 }

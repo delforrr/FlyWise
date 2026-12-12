@@ -21,8 +21,10 @@ import { ErrorFuente, type PedirJson } from './adaptador/pedir-json.js';
 import {
   elegirCiudad,
   interpretarImagenesEntidades,
+  interpretarSitelinks,
   urlConsultaCiudades,
   urlImagenesEntidades,
+  urlSitelinksEntidades,
 } from './adaptador/wikidata.js';
 import { buscarGuia, type LugarBuscado } from './adaptador/wikivoyage.js';
 import { promediosMensuales } from './dominio/clima.js';
@@ -146,6 +148,20 @@ export class FuentesTurismo {
       async () =>
         interpretarImagenesEntidades(
           await this.pedir(urlImagenesEntidades(ordenados)),
+        ),
+    );
+  }
+
+  /** Popularidad (sitelinks de Wikidata) de las atracciones del itinerario, en una consulta. */
+  popularidadEntidades(ids: string[]) {
+    const ordenados = [...new Set(ids)].sort();
+    return this.consultar(
+      'turismo-sitelinks',
+      { ids: ordenados },
+      () => TTL.wikidata,
+      async () =>
+        interpretarSitelinks(
+          await this.pedir(urlSitelinksEntidades(ordenados)),
         ),
     );
   }

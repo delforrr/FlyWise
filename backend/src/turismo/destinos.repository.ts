@@ -191,4 +191,34 @@ export class DestinosRepository {
     );
     return new Map(filas.map(({ id, km }) => [id, km]));
   }
+
+  /**
+   * Distancias ortodrómicas en km entre todos los puntos (`matriz[i][j]`), para agrupar el
+   * itinerario. Con 20 paradas como máximo son 400 pares: una sola consulta.
+   */
+  async matrizDistanciasKm(
+    puntos: { lat: number; lon: number }[],
+  ): Promise<number[][]> {
+    const matriz = puntos.map(() => puntos.map(() => 0));
+    if (puntos.length < 2) return matriz;
+    const { db } = this.prisma;
+    const filas = await db.query(
+      db.raw.sql`
+        WITH p AS (
+          SELECT (orden - 1)::int4 AS i,
+            ST_SetSRID(ST_MakePoint((punto->>'lon')::float8, (punto->>'lat')::float8), 4326) AS geo
+          FROM jsonb_array_elements(${JSON.stringify(puntos)}::jsonb) WITH ORDINALITY AS t(punto, orden)
+        )
+        SELECT a.i, b.i AS j, ST_DistanceSphere(a.geo, b.geo) / 1000 AS km
+        FROM p a JOIN p b ON a.i < b.i
+      `
+        .returnsRow({ i: 'pg/int4@1', j: 'pg/int4@1', km: 'pg/float8@1' })
+        .build(),
+    );
+    for (const { i, j, km } of filas) {
+      matriz[i][j] = km;
+      matriz[j][i] = km;
+    }
+    return matriz;
+  }
 }
