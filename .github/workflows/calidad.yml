@@ -22,6 +22,15 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # sesion.spec.ts y sesiones-refresco.service.spec.ts usan un Redis real en 127.0.0.1:6379,
+    # como el de desarrollo.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,6 +61,8 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      # startup.e2e-spec.ts arranca dist/main.js para comprobar la validación del entorno.
+      - run: npm run build
       # Mismo camino que en local: docker-compose.test.yml, plantilla migrada y base descartable.
       # El script usa psql, que trae la imagen ubuntu-latest.
       - run: npm run test:e2e:entorno
