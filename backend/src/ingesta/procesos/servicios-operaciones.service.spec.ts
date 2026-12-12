@@ -89,3 +89,52 @@ describe('ServiciosOperacionesService.listar: espera de cuota', () => {
     expect(esperaCuotaHasta).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ServiciosOperacionesService.guardar: servicios de sistema', () => {
+  const sistema = (proveedor: string) => ({
+    id: proveedor,
+    proveedor,
+    esSistema: true,
+    pausado: false,
+    expresionCron: '',
+    zonaHoraria: 'UTC',
+    configuracion: { conexion: {} },
+  });
+  const armar = (proveedor: string) => {
+    const actualizarOperacion = jest.fn((_id: string, datos: object) =>
+      Promise.resolve({ ...sistema(proveedor), ...datos }),
+    );
+    const service = new ServiciosOperacionesService(
+      {
+        buscarOperacion: () => Promise.resolve(sistema(proveedor)),
+        actualizarOperacion,
+      } as never,
+      {} as never,
+      { operaciones: () => ({ validar: jest.fn() }) } as never,
+      { sincronizar: jest.fn() } as never,
+    );
+    return { service, actualizarOperacion };
+  };
+  const dto = (proveedor: string) =>
+    ({
+      nombre: 'Servicio',
+      pausado: false,
+      proveedor,
+      periodo: '',
+      expresionCron: '0 1 7 * *',
+      zonaHoraria: 'UTC',
+    }) as never;
+
+  it('permite programar el servicio de sistema de BTS sin cambiar su proveedor', async () => {
+    const { service, actualizarOperacion } = armar('BTS');
+    await service.guardar(dto('BTS'), 'BTS');
+    expect(actualizarOperacion).toHaveBeenCalled();
+  });
+
+  it('rechaza cambiar el proveedor de un servicio de sistema', async () => {
+    const { service } = armar('BTS');
+    await expect(service.guardar(dto('OAG'), 'BTS')).rejects.toThrow(
+      'El servicio BTS del sistema conserva su proveedor',
+    );
+  });
+});

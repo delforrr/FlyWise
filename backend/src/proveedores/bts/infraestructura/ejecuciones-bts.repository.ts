@@ -7,6 +7,7 @@ import {
   type ServicioAdmitido,
 } from '../../../ingesta/servicios/admision-operaciones.js';
 import type { ProgramacionServicio } from '../../../ingesta/servicios/programacion-servicio.js';
+import { SERVICIO_BTS } from '../servicio-bts.js';
 import { SERVICIO_BTS_ID } from '../../../ingesta/servicios/servicios.constants.js';
 import {
   publicarEjecucion,
@@ -56,23 +57,11 @@ export class EjecucionesBtsRepository {
     return this.prisma.models.Servicio.first({ id });
   }
 
-  /** BTS no se siembra: su servicio por defecto nace con la primera carga manual. */
+  /** Respaldo para bases donde la siembra aún no creó el servicio de sistema de BTS. */
   async asegurarServicio() {
-    await this.prisma.models.Servicio.createAndCount(
-      [
-        {
-          id: SERVICIO_BTS_ID,
-          nombre: 'BTS: On-Time Performance',
-          slug: 'bts',
-          proveedor: 'BTS',
-          entidadDestino: 'otp_metrics',
-          descripcion: 'Cargas mensuales manuales de BTS.',
-          esSistema: true,
-          configuracion: { conexion: {}, mapeoEsquema: [] },
-        },
-      ],
-      { onConflict: 'skip' },
-    );
+    await this.prisma.models.Servicio.createAndCount([SERVICIO_BTS], {
+      onConflict: 'skip',
+    });
   }
 
   /**

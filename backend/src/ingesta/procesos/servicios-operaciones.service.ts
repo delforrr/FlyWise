@@ -141,9 +141,9 @@ export class ServiciosOperacionesService {
         }),
       );
     }
-    if (actual?.esSistema && conexion.proveedor !== 'OAG')
+    if (actual?.esSistema && conexion.proveedor !== actual.proveedor)
       throw new BadRequestException(
-        'El servicio OAG del sistema conserva su proveedor',
+        `El servicio ${actual.proveedor} del sistema conserva su proveedor`,
       );
     const row = await this.servicios.actualizarOperacion(id, datos);
     if (!row)
