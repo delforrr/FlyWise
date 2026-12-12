@@ -32,7 +32,12 @@ const CONTEXTOS_POR_ETIQUETA: Record<string, string[]> = {
   ],
   ACCESO: ['AutenticacionService', 'SesionesRefrescoService'],
   ADMIN: ['UsuariosService'],
-  TURISMO: ['FuentesTurismo', 'DestinosService'],
+  TURISMO: [
+    'FuentesTurismo',
+    'DestinosService',
+    'ItinerarioService',
+    'PreciosService',
+  ],
   BASE: ['PrismaService'],
   REDIS: ['RedisService', 'LatenciasRedis'],
   API: ['FiltroExcepcionesHttp', 'InterceptorTiempoRespuesta'],

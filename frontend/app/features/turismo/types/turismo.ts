@@ -225,3 +225,28 @@ export interface ItinerarioDestino {
   guia: Pick<GuiaDestino, 'titulo' | 'url' | 'idioma' | 'licencia'> | null;
   itinerario: DiaItinerario[];
 }
+
+/** Pasaje más barato de ida y vuelta de un mes (RF-04.1), según Aviasales. */
+export interface PrecioMes {
+  /** `YYYY-MM`. */
+  mes: string;
+  precio: number;
+  aerolinea: string | null;
+  nombreAerolinea: string | null;
+  numeroVuelo: string | null;
+  escalas: number;
+  salida: string | null;
+  regreso: string | null;
+}
+
+export interface PreciosDestino {
+  origen: string;
+  destino: string;
+  moneda: string;
+  fuente: string;
+  url: string;
+  /** false sin token del proveedor: el bloque lo informa en lugar de fallar. */
+  configurado: boolean;
+  /** Ordenados de menor a mayor precio. */
+  precios: PrecioMes[];
+}

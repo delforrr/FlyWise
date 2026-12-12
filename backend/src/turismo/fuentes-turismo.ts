@@ -26,6 +26,11 @@ import {
   urlImagenesEntidades,
   urlSitelinksEntidades,
 } from './adaptador/wikidata.js';
+import {
+  encabezadosTravelpayouts,
+  interpretarPreciosMensuales,
+  urlPreciosMensuales,
+} from './adaptador/travelpayouts.js';
 import { buscarGuia, type LugarBuscado } from './adaptador/wikivoyage.js';
 import { promediosMensuales } from './dominio/clima.js';
 import { unirEventos, VENTANA_EVENTOS_DIAS } from './dominio/eventos.js';
@@ -40,6 +45,8 @@ export const TTL = {
   wikidata: 7 * DIA,
   eventos: 3600,
   pronostico: 3600,
+  /** Travelpayouts renueva sus precios cacheados varias veces al día. */
+  precios: 12 * 3600,
   /** Los promedios de cinco años cambian una vez al año. */
   climaMensual: 30 * DIA,
   /** «No hay artículo/ciudad» es definitivo pero puede crearse: se vuelve a mirar al día. */
@@ -162,6 +169,22 @@ export class FuentesTurismo {
       async () =>
         interpretarSitelinks(
           await this.pedir(urlSitelinksEntidades(ordenados)),
+        ),
+    );
+  }
+
+  /** Precio más bajo por mes del tramo; el token no forma parte de la clave de caché. */
+  preciosMensuales(origen: string, destino: string, token: string) {
+    return this.consultar(
+      'turismo-precios',
+      { origen, destino },
+      () => TTL.precios,
+      async () =>
+        interpretarPreciosMensuales(
+          await this.pedir(
+            urlPreciosMensuales(origen, destino),
+            encabezadosTravelpayouts(token),
+          ),
         ),
     );
   }

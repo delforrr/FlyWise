@@ -15,11 +15,11 @@ import { fichaFixture } from './fixtures';
 describe('presentación del módulo turístico', () => {
   it('el índice sigue las secciones de la guía y agrega el mapa solo si hay puntos', () => {
     expect(indiceFicha(fichaFixture()).map(e => e.id)).toEqual([
-      'resumen', 'clima', 'mapa', 'itinerario', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar',
+      'resumen', 'clima', 'mapa', 'itinerario', 'seccion-ver', 'seccion-seguridad', 'datos', 'eventos', 'llegar', 'precios',
     ]);
     // Sin guía el resumen ya lo dice: no va el bloque «Guía» vacío.
     expect(indiceFicha(fichaFixture({ guia: null })).map(e => e.id)).toEqual([
-      'resumen', 'clima', 'datos', 'eventos', 'llegar',
+      'resumen', 'clima', 'datos', 'eventos', 'llegar', 'precios',
     ]);
     // Con guía sin secciones, o mientras carga, va el bloque genérico.
     const sinSecciones = fichaFixture();

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import AeropuertoDestino from "~/features/turismo/components/AeropuertoDestino.vue";
 import ItinerarioDestino from "~/features/turismo/components/ItinerarioDestino.vue";
+import PreciosDestino from "~/features/turismo/components/PreciosDestino.vue";
 import { useFichaDestino } from "~/features/turismo/composables/useFichaDestino";
 import { DIAS_ITINERARIO, useItinerario } from "~/features/turismo/composables/useItinerario";
+import { usePrecios } from "~/features/turismo/composables/usePrecios";
 import { useAtraccionElegida } from "~/features/turismo/composables/useAtraccionElegida";
 import { useSeccionActiva } from "~/features/turismo/composables/useSeccionActiva";
 import {
@@ -38,6 +40,7 @@ const eventos = computed(() => ficha.value?.eventos ?? null);
 const clima = computed(() => ficha.value?.clima ?? null);
 const llegadas = computed(() => ficha.value?.llegadas ?? null);
 const { dias, itinerario, estado: estadoItinerario, actualizando, reintentar: reintentarItinerario } = useItinerario(iata);
+const { origen: origenPrecios, precios, estado: estadoPrecios, actualizando: cotizando, reintentar: reintentarPrecios } = usePrecios(iata, origen);
 const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?.secciones.length));
 </script>
 
@@ -195,6 +198,25 @@ const estadoGuia = computed(() => estadoBloque(ficha.value, "guia", !guia.value?
           mensaje-vacio="No hay vuelos directos a esta ciudad en el catálogo."
         >
           <LlegadasDestino v-if="llegadas && ficha" :llegadas="llegadas" :ciudad="ficha.ciudad.nombre" />
+        </BloqueFicha>
+
+        <BloqueFicha
+          id="precios"
+          titulo="Precios orientativos"
+          icono="i-lucide-tag"
+          :estado="estadoPrecios"
+          mensaje-vacio="La consulta de precios de pasajes no está configurada en este servidor."
+          mensaje-error="El servicio de precios no respondió. Probá en unos minutos."
+        >
+          <PreciosDestino v-if="precios" v-model:origen="origenPrecios" :precios="precios" :actualizando="cotizando" />
+          <template v-if="precios" #fuente>
+            Precio orientativo: el pasaje de ida y vuelta más barato de cada mes en búsquedas recientes de
+            <a :href="precios.url" target="_blank" rel="noopener noreferrer" class="underline">{{ precios.fuente }}</a>, en {{ precios.moneda }}.
+            No es una oferta: puede cambiar o no estar disponible al comprar.
+          </template>
+          <template #accion-error>
+            <UButton size="xs" variant="subtle" color="neutral" icon="i-lucide-rotate-ccw" label="Reintentar" class="mt-2" @click="reintentarPrecios()" />
+          </template>
         </BloqueFicha>
       </div>
     </div>

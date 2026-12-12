@@ -210,6 +210,7 @@ Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega 
   - Las ordena por popularidad: la cantidad de Wikipedias y proyectos con artículo sobre el lugar (sitelinks de Wikidata). Sin entidad o sin respuesta de Wikidata vale 0 y manda el orden de la guía.
   - Elige hasta 4 por día. Cada día arranca por la más popular que queda y suma las más cercanas a su grupo según las distancias de PostGIS (`ST_DistanceSphere`); dentro del día el recorrido va a la parada más cercana. Informa los km en línea recta entre paradas.
   - Responde 503 si la guía no responde, para no confundir la caída con «sin atracciones».
+- `GET /api/destinos/:iata/precios[?origen=IATA]` (RF-04.1) da el precio más bajo de ida y vuelta por mes, en USD, desde `origen` (EZE si no se indica), del más barato al más caro. Sale de la Data API de Travelpayouts (lo que vieron los usuarios de Aviasales en los últimos días), así que es orientativo y puede no estar disponible al buscarlo. Necesita `TRAVELPAYOUTS_TOKEN`; sin él responde `configurado: false`. 503 si la fuente no responde.
 - Responde 404 si el código no existe y 409 si es ambiguo. Cada fuente degrada por separado: la que falla queda en `null` y se nombra en `errores` (`datos`, `guia`, `portada`, `galeria`, `eventos`, `clima`, `llegadas`). Si solo faltan los promedios del clima, el bloque sigue sin «mejor época», y el resto se muestra.
 
 | Fuente | Uso | Licencia |
@@ -218,10 +219,11 @@ Páginas públicas `/destinos` (índice) y `/destinos/[iata]` (ficha). Se llega 
 | [Wikimedia Commons](https://commons.wikimedia.org) | Portada y fotos de las tarjetas (imagen de la ciudad o, si falta, banner de Wikivoyage) galería (imágenes del artículo, sin vectores, panorámicas ni miniaturas) y fotos de las atracciones (480 px). | La del archivo; se muestran autor, licencia y enlace |
 | [Wikidata](https://www.wikidata.org) | Ciudad de cada aeropuerto (P931), coordenadas, enlaces a los artículos y datos prácticos, en una sola consulta SPARQL. Sitelinks de las atracciones para el itinerario. | CC0 1.0 |
 | [Open-Meteo](https://open-meteo.com) | Clima actual y pronóstico (`/v1/forecast`), y reanálisis ERA5 diario (`archive-api`) para los promedios mensuales. Sin clave. | CC BY 4.0, con atribución |
+| [Travelpayouts](https://www.travelpayouts.com) (Aviasales Data API) | Precio orientativo más bajo por mes (`/v1/prices/monthly`, USD), con el token en el encabezado `x-access-token`. | Términos del programa de afiliados de Travelpayouts |
 | [GDACS](https://www.gdacs.org) | Sismos, ciclones, inundaciones, volcanes, sequías e incendios de los últimos 30 días o activos. Radio según severidad: 150 km (verde), 300 km (naranja), 1000 km (roja y ciclones naranjas o rojos). Las sequías cuentan por país afectado. No se muestran en el mapa. | Uso público con cita de la fuente |
 
 **Caché (Redis, `LecturasCacheService`):**
-- La guía, Wikidata (también los sitelinks del itinerario), la portada y la galería se guardan 7 días, los eventos y el pronóstico 1 hora, y los promedios mensuales del clima 30 días. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
+- La guía, Wikidata (también los sitelinks del itinerario), la portada y la galería se guardan 7 días, los precios 12 horas, los eventos y el pronóstico 1 hora, y los promedios mensuales del clima 30 días. Las llegadas se guardan 5 minutos y se invalidan con el dominio de métricas o catálogo.
 - «Sin guía» o «sin ciudad» solo se guarda si la fuente lo confirmó, y por 1 día.
 - Un fallo (caída, 5xx, 429) nunca se guarda como ausencia. Se recuerda entre 1 y 15 minutos (Retry-After si la fuente lo envía) para no insistir.
 - El cliente HTTP no reintenta: un 429 pausa ese host hasta que vence la espera.

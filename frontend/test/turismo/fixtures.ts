@@ -1,4 +1,4 @@
-import type { CiudadIndice, ClimaDestino, FichaDestino, ItinerarioDestino, LlegadaDestino, ListadoTuristico, ParadaItinerario } from '../../app/features/turismo/types/turismo';
+import type { CiudadIndice, ClimaDestino, FichaDestino, ItinerarioDestino, LlegadaDestino, ListadoTuristico, ParadaItinerario, PreciosDestino } from '../../app/features/turismo/types/turismo';
 
 export const listado = (nombre: string, extra: Partial<ListadoTuristico> = {}): ListadoTuristico => ({
   nombre, descripcion: null, url: null, lat: null, lon: null, ...extra,
@@ -79,6 +79,22 @@ export function itinerarioFixture(extra: Partial<ItinerarioDestino> = {}): Itine
     itinerario: [
       { dia: 1, km: 1.4, paradas: [parada('Cabildo', { popularidad: 40 }), parada('Casa Rosada', { kmDesdeAnterior: 1.4 })] },
       { dia: 2, km: 0, paradas: [parada('Caminito', { popularidad: 25 })] },
+    ],
+    ...extra,
+  };
+}
+
+export function preciosFixture(extra: Partial<PreciosDestino> = {}): PreciosDestino {
+  return {
+    origen: 'EZE',
+    destino: 'MAD',
+    moneda: 'USD',
+    fuente: 'Aviasales (Travelpayouts)',
+    url: 'https://www.aviasales.com/',
+    configurado: true,
+    precios: [
+      { mes: '2027-04', precio: 830, aerolinea: 'AV', nombreAerolinea: 'Avianca', numeroVuelo: '86', escalas: 1, salida: '2027-04-10T09:00:00-03:00', regreso: '2027-04-24T12:00:00+02:00' },
+      { mes: '2026-12', precio: 1017, aerolinea: 'KL', nombreAerolinea: null, numeroVuelo: '702', escalas: 0, salida: '2026-12-23T17:00:00-03:00', regreso: null },
     ],
     ...extra,
   };

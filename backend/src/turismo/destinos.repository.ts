@@ -221,4 +221,18 @@ export class DestinosRepository {
     }
     return matriz;
   }
+
+  /** Nombre del catálogo de cada aerolínea vigente por su IATA. */
+  async nombresAerolineas(iatas: string[]): Promise<Map<string, string>> {
+    if (!iatas.length) return new Map();
+    const filas = await this.prisma.models.Aerolinea.where((a) =>
+      a.iata.in(iatas),
+    )
+      .where({ archivadoEn: null })
+      .select('iata', 'nombre')
+      .all();
+    return new Map(
+      filas.flatMap(({ iata, nombre }) => (iata ? [[iata, nombre]] : [])),
+    );
+  }
 }

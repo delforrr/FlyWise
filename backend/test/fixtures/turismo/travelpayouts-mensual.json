@@ -1,0 +1,50 @@
+{
+  "data": {
+    "2026-12": {
+      "origin": "BUE",
+      "destination": "MAD",
+      "airline": "KL",
+      "departure_at": "2026-12-23T17:00:00-03:00",
+      "return_at": "2027-01-01T06:00:00+01:00",
+      "expires_at": "2026-12-12T05:43:51Z",
+      "price": 1017,
+      "flight_number": 702,
+      "transfers": 1
+    },
+    "2027-01": {
+      "origin": "BUE",
+      "destination": "MAD",
+      "airline": "AC",
+      "departure_at": "2027-01-25T16:45:00-03:00",
+      "return_at": "2027-02-11T13:25:00+01:00",
+      "expires_at": "2026-12-12T05:43:51Z",
+      "price": 963,
+      "flight_number": 91,
+      "transfers": 2
+    },
+    "2027-02": {
+      "origin": "BUE",
+      "destination": "MAD",
+      "airline": "LA",
+      "departure_at": "2027-02-21T21:15:00-03:00",
+      "return_at": "2027-03-10T22:30:00+01:00",
+      "expires_at": "2026-12-12T05:43:51Z",
+      "price": 924,
+      "flight_number": 8029,
+      "transfers": 1
+    },
+    "2027-03": {
+      "origin": "BUE",
+      "destination": "MAD",
+      "airline": "LA",
+      "departure_at": "2027-03-10T17:00:00-03:00",
+      "return_at": "2027-04-12T13:15:00+02:00",
+      "expires_at": "2026-12-12T05:43:51Z",
+      "price": 911,
+      "flight_number": 8023,
+      "transfers": 1
+    }
+  },
+  "currency": "USD",
+  "success": true
+}

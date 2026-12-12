@@ -17,7 +17,7 @@ import MosaicoDestinos from '../../app/features/turismo/components/MosaicoDestin
 import TarjetaCiudad from '../../app/features/turismo/components/TarjetaCiudad.vue';
 import PaginaDestino from '../../app/pages/destinos/[iata].vue';
 import PaginaIndice from '../../app/pages/destinos/index.vue';
-import { ciudadIndice, fichaFixture, itinerarioFixture } from './fixtures';
+import { ciudadIndice, fichaFixture, itinerarioFixture, preciosFixture } from './fixtures';
 import { stubsUi } from './stubs';
 
 const global = {
@@ -26,9 +26,17 @@ const global = {
 };
 const ruta = reactive({ params: { iata: 'eze' } as Record<string, string>, query: {} as Record<string, unknown> });
 
-/** El itinerario se pide aparte: responde su fixture y el resto lo atiende `fetcher`. */
-function preparar(fetcher: ReturnType<typeof vi.fn>, itinerario: () => Promise<unknown> = () => Promise.resolve(itinerarioFixture())) {
-  vi.stubGlobal('$fetch', (url: string, opciones?: unknown) => (url.endsWith('/itinerario') ? itinerario() : fetcher(url, opciones)));
+/** Itinerario y precios se piden aparte: responden su fixture y el resto lo atiende `fetcher`. */
+function preparar(
+  fetcher: ReturnType<typeof vi.fn>,
+  itinerario: () => Promise<unknown> = () => Promise.resolve(itinerarioFixture()),
+  precios: (url: string, opciones?: unknown) => Promise<unknown> = () => Promise.resolve(preciosFixture()),
+) {
+  vi.stubGlobal('$fetch', (url: string, opciones?: unknown) => {
+    if (url.endsWith('/itinerario')) return itinerario();
+    if (url.endsWith('/precios')) return precios(url, opciones);
+    return fetcher(url, opciones);
+  });
   vi.stubGlobal('useRoute', () => ruta);
   vi.stubGlobal('definePageMeta', vi.fn());
   vi.stubGlobal('useSeoMeta', vi.fn());
@@ -49,7 +57,7 @@ describe('página de destino', () => {
     await flushPromises();
     expect(fetcher).toHaveBeenCalledWith('/api/destinos/EZE', expect.objectContaining({ query: { origen: 'MIA' } }));
     expect(wrapper.get('nav[aria-label="Secciones del destino"]').findAll('a').map(a => a.attributes('href'))).toEqual([
-      '#resumen', '#clima', '#mapa', '#itinerario', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar',
+      '#resumen', '#clima', '#mapa', '#itinerario', '#seccion-ver', '#seccion-seguridad', '#datos', '#eventos', '#llegar', '#precios',
     ]);
     expect(wrapper.get('#itinerario').text()).toContain('Día 1');
     expect(wrapper.get('#itinerario footer').text()).toContain('(en inglés)');
@@ -71,6 +79,34 @@ describe('página de destino', () => {
     await flushPromises();
     expect(itinerario).toHaveBeenCalledTimes(2);
     expect(wrapper.get('#itinerario').text()).toContain('Casa Rosada');
+  });
+
+  it('cotiza desde el origen de la ficha y deja cambiarlo; sin token lo informa', async () => {
+    const precios = vi.fn((_url: string, opciones?: unknown) => {
+      const origen = (opciones as { query: { origen?: string } }).query.origen;
+      return Promise.resolve(preciosFixture({ origen: origen ?? 'EZE', precios: origen === 'COR' ? [] : preciosFixture().precios }));
+    });
+    preparar(vi.fn().mockResolvedValue(fichaFixture()), undefined, precios);
+    ruta.query = { origen: 'mia' };
+    const wrapper = mount(PaginaDestino, { global });
+    await flushPromises();
+    expect(precios).toHaveBeenCalledWith('/api/destinos/EZE/precios', expect.objectContaining({ query: { origen: 'MIA' } }));
+    expect(wrapper.get('#precios').text()).toContain('Avianca (AV)');
+    expect(wrapper.get('#precios footer').text()).toContain('No es una oferta');
+
+    await wrapper.get('#precios input').setValue('cor');
+    await wrapper.get('#precios form').trigger('submit');
+    await flushPromises();
+    expect(precios).toHaveBeenLastCalledWith('/api/destinos/EZE/precios', expect.objectContaining({ query: { origen: 'COR' } }));
+    expect(wrapper.get('#precios').text()).toContain('no tiene precios recientes de COR');
+  });
+
+  it('sin token del proveedor el bloque de precios lo informa en vez de fallar', async () => {
+    preparar(vi.fn().mockResolvedValue(fichaFixture()), undefined, () => Promise.resolve(preciosFixture({ configurado: false, precios: [] })));
+    const wrapper = mount(PaginaDestino, { global });
+    await flushPromises();
+    expect(wrapper.get('#precios').text()).toContain('no está configurada');
+    expect(wrapper.find('#precios input').exists()).toBe(false);
   });
 
   it('un código inexistente muestra el motivo sin ofrecer reintentar', async () => {

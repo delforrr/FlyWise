@@ -1,9 +1,14 @@
 /**
- * Cliente HTTP fino para las fuentes públicas del módulo turístico (Wikimedia y GDACS).
+ * Cliente HTTP fino para las fuentes del módulo turístico (Wikimedia, GDACS, Open-Meteo y
+ * Travelpayouts, que pide su token en un encabezado).
  * Nunca reintenta: un 429 pausa ese host el tiempo que pida (Retry-After) y las
  * consultas siguientes fallan sin salir a la red hasta que la pausa vence.
  */
-export type PedirJson = (url: string) => Promise<unknown>;
+export type PedirJson = (
+  url: string,
+  /** Encabezados propios de la fuente (p. ej. un token); nunca se registran. */
+  encabezados?: Record<string, string>,
+) => Promise<unknown>;
 
 /** Falla de una fuente externa. Transitoria: conviene volver a intentar más tarde. */
 export class ErrorFuente extends Error {
@@ -79,7 +84,7 @@ export function crearPedirJson({
   tiempoLimiteMs = TIEMPO_LIMITE_MS,
 }: OpcionesCliente = {}): PedirJson {
   const pausas = new Map<string, number>();
-  return async (url) => {
+  return async (url, encabezados = {}) => {
     const host = new URL(url).hostname;
     const pausa = pausas.get(host) ?? 0;
     if (ahora() < pausa)
@@ -91,7 +96,11 @@ export function crearPedirJson({
     let respuesta: Response;
     try {
       respuesta = await pedir(url, {
-        headers: { 'User-Agent': AGENTE, Accept: 'application/json' },
+        headers: {
+          ...encabezados,
+          'User-Agent': AGENTE,
+          Accept: 'application/json',
+        },
         redirect: 'follow',
         signal: AbortSignal.timeout(tiempoLimiteMs),
       });

@@ -150,6 +150,7 @@ export function indiceFicha(ficha: FichaDestino | null): EntradaIndice[] {
     { id: 'datos', titulo: 'Datos prácticos', icono: 'i-lucide-clipboard-list' },
     { id: 'eventos', titulo: 'Eventos', icono: 'i-lucide-siren' },
     { id: 'llegar', titulo: 'Llegar en avión', icono: 'i-lucide-plane-landing' },
+    { id: 'precios', titulo: 'Precios', icono: 'i-lucide-tag' },
   ];
 }
 

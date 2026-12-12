@@ -3,6 +3,7 @@ import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { DestinosService } from './destinos.service.js';
 import { ConsultaItinerarioDto } from './dto/consulta-itinerario.dto.js';
 import { ItinerarioService } from './itinerario.service.js';
+import { PreciosService } from './precios.service.js';
 import { CodigoIataDto } from './dto/codigo-iata.dto.js';
 import {
   BuscarDestinosDto,
@@ -15,6 +16,7 @@ export class DestinosController {
   constructor(
     private readonly destinos: DestinosService,
     private readonly itinerarios: ItinerarioService,
+    private readonly preciosPasajes: PreciosService,
   ) {}
 
   @Get()
@@ -63,5 +65,21 @@ export class DestinosController {
     @Query() { dias }: ConsultaItinerarioDto,
   ) {
     return this.itinerarios.itinerario(iata, dias);
+  }
+
+  @Get(':iata/precios')
+  @ApiOperation({
+    summary: 'Precio orientativo más bajo por mes desde un origen (USD)',
+    description:
+      'Ida y vuelta más barata por mes que vieron los usuarios de Aviasales (Travelpayouts Data API), ' +
+      'del más barato al más caro y cacheada 12 h. Sin `origen` se usa EZE. Sin token configurado ' +
+      'responde `configurado: false`; 503 si la fuente no responde.',
+  })
+  @ApiParam({ name: 'iata', example: 'MAD' })
+  precios(
+    @Param() { iata }: CodigoIataDto,
+    @Query() { origen }: ConsultaDestinoDto,
+  ) {
+    return this.preciosPasajes.precios(iata, origen);
   }
 }

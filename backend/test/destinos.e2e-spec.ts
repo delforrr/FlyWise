@@ -17,6 +17,8 @@ import { DestinosController } from '../src/turismo/destinos.controller.js';
 import { DestinosRepository } from '../src/turismo/destinos.repository.js';
 import { DestinosService } from '../src/turismo/destinos.service.js';
 import { ItinerarioService } from '../src/turismo/itinerario.service.js';
+import { PreciosService } from '../src/turismo/precios.service.js';
+import { ConfigService } from '@nestjs/config';
 import {
   FuentesTurismo,
   PEDIR_JSON_TURISMO,
@@ -164,12 +166,21 @@ async function sembrar(tx: Transaction) {
 }
 
 /** La API de destinos sobre la transacción de la prueba, con las fuentes respondidas por `fetch`. */
-async function crearApp(tx: Transaction, fetch: typeof globalThis.fetch) {
+async function crearApp(
+  tx: Transaction,
+  fetch: typeof globalThis.fetch,
+  entorno: Record<string, string> = {},
+) {
   const module = await Test.createTestingModule({
     controllers: [DestinosController],
     providers: [
       DestinosService,
       ItinerarioService,
+      PreciosService,
+      {
+        provide: ConfigService,
+        useValue: { get: (clave: string) => entorno[clave] },
+      },
       DestinosRepository,
       FuentesTurismo,
       OtpService,
@@ -434,6 +445,50 @@ describe('Módulo turístico por HTTP', () => {
           .query({ dias: 6 })
           .expect(400);
         await api.get('/destinos/QZX/itinerario').expect(404);
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    } finally {
+      await app?.close();
+    }
+  }, 30000);
+
+  it('cotiza precios orientativos con el token en el encabezado', async () => {
+    const rollback = new Error('rollback precios');
+    let app: INestApplication | undefined;
+    const encabezados: (string | null)[] = [];
+    const fetchPrecios = (entrada: string, init?: RequestInit) => {
+      encabezados.push(new Headers(init?.headers).get('x-access-token'));
+      expect(new URL(entrada).searchParams.get('origin')).toBe('QZO');
+      return Promise.resolve(
+        new Response(JSON.stringify(fixtureTurismo('travelpayouts-mensual'))),
+      );
+    };
+    interface Precios {
+      configurado: boolean;
+      precios: { precio: number }[];
+    }
+    try {
+      await db.transaction(async (tx) => {
+        await sembrar(tx);
+        app = await crearApp(tx, fetchPrecios as unknown as typeof fetch, {
+          TRAVELPAYOUTS_TOKEN: 'token-de-prueba',
+        });
+        const api = request(app.getHttpServer() as Server);
+        const { body } = (await api
+          .get('/destinos/QZA/precios')
+          .query({ origen: 'qzo' })
+          .expect(200)) as { body: Precios };
+        expect(body.configurado).toBe(true);
+        const valores = body.precios.map((p) => p.precio);
+        expect(valores.length).toBeGreaterThan(1);
+        expect(valores).toEqual([...valores].sort((a, b) => a - b));
+        expect(encabezados).toEqual(['token-de-prueba']);
+        await api
+          .get('/destinos/QZA/precios')
+          .query({ origen: 'x' })
+          .expect(400);
         throw rollback;
       });
     } catch (error) {
