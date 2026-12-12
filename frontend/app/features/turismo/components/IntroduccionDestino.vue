@@ -64,6 +64,7 @@ const mensajeVacio = computed(() =>
     </div>
     <template v-if="guia" #fuente>
       Fuente: <a :href="guia.url" target="_blank" rel="noopener noreferrer" class="underline">Wikivoyage — {{ guia.titulo }}</a>
+      · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener noreferrer license" class="underline">{{ guia.licencia }}</a>
     </template>
   </BloqueFicha>
 </template>

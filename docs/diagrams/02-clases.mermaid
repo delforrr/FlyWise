@@ -1,145 +1,200 @@
+---
+title: Clases principales del backend por módulo (columnas completas en 03-dominio)
+---
 classDiagram
   direction TB
-  class Pais {
-    +UUID id
-    +String codigoIso
-    +String nombre
-    +editarNombre(nombre)
-  }
-  class Aeropuerto {
-    +UUID id
-    +UUID paisId
-    +String iata
-    +String icao
-    +String nombre
-    +String zonaHoraria
-    +Point4326 ubicacion
-    +editarDatos(datos)
-    +archivar()
-  }
-  class Aerolinea {
-    +UUID id
-    +UUID paisId
-    +String iata
-    +String icao
-    +String nombre
-    +editarDatos(datos)
-    +archivar()
-  }
-  class Ruta {
-    +UUID id
-    +UUID origenId
-    +UUID destinoId
-    +DateTime archivadaEn
-    +archivar()
-    +restaurar()
-  }
-  class OfertaRuta {
-    +UUID id
-    +UUID rutaId
-    +UUID aerolineaId
-    +String codigoAerolinea
-    +Boolean codigoCompartido
-    +Integer escalas
-    +editarDatos(datos)
-    +archivar()
-  }
-  class OperacionVuelo {
-    +UUID ejecucionId
-    +String claveEnFuente
-    +UUID origenId
-    +UUID destinoId
-    +UUID operadoraId
-    +String numeroVuelo
-    +Date mesObservado
-    +Date fechaOperativa
-    +String zonaOrigen
-    +EstadoFinal estado
-    +HorariosUtc horarios
-    +Integer demoraReportadaMinutos
-  }
-  class EjecucionIngesta {
-    +UUID id
-    +UUID servicioId
-    +String claveDisparo
-    +Alcance alcance
-    +EstadoIngesta estado
-    +Boolean descargaCompleta
-    +ConteosIngesta conteos
-    +registrarLote(conteos)
-    +finalizar(resultado)
-    +fallar(motivo)
-  }
-  class AdaptadorOperaciones {
-    <<interface>>
-    +leerLotes(alcance) FlujoDeLotes
-  }
-  class AdaptadorOAG
-  class AdaptadorBTS
-  class IngestaOperaciones {
-    +procesar(ejecucionId)
-  }
-  class CicloEjecucion {
-    +ejecutar(inicio, pasos)
-  }
-  class RegistroEjecutores {
-    +registrarOperaciones(ejecutor)
-    +operaciones(proveedor) EjecutorOperaciones
-    +registrarCatalogo(ejecutor)
-    +registrarServicios(servicios)
-  }
-  class EjecutorOperaciones {
-    <<interface>>
-    +proveedor
-    +validar(config)
-    +admitir(config, solicitante, autorizadas, servicio)
-    +reintentar(ejecucionId, solicitante)
-  }
-  class EjecutorOag
-  class EjecutorBts
-  class PuntualidadLlegada {
-    +clasificar(operacion) Clasificacion
-    +acumular(clasificacion, conteos)
-  }
-  class PublicacionMetricas {
-    +promover(ejecucionId, poblacion)
-    +consultar(filtros) ResultadoMetricas
-  }
-  class MetricaRuta {
-    +Poblacion poblacion
-    +UUID ejecucionPublicadaId
-    +String versionCalculo
-    +Integer puntuales
-    +Integer elegibles
-    +Integer canceladas
-    +Integer desviadas
-    +Integer evidenciaInsuficiente
-    +DateTime publicadaEn
-    +otp15() DecimalOpcional
+
+  namespace catalogo {
+    class Aeropuerto {
+      +UUID id
+      +String iata
+      +String icao
+      +String ciudad
+      +Point4326 ubicacion
+      +Boolean protegidoManualmente
+    }
+    class Aerolinea {
+      +UUID id
+      +String iata
+      +String icao
+      +Boolean activa
+    }
+    class Ruta {
+      +UUID origenId
+      +UUID destinoId
+      +DateTime archivadoEn
+    }
+    class OfertaRuta {
+      +UUID rutaId
+      +UUID aerolineaId
+      +Boolean codigoCompartido
+      +Integer escalas
+    }
+    class AeropuertosService {
+      +buscar(dto)
+      +cercanos(dto)
+      +buscarPorCodigo(codigo)
+    }
+    class RutasService {
+      +globales(dto, riesgo)
+      +explorar(dto, riesgo)
+      +buscarDirecta(dto)
+      +crearAdmin(datos)
+    }
   }
 
-  Pais "0..1" -- "*" Aeropuerto
-  Pais "0..1" -- "*" Aerolinea
-  Aeropuerto "1" -- "*" Ruta : origen
-  Aeropuerto "1" -- "*" Ruta : destino
+  namespace operaciones {
+    class Vuelo {
+      +UUID ejecucionId
+      +String idRegistroFuente
+      +Date fechaVuelo
+      +EstadoVuelo estado
+      +Integer demoraLlegadaMinutos
+    }
+    class MetricaRuta {
+      +UUID origenId
+      +UUID destinoId
+      +UUID aerolineaId
+      +Date periodo
+      +UUID ejecucionId
+      +Integer vuelosTotales
+      +Integer vuelosPuntuales
+      +Integer vuelosCancelados
+      +Integer vuelosDesviados
+    }
+    class OtpService {
+      +consultar(filtros)
+      +leerPuntualidad(filtro, pares)
+      +resumen()
+      +opcionesMapa()
+    }
+    class LecturaMapaService {
+      +globales(dto)
+      +explorar(dto)
+    }
+    class PoliticaOtp {
+      <<dominio>>
+      +resumirPuntualidad(vuelos)
+      +admiteFuente(actual, candidata, autorizada)
+    }
+  }
+
+  namespace ingesta {
+    class Servicio {
+      +UUID id
+      +String slug
+      +Proveedor proveedor
+      +String expresionCron
+      +Boolean pausado
+    }
+    class Ejecucion {
+      +UUID id
+      +EstadoEjecucion estado
+      +String periodo
+      +Integer intento
+      +Integer filasProcesadas
+      +Integer filasDescartadas
+    }
+    class CicloEjecucion {
+      +ejecutar(inicio, pasos)
+    }
+    class RegistroEjecutores {
+      +registrarOperaciones(ejecutor)
+      +operaciones(proveedor) EjecutorOperaciones
+      +registrarCatalogo(ejecutor)
+      +registrarServicios(servicios)
+    }
+    class EjecutorOperaciones {
+      <<interface>>
+      +proveedor
+      +validar(config)
+      +admitir(config, solicitante, autorizadas, servicio)
+      +reintentar(ejecucionId, solicitante)
+      +tramosEnCambios(config)
+    }
+    class AdaptadorOperaciones {
+      <<interface>>
+      +leerLotes(alcance) AsyncIterable~LoteOperaciones~
+    }
+  }
+
+  namespace proveedores {
+    class EjecutorBts
+    class EjecutorOag
+    class EjecutorAnacBrasil
+    class AdaptadorBts
+    class AdaptadorOag
+    class AdaptadorVra
+  }
+
+  namespace turismo {
+    class DestinosService {
+      +buscar(texto)
+      +destacados()
+      +consultar(iata, origen)
+    }
+    class ItinerarioService {
+      +itinerario(iata, dias)
+    }
+    class PreciosService {
+      +precios(iata, origen)
+    }
+    class FuentesTurismo {
+      <<adaptadores>>
+      Wikivoyage, Wikidata, Commons
+      Open-Meteo, GDACS, Travelpayouts
+    }
+  }
+
+  namespace acceso {
+    class Usuario {
+      +UUID id
+      +String correo
+      +Rol rol
+    }
+    class AutenticacionService {
+      +validarUsuario(correo, password)
+      +crearSesion(usuario, remember)
+      +refrescar(token)
+      +cerrarSesion(token, refresh)
+    }
+    class SesionesRefrescoService {
+      +crear(usuarioId, remember)
+      +rotate(token)
+      +revoke(token)
+    }
+  }
+
+  Aeropuerto "1" -- "*" Ruta : origen / destino
   Ruta "1" -- "*" OfertaRuta
   Aerolinea "0..1" -- "*" OfertaRuta
-  Aeropuerto "1" -- "*" OperacionVuelo : origen
-  Aeropuerto "1" -- "*" OperacionVuelo : destino
-  Aerolinea "1" -- "*" OperacionVuelo : operadora
-  EjecucionIngesta "1" -- "*" OperacionVuelo
-  EjecucionIngesta "1" -- "*" MetricaRuta : respalda
-  AdaptadorOperaciones <|.. AdaptadorOAG
-  AdaptadorOperaciones <|.. AdaptadorBTS
-  EjecutorOperaciones <|.. EjecutorOag
+  Servicio "1" -- "*" Ejecucion
+  Usuario "0..1" -- "*" Ejecucion : solicita
+  Ejecucion "1" -- "*" Vuelo : incorpora
+  Ejecucion "0..1" -- "*" MetricaRuta : publicación vigente
+  Aeropuerto "1" -- "*" Vuelo : origen / destino
+  Aerolinea "1" -- "*" Vuelo : opera
+
   EjecutorOperaciones <|.. EjecutorBts
-  EjecutorOag ..> RegistroEjecutores : se registra
-  EjecutorBts ..> RegistroEjecutores : se registra
-  RegistroEjecutores o-- EjecutorOperaciones
-  IngestaOperaciones ..> CicloEjecucion
-  IngestaOperaciones ..> AdaptadorOperaciones
-  IngestaOperaciones ..> EjecucionIngesta
-  IngestaOperaciones ..> PublicacionMetricas
-  PublicacionMetricas ..> PuntualidadLlegada
-  PublicacionMetricas ..> MetricaRuta
-  PuntualidadLlegada ..> OperacionVuelo
+  EjecutorOperaciones <|.. EjecutorOag
+  EjecutorOperaciones <|.. EjecutorAnacBrasil
+  AdaptadorOperaciones <|.. AdaptadorBts
+  AdaptadorOperaciones <|.. AdaptadorOag
+  AdaptadorOperaciones <|.. AdaptadorVra
+  RegistroEjecutores o-- EjecutorOperaciones : despacha por proveedor
+  EjecutorBts ..> AdaptadorBts
+  EjecutorOag ..> AdaptadorOag
+  EjecutorAnacBrasil ..> AdaptadorVra
+  EjecutorOperaciones ..> CicloEjecucion : ejecuta cada intento
+  CicloEjecucion ..> Ejecucion : reserva y cierra
+  EjecutorOperaciones ..> PoliticaOtp : publica con
+  PoliticaOtp ..> MetricaRuta
+  OtpService ..> MetricaRuta : lee
+  LecturaMapaService ..> OtpService : puntualidad
+  LecturaMapaService ..> RutasService : rutas del catálogo
+  DestinosService ..> FuentesTurismo
+  DestinosService ..> OtpService : llegadas con OTP-15
+  ItinerarioService ..> FuentesTurismo
+  PreciosService ..> FuentesTurismo
+  AutenticacionService ..> SesionesRefrescoService
+  AutenticacionService ..> Usuario

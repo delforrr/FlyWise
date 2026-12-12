@@ -5,15 +5,15 @@ import { CONTINENTS, type Continent } from '../../dominio/continentes.js';
 import { FiltroPuntualidadDto } from '../../../operaciones/otp/dto/consulta-mapa.dto.js';
 
 @ApiSchema({
-  name: 'ListarPares',
+  name: 'RutasGlobales',
   description:
-    'Filtros de agrupaciones, cantidad de pares y puntualidad publicada.',
+    'Ámbito (países o continentes), cantidad de rutas y puntualidad publicada.',
 })
 export class RutasGlobalesDto extends FiltroPuntualidadDto {
   @IsIn(['global', 'domestic', 'paises', 'continents'])
   @ApiPropertyOptional({
     description:
-      'global: todos; domestic: una agrupación; paises: dos agrupaciones; continents: dos conjuntos',
+      'global: todas; domestic: dentro de un país; paises: entre dos países; continents: entre dos continentes',
     enum: ['global', 'domestic', 'paises', 'continents'],
     default: 'global',
   })
@@ -23,7 +23,7 @@ export class RutasGlobalesDto extends FiltroPuntualidadDto {
   @IsInt()
   @IsIn([10, 20, 50, 100])
   @ApiPropertyOptional({
-    description: 'Cantidad de pares',
+    description: 'Cantidad de rutas',
     enum: [10, 20, 50, 100],
     default: 50,
   })
@@ -36,8 +36,7 @@ export class RutasGlobalesDto extends FiltroPuntualidadDto {
       dto.paisOrigenId !== undefined,
   )
   @ApiPropertyOptional({
-    description:
-      'UUID de agrupación inicial; obligatorio con domestic o paises',
+    description: 'UUID del país de origen; obligatorio con domestic o paises',
     format: 'uuid',
   })
   @IsUUID()
@@ -49,7 +48,7 @@ export class RutasGlobalesDto extends FiltroPuntualidadDto {
   )
   @ApiPropertyOptional({
     description:
-      'UUID de agrupación final, distinto del inicial; obligatorio con paises',
+      'UUID del país de destino, distinto del de origen; obligatorio con paises',
     format: 'uuid',
   })
   @IsUUID()
@@ -60,7 +59,7 @@ export class RutasGlobalesDto extends FiltroPuntualidadDto {
       dto.mode === 'continents' || dto.continenteOrigen !== undefined,
   )
   @ApiPropertyOptional({
-    description: 'Conjunto inicial; obligatorio con continents',
+    description: 'Continente de origen; obligatorio con continents',
     enum: CONTINENTS,
   })
   @IsIn(CONTINENTS)
@@ -72,7 +71,7 @@ export class RutasGlobalesDto extends FiltroPuntualidadDto {
   )
   @ApiPropertyOptional({
     description:
-      'Conjunto final, distinto del inicial; obligatorio con continents',
+      'Continente de destino, distinto del de origen; obligatorio con continents',
     enum: CONTINENTS,
   })
   @IsIn(CONTINENTS)

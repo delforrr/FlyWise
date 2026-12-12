@@ -1,6 +1,6 @@
 /**
  * Muestra de un tramo: una página de OAG por cada fecha, en lugar de todo el mes. Así
- * el plan gratuito alcanza para cientos de rutas.
+ * el plan gratuito alcanza para cientos de rutas (docs/decisiones/0003-muestreo-oag.md).
  */
 export const PAGINAS_MUESTRA_OAG = 3;
 

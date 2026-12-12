@@ -8,7 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EjecutarOagDto } from './dto/oag.dto.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
@@ -20,9 +20,13 @@ import { ConsultasOag } from './consultas-oag.service.js';
 import { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramos.dto.js';
 import { EstadoOagService } from './estado-oag.service.js';
 import { ReanudacionOagService } from './reanudacion-oag.service.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('OAG mensual')
-@ApiBearerAuth()
+@ApiTags('Fuente: OAG')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('administracion/oag')
@@ -55,6 +59,7 @@ export class OagController {
   @ApiOperation({
     summary: 'Carga el mes y los tramos configurados en el servicio OAG',
   })
+  @ApiCargaEnCurso()
   @Post('ejecutar')
   ejecutar(@Body() dto: EjecutarOagDto, @UsuarioActual() user: UsuarioDto) {
     return this.oag.ejecutar(user.id, {
@@ -77,6 +82,7 @@ export class OagController {
   }
 
   @ApiOperation({ summary: 'Reintenta una ejecución OAG fallida' })
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   reintentar(
     @Param('id', ParseUUIDPipe) id: string,

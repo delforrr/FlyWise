@@ -2,7 +2,8 @@
  * Rol del proceso: qué parte del backend ejecuta.
  *  - `api`: HTTP y encolado; no registra procesadores de BullMQ ni tareas de fondo.
  *  - `worker`: procesadores, programadores (crons), siembra y recuperación; sin HTTP.
- *  - `todo` (por defecto): ambos en un solo proceso, para desarrollo local y e2e.
+ *  - `todo` (por defecto): ambos en un solo proceso; es el modo de desarrollo, e2e y
+ *    producción (docs/decisiones/0001-proceso-unico.md).
  *
  * Los decoradores de Nest se evalúan al importar los módulos, antes de que
  * `ConfigModule` cargue `.env`, así que el rol se lee de `process.env` (y, si no

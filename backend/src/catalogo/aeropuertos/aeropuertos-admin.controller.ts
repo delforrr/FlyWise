@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -21,29 +21,43 @@ import {
   EditarAeropuertoDto,
 } from './dto/administrar-aeropuerto.dto.js';
 import { AeropuertosService } from './aeropuertos.service.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Administración de aeropuertos')
-@ApiBearerAuth()
+@ApiTags('Catálogo: administración')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN', 'OPERATOR')
 @Controller('administracion/aeropuertos')
 export class AeropuertosAdminController {
   constructor(private readonly service: AeropuertosService) {}
-  @Get() listar(@Query() consulta: ConsultaCatalogoDto) {
+  @ApiOperation({
+    summary: 'Lista los aeropuertos del catálogo, incluidas las archivadas',
+  })
+  @Get()
+  listar(@Query() consulta: ConsultaCatalogoDto) {
     return this.service.listarAdmin(consulta);
   }
-  @Get(':id') detalle(@Param('id', new ParseUUIDPipe()) id: string) {
+  @ApiOperation({ summary: 'Detalle de un aeropuerto para editar' })
+  @Get(':id')
+  detalle(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.detalleAdmin(id);
   }
-  @Post() crear(@Body() datos: CrearAeropuertoDto) {
+  @ApiOperation({ summary: 'Da de alta un aeropuerto cargada a mano' })
+  @Post()
+  crear(@Body() datos: CrearAeropuertoDto) {
     return this.service.crearAdmin(datos);
   }
-  @Patch(':id') editar(
+  @ApiOperation({
+    summary: 'Edita un aeropuerto; la protege de las cargas automáticas',
+  })
+  @Patch(':id')
+  editar(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() datos: EditarAeropuertoDto,
   ) {
     return this.service.editarAdmin(id, datos);
   }
+  @ApiOperation({ summary: 'Archiva un aeropuerto' })
   @Delete(':id')
   @HttpCode(204)
   archivar(@Param('id', new ParseUUIDPipe()) id: string) {

@@ -1,12 +1,13 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { HistorialProcesos } from './historial-procesos.service.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Cargas de datos')
-@ApiBearerAuth()
+@ApiTags('Ingesta')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('etl')

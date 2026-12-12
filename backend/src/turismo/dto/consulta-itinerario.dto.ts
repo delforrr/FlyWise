@@ -12,6 +12,7 @@ export class ConsultaItinerarioDto {
     minimum: DIAS_MINIMOS,
     maximum: DIAS_MAXIMOS,
     default: DIAS_POR_DEFECTO,
+    example: 3,
     description: 'Días del viaje',
   })
   @IsOptional()

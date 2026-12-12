@@ -5,17 +5,19 @@ import { CatalogoAeropuertosDto } from './dto/catalogo-aeropuertos.dto.js';
 import { BuscarAeropuertosDto } from './dto/buscar-aeropuertos.dto.js';
 import { AeropuertosCercanosDto } from './dto/aeropuertos-cercanos.dto.js';
 import { CodigoAeropuertoDto } from './dto/codigo-aeropuerto.dto.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Puntos')
+@ApiTags('Catálogo')
+@ApiErroresPublicos()
 @Controller('aeropuertos')
 export class AeropuertosController {
   constructor(private readonly airportsService: AeropuertosService) {}
 
   @Get('catalogo')
-  @ApiOperation({ summary: 'Lista puntos con límite y desplazamiento' })
+  @ApiOperation({ summary: 'Lista aeropuertos con límite y desplazamiento' })
   @ApiResponse({
     status: 200,
-    description: 'Puntos ordenados por cantidad de enlaces',
+    description: 'Aeropuertos ordenados por cantidad de rutas',
   })
   catalogo(@Query() dto: CatalogoAeropuertosDto) {
     return this.airportsService.catalogo(dto);
@@ -23,7 +25,7 @@ export class AeropuertosController {
 
   @Get('buscar')
   @ApiOperation({
-    summary: 'Busca puntos por código, nombre o localidad',
+    summary: 'Busca aeropuertos por código, nombre o ciudad',
   })
   @ApiResponse({
     status: 200,
@@ -36,11 +38,11 @@ export class AeropuertosController {
 
   @Get('cercanos')
   @ApiOperation({
-    summary: 'Busca puntos dentro de un radio',
+    summary: 'Busca aeropuertos dentro de un radio',
   })
   @ApiResponse({
     status: 200,
-    description: 'Hasta 50 puntos ordenados por distancia',
+    description: 'Hasta 50 aeropuertos ordenados por distancia',
   })
   async cercanos(@Query() nearbyDto: AeropuertosCercanosDto) {
     return this.airportsService.cercanos(nearbyDto);
@@ -48,20 +50,20 @@ export class AeropuertosController {
 
   @Get('por-codigo/:codigo')
   @ApiOperation({
-    summary: 'Consulta un punto por código',
+    summary: 'Consulta un aeropuerto por código',
   })
   @ApiParam({
     name: 'codigo',
-    description: 'Código iata o icao del punto',
+    description: 'Código IATA o ICAO del aeropuerto',
     example: 'EZE',
   })
   @ApiResponse({
     status: 200,
-    description: 'Punto con coordenadas y hasta 10 enlaces asociados',
+    description: 'Aeropuerto con coordenadas y hasta 10 de sus rutas',
   })
   @ApiResponse({
     status: 404,
-    description: 'Punto no encontrado',
+    description: 'Aeropuerto no encontrado',
   })
   async buscarPorCodigo(@Param() { codigo }: CodigoAeropuertoDto) {
     return this.airportsService.buscarPorCodigo(codigo);

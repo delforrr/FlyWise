@@ -7,7 +7,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -21,9 +21,13 @@ import {
   EjecucionAnacBrasilParams,
   EjecutarAnacBrasilDto,
 } from './dto/anac-brasil.dto.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('ANAC Brasil (VRA)')
-@ApiBearerAuth()
+@ApiTags('Fuente: ANAC Brasil')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('administracion/anac-brasil')
@@ -34,6 +38,7 @@ export class AnacBrasilController {
   ) {}
 
   @ApiOperation({ summary: 'Importa un mes finalizado del VRA de ANAC Brasil' })
+  @ApiCargaEnCurso()
   @Post('ejecutar')
   ejecutar(
     @UsuarioActual() usuario: UsuarioDto,
@@ -75,6 +80,7 @@ export class AnacBrasilController {
   }
 
   @ApiOperation({ summary: 'Reintenta una carga fallida de ANAC Brasil' })
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   reintentar(
     @Param() params: EjecucionAnacBrasilParams,

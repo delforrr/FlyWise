@@ -25,6 +25,7 @@ erDiagram
   EJECUCIONES ||--o{ MOVIMIENTOS_AEROPUERTO : ANAC
   EJECUCIONES ||--o{ INDICADORES_EXTERNOS : EUROCONTROL
   EJECUCIONES ||--o{ PREPARACION_BTS : "BTS staging"
+  EJECUCIONES ||--o{ PREPARACION_ANAC_BRASIL : "VRA staging"
 
   USUARIOS {
     uuid id PK
@@ -36,8 +37,9 @@ erDiagram
   }
   SERVICIOS {
     uuid id PK
+    string slug UK "kebab-case"
     string nombre
-    enum proveedor "OpenFlights|OurAirports|OAG|BTS|ANAC|EUROCONTROL|Personalizado"
+    enum proveedor "OpenFlights|OurAirports|OAG|BTS|ANAC|EUROCONTROL|ANAC_BRASIL|Personalizado"
     enum entidad_destino
     string descripcion
     boolean es_sistema
@@ -62,6 +64,7 @@ erDiagram
     int filas_procesadas
     int filas_insertadas
     int filas_descartadas
+    int filas_excluidas
     string uri_fuente
     string checksum_fuente
     jsonb instantanea_configuracion
@@ -136,6 +139,7 @@ erDiagram
     string identificador PK
     uuid aerolinea_id FK
     jsonb observacion
+    timestamp rechazado_en
   }
   RUTAS {
     uuid id PK
@@ -210,6 +214,12 @@ erDiagram
     jsonb valores
   }
   PREPARACION_BTS {
+    uuid ejecucion_id PK
+    string identidad PK
+    int numero_fila
+    jsonb observacion
+  }
+  PREPARACION_ANAC_BRASIL {
     uuid ejecucion_id PK
     string identidad PK
     int numero_fila

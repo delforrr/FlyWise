@@ -50,6 +50,7 @@ export class FiltroPuntualidadDto {
   @ApiPropertyOptional({
     minimum: 0,
     maximum: 100,
+    example: 40,
     description:
       'Riesgo de retraso máximo (100 − OTP-15 combinado de las aerolíneas del par), en %. Excluye las rutas sin métrica publicada; ausente: sin filtro',
   })

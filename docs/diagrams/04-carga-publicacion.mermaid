@@ -27,7 +27,7 @@ sequenceDiagram
     DB-->>App: ID de la nueva ejecución
     App->>Q: Notificar trabajo
     Q->>App: Procesar ejecución
-    Note over App,DB: CicloEjecucion: reservar intento, procesar, publicar; si falla, registrar el fallo
+    Note over App,DB: CicloEjecucion: reservar intento, procesar y publicar. Si falla, registrar el fallo
     loop Páginas o lotes acotados
       App->>A: Leer siguiente lote
       A->>P: Consultar fuente

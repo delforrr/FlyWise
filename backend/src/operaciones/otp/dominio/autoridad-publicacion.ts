@@ -1,3 +1,4 @@
+/** Qué fuente puede publicar una población OTP-15 (docs/decisiones/0004-publicacion-otp.md). */
 export type EvidenciaPublicacion = {
   ejecucionId: string | null;
   actualizada: boolean;

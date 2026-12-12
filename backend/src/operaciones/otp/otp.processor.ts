@@ -21,7 +21,7 @@ export class OtpProcessor extends ProcesadorRegistrado implements OnModuleInit {
     super();
   }
   async onModuleInit() {
-    // Persistent pending rows are the outbox; the scheduled sweep also recovers lost notifications.
+    // Barrido de métricas pendientes: hoy ningún flujo las marca (docs/decisiones/0004-publicacion-otp.md).
     await this.queue.upsertJobScheduler(
       PROGRAMADOR_RECALCULO,
       { every: 5000 },

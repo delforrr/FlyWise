@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -23,47 +23,66 @@ import {
   ConsultaRutasAdminDto,
 } from './dto/administrar-ruta.dto.js';
 import { RutasService } from './rutas.service.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Administración de rutas')
-@ApiBearerAuth()
+@ApiTags('Catálogo: administración')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN', 'OPERATOR')
 @Controller('administracion/rutas')
 export class RutasAdminController {
   constructor(private readonly service: RutasService) {}
-  @Get() listar(@Query() consulta: ConsultaRutasAdminDto) {
+  @ApiOperation({
+    summary: 'Lista las rutas del catálogo, incluidas las archivadas',
+  })
+  @Get()
+  listar(@Query() consulta: ConsultaRutasAdminDto) {
     return this.service.listarAdmin(consulta);
   }
-  @Get(':id') detalle(@Param('id', new ParseUUIDPipe()) id: string) {
+  @ApiOperation({ summary: 'Detalle de una ruta para editar' })
+  @Get(':id')
+  detalle(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.detalleAdmin(id);
   }
-  @Post() crear(@Body() datos: CrearRutaDto) {
+  @ApiOperation({ summary: 'Da de alta una ruta cargada a mano' })
+  @Post()
+  crear(@Body() datos: CrearRutaDto) {
     return this.service.crearAdmin(datos);
   }
-  @Patch(':id') editar(
+  @ApiOperation({
+    summary: 'Edita una ruta; la protege de las cargas automáticas',
+  })
+  @Patch(':id')
+  editar(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() datos: EditarRutaDto,
   ) {
     return this.service.editarAdmin(id, datos);
   }
+  @ApiOperation({ summary: 'Archiva una ruta' })
   @Delete(':id')
   @HttpCode(204)
   archivar(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.archivarAdmin(id);
   }
-  @Post(':id/ofertas') crearOferta(
+  @ApiOperation({ summary: 'Agrega una oferta (aerolínea) a la ruta' })
+  @Post(':id/ofertas')
+  crearOferta(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() datos: CrearOfertaRutaDto,
   ) {
     return this.service.crearOferta(id, datos);
   }
-  @Patch(':id/ofertas/:ofertaId') editarOferta(
+  @ApiOperation({ summary: 'Edita una oferta de la ruta' })
+  @Patch(':id/ofertas/:ofertaId')
+  editarOferta(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('ofertaId', new ParseUUIDPipe()) ofertaId: string,
     @Body() datos: EditarOfertaRutaDto,
   ) {
     return this.service.editarOferta(id, ofertaId, datos);
   }
+  @ApiOperation({ summary: 'Archiva una oferta de la ruta' })
   @Delete(':id/ofertas/:ofertaId')
   @HttpCode(204)
   archivarOferta(

@@ -5,9 +5,9 @@ import { IsBoolean } from 'class-validator';
 import { FiltroPuntualidadDto } from '../../../operaciones/otp/dto/consulta-mapa.dto.js';
 
 @ApiSchema({
-  name: 'ListarEnlaces',
+  name: 'ExplorarRutas',
   description:
-    'Filtros de extremos, entidad, cantidad de enlaces y puntualidad publicada.',
+    'Filtros de aeropuertos, aerolínea, cantidad de rutas y puntualidad publicada.',
 })
 export class ExplorarRutasDto extends FiltroPuntualidadDto {
   @IsOptional()
@@ -21,19 +21,22 @@ export class ExplorarRutasDto extends FiltroPuntualidadDto {
   })
   incluirRegreso?: boolean;
   @ApiPropertyOptional({
-    description: 'UUID del punto inicial',
+    description: 'UUID del aeropuerto de origen',
     format: 'uuid',
   })
   @IsOptional()
   @IsUUID()
   origenId?: string;
-  @ApiPropertyOptional({ description: 'UUID del punto final', format: 'uuid' })
+  @ApiPropertyOptional({
+    description: 'UUID del aeropuerto de destino',
+    format: 'uuid',
+  })
   @IsOptional()
   @IsUUID()
   destinoId?: string;
 
   @ApiPropertyOptional({
-    description: 'Código iata de cualquiera de los extremos',
+    description: 'Código IATA de origen o destino',
     example: 'EZE',
   })
   @IsOptional()
@@ -41,7 +44,7 @@ export class ExplorarRutasDto extends FiltroPuntualidadDto {
   origen?: string;
 
   @ApiPropertyOptional({
-    description: 'Código de la entidad asociada',
+    description: 'Código IATA de la aerolínea',
     example: 'AR',
   })
   @IsOptional()
@@ -49,7 +52,7 @@ export class ExplorarRutasDto extends FiltroPuntualidadDto {
   aerolinea?: string;
 
   @ApiPropertyOptional({
-    description: 'Máximo de enlaces; de 1 a 500',
+    description: 'Máximo de rutas; de 1 a 500',
     default: 100,
   })
   @IsOptional()

@@ -8,7 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -26,9 +26,13 @@ import {
   RechazoCorrespondenciaBtsDto,
   RechazoPendientesBtsDto,
 } from './dto/bts.dto.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('BTS mensual')
-@ApiBearerAuth()
+@ApiTags('Fuente: BTS')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('administracion/bts')
@@ -38,6 +42,7 @@ export class BtsController {
     private readonly listado: ListadoBts,
   ) {}
   @ApiOperation({ summary: 'Importa un mes cerrado de BTS' })
+  @ApiCargaEnCurso()
   @Post('ejecutar')
   ejecutar(@UsuarioActual() usuario: UsuarioDto, @Body() dto: EjecutarBtsDto) {
     return this.bts.ejecutar(
@@ -109,6 +114,7 @@ export class BtsController {
     return this.bts.descartes(params.id, query.intento);
   }
   @ApiOperation({ summary: 'Reintenta una ejecución BTS fallida' })
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   reintentar(
     @Param() params: EjecucionBtsParams,

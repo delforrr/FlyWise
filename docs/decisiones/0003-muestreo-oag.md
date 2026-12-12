@@ -1,0 +1,43 @@
+# 0003. Carga mensual de OAG por muestreo de rutas
+
+**Estado:** aceptada (2026-12-08). Pendiente de validar con la primera carga real.
+
+## Contexto
+
+OAG (Flight Info API) es la fuente de puntualidad para las rutas que no cubre BTS (vuelos fuera de EE. UU.). El plan gratuito de la suscripción tiene dos límites:
+
+- **Presupuesto:** 1.000 llamadas por período de facturación. El período no coincide con el mes calendario: se renueva un día fijo (`OAG_QUOTA_RENEWAL_DAY`).
+- **Ritmo:** una llamada cada ~6 s (`OAG_MIN_REQUEST_INTERVAL_MS=6100`), con respuestas 429 y `Retry-After` si se excede.
+
+Cada página devuelve como mucho 10 vuelos. Leer un mes completo de una ruta consume una página por cada día con vuelos y más si hay varias frecuencias diarias: con el presupuesto completo alcanzaba para unas 23 rutas. Eso no sirve para colorear el mapa.
+
+## Decisión
+
+La carga mensual muestrea en lugar de leer el mes entero:
+
+1. **Qué rutas (plan mensual):** primero las rutas fijas configuradas en el servicio; después las más populares del catálogo, repartidas en proporción por región, en ambos sentidos. Se excluyen los pares que ya cubre BTS. Objetivo: **300 rutas dirigidas** con datos (`OBJETIVO_RUTAS_OAG`).
+2. **Cuánto de cada ruta:** **3 páginas** (`PAGINAS_MUESTRA_OAG`), una por fecha, solo la primera página de cada fecha. Las fechas están separadas 10 días y el día de arranque rota con la posición de la ruta en el plan (`1 + índice mod 7`). Así cada ruta cae en tres días de la semana distintos y, entre todas, se cubren los siete.
+3. **Cómo se reparte en el tiempo:**
+   - Lotes de 10 rutas (`TRAMOS_POR_LOTE_OAG`). Cada lote es una ejecución que se publica sola: ante un corte se pierde como mucho un lote.
+   - Tandas de 30 minutos, disparadas por el cron `0 1-6 7 * *` (día 7, de 1 a 6 h de Buenos Aires). Las últimas tandas son de repuesto.
+   - Las rutas que OAG informa sin datos no se vuelven a pedir en el mes.
+4. **Reserva:** la carga mensual deja **100 llamadas** sin usar (`RESERVA_LLAMADAS_OAG`) para pedidos manuales del administrador. Un tramo pedido a mano se lee completo, no muestreado.
+5. **Presupuesto y ritmo son mecanismos separados:**
+   - El ritmo (`CuotaOag`, en Redis) demora una llamada hasta que se pueda hacer.
+   - El presupuesto (`PresupuestoOag`) la impide si no quedan llamadas en el período; un 429 que anuncia la cuota agotada lo cierra hasta la renovación.
+
+## Consecuencias
+
+- **A favor:** con el mismo plan gratuito se cubren cientos de rutas en lugar de ~23. Un corte deja publicado lo ya leído.
+- **En contra:**
+  - **Precisión:** la OTP-15 de una ruta OAG sale de unas 30 operaciones (3 páginas de 10), no del mes completo. Es una estimación. El mapa la colorea igual que una ruta BTS completa y hoy no muestra un aviso de muestra.
+  - **Sesgo horario:** la primera página de cada día puede favorecer los primeros vuelos de la jornada si la API no ordena ni filtra por franja. Hay que verificarlo con datos reales.
+  - **Cobertura variable:** si la cuota se agota antes de terminar, el mes queda con menos de 300 rutas con datos.
+- **Pendiente:** la primera carga real con muestreo, a partir de la renovación de la cuota (~13/12/2026), para confirmar el consumo por ruta y el sesgo horario.
+
+## Dónde está en el código
+
+- `backend/src/proveedores/oag/aplicacion/muestra-oag.ts`: fechas de la muestra.
+- `backend/src/proveedores/oag/aplicacion/campania-oag.ts`: plan mensual, lotes, tandas y reserva.
+- `backend/src/proveedores/oag/aplicacion/presupuesto-oag.ts` y `backend/src/proveedores/oag/cuota-oag.ts`: presupuesto y ritmo.
+- `backend/src/catalogo/dominio/popularidad-rutas.ts`: ranking por regiones y exclusión de BTS.

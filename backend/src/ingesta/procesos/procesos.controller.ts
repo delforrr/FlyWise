@@ -22,7 +22,6 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBearerAuth,
   ApiConsumes,
   ApiOperation,
   ApiResponse,
@@ -43,10 +42,14 @@ import { ProcesosService } from './procesos.service.js';
 import { ProximasEjecuciones } from './proximas-ejecuciones.js';
 import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
 import { filtrarExtension, type ArchivoSubido } from './cargas-archivo.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Cargas de datos')
+@ApiTags('Ingesta')
 @ApiResponse({ status: 403, description: 'Se requiere el rol ADMIN' })
-@ApiBearerAuth()
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('etl')
@@ -69,10 +72,15 @@ export class ProcesosController {
     ]);
     return this.proximas.anotar([...operaciones, ...catalogos]);
   }
+  @ApiOperation({
+    summary:
+      'Crea un servicio de carga de operaciones (OAG, BTS u otra fuente)',
+  })
   @Post('procesos/operaciones')
   crearOperacion(@Body() dto: CrearServicioOperacionesDto) {
     return this.operaciones.guardar(dto);
   }
+  @ApiOperation({ summary: 'Edita un servicio de carga de operaciones' })
   @Patch('procesos/operaciones/:id')
   editarOperacion(
     @Param() { id }: ProcesoIdDto,
@@ -124,6 +132,7 @@ export class ProcesosController {
   async archivar(@Param('id', new ParseUUIDPipe()) id: string) {
     return (await this.operaciones.archivar(id)) ?? this.service.archivar(id);
   }
+  @ApiCargaEnCurso()
   @Post('procesos/:id/ejecutar')
   @ApiOperation({
     summary: 'Solicita una ejecución y devuelve su identificador',
@@ -168,6 +177,10 @@ export class ProcesosController {
     if (!archivo) throw new BadRequestException('Adjuntá un archivo');
     return this.service.ejecutarArchivo(id, archivo, user.id);
   }
+  @ApiOperation({
+    summary:
+      'Tramos del período cuya métrica publicaría otra fuente (requieren autorización)',
+  })
   @Get('procesos/:id/cambios-de-fuente')
   cambiosDeFuente(
     @Param() { id }: ProcesoIdDto,
@@ -175,10 +188,15 @@ export class ProcesosController {
   ) {
     return this.operaciones.cambiosDisponibles(id, consulta);
   }
+  @ApiOperation({ summary: 'Historial de ejecuciones del servicio' })
   @Get('procesos/:id/historial')
   historialServicio(@Param() { id }: ProcesoIdDto) {
     return this.service.historial(id);
   }
+  @ApiOperation({
+    summary:
+      'Disparos programados que se omitieron por haber otra carga activa',
+  })
   @Get('procesos/:id/disparos-omitidos')
   disparosOmitidos(@Param() { id }: ProcesoIdDto) {
     return this.operaciones.disparosOmitidos(id);
@@ -203,6 +221,7 @@ export class ProcesosController {
   ) {
     return this.service.muestras(id, query.intento);
   }
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   @ApiOperation({ summary: 'Crea una ejecución nueva desde el principio' })
   async reintentar(

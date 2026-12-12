@@ -10,7 +10,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 
 @ApiSchema({
-  name: 'BuscarPuntos',
+  name: 'BuscarAeropuertos',
   description: 'Búsqueda por código, nombre o localidad.',
 })
 export class BuscarAeropuertosDto {

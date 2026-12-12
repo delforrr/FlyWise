@@ -1,0 +1,59 @@
+---
+title: Casos de uso de FlyWise (CU-01 a CU-07)
+---
+%% Mermaid no tiene diagrama de casos de uso: actores como rectángulos redondeados,
+%% casos como óvalos y el límite del sistema como subgrafo. «include» y «extend» van
+%% como etiquetas de las flechas punteadas.
+flowchart LR
+  visitante(["👤 Visitante"])
+  operador(["👤 Operador"])
+  admin(["👤 Administrador"])
+  cron(["⏱ Planificador (cron)"])
+  fuentes(["🌐 Fuentes externas<br/>BTS · OAG · ANAC · VRA · EUROCONTROL<br/>OpenFlights · OurAirports"])
+  turismo(["🌐 Servicios turísticos<br/>Wikivoyage · Wikidata · Open-Meteo<br/>GDACS · Travelpayouts"])
+
+  admin -. hereda de .-> operador
+
+  subgraph sistema["FlyWise"]
+    direction TB
+    cu1(("CU-01 Explorar el mapa<br/>de rutas (RF-01)"))
+    cu1a(("Filtrar por período,<br/>aerolínea y riesgo"))
+    cu2(("CU-02 Comparar aerolíneas<br/>en un tramo (RF-02)"))
+    cu2a(("Ver conexiones<br/>con una escala"))
+    cu2b(("Ver tendencia<br/>de 12 meses"))
+    cu3(("CU-03 Consultar métricas<br/>de puntualidad (RF-03)"))
+    cu4(("CU-04 Explorar un destino<br/>(RF-04)"))
+    cu4a(("Ver itinerario sugerido<br/>(RF-04.2)"))
+    cu4b(("Ver precios orientativos<br/>(RF-04.1)"))
+    cu5(("CU-05 Gestionar cargas<br/>de datos (RF-05)"))
+    cu5a(("Autorizar cambio<br/>de fuente"))
+    cu5b(("Resolver<br/>correspondencias"))
+    cu5c(("Editar el catálogo"))
+    cu6(("CU-06 Monitorear<br/>la ingesta (RF-06)"))
+    cu7(("CU-07 Iniciar sesión y<br/>gestionar usuarios (RF-07)"))
+  end
+
+  visitante --- cu1
+  visitante --- cu2
+  visitante --- cu3
+  visitante --- cu4
+  operador --- cu5c
+  operador --- cu7
+  admin --- cu5
+  admin --- cu6
+  cron --- cu5
+
+  cu1a -. «extend» .-> cu1
+  cu2 -. «include» .-> cu3
+  cu2a -. «extend» .-> cu2
+  cu2b -. «extend» .-> cu2
+  cu4a -. «extend» .-> cu4
+  cu4b -. «extend» .-> cu4
+  cu5a -. «extend» .-> cu5
+  cu5b -. «extend» .-> cu5
+  cu5 -. «include» .-> cu7
+  cu5c -. «include» .-> cu7
+  cu6 -. «include» .-> cu7
+
+  cu5 --- fuentes
+  cu4 --- turismo

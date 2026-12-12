@@ -2,7 +2,8 @@
 
 // Tres capas: núcleo genérico de servicios y ejecuciones, dominio canónico
 // normalizado y datos propios de un proveedor solo donde el dato difiere.
-// Lo que PSL no expresa (PostGIS, UNIQUE NULLS NOT DISTINCT) vive en prisma/instalacion.sql.
+// Lo que PSL no expresa (PostGIS, UNIQUE NULLS NOT DISTINCT) va en el migration.ts de cada
+// migración, con rawSql. Versiones fijadas: docs/decisiones/0002-prisma-8-rc.md.
 
 enum Role {
   ADMIN = "ADMIN"

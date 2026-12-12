@@ -12,6 +12,15 @@ El sistema proporciona a los usuarios finales información sobre la puntualidad 
 - Renderizar redes geoespaciales a escala global con codificación visual por desempeño operativo mediante capas aceleradas por GPU a 60 FPS.
 - Ejecutar procesos de extracción, transformación y carga (ETL) de conjuntos de datos masivos de forma asíncrona.
 
+### Documentación
+
+| Documento | Contenido |
+| --- | --- |
+| [docs/api.md](docs/api.md) | Convenciones de la API, errores, sesión y roles, monitoreo en vivo y cargas. La referencia interactiva está en `/api/docs`. |
+| [docs/decisiones/](docs/decisiones/README.md) | Decisiones de arquitectura: proceso único, Prisma 8 RC, muestreo de OAG y publicación de OTP-15. |
+| [docs/diagrams/](docs/diagrams) | Diagramas Mermaid: capas, clases, dominio (ER), carga y publicación, casos de uso, componentes y despliegue. |
+| [AGENTS.md](AGENTS.md) | Flujo de trabajo, estándares de código, invariantes de arquitectura y Quality Gate. |
+
 ## 2. Dominio y Métricas Aeronáuticas
 
 ### Estándar OTP-15 (On-Time Performance)
@@ -60,7 +69,7 @@ La representación visual de los arcos de vuelo refleja el desempeño histórico
 
 ### Modelo Analítico y Clave de Agregación
 
-El [contrato de Prisma](backend/prisma/contract.prisma) describe entidades y restricciones; el [diagrama de dominio](docs/diagrams/02-dominio.mermaid) muestra su estructura. La documentación interactiva de la API está disponible en `/api/docs`.
+El [contrato de Prisma](backend/prisma/contract.prisma) describe entidades y restricciones; el [diagrama de dominio](docs/diagrams/03-dominio.mermaid) muestra su estructura. La documentación interactiva de la API está disponible en `/api/docs`.
 
 Las cuentas ADMIN pueden administrar aeropuertos, aerolíneas y rutas desde `/admin/aeropuertos`, `/admin/aerolineas` y `/admin/rutas`. Las operaciones y sus métricas son de solo lectura: los metadatos de edición manual se retiraron.
 
@@ -237,16 +246,17 @@ La página no funciona sin conexión: la PWA no guarda `/destinos`, y la API nun
 .
 ├── backend/                   # API REST y servicios de dominio en NestJS
 │   ├── prisma/
-│   │   └── contract.prisma    # Contrato Prisma 8 de PostgreSQL y PostGIS
+│   │   ├── contract.prisma    # Contrato Prisma 8 de PostgreSQL y PostGIS
+│   │   └── migrations/        # Migraciones versionadas e instantáneas del contrato
 │   ├── src/
 │   │   ├── catalogo/          # Entidades sin movimiento: aerolíneas, aeropuertos, países, rutas y su dominio/
 │   │   ├── operaciones/       # Hechos con movimiento: vuelos y OTP (política, publicación, lectura del mapa) y su dominio/
 │   │   ├── ingesta/           # Mecánica genérica: CicloEjecucion, ejecuciones, RegistroEjecutores, procesos y servicios
-│   │   ├── proveedores/       # Una carpeta por fuente (oag, bts, anac, eurocontrol, catalogos) + comun/ (HTTP y política de fuentes)
-│   │   ├── turismo/           # Módulo turístico: adaptadores de Wikimedia y GDACS, dominio y /destinos
+│   │   ├── proveedores/       # Una carpeta por fuente (oag, bts, anac, anac-brasil, eurocontrol, catalogos) + comun/ (HTTP y política de fuentes)
+│   │   ├── turismo/           # Módulo turístico: adaptadores (Wikimedia, Open-Meteo, GDACS, Travelpayouts), itinerario y /destinos
 │   │   ├── acceso/            # Autenticación JWT y usuarios
 │   │   ├── infraestructura/   # PostgreSQL (postgres/), Redis (redis/), colas, caché de lecturas (cache/) y salud
-│   │   ├── common/            # Pipe de validación, filtros e interceptores globales
+│   │   ├── common/            # Pipe de validación, filtros e interceptores globales, seguridad y respuestas de Swagger
 │   │   ├── app.module.ts
 │   │   └── main.ts
 │   ├── package.json
@@ -260,17 +270,26 @@ La página no funciona sin conexión: la PWA no guarda `/destinos`, y la API nun
 │   │   │   ├── etl/           # Servicios ETL, asistente y supervisión de colas
 │   │   │   ├── indicators/    # Paneles de indicadores ANAC y EUROCONTROL
 │   │   │   ├── map/           # Canvas WebGL (MapLibre + Deck.gl), HUD, búsqueda y paneles de rutas
-│   │   │   └── otp/           # Puntualidad OTP-15 y su lectura
+│   │   │   ├── metricas/      # Resumen de la red: OTP-15 del último período publicado
+│   │   │   ├── oag/           # Panel de la carga mensual de OAG
+│   │   │   ├── otp/           # Puntualidad OTP-15 y su lectura
+│   │   │   └── turismo/       # Ficha de destino, itinerario y precios
 │   │   ├── layouts/           # Plantillas de diseño (hero-split, admin)
-│   │   ├── pages/             # Rutas de la aplicación (/, /explorar, /admin, /login)
-│   │   ├── shared/            # Componentes reutilizables, modales y utilidades
-│   │   ├── types/             # Definiciones de tipos TypeScript de dominio
+│   │   ├── middleware/        # Protección de las rutas /admin
+│   │   ├── pages/             # Rutas de la aplicación (/, /explorar, /destinos, /admin, /login)
+│   │   ├── shared/            # Componentes, composables, tipos y utilidades compartidos
 │   │   └── app.vue
 │   ├── nuxt.config.ts
 │   └── package.json
-├── docker-compose.yml         # Configuración de contenedores PostgreSQL (PostGIS) y Redis
+├── .github/workflows/         # CI/CD: calidad.yml (Quality Gate) e imagenes.yml (imágenes y despliegue)
+├── deploy/                    # Producción: docker-compose.prod.yml, Caddyfile y scripts de la VM
+├── docker-compose.yml         # PostgreSQL (PostGIS) y Redis de desarrollo
+├── docker-compose.test.yml    # Entorno aislado de las e2e (otros puertos, datos en tmpfs)
 ├── AGENTS.md                  # Guardrails técnicos, gobernanza Git y Quality Gate
-├── docs/diagrams/             # Diagramas Mermaid de capas, clases, dominio y carga/publicación
+├── docs/
+│   ├── api.md                 # Guía de la API (complementa /api/docs)
+│   ├── decisiones/            # Registro de decisiones de arquitectura (ADR)
+│   └── diagrams/              # Diagramas Mermaid (01 a 07)
 └── README.md                  # Documentación principal del repositorio
 ```
 

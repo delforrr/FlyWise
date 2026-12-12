@@ -2,12 +2,12 @@ import { ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
 @ApiSchema({
-  name: 'ListarPuntos',
+  name: 'ListarAeropuertos',
   description: 'Límite y desplazamiento del listado.',
 })
 export class CatalogoAeropuertosDto {
   @ApiPropertyOptional({
-    description: 'Cantidad de puntos',
+    description: 'Cantidad de aeropuertos',
     minimum: 1,
     maximum: 1000,
     default: 1000,
@@ -18,7 +18,7 @@ export class CatalogoAeropuertosDto {
   @Max(1000)
   limit = 1000;
   @ApiPropertyOptional({
-    description: 'Cantidad de puntos que se omiten',
+    description: 'Cantidad de aeropuertos que se omiten',
     minimum: 0,
     maximum: 1000000,
     default: 0,
