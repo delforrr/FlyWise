@@ -1,5 +1,6 @@
 import type { CausaFallo } from '../../ingesta/aplicacion/causa-fallo.js';
 import type { EstadoEjecucion } from '../../ingesta/aplicacion/ciclo-ejecucion.js';
+import { tasaExito } from '../../ingesta/aplicacion/descartes.js';
 import { progresoEjecucion } from '../../ingesta/aplicacion/progreso-ejecucion.js';
 import { timestampToJson } from '../../infraestructura/postgres/timestamp.js';
 
@@ -13,6 +14,8 @@ export interface CargaDto {
   intento: number;
   filasProcesadas: number;
   filasDescartadas: number;
+  /** Porcentaje de filas analizadas que se cargaron (RF-06.1); null sin filas analizadas. */
+  tasaExitoPercent: number | null;
   progresoPercent: number | null;
   causa: CausaFallo | null;
   mensajeError: string | null;
@@ -31,6 +34,8 @@ interface EjecucionLeida {
   filasTotales: number;
   filasProcesadas: number;
   filasDescartadas: number;
+  /** Descartadas a propósito (fuera de alcance): no cuentan como error. */
+  filasExcluidas: number;
   resultado?: unknown;
   mensajeError: string | null;
   iniciadoEn: string | null;
@@ -66,6 +71,10 @@ export function aCargaDto(
     intento,
     filasProcesadas: ejecucion.filasProcesadas,
     filasDescartadas: ejecucion.filasDescartadas,
+    tasaExitoPercent: tasaExito(
+      ejecucion.filasProcesadas,
+      ejecucion.filasDescartadas - ejecucion.filasExcluidas,
+    ),
     progresoPercent: progresoEjecucion(ejecucion),
     causa: causaGuardada(ejecucion),
     mensajeError,

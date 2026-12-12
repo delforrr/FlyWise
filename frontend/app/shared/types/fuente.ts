@@ -13,6 +13,8 @@ export interface CargaFuente {
   intento: number;
   filasProcesadas: number;
   filasDescartadas: number;
+  /** Porcentaje de filas analizadas que se cargaron; null sin filas analizadas. */
+  tasaExitoPercent: number | null;
   progresoPercent: number | null;
   causa: CausaFallo | null;
   mensajeError: string | null;

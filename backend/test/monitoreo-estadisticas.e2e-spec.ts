@@ -154,6 +154,48 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     });
   });
 
+  it('historial global: una fuente muy activa no esconde la última carga de otra', async () => {
+    const prisma = app.get(PrismaService);
+    const [rutas, oag] = await Promise.all([
+      servicioFixture(prisma.db, 'rutas'),
+      servicioFixture(prisma.db, 'OAG'),
+    ]);
+    const vieja = await prisma.models.Ejecucion.create({
+      servicioId: rutas,
+      estado: 'completed',
+      creadoEn: '2000-01-01 00:00:00',
+      iniciadoEn: '2000-01-01 00:00:00',
+      finalizadoEn: '2000-01-01 00:00:01',
+    });
+    const creadas = [vieja.id];
+    for (let i = 0; i < 21; i++) {
+      const nueva = await prisma.models.Ejecucion.create({
+        servicioId: oag,
+        estado: 'completed',
+        creadoEn: `2098-01-01 00:00:${String(i).padStart(2, '0')}`,
+        iniciadoEn: '2098-01-01 00:00:00',
+        finalizadoEn: '2098-01-01 00:01:00',
+      });
+      creadas.push(nueva.id);
+    }
+    try {
+      const { body } = (await request(app.getHttpServer())
+        .get('/etl/historial')
+        .set('Authorization', `Bearer ${tokens.ADMIN}`)
+        .expect(200)) as Cuerpo<{ id: string; servicioId: string }[]>;
+      const ultimaRutas = body.find((job) => job.servicioId === rutas);
+      expect(ultimaRutas?.id).toBeDefined();
+      expect(body.filter((job) => job.servicioId === oag).length).toBe(20);
+      const posiciones = body.map((job) => job.id);
+      expect(posiciones.indexOf(ultimaRutas!.id)).toBeGreaterThan(
+        posiciones.indexOf(creadas[21]),
+      );
+    } finally {
+      for (const id of creadas)
+        await prisma.models.Ejecucion.where({ id }).delete();
+    }
+  });
+
   it('OAG: el estado informa credencial, pausa y espera de cuota solo a ADMIN', async () => {
     const servidor = app.getHttpServer();
     await request(servidor).get('/administracion/oag/estado').expect(401);

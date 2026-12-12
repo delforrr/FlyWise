@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { CargaFuente } from "../../types/fuente";
-import { formatearCantidad, formatearFechaHora } from "../../utils/formato";
 import { nombreMes } from "../../utils/mesObservado";
-import { presentarCarga } from "../../utils/presentacionCarga";
+import FilaCarga from "./FilaCarga.vue";
 
 /** Cargas recientes de una fuente, con sus descartes; el slot `acciones` agrega las propias. */
 const props = defineProps<{
   cargas: CargaFuente[];
   cargando?: boolean;
   guardando?: boolean;
-  /** Separa las cargas bajo el mes que cargaron. */
+  /** Separa las cargas bajo el mes que cargaron, en grupos plegables; solo el más reciente abierto. */
   porMes?: boolean;
 }>();
 const emit = defineEmits<{ reintentar: [id: string] }>();
@@ -20,14 +19,18 @@ const titulo = ({ periodo, alcance }: CargaFuente) =>
   [!props.porMes && periodo && nombreMes(periodo), alcance].filter(Boolean).join(" · ") || "Carga";
 
 const grupos = computed(() => {
-  if (!props.porMes) return [{ rotulo: "", cargas: props.cargas }];
   const porRotulo = new Map<string, CargaFuente[]>();
   for (const carga of props.cargas) {
     const rotulo = carga.periodo ? nombreMes(carga.periodo) : "Sin mes";
     porRotulo.set(rotulo, [...(porRotulo.get(rotulo) ?? []), carga]);
   }
-  return [...porRotulo].map(([rotulo, cargas]) => ({ rotulo, cargas }));
+  return [...porRotulo].map(([rotulo, cargas]) => ({
+    rotulo,
+    cargas,
+    fallidas: cargas.filter((carga) => carga.estado === "failed").length,
+  }));
 });
+const LISTA = "divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle";
 </script>
 
 <template>
@@ -35,34 +38,30 @@ const grupos = computed(() => {
   <UEmpty v-else-if="!cargas.length" variant="naked" icon="i-lucide-history" title="Todavía no hay cargas." />
   <section v-else class="space-y-2 border-t border-border-subtle pt-4">
     <h3 class="text-sm font-semibold text-text-main">Historial de cargas</h3>
-    <div v-for="grupo in grupos" :key="grupo.rotulo" class="space-y-1">
-      <h4 v-if="grupo.rotulo" class="text-xs font-semibold text-text-muted">{{ grupo.rotulo }}</h4>
-      <ul class="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle" :aria-label="grupo.rotulo ? `Cargas de ${grupo.rotulo}` : 'Historial de cargas'">
-      <li v-for="carga in grupo.cargas" :key="carga.id" class="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-3 py-2.5 sm:grid-cols-[7rem_1fr_auto]">
-        <div class="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-1 sm:flex-col sm:items-start">
-          <UBadge :color="presentarCarga(carga).color" variant="subtle" :label="presentarCarga(carga).etiqueta" />
-          <UBadge v-if="carga.vigente" color="neutral" variant="outline" size="sm" label="Vigente" />
-        </div>
-        <div class="min-w-0">
-          <p class="text-sm font-medium text-text-main">{{ titulo(carga) }}</p>
-          <p class="text-xs tabular-nums text-text-muted">
-            {{ formatearCantidad(carga.filasProcesadas) }} procesadas · {{ formatearCantidad(carga.filasDescartadas) }} descartadas · Intento {{ carga.intento }}
-            <template v-if="carga.finalizadoEn ?? carga.iniciadoEn"> · {{ formatearFechaHora(carga.finalizadoEn ?? carga.iniciadoEn) }}</template>
-          </p>
-          <p v-if="carga.estado === 'failed' && carga.mensajeError" class="mt-0.5 text-xs wrap-anywhere text-error">{{ carga.mensajeError }}</p>
-        </div>
-        <div class="flex items-center justify-end gap-1.5">
-          <slot name="acciones" :carga="carga" />
-          <UButton
-            v-if="carga.reintentable" color="neutral" size="sm" icon="i-lucide-rotate-cw" :disabled="guardando"
-            :variant="carga.estado === 'failed' ? 'outline' : 'ghost'"
-            aria-label="Reintentar" title="Reintentar" @click="emit('reintentar', carga.id)"
-          >
-            <template v-if="carga.estado === 'failed'">Reintentar</template>
-          </UButton>
-        </div>
-      </li>
-      </ul>
-    </div>
+    <template v-if="porMes">
+      <UCollapsible v-for="(grupo, indice) in grupos" :key="grupo.rotulo" :default-open="indice === 0" class="group">
+        <UButton
+          color="neutral" variant="ghost" block trailing-icon="i-lucide-chevron-down"
+          :ui="{ base: 'justify-between px-2', trailingIcon: 'group-data-[state=open]:rotate-180 motion-safe:transition-transform text-text-muted' }"
+        >
+          <span class="text-xs font-semibold text-text-main">{{ grupo.rotulo }}</span>
+          <span class="ms-auto text-xs font-normal tabular-nums text-text-muted">
+            {{ grupo.cargas.length }} {{ grupo.cargas.length === 1 ? "carga" : "cargas" }}<template v-if="grupo.fallidas"> · {{ grupo.fallidas }} con error</template>
+          </span>
+        </UButton>
+        <template #content>
+          <ul :class="[LISTA, 'mt-1']" :aria-label="`Cargas de ${grupo.rotulo}`">
+            <FilaCarga v-for="carga in grupo.cargas" :key="carga.id" :carga="carga" :titulo="titulo(carga)" :guardando="guardando" @reintentar="emit('reintentar', $event)">
+              <template #acciones><slot name="acciones" :carga="carga" /></template>
+            </FilaCarga>
+          </ul>
+        </template>
+      </UCollapsible>
+    </template>
+    <ul v-else :class="LISTA" aria-label="Historial de cargas">
+      <FilaCarga v-for="carga in cargas" :key="carga.id" :carga="carga" :titulo="titulo(carga)" :guardando="guardando" @reintentar="emit('reintentar', $event)">
+        <template #acciones><slot name="acciones" :carga="carga" /></template>
+      </FilaCarga>
+    </ul>
   </section>
 </template>
