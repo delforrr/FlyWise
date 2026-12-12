@@ -36,6 +36,7 @@ describe('AutenticacionService', () => {
 
     const mockUsersService = {
       buscarPorCorreo: jest.fn(),
+      renovarHash: jest.fn().mockResolvedValue(undefined),
       crear: jest.fn(),
       buscarPorId: jest.fn().mockResolvedValue(mockUserDto),
     };
@@ -126,6 +127,25 @@ describe('AutenticacionService', () => {
 
       const result = await service.validarUsuario('unknown@flywise.com', 'any');
       expect(result).toBeNull();
+    });
+
+    it('renueva al costo vigente el hash de una contraseña correcta', async () => {
+      usersService.buscarPorCorreo.mockResolvedValue(mockUser);
+      await service.validarUsuario('admin@flywise.com', 'secretPassword');
+      expect(usersService.renovarHash).toHaveBeenCalledWith(
+        mockUser.id,
+        'secretPassword',
+      );
+    });
+
+    it('no renueva con una contraseña incorrecta y entra aunque renovar falle', async () => {
+      usersService.buscarPorCorreo.mockResolvedValue(mockUser);
+      await service.validarUsuario('admin@flywise.com', 'wrongPassword');
+      expect(usersService.renovarHash).not.toHaveBeenCalled();
+      usersService.renovarHash.mockRejectedValueOnce(new Error('sin base'));
+      await expect(
+        service.validarUsuario('admin@flywise.com', 'secretPassword'),
+      ).resolves.toMatchObject({ id: mockUser.id });
     });
   });
 

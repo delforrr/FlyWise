@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
+import { compararSinCuenta, requiereRehash } from '../usuarios/contrasenas.js';
 import { JwtService } from '@nestjs/jwt';
 import { RedisService } from '../../infraestructura/redis/redis.service.js';
 import { timestampToDate } from '../../infraestructura/postgres/timestamp.js';
@@ -31,11 +32,14 @@ export class AutenticacionService {
   ): Promise<UsuarioDto | null> {
     const user = await this.usersService.buscarPorCorreo(correo);
     if (!user) {
+      await compararSinCuenta(pass);
       return null;
     }
 
     const isMatch = await bcrypt.compare(pass, user.hashContrasena);
     if (isMatch) {
+      if (requiereRehash(user.hashContrasena))
+        await this.renovarHash(user.id, pass);
       return {
         id: user.id,
         correo: user.correo,
@@ -45,6 +49,17 @@ export class AutenticacionService {
     }
 
     return null;
+  }
+
+  /** Un fallo al renovar no impide entrar: el hash anterior sigue siendo válido. */
+  private async renovarHash(id: string, contrasena: string) {
+    try {
+      await this.usersService.renovarHash(id, contrasena);
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo renovar el hash del usuario ${id}: ${(error as Error).message}`,
+      );
+    }
   }
 
   emitirAcceso(user: UsuarioDto, sessionId?: string) {

@@ -134,16 +134,20 @@ export default defineNuxtConfig({
       theme_color: "#0b1220",
       background_color: "#0b1220",
       display: "standalone",
+      id: "/",
+      scope: "/",
       start_url: "/",
       icons: [
         { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
         { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
-        { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        // Con margen: Android recorta los maskable a un círculo del 80 % del lado.
+        { src: "/pwa-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       ],
     },
     generateSW: {
-      globPatterns: ["**/*.{js,css,svg,png,woff2,json}"],
-      // El HTML se renderiza en el servidor: no hay una página de respaldo única que precachear.
+      globPatterns: ["**/*.{js,css,svg,png,woff2,json}", "offline.html"],
+      // El HTML se renderiza en el servidor: no hay un shell único que sirva para toda navegación.
+      // Sin red, lo no guardado muestra la página estática offline.html (precacheFallback).
       navigateFallback: null,
       runtimeCaching: [
         {
@@ -151,7 +155,16 @@ export default defineNuxtConfig({
           urlPattern: ({ request, url }) =>
             request.mode === "navigate" && !/^\/(api|admin|login|destinos)(\/|$)/.test(url.pathname),
           handler: "NetworkFirst",
-          options: { cacheName: "paginas", networkTimeoutSeconds: 4, expiration: { maxEntries: 20 } },
+          options: {
+            cacheName: "paginas", networkTimeoutSeconds: 4, expiration: { maxEntries: 20 },
+            precacheFallback: { fallbackURL: "/offline.html" },
+          },
+        },
+        {
+          // Admin, login y destinos no se guardan, pero sin red muestran el aviso en vez del error del navegador.
+          urlPattern: ({ request }) => request.mode === "navigate",
+          handler: "NetworkOnly",
+          options: { precacheFallback: { fallbackURL: "/offline.html" } },
         },
       ],
     },

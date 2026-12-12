@@ -73,22 +73,40 @@ services:
       OAG_QUOTA_RENEWAL_DAY: ${OAG_QUOTA_RENEWAL_DAY:-1}
     volumes:
       - cargas:/datos/cargas
+    healthcheck:
+      # /api/salud responde 503 si PostgreSQL o Redis no están disponibles.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/salud').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 4
 
   web:
     <<: *log
     image: ghcr.io/delforrr/flywise-web:latest
     restart: unless-stopped
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
     environment:
       NODE_OPTIONS: --max-old-space-size=160
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 4
 
   caddy:
     <<: *log
     image: caddy:2-alpine
     restart: unless-stopped
-    depends_on: [web]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
     environment:
       DOMINIO: ${DOMINIO:?}
+      # Debe acompañar a ETL_UPLOAD_MAX_MB de la API (512 MB por defecto) con algo de margen.
+      LIMITE_SUBIDA: ${LIMITE_SUBIDA:-520MB}
     ports:
       - "80:80"
       - "443:443"

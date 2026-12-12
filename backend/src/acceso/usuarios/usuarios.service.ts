@@ -5,7 +5,7 @@ import {
   NotFoundException,
   Logger,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
+import { hashearContrasena } from './contrasenas.js';
 import type { Usuario } from './usuario.js';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto.js';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
@@ -36,7 +36,7 @@ export class UsuariosService {
 
   public async crear(userDto: CrearUsuarioDto): Promise<UsuarioDto> {
     const normalizedEmail = userDto.correo.trim().toLowerCase();
-    const hashContrasena = await bcrypt.hash(userDto.password, 10);
+    const hashContrasena = await hashearContrasena(userDto.password);
     try {
       const created = await this.repository.crear({
         correo: normalizedEmail,
@@ -57,7 +57,7 @@ export class UsuariosService {
     const data: CambiosUsuario = {};
     if (updateData.correo) data.correo = updateData.correo.trim().toLowerCase();
     if (updateData.password)
-      data.hashContrasena = await bcrypt.hash(updateData.password, 10);
+      data.hashContrasena = await hashearContrasena(updateData.password);
     if (updateData.rol) data.rol = updateData.rol;
     try {
       const cambio = await this.repository.actualizar(id, data);
@@ -78,6 +78,13 @@ export class UsuariosService {
     } catch (error) {
       this.traducirErrorPersistencia(error);
     }
+  }
+
+  /** Reemplaza el hash sin otros efectos: se usa al subir el costo de bcrypt. */
+  public async renovarHash(id: string, contrasena: string): Promise<void> {
+    await this.repository.actualizar(id, {
+      hashContrasena: await hashearContrasena(contrasena),
+    });
   }
 
   public buscarPorCorreo(correo: string): Promise<Usuario | null> {

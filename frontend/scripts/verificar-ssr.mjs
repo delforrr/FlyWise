@@ -13,7 +13,9 @@ const ciudad = process.env.FLYWISE_SSR_CIUDAD;
 const casos = [
   { ruta: "/", estado: 200, contiene: ["Puntualidad de Vuelos"] },
   { ruta: "/destinos", estado: 200, contiene: ["Destinos"] },
-  { ruta: `/destinos/${destino}`, estado: 200, contiene: ["Destinos FlyWise", ...(ciudad ? [ciudad] : [])] },
+  { ruta: `/destinos/${destino}`, estado: 200, contiene: ["Destinos · FlyWise", ...(ciudad ? [ciudad] : [])] },
+  // El mapa es solo de cliente: el servidor debe entregar la página sin cargar MapLibre ni Deck.gl.
+  { ruta: "/explorar", estado: 200, contiene: ["Explorar rutas"] },
   { ruta: "/login", estado: 200 },
   { ruta: `/no-existe-${Date.now()}`, estado: 404 },
 ];

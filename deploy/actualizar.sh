@@ -15,5 +15,8 @@ echo "Respaldo: $ARCHIVO"
 # Se conservan los 3 más recientes: el disco de la VM es chico.
 ls -1t "$RESPALDOS"/flywise_*.dump | tail -n +4 | xargs -r rm --
 "${COMPOSE[@]}" run --rm migrar
+# Las imágenes corren sin root: un volumen de cargas creado por versiones anteriores
+# queda de root y hay que cederlo a node (no hace nada si ya lo es).
+"${COMPOSE[@]}" run --rm --no-deps --user root api chown -R node:node /datos/cargas
 "${COMPOSE[@]}" up -d
 "${COMPOSE[@]}" ps
