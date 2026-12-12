@@ -20,9 +20,12 @@ export function accionPrincipal(proceso: ProcesoEtl): AccionPrincipal {
   return { tipo: 'cargar', etiqueta, icono };
 }
 
-/** Página de la fuente: la del proveedor para BTS y OAG, que agrupa sus datos y cargas; si no, la propia. */
+/** Slug de la página de un proveedor de operaciones: `ANAC_BRASIL` → `anac-brasil`. */
+const slugProveedor = (proveedor: string) => proveedor.toLowerCase().replaceAll('_', '-');
+
+/** Página de la fuente: la del proveedor de operaciones, que agrupa sus datos y cargas; si no, la propia. */
 export const rutaFuente = (proceso: Pick<ProcesoEtl, 'slug' | 'operacion'>) =>
-  `/admin/fuentes/${proceso.operacion ? proceso.operacion.proveedor.toLowerCase() : proceso.slug}`;
+  `/admin/fuentes/${proceso.operacion ? slugProveedor(proceso.operacion.proveedor) : proceso.slug}`;
 
 /**
  * Dónde se ven las cargas de la fuente. En una fuente de catálogo, el historial plegable; en BTS y OAG,

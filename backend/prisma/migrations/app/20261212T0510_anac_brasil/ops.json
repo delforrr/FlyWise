@@ -1,0 +1,394 @@
+[
+  {
+    "id": "dropCheckConstraint.identidades_aerolinea.identidades_aerolinea_proveedor_check_e2567dc0",
+    "label": "Drop check constraint \"identidades_aerolinea_proveedor_check_e2567dc0\" on \"identidades_aerolinea\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "identidades_aerolinea_proveedor_check_e2567dc0",
+        "table": "identidades_aerolinea"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"identidades_aerolinea_proveedor_check_e2567dc0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aerolinea_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"identidades_aerolinea\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"identidades_aerolinea_proveedor_check_e2567dc0\" on \"identidades_aerolinea\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"identidades_aerolinea_proveedor_check_e2567dc0\"",
+        "sql": "ALTER TABLE \"public\".\"identidades_aerolinea\" DROP CONSTRAINT \"identidades_aerolinea_proveedor_check_e2567dc0\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"identidades_aerolinea_proveedor_check_e2567dc0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aerolinea_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"identidades_aerolinea\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"identidades_aerolinea_proveedor_check_e2567dc0\" on \"identidades_aerolinea\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.identidades_aeropuerto.identidades_aeropuerto_proveedor_check_e2567dc0",
+    "label": "Drop check constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\" on \"identidades_aeropuerto\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "identidades_aeropuerto_proveedor_check_e2567dc0",
+        "table": "identidades_aeropuerto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aeropuerto_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"identidades_aeropuerto\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\" on \"identidades_aeropuerto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\"",
+        "sql": "ALTER TABLE \"public\".\"identidades_aeropuerto\" DROP CONSTRAINT \"identidades_aeropuerto_proveedor_check_e2567dc0\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aeropuerto_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"identidades_aeropuerto\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"identidades_aeropuerto_proveedor_check_e2567dc0\" on \"identidades_aeropuerto\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.servicios.servicios_proveedor_check_e2567dc0",
+    "label": "Drop check constraint \"servicios_proveedor_check_e2567dc0\" on \"servicios\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "servicios_proveedor_check_e2567dc0",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"servicios_proveedor_check_e2567dc0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "servicios_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"servicios\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"servicios_proveedor_check_e2567dc0\" on \"servicios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"servicios_proveedor_check_e2567dc0\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" DROP CONSTRAINT \"servicios_proveedor_check_e2567dc0\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"servicios_proveedor_check_e2567dc0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "servicios_proveedor_check_e2567dc0",
+          "public",
+          "\"public\".\"servicios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"servicios_proveedor_check_e2567dc0\" on \"servicios\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.preparacion_anac_brasil",
+    "label": "Create table \"preparacion_anac_brasil\"",
+    "summary": "Creates table \"preparacion_anac_brasil\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "preparacion_anac_brasil"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"preparacion_anac_brasil\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"preparacion_anac_brasil\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"preparacion_anac_brasil\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"preparacion_anac_brasil\"",
+        "sql": "CREATE TABLE \"public\".\"preparacion_anac_brasil\" (\n  \"ejecucion_id\" text NOT NULL,\n  \"identidad\" text NOT NULL,\n  \"numero_fila\" int4 NOT NULL,\n  \"observacion\" jsonb NOT NULL,\n  PRIMARY KEY (\"ejecucion_id\", \"identidad\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"preparacion_anac_brasil\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"preparacion_anac_brasil\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"preparacion_anac_brasil\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.identidades_aerolinea.identidades_aerolinea_proveedor_check_37133901",
+    "label": "Add check constraint \"identidades_aerolinea_proveedor_check_37133901\" on \"identidades_aerolinea\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "identidades_aerolinea_proveedor_check_37133901",
+        "table": "identidades_aerolinea"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"identidades_aerolinea_proveedor_check_37133901\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aerolinea_proveedor_check_37133901",
+          "public",
+          "\"public\".\"identidades_aerolinea\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"identidades_aerolinea_proveedor_check_37133901\" on \"identidades_aerolinea\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"identidades_aerolinea_proveedor_check_37133901\"",
+        "sql": "ALTER TABLE \"public\".\"identidades_aerolinea\" ADD CONSTRAINT \"identidades_aerolinea_proveedor_check_37133901\" CHECK (\"proveedor\" IN ('OpenFlights', 'OurAirports', 'OAG', 'BTS', 'ANAC', 'EUROCONTROL', 'ANAC_BRASIL', 'Personalizado'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"identidades_aerolinea_proveedor_check_37133901\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "identidades_aerolinea_proveedor_check_37133901",
+          "public",
+          "\"public\".\"identidades_aerolinea\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.identidades_aeropuerto.identidades_aeropuerto_proveedor_check_37133901",
+    "label": "Add check constraint \"identidades_aeropuerto_proveedor_check_37133901\" on \"identidades_aeropuerto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "identidades_aeropuerto_proveedor_check_37133901",
+        "table": "identidades_aeropuerto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"identidades_aeropuerto_proveedor_check_37133901\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "identidades_aeropuerto_proveedor_check_37133901",
+          "public",
+          "\"public\".\"identidades_aeropuerto\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"identidades_aeropuerto_proveedor_check_37133901\" on \"identidades_aeropuerto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"identidades_aeropuerto_proveedor_check_37133901\"",
+        "sql": "ALTER TABLE \"public\".\"identidades_aeropuerto\" ADD CONSTRAINT \"identidades_aeropuerto_proveedor_check_37133901\" CHECK (\"proveedor\" IN ('OpenFlights', 'OurAirports', 'OAG', 'BTS', 'ANAC', 'EUROCONTROL', 'ANAC_BRASIL', 'Personalizado'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"identidades_aeropuerto_proveedor_check_37133901\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "identidades_aeropuerto_proveedor_check_37133901",
+          "public",
+          "\"public\".\"identidades_aeropuerto\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.servicios.servicios_proveedor_check_37133901",
+    "label": "Add check constraint \"servicios_proveedor_check_37133901\" on \"servicios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "servicios_proveedor_check_37133901",
+        "table": "servicios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"servicios_proveedor_check_37133901\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "servicios_proveedor_check_37133901",
+          "public",
+          "\"public\".\"servicios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"servicios_proveedor_check_37133901\" on \"servicios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"servicios_proveedor_check_37133901\"",
+        "sql": "ALTER TABLE \"public\".\"servicios\" ADD CONSTRAINT \"servicios_proveedor_check_37133901\" CHECK (\"proveedor\" IN ('OpenFlights', 'OurAirports', 'OAG', 'BTS', 'ANAC', 'EUROCONTROL', 'ANAC_BRASIL', 'Personalizado'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"servicios_proveedor_check_37133901\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "servicios_proveedor_check_37133901",
+          "public",
+          "\"public\".\"servicios\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.preparacion_anac_brasil.preparacion_anac_brasil_ejecucion_id_fkey",
+    "label": "Add foreign key \"preparacion_anac_brasil_ejecucion_id_fkey\" on \"preparacion_anac_brasil\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "preparacion_anac_brasil_ejecucion_id_fkey",
+        "table": "preparacion_anac_brasil"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"preparacion_anac_brasil_ejecucion_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "preparacion_anac_brasil_ejecucion_id_fkey",
+          "public",
+          "\"public\".\"preparacion_anac_brasil\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"preparacion_anac_brasil_ejecucion_id_fkey\" on \"preparacion_anac_brasil\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"preparacion_anac_brasil_ejecucion_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"preparacion_anac_brasil\"\nADD CONSTRAINT \"preparacion_anac_brasil_ejecucion_id_fkey\"\nFOREIGN KEY (\"ejecucion_id\")\nREFERENCES \"public\".\"ejecuciones\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"preparacion_anac_brasil_ejecucion_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "preparacion_anac_brasil_ejecucion_id_fkey",
+          "public",
+          "\"public\".\"preparacion_anac_brasil\"",
+          "f",
+          "[\"ejecucion_id\"]",
+          "\"public\".\"ejecuciones\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  }
+]

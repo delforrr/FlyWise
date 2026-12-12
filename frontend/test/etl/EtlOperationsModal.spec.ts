@@ -25,9 +25,9 @@ beforeEach(() => {
   refresh.mockReset().mockResolvedValue(undefined);
 });
 
-it('ofrece OAG y BTS y arranca sin valor inicial al crear', () => {
+it('ofrece OAG, BTS y ANAC Brasil y arranca sin valor inicial al crear', () => {
   const modal = montar(null).getComponent(ModalGenerico);
-  expect(modal.props('proveedores').map((p: { id: string }) => p.id)).toEqual(['OAG', 'BTS']);
+  expect(modal.props('proveedores').map((p: { id: string }) => p.id)).toEqual(['OAG', 'BTS', 'ANAC_BRASIL']);
   expect(modal.props('servicio')).toBeNull();
 });
 

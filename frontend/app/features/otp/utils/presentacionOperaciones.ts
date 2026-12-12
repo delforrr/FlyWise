@@ -23,4 +23,5 @@ export const fuentesOperacion = [
   { label: "Todas las fuentes", value: "todas" },
   { label: "OAG", value: "OAG" },
   { label: "BTS", value: "BTS" },
+  { label: "ANAC Brasil", value: "ANAC_BRASIL" },
 ] as const;

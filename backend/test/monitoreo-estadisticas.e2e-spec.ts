@@ -110,6 +110,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     expect(body.fuentes.map((f) => f.proveedor)).toEqual([
       'BTS',
       'OAG',
+      'ANAC_BRASIL',
       'ANAC',
       'EUROCONTROL',
       'OurAirports',
@@ -287,6 +288,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
     };
     expect(instantanea.colas.map((c) => c.nombre).sort()).toEqual([
       'actividad-queue',
+      'anac-brasil-queue',
       'bts-queue',
       'etl-queue',
       'eurocontrol-queue',

@@ -27,5 +27,13 @@ export const BTS: DefinicionProveedor = {
   validar: () => ({}),
 };
 
+export const ANAC_BRASIL: DefinicionProveedor = {
+  id: 'ANAC_BRASIL',
+  etiqueta: 'ANAC Brasil · Vuelos regulares por mes (VRA)',
+  descripcion: 'Vuelos regulares desde, hacia y dentro de Brasil, por mes.',
+  parametrosIniciales: () => ({}),
+  validar: () => ({}),
+};
+
 /** Proveedores de operaciones que se pueden dar de alta desde Servicios. */
-export const PROVEEDORES_OPERACIONES = [OAG, BTS] as const;
+export const PROVEEDORES_OPERACIONES = [OAG, BTS, ANAC_BRASIL] as const;

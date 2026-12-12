@@ -12,3 +12,6 @@ export const SERVICIOS_EUROCONTROL = {
 
 /** Servicio BTS por defecto: atribuye las cargas manuales y guarda la cobertura publicada. */
 export const SERVICIO_BTS_ID = '00000000-0000-4000-8000-000000000050';
+
+/** Servicio ANAC Brasil (VRA) por defecto: atribuye las cargas manuales y su cobertura publicada. */
+export const SERVICIO_ANAC_BRASIL_ID = '00000000-0000-4000-8000-000000000060';

@@ -66,6 +66,7 @@ export type Proveedor =
   | 'BTS'
   | 'ANAC'
   | 'EUROCONTROL'
+  | 'ANAC_BRASIL'
   | 'Personalizado';
 
 /** Lo que la tabla `servicios` guarda de una configuración: cron y zona en columnas, el resto en `configuracion`. */
@@ -89,6 +90,7 @@ const PROVEEDOR_EN_CONEXION: Partial<Record<Proveedor, string>> = {
   OurAirports: 'ourairports',
   OAG: 'OAG',
   BTS: 'BTS',
+  ANAC_BRASIL: 'ANAC_BRASIL',
 };
 
 export function proveedorDeConexion(
@@ -102,6 +104,7 @@ export function proveedorDeConexion(
       return 'OpenFlights';
     case 'OAG':
     case 'BTS':
+    case 'ANAC_BRASIL':
       return conexion.proveedor;
     default:
       return porDefecto;

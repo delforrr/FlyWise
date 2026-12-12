@@ -16,7 +16,10 @@ import {
 import { mesCalendarioAnterior } from '../../operaciones/dominio/periodos.js';
 import { ProgramacionProcesos } from './programacion-procesos.service.js';
 import { RegistroEjecutores } from './registro-ejecutores.js';
-import type { EjecutorOperaciones } from './ejecutor-proceso.js';
+import type {
+  EjecutorOperaciones,
+  ProveedorOperaciones,
+} from './ejecutor-proceso.js';
 import {
   ENTIDAD_OPERACIONES,
   ServiciosRepository,
@@ -88,7 +91,7 @@ export class ServiciosOperacionesService {
     return {
       ...datos,
       operacion: {
-        proveedor: servicio.proveedor as 'OAG' | 'BTS',
+        proveedor: servicio.proveedor as ProveedorOperaciones,
         origenId,
         destinoId,
         tramos,

@@ -126,7 +126,7 @@ describe("Consulta de operaciones", () => {
       query: expect.objectContaining({ fuente: undefined }),
     }));
     const fuente = wrapper.findAll("select").find((s) => s.text().includes("Todas las fuentes"))!;
-    expect(fuente.findAll("option").map((o) => o.text())).toEqual(["Todas las fuentes", "OAG", "BTS"]);
+    expect(fuente.findAll("option").map((o) => o.text())).toEqual(["Todas las fuentes", "OAG", "BTS", "ANAC Brasil"]);
     await fuente.setValue("OAG");
     await wrapper.get('form[aria-label="Filtrar operaciones"]').trigger("submit");
     await flushPromises();

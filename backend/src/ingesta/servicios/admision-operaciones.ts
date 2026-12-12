@@ -12,7 +12,7 @@ import {
 async function ingestaActiva(tx: Transaction) {
   // El lock serializa la admisión. La fila activa reserva el cupo tras el commit.
   await bloquear(tx, 'admisiones');
-  const servicios = await serviciosDe(tx, 'OAG', 'BTS');
+  const servicios = await serviciosDe(tx, 'OAG', 'BTS', 'ANAC_BRASIL');
   return tx.orm.public.Ejecucion.where((fila) => fila.servicioId.in(servicios))
     .where((fila) => fila.estado.in(['pending', 'running', 'ready']))
     .orderBy((fila) => fila.id.asc())

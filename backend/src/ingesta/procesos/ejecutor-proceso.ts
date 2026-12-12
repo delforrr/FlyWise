@@ -23,9 +23,13 @@ export interface EjecutorCatalogo {
   procesar: (intento: IntentoCatalogo) => Promise<unknown>;
 }
 
-/** Alcance configurado de un servicio de operaciones (OAG o BTS). */
+/** Proveedores que cargan operaciones (vuelos) y publican puntualidad. */
+export const PROVEEDORES_OPERACIONES = ['OAG', 'BTS', 'ANAC_BRASIL'] as const;
+export type ProveedorOperaciones = (typeof PROVEEDORES_OPERACIONES)[number];
+
+/** Alcance configurado de un servicio de operaciones. */
 export interface ConfiguracionOperaciones {
-  proveedor: 'OAG' | 'BTS';
+  proveedor: ProveedorOperaciones;
   periodo: string;
   origenId?: string;
   destinoId?: string;

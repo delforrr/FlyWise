@@ -16,6 +16,7 @@ enum Proveedor {
   BTS = "BTS"
   ANAC = "ANAC"
   EUROCONTROL = "EUROCONTROL"
+  ANAC_BRASIL = "ANAC_BRASIL"
   PERSONALIZADO = "Personalizado"
 }
 
@@ -133,6 +134,7 @@ model Ejecucion {
   movimientos MovimientoAeropuerto[]
   indicadores IndicadorExterno[]
   preparacionBts PreparacionBts[]
+  preparacionAnacBrasil PreparacionAnacBrasil[]
 
   @@index([servicioId, creadoEn], map: "ejecuciones_servicio_idx")
   @@index([estado], map: "ejecuciones_estado_idx")
@@ -432,4 +434,17 @@ model PreparacionBts {
 
   @@id([ejecucionId, identidad])
   @@map("preparacion_bts")
+}
+
+// Operaciones de un mes del VRA (ANAC Brasil) ya validadas, a la espera de pasar a vuelos
+// en una sola transacción: así un mes a medio cargar nunca queda visible.
+model PreparacionAnacBrasil {
+  ejecucionId String    @map("ejecucion_id")
+  identidad   String
+  numeroFila  Int       @map("numero_fila")
+  observacion Jsonb
+  ejecucion   Ejecucion @relation(fields: [ejecucionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+  @@id([ejecucionId, identidad])
+  @@map("preparacion_anac_brasil")
 }

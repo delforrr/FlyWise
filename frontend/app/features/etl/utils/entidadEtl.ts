@@ -13,6 +13,7 @@ export const PRESENTACION_ENTIDAD: Record<TargetEntity, { etiqueta: string; icon
 /** Fuentes de ejecución que no son una entidad de catálogo. */
 const ETIQUETA_FUENTE: Record<string, string> = {
   ANAC: 'ANAC Argentina',
+  ANAC_BRASIL: 'ANAC Brasil (VRA)',
   BTS: 'BTS TranStats',
   OAG: 'OAG',
   EUROCONTROL: 'EUROCONTROL',

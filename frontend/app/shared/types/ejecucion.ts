@@ -1,5 +1,5 @@
 /** Proveedores de operaciones de vuelo que alimentan el OTP-15. */
-export type ProveedorOperaciones = 'OAG' | 'BTS';
+export type ProveedorOperaciones = 'OAG' | 'BTS' | 'ANAC_BRASIL';
 
 export type EstadoEjecucion = 'pending' | 'running' | 'ready' | 'completed' | 'failed';
 

@@ -20,6 +20,7 @@ export interface LecturaLatencias {
 export const PROVEEDORES = [
   'BTS',
   'OAG',
+  'ANAC_BRASIL',
   'ANAC',
   'EUROCONTROL',
   'OurAirports',

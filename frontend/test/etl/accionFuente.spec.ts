@@ -30,6 +30,7 @@ describe('rutas de una fuente', () => {
   it('usan el slug, o la página del proveedor para BTS y OAG', () => {
     expect(rutaFuente(catalogo)).toBe('/admin/fuentes/ourairports-aeropuertos');
     expect(rutaFuente(btsPropio)).toBe('/admin/fuentes/bts');
+    expect(rutaFuente({ slug: 'anac-brasil', operacion: { proveedor: 'ANAC_BRASIL' } } as ProcesoEtl)).toBe('/admin/fuentes/anac-brasil');
     expect(rutaHistorial(catalogo)).toBe('/admin/fuentes/ourairports-aeropuertos#historial');
     expect(rutaHistorial(oag)).toBe('/admin/fuentes/oag');
   });

@@ -22,6 +22,8 @@ const CONTEXTOS_POR_ETIQUETA: Record<string, string[]> = {
     'SolicitudesOag',
     'ProcesarOag',
     'AnacService',
+    'AnacBrasilService',
+    'RecuperacionAnacBrasil',
     'FuenteHttp',
   ],
   MAPA: ['OtpService'],
