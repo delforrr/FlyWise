@@ -64,7 +64,7 @@ describe('AeropuertosController', () => {
 
   describe('buscarPorCodigo', () => {
     it('should delegate findByCode to service', async () => {
-      const res = await controller.buscarPorCodigo('EZE');
+      const res = await controller.buscarPorCodigo({ codigo: 'EZE' });
       expect(airportsService.buscarPorCodigo).toHaveBeenCalledWith('EZE');
       expect(res).toEqual(mockAirport);
     });

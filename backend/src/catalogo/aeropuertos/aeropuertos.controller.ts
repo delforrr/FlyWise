@@ -4,6 +4,7 @@ import { AeropuertosService } from './aeropuertos.service.js';
 import { CatalogoAeropuertosDto } from './dto/catalogo-aeropuertos.dto.js';
 import { BuscarAeropuertosDto } from './dto/buscar-aeropuertos.dto.js';
 import { AeropuertosCercanosDto } from './dto/aeropuertos-cercanos.dto.js';
+import { CodigoAeropuertoDto } from './dto/codigo-aeropuerto.dto.js';
 
 @ApiTags('Puntos')
 @Controller('aeropuertos')
@@ -62,7 +63,7 @@ export class AeropuertosController {
     status: 404,
     description: 'Punto no encontrado',
   })
-  async buscarPorCodigo(@Param('codigo') code: string) {
-    return this.airportsService.buscarPorCodigo(code);
+  async buscarPorCodigo(@Param() { codigo }: CodigoAeropuertoDto) {
+    return this.airportsService.buscarPorCodigo(codigo);
   }
 }

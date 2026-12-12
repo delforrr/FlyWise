@@ -403,3 +403,17 @@ describe("useFlightMap — Composable de Control de Cámara y Capas Aeronáutica
     });
   });
 });
+
+describe('fallo al crear el mapa', () => {
+  it('libera lo creado y marca falloInicio en lugar de quedar cargando', () => {
+    vi.mocked(MapLibreMap).mockImplementationOnce(() => { throw new Error('WebGL no disponible'); });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const flightMap = useFlightMap();
+    flightMap.destroyMap();
+    flightMap.initMap(document.createElement('div'));
+    expect(flightMap.falloInicio.value).toBe(true);
+    expect(flightMap.mapInstance.value).toBeNull();
+    expect(flightMap.isLoaded.value).toBe(false);
+    error.mockRestore();
+  });
+});

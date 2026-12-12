@@ -22,7 +22,7 @@ const NOMBRES: Record<string, string> = {
   oag: "OAG: puntualidad por tramo",
 };
 const nombre = computed(() => NOMBRES[slug.value]);
-useSeoMeta({ title: () => (nombre.value ? `FlyWise — ${nombre.value}` : "FlyWise — Fuente") });
+useSeoMeta({ title: () => (nombre.value ? `${nombre.value} · FlyWise` : "Fuente · FlyWise") });
 </script>
 
 <template>

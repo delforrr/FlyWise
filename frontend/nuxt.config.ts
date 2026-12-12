@@ -175,7 +175,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: "FlyWise — Aeronautical Intelligence System",
+      htmlAttrs: { lang: "es" },
+      title: "FlyWise — Inteligencia de vuelos comerciales",
       meta: [
         { charset: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },

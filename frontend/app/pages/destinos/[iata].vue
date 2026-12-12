@@ -21,7 +21,7 @@ const { ficha, estado, mensajeError, puedeReintentar, cargar } = useFichaDestino
 const recargar = () => void cargar();
 
 useSeoMeta({
-  title: () => `${ficha.value?.ciudad.nombre ?? iata.value} — Destinos FlyWise`,
+  title: () => `${ficha.value?.ciudad.nombre ?? iata.value} · Destinos · FlyWise`,
   description: () => `Guía, datos prácticos, alertas y vuelos directos a ${ficha.value?.ciudad.nombre ?? iata.value}.`,
 });
 

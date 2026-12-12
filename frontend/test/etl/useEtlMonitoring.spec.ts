@@ -78,7 +78,7 @@ describe('Real ETL monitoring', () => {
     const monitor = useEtlMonitoring();
     expect(monitor.pipelines.value).toEqual([]);
     await monitor.refresh();
-    expect(monitor.globalMetrics.value).toMatchObject({ totalAeroRecords: 8, totalDiscardedCount: 2, successRatePercent: 80, activeJobsCount: 0 });
+    expect(monitor.globalMetrics.value.systemHealth).toBe('optimal');
     expect(monitor.pipelines.value[0]).toMatchObject({ progressPercent: 100, averageSpeedRowsPerSec: 4, latestJobId: 'j1' });
   });
   it('reports unknown totals while running and preserves pausado scheduling', async () => {

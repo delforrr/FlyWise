@@ -13,6 +13,7 @@ const {
   destroyMap,
   mapInstance,
   isLoaded,
+  falloInicio,
   updateLayers,
   fitRoute,
   fitHub,
@@ -90,14 +91,8 @@ useResizeObserver(mapContainer, () => {
   });
 });
 
-onMounted(async () => {
-  // Esperar a que el DOM esté disponible tras el ciclo de hidratación en el cliente
-  await nextTick();
-  if (!mapContainer.value) {
-    console.error("[FlyWise FlightMap] Error crítico: no se encontró el contenedor del mapa.");
-    return;
-  }
-
+function iniciar() {
+  if (!mapContainer.value) return;
   initMap(mapContainer.value, CAMARA_INICIAL);
 
   // Redimensionar el canvas inmediatamente y tras el primer cuadro para ajustarlo a las dimensiones reales
@@ -106,6 +101,14 @@ onMounted(async () => {
     initRafId = null;
     mapInstance.value?.resize();
   });
+}
+
+const reintentar = () => iniciar();
+
+// El contenedor existe tras el primer render en el cliente; se espera un tick por la hidratación.
+onMounted(async () => {
+  await nextTick();
+  iniciar();
 });
 
 onUnmounted(() => {
@@ -131,8 +134,16 @@ onUnmounted(() => {
       enter-from-class="opacity-0"
       leave-to-class="opacity-0"
     >
-      <MapLoadingRadar v-if="!isLoaded" />
+      <MapLoadingRadar v-if="!isLoaded && !falloInicio" />
     </Transition>
+    <div v-if="falloInicio" class="absolute inset-0 grid place-items-center p-6">
+      <UEmpty
+        icon="i-lucide-map-off"
+        title="No se pudo mostrar el mapa"
+        description="Tu navegador o dispositivo no admite WebGL, o lo tiene desactivado. La búsqueda de rutas sigue disponible desde el panel."
+        :actions="[{ label: 'Reintentar', icon: 'i-lucide-rotate-cw', color: 'neutral', variant: 'outline', onClick: reintentar }]"
+      />
+    </div>
   </div>
 </template>
 

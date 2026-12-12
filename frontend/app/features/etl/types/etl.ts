@@ -150,10 +150,6 @@ export interface ProcesoEtl {
 }
 
 export interface EtlGlobalMetrics {
-  totalAeroRecords: number;
-  activeJobsCount: number;
-  totalDiscardedCount: number;
-  successRatePercent: number;
   /** `loading` hasta la primera respuesta: no se afirma «Al día» sin haber consultado. */
   systemHealth: 'loading' | 'optimal' | 'syncing' | 'attention_needed';
   lastGlobalSync: string;
@@ -181,6 +177,8 @@ export type EjecucionHistorial = EjecucionEtl & {
   durationMs: number | null;
   /** Completada, pero descartó más del 25 % de las filas. */
   conAdvertencias?: boolean;
+  /** Filas cargadas sobre las analizadas (sin las excluidas); null sin filas analizadas. */
+  tasaExitoPercent?: number | null;
 };
 /** Campos editables de un proceso de catálogo (`PATCH /etl/procesos/:id`). */
 export type CambiosProceso = Partial<Pick<StoredPipeline, 'nombre' | 'descripcion' | 'entidadDestino' | 'conexion' | 'mapeoEsquema' | 'configuracionProgramacion' | 'pausado'>>;

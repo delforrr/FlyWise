@@ -89,6 +89,10 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       .set('Authorization', `Bearer ${tokens.ADMIN}`)
       .expect(200)) as Cuerpo<{
       totales: Record<string, number>;
+      almacenamiento: {
+        baseBytes: number;
+        tablas: { tabla: string; bytes: number; filasEstimadas: number }[];
+      };
       fuentes: { proveedor: string; registros: number }[];
       latencias: unknown[];
     }>;
@@ -113,6 +117,11 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       'Personalizado',
     ]);
     expect(Array.isArray(body.latencias)).toBe(true);
+    expect(body.almacenamiento.baseBytes).toBeGreaterThan(0);
+    expect(body.almacenamiento.tablas.length).toBeGreaterThan(0);
+    expect(body.almacenamiento.tablas.length).toBeLessThanOrEqual(8);
+    const pesos = body.almacenamiento.tablas.map((t) => t.bytes);
+    expect(pesos).toEqual([...pesos].sort((a, b) => b - a));
   });
 
   it('estadísticas: el aporte de una fuente sale de sus ejecuciones publicadas', async () => {

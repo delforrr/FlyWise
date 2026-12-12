@@ -6,7 +6,7 @@ import { useMetricasSistema } from "~/features/etl/composables/useMetricasSistem
 definePageMeta({ layout: "admin" });
 
 useSeoMeta({
-  title: "FlyWise — Sistema",
+  title: "Sistema · FlyWise",
   description: "Colas de trabajo y métricas del sistema.",
 });
 

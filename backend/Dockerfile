@@ -16,7 +16,8 @@ COPY . .
 RUN npm run build
 
 ENV NODE_ENV=production
-# api | worker. En producción se despliegan como dos servicios; "todo" queda para desarrollo.
+# api | worker | todo. La VM de 1 GB (deploy/docker-compose.prod.yml) usa "todo" para ahorrar
+# memoria; con más recursos conviene separar api y worker en dos servicios.
 ENV FLYWISE_ROL=api
 EXPOSE 3001
 CMD ["sh", "-c", "if [ \"$FLYWISE_ROL\" = worker ]; then exec node dist/main-worker.js; else exec node dist/main.js; fi"]

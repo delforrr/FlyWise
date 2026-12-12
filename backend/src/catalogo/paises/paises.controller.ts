@@ -1,6 +1,7 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { PaisesService } from './paises.service.js';
+import { NombrePaisDto } from './dto/nombre-pais.dto.js';
 
 @ApiTags('Agrupaciones')
 @Controller('paises')
@@ -30,7 +31,7 @@ export class PaisesController {
     description: 'Agrupación con hasta 50 puntos asociados',
   })
   @ApiResponse({ status: 404, description: 'Agrupación no encontrada' })
-  async buscarPorNombre(@Param('nombre') nombre: string) {
+  async buscarPorNombre(@Param() { nombre }: NombrePaisDto) {
     return this.countriesService.buscarPorNombre(nombre);
   }
 }

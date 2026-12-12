@@ -30,14 +30,12 @@ export function useEtlMonitoring() {
     if (mounted && estado === 'visible') void sondeo.ejecutar();
   });
   const globalMetrics = computed<EtlGlobalMetrics>(() => {
-    const totalRecords = ejecuciones.value.reduce((sum,j) => sum + j.filasProcesadas, 0);
-    const totalDiscarded = ejecuciones.value.reduce((sum,j) => sum + j.filasDescartadas, 0);
     const activa = ejecuciones.value.filter(j => j.estado === 'running' || j.estado === 'pending').length;
     const healthyStatus = activa ? 'syncing' : 'optimal';
     const atencion = data.error.value || pipelines.value.some(tieneProblema);
     const salud = atencion ? 'attention_needed' : data.cargado.value ? healthyStatus : 'loading';
-    return { totalAeroRecords: totalRecords, totalDiscardedCount: totalDiscarded, activeJobsCount: activa,
-      successRatePercent: totalRecords + totalDiscarded ? 100 * totalRecords / (totalRecords + totalDiscarded) : 0,
+    // La tasa de éxito la calcula el backend por ejecución (`tasaExitoPercent` del historial).
+    return {
       systemHealth: salud,
       lastGlobalSync: ejecuciones.value.find(j => j.finalizadoEn)?.finalizadoEn ?? 'Sin ejecuciones',
     };

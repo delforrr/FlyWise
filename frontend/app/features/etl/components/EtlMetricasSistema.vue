@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { formatearCantidad } from "~/shared/utils/formato";
+import { formatearCantidad, formatearTamano } from "~/shared/utils/formato";
 import type { TableColumn } from "@nuxt/ui";
 import type { EstadisticasSistema } from "../types/monitoreo";
 
@@ -51,6 +51,21 @@ const visibles = computed(() => {
           <dd class="mt-1 text-xl font-semibold tabular-nums">{{ numero(estadisticas.totales[total.clave]) }}</dd>
         </UCard>
       </dl>
+
+      <UCard v-if="estadisticas.almacenamiento" variant="subtle" :ui="{ body: 'p-4 sm:p-4 space-y-3' }">
+        <div class="flex items-baseline justify-between gap-2">
+          <h3 class="text-sm font-medium">Espacio en disco</h3>
+          <p class="text-xl font-semibold tabular-nums">{{ formatearTamano(estadisticas.almacenamiento.baseBytes) }}</p>
+        </div>
+        <ul class="space-y-1 text-sm" aria-label="Tablas que más ocupan">
+          <li v-for="tabla in estadisticas.almacenamiento.tablas" :key="tabla.tabla" class="flex justify-between gap-2">
+            <span class="font-mono text-xs">{{ tabla.tabla }}</span>
+            <span class="tabular-nums text-text-muted">
+              {{ formatearTamano(tabla.bytes) }} · ~{{ numero(tabla.filasEstimadas) }} filas
+            </span>
+          </li>
+        </ul>
+      </UCard>
 
       <UAccordion :items="[{ label: 'Detalle técnico: velocidad de respuesta', value: 'latencias' }]">
         <template #body>

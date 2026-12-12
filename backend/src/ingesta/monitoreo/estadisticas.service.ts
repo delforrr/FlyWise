@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   EstadisticasRepository,
+  type AlmacenamientoSistema,
   type AporteFuente,
   type TotalesSistema,
   type UltimaEjecucionFuente,
@@ -37,6 +38,8 @@ export interface LatenciaEndpoint extends ResumenLatencia {
 export interface EstadisticasSistema {
   generadoEn: string;
   totales: TotalesSistema;
+  /** null si PostgreSQL no informó tamaños (permisos); el resto sigue siendo útil. */
+  almacenamiento: AlmacenamientoSistema | null;
   fuentes: DesgloseFuente[];
   latencias: LatenciaEndpoint[];
 }
@@ -49,16 +52,19 @@ export class EstadisticasService {
   ) {}
 
   async estadisticas(): Promise<EstadisticasSistema> {
-    const [totales, aportes, ultimas, muestras] = await Promise.all([
-      this.repository.totales(),
-      this.repository.aportes(),
-      this.repository.ultimasEjecuciones(),
-      // Sin Redis no hay latencias, pero el resto de las cifras siguen siendo útiles.
-      this.latencias.leerMuestras().catch(() => ({})),
-    ]);
+    const [totales, almacenamiento, aportes, ultimas, muestras] =
+      await Promise.all([
+        this.repository.totales(),
+        this.repository.almacenamiento().catch(() => null),
+        this.repository.aportes(),
+        this.repository.ultimasEjecuciones(),
+        // Sin Redis no hay latencias, pero el resto de las cifras siguen siendo útiles.
+        this.latencias.leerMuestras().catch(() => ({})),
+      ]);
     return {
       generadoEn: new Date().toISOString(),
       totales,
+      almacenamiento,
       fuentes: desglosarFuentes(aportes, ultimas),
       latencias: resumirPorEndpoint(muestras),
     };

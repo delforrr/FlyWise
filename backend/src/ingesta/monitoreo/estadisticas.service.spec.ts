@@ -58,6 +58,9 @@ describe('estadísticas del sistema', () => {
   it('entrega los totales aunque Redis no responda', async () => {
     const repositorio = {
       totales: jest.fn().mockResolvedValue({ vuelos: 1 }),
+      almacenamiento: jest
+        .fn()
+        .mockResolvedValue({ baseBytes: 2048, tablas: [] }),
       aportes: jest.fn().mockResolvedValue([]),
       ultimasEjecuciones: jest.fn().mockResolvedValue([]),
     };
@@ -68,5 +71,22 @@ describe('estadísticas del sistema', () => {
     const resultado = await servicio.estadisticas();
     expect(resultado.totales).toEqual({ vuelos: 1 });
     expect(resultado.latencias).toEqual([]);
+    expect(resultado.almacenamiento).toEqual({ baseBytes: 2048, tablas: [] });
+  });
+
+  it('entrega las demás cifras aunque PostgreSQL no informe tamaños', async () => {
+    const repositorio = {
+      totales: jest.fn().mockResolvedValue({ vuelos: 1 }),
+      almacenamiento: jest.fn().mockRejectedValue(new Error('sin permiso')),
+      aportes: jest.fn().mockResolvedValue([]),
+      ultimasEjecuciones: jest.fn().mockResolvedValue([]),
+    };
+    const servicio = new EstadisticasService(
+      repositorio as unknown as EstadisticasRepository,
+      { leerMuestras: () => Promise.resolve({}) },
+    );
+    const resultado = await servicio.estadisticas();
+    expect(resultado.almacenamiento).toBeNull();
+    expect(resultado.totales).toEqual({ vuelos: 1 });
   });
 });

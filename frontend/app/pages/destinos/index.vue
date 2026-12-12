@@ -4,7 +4,7 @@ import { MINIMO_BUSQUEDA_DESTINOS, useIndiceDestinos } from "~/features/turismo/
 
 definePageMeta({ layout: "contenido" });
 useSeoMeta({
-  title: "Destinos — FlyWise",
+  title: "Destinos · FlyWise",
   description: "Guías de viaje, datos prácticos, alertas y vuelos directos de cada ciudad del catálogo.",
 });
 

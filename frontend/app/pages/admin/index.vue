@@ -15,7 +15,7 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "FlyWise — Cargas",
+  title: "Cargas · FlyWise",
   description: "De dónde salen los datos de FlyWise, cómo fue cada carga y qué necesita atención.",
 });
 

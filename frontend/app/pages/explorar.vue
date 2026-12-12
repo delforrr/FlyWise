@@ -3,7 +3,7 @@ import { useExplorador } from "~/features/map/composables/useExplorador";
 import { useShortcuts } from "~/features/map/composables/useShortcuts";
 
 useSeoMeta({
-  title: "FlyWise — Explorador Global de Rutas y Puntualidad",
+  title: "Explorar rutas y puntualidad · FlyWise",
   description:
     "Exploración de rutas del catálogo histórico; la puntualidad se muestra solo cuando hay datos operativos.",
 });

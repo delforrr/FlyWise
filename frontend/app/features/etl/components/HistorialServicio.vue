@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
 import type { EstadoEjecucion } from "~/shared/types/ejecucion";
-import { formatearCantidad, formatearFechaHora } from "~/shared/utils/formato";
+import { formatearCantidad, formatearFechaHora, formatearPorcentaje } from "~/shared/utils/formato";
 import { reintentable } from "../composables/useHistorialServicio";
 import type { EjecucionHistorial } from "../types/etl";
 import { filasConErrores } from "../utils/resumenFilas";
@@ -35,6 +35,7 @@ const columnas: TableColumn<EjecucionHistorial>[] = [
   { id: "duracion", header: "Duración", meta: { class: { th: "text-right", td: "text-right" } } },
   { id: "cargadas", header: "Cargadas", meta: { class: { th: "text-right", td: "text-right" } } },
   { id: "errores", header: "Con errores", meta: { class: { th: "text-right", td: "text-right" } } },
+  { id: "exito", header: "Éxito", meta: { class: { th: "text-right", td: "text-right" } } },
   { id: "acciones", header: "" },
 ];
 
@@ -63,6 +64,9 @@ function acciones(trabajo: EjecucionHistorial) {
       <template #cargadas-cell="{ row }"><span class="tabular-nums">{{ formatearCantidad(row.original.filasProcesadas) }}</span></template>
       <template #errores-cell="{ row }">
         <span class="tabular-nums" :class="{ 'text-warning': filasConErrores(row.original) > 0 }">{{ formatearCantidad(filasConErrores(row.original)) }}</span>
+      </template>
+      <template #exito-cell="{ row }">
+        <span class="tabular-nums">{{ row.original.tasaExitoPercent == null ? "—" : formatearPorcentaje(row.original.tasaExitoPercent) }}</span>
       </template>
       <template #acciones-cell="{ row }">
         <div class="flex justify-end">

@@ -9,7 +9,7 @@ const flyTo = vi.fn();
 const resize = vi.fn();
 const map = {
   initMap: vi.fn(), destroyMap: vi.fn(), updateLayers: vi.fn(), fitRoute: vi.fn(), fitHub: vi.fn(), fitGlobal: vi.fn(),
-  setBaseMapStyle: vi.fn(), isLoaded: ref(false), mapInstance: shallowRef<{ flyTo: typeof flyTo; resize: typeof resize } | null>(null),
+  setBaseMapStyle: vi.fn(), isLoaded: ref(false), falloInicio: ref(false), mapInstance: shallowRef<{ flyTo: typeof flyTo; resize: typeof resize } | null>(null),
 };
 const selection = {
   selectedOrigin: ref<string | null>(null), selectedDestination: ref<string | null>(null),
@@ -27,12 +27,13 @@ function montar() {
   vi.stubGlobal('useCatalog', () => ({ aeropuertos }));
   vi.stubGlobal('useGlobalMap', () => globalMap);
   vi.stubGlobal('useColorMode', () => colorMode);
-  return mount(FlightMap, { attachTo: document.body, global: { stubs: { UIcon: true } } });
+  return mount(FlightMap, { attachTo: document.body, global: { stubs: { UIcon: true, UEmpty: { props: ['title'], template: '<div>{{ title }}</div>' } } } });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   map.isLoaded.value = false;
+  map.falloInicio.value = false;
   map.mapInstance.value = null;
   map.initMap.mockImplementation(() => { map.mapInstance.value = { flyTo, resize }; });
   selection.selectedOrigin.value = null;
@@ -144,6 +145,17 @@ describe('FlightMap.client', () => {
     colorMode.value = 'dark';
     await flushPromises();
     expect(map.setBaseMapStyle).toHaveBeenLastCalledWith(MAP_STYLES.dark);
+    wrapper.unmount();
+  });
+});
+
+describe('mapa sin WebGL', () => {
+  it('reemplaza el radar de carga por un aviso con reintento', async () => {
+    map.initMap.mockImplementation(() => { map.falloInicio.value = true; });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.text()).toContain('No se pudo mostrar el mapa');
+    expect(map.initMap).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 });

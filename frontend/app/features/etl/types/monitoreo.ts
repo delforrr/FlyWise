@@ -63,10 +63,18 @@ export interface LatenciaEndpoint {
   max: number;
 }
 
+export interface AlmacenamientoSistema {
+  baseBytes: number;
+  /** Las tablas más pesadas, de mayor a menor; filas según la estimación de PostgreSQL. */
+  tablas: { tabla: string; bytes: number; filasEstimadas: number }[];
+}
+
 /** Respuesta de `GET /administracion/estadisticas`. */
 export interface EstadisticasSistema {
   generadoEn: string;
   totales: TotalesSistema;
+  /** null si PostgreSQL no informó tamaños. */
+  almacenamiento: AlmacenamientoSistema | null;
   fuentes: FuenteSistema[];
   latencias: LatenciaEndpoint[];
 }

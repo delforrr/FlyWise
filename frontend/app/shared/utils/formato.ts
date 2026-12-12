@@ -35,6 +35,15 @@ export function formatearPorcentaje(valor: number): string {
   return `${porcentaje1.format(valor)}\u00a0%`;
 }
 
+const tamano = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const UNIDADES = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+
+/** «1,5 GB»: tamaño en bytes con la unidad binaria más cómoda de leer. */
+export function formatearTamano(bytes: number): string {
+  const exponente = Math.min(UNIDADES.length - 1, Math.max(0, Math.floor(Math.log2(Math.max(bytes, 1)) / 10)));
+  return `${tamano.format(bytes / 1024 ** exponente)}\u00a0${UNIDADES[exponente]}`;
+}
+
 const kilometros = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 
 /** «10.087 km»: la distancia de una ruta no necesita decimales. */
