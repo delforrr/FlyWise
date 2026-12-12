@@ -241,6 +241,8 @@ export interface PrecioMes {
 
 export interface PreciosDestino {
   origen: string;
+  /** Aeropuerto del catálogo con ese IATA, para nombrar el origen; null si no está. */
+  origenAeropuerto: { id: string; iata: string | null; nombre: string; ciudad: string | null } | null;
   destino: string;
   moneda: string;
   fuente: string;

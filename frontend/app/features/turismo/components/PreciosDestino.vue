@@ -1,19 +1,26 @@
 <script setup lang="ts">
+import SelectorAeropuerto from "~/shared/components/pickers/SelectorAeropuerto.vue";
+import type { Aeropuerto } from "~/shared/types/airport";
 import type { PreciosDestino } from "../types/turismo";
 
 /**
  * Precios orientativos por mes desde un origen (RF-04.1), de menor a mayor. El origen se
- * elige con su código IATA; pedir los precios lo resuelve la página.
+ * busca por nombre, ciudad, país o código, con el mismo selector que la portada; la
+ * cotización usa su IATA y pedir los precios lo resuelve la página.
  */
 const props = defineProps<{ precios: PreciosDestino; actualizando?: boolean }>();
 const origen = defineModel<string | null>("origen", { required: true });
 
-const borrador = ref(props.precios.origen);
-watch(() => props.precios.origen, (valor) => { borrador.value = valor; });
-const codigo = computed(() => borrador.value.trim().toUpperCase());
-const valido = computed(() => /^[A-Z0-9]{3}$/.test(codigo.value));
-function cotizar() {
-  if (valido.value && codigo.value !== props.precios.origen) origen.value = codigo.value;
+/** Id del aeropuerto elegido; arranca en el origen que se cotizó. */
+const elegido = ref<string | null | undefined>(props.precios.origenAeropuerto?.id);
+watch(() => props.precios.origenAeropuerto?.id, (id) => { elegido.value = id; });
+const referencia = computed(() => props.precios.origenAeropuerto
+  ? { id: props.precios.origenAeropuerto.id, nombre: props.precios.origenAeropuerto.nombre, iata: props.precios.origenAeropuerto.iata }
+  : null);
+
+/** Solo se cotiza desde aeropuertos con IATA: es el código que entiende la fuente. */
+function cotizar(aeropuerto: Aeropuerto) {
+  if (/^[A-Z0-9]{3}$/.test(aeropuerto.iata) && aeropuerto.iata !== props.precios.origen) origen.value = aeropuerto.iata;
 }
 
 const moneda = computed(() => new Intl.NumberFormat("es-AR", { style: "currency", currency: props.precios.moneda, maximumFractionDigits: 0 }));
@@ -30,15 +37,21 @@ const escalas = (cantidad: number) => (cantidad === 0 ? "Directo" : cantidad ===
 
 <template>
   <div class="space-y-3">
-    <form class="flex flex-wrap items-end gap-2" @submit.prevent="cotizar">
-      <label class="flex items-center gap-2 text-sm text-text-muted">
-        Desde
-        <UInput v-model="borrador" size="sm" maxlength="3" placeholder="EZE" autocomplete="off" class="w-20 font-mono uppercase" aria-label="Aeropuerto de origen (código IATA)" />
-      </label>
-      <UButton type="submit" size="sm" icon="i-lucide-search" label="Cotizar" :disabled="!valido || codigo === precios.origen" />
-      <span v-if="borrador && !valido" class="text-xs text-warning">Usá el código IATA de 3 letras.</span>
-      <UIcon v-if="actualizando" name="i-lucide-loader-circle" class="mb-2 size-4 animate-spin text-text-muted" aria-hidden="true" />
-    </form>
+    <div class="flex items-center gap-2">
+      <div class="flex max-w-md flex-1 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-1.5">
+        <UIcon name="i-lucide-plane-takeoff" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span class="text-sm text-text-muted">Desde</span>
+        <SelectorAeropuerto
+          v-model="elegido"
+          mode="hero"
+          label="Aeropuerto de origen"
+          placeholder="Aeropuerto, ciudad o IATA"
+          :referencia="referencia"
+          @elegido="cotizar"
+        />
+      </div>
+      <UIcon v-if="actualizando" name="i-lucide-loader-circle" class="size-4 animate-spin text-text-muted" aria-label="Cotizando" />
+    </div>
 
     <p v-if="!precios.precios.length" class="text-sm text-text-muted">
       Aviasales no tiene precios recientes de {{ precios.origen }} a {{ precios.destino }}. Probá con otro origen.

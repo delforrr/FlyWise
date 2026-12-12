@@ -37,6 +37,8 @@ export class PreciosService {
     const token = this.entorno.get<string>('TRAVELPAYOUTS_TOKEN');
     const base = {
       origen,
+      // El frontend elige el origen por nombre: necesita mostrar el que se cotizó.
+      origenAeropuerto: await this.repository.aeropuertoPorIata(origen),
       destino,
       moneda: MONEDA,
       fuente: 'Aviasales (Travelpayouts)' as const,

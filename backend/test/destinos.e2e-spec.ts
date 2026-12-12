@@ -467,6 +467,7 @@ describe('Módulo turístico por HTTP', () => {
     };
     interface Precios {
       configurado: boolean;
+      origenAeropuerto: { iata: string; ciudad: string | null } | null;
       precios: { precio: number }[];
     }
     try {
@@ -481,6 +482,10 @@ describe('Módulo turístico por HTTP', () => {
           .query({ origen: 'qzo' })
           .expect(200)) as { body: Precios };
         expect(body.configurado).toBe(true);
+        expect(body.origenAeropuerto).toMatchObject({
+          iata: 'QZO',
+          ciudad: 'Otra Qz',
+        });
         const valores = body.precios.map((p) => p.precio);
         expect(valores.length).toBeGreaterThan(1);
         expect(valores).toEqual([...valores].sort((a, b) => a - b));

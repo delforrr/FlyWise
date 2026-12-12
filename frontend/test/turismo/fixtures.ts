@@ -87,6 +87,7 @@ export function itinerarioFixture(extra: Partial<ItinerarioDestino> = {}): Itine
 export function preciosFixture(extra: Partial<PreciosDestino> = {}): PreciosDestino {
   return {
     origen: 'EZE',
+    origenAeropuerto: { id: 'id-EZE', iata: 'EZE', nombre: 'Ministro Pistarini', ciudad: 'Buenos Aires' },
     destino: 'MAD',
     moneda: 'USD',
     fuente: 'Aviasales (Travelpayouts)',

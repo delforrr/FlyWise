@@ -19,17 +19,15 @@ describe('PreciosDestino', () => {
     expect(filas[1].text()).not.toContain('Más barato');
   });
 
-  it('cambia el origen solo con un código IATA válido y distinto del actual', async () => {
+  it('muestra el origen cotizado por su nombre y cotiza el aeropuerto elegido por su IATA', async () => {
     const vista = montar();
-    const form = vista.get('form');
-    await vista.get('input').setValue('eze');
-    await form.trigger('submit');
-    await vista.get('input').setValue('co');
-    await form.trigger('submit');
-    expect(vista.text()).toContain('Usá el código IATA de 3 letras.');
+    const selector = vista.get('input[aria-label="Aeropuerto de origen"]');
+    expect((selector.element as HTMLInputElement).value).toBe('Ministro Pistarini');
+    // El mismo origen o uno sin IATA (la etiqueta cae en el ICAO) no vuelven a cotizar.
+    await selector.setValue('eze');
+    await selector.setValue('sbgr');
     expect(vista.emitted('update:origen')).toBeUndefined();
-    await vista.get('input').setValue(' cor ');
-    await form.trigger('submit');
+    await selector.setValue('cor');
     expect(vista.emitted('update:origen')?.at(-1)).toEqual(['COR']);
   });
 

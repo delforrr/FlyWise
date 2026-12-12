@@ -26,7 +26,27 @@ export const UTable = defineComponent({
   },
 });
 
+/**
+ * Selector de aeropuertos: muestra la selección vigente y, al escribir un código, lo elige como
+ * si viniera de la búsqueda (con su nombre ficticio).
+ */
+export const SelectorAeropuerto = defineComponent({
+  props: { referencia: Object as () => { nombre: string } | null, label: String },
+  emits: ['elegido'],
+  setup(props, { emit }) {
+    return () => h('input', {
+      'aria-label': props.label,
+      value: props.referencia?.nombre ?? '',
+      onInput: (evento: Event) => {
+        const iata = (evento.target as HTMLInputElement).value.trim().toUpperCase();
+        emit('elegido', { id: `id-${iata}`, iata, nombre: `Aeropuerto ${iata}`, ciudad: '', pais: '', coordenadas: [0, 0] });
+      },
+    });
+  },
+});
+
 export const stubsUi = {
+  SelectorAeropuerto,
   UTable,
   UButton,
   UBadge: { template: '<span><slot /></span>' },

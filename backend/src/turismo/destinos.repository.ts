@@ -222,6 +222,14 @@ export class DestinosRepository {
     return matriz;
   }
 
+  /** Aeropuerto vigente con ese IATA, para nombrar el origen de una cotización; null si no está. */
+  aeropuertoPorIata(iata: string) {
+    return this.prisma.models.Aeropuerto.where({ iata, archivadoEn: null })
+      .select('id', 'iata', 'nombre', 'ciudad')
+      .orderBy((a) => a.id.asc())
+      .first();
+  }
+
   /** Nombre del catálogo de cada aerolínea vigente por su IATA. */
   async nombresAerolineas(iatas: string[]): Promise<Map<string, string>> {
     if (!iatas.length) return new Map();

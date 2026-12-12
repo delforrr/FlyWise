@@ -44,6 +44,13 @@ function crear(
     {
       aeropuertosDeCiudad: () =>
         Promise.resolve([aeropuerto('MAD'), aeropuerto('TOJ')]),
+      aeropuertoPorIata: (iata: string) =>
+        Promise.resolve({
+          id: `id-${iata}`,
+          iata,
+          nombre: `Aeropuerto ${iata}`,
+          ciudad: null,
+        }),
       nombresAerolineas: () =>
         Promise.resolve(new Map([['LA', 'LATAM Airlines']])),
     } as unknown as DestinosRepository,
@@ -65,6 +72,7 @@ describe('PreciosService', () => {
     expect(pedidos).toEqual([['EZE', 'MAD', 'token']]);
     expect(respuesta).toMatchObject({
       origen: 'EZE',
+      origenAeropuerto: { id: 'id-EZE', iata: 'EZE' },
       destino: 'MAD',
       moneda: 'USD',
       configurado: true,

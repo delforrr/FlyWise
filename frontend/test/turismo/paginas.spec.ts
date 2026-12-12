@@ -95,7 +95,6 @@ describe('página de destino', () => {
     expect(wrapper.get('#precios footer').text()).toContain('No es una oferta');
 
     await wrapper.get('#precios input').setValue('cor');
-    await wrapper.get('#precios form').trigger('submit');
     await flushPromises();
     expect(precios).toHaveBeenLastCalledWith('/api/destinos/EZE/precios', expect.objectContaining({ query: { origen: 'COR' } }));
     expect(wrapper.get('#precios').text()).toContain('no tiene precios recientes de COR');
