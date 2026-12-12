@@ -39,7 +39,7 @@ services:
   # Aplica las migraciones pendientes y termina; la API arranca solo si sale bien.
   migrar:
     <<: *log
-    image: ghcr.io/delforrr/flywise-api:latest
+    image: ghcr.io/delforrr/flywise-api:${FLYWISE_TAG:-latest}
     restart: "no"
     command: ["npm", "run", "db:migrar"]
     depends_on:
@@ -49,7 +49,7 @@ services:
 
   api:
     <<: *log
-    image: ghcr.io/delforrr/flywise-api:latest
+    image: ghcr.io/delforrr/flywise-api:${FLYWISE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -85,7 +85,7 @@ services:
 
   web:
     <<: *log
-    image: ghcr.io/delforrr/flywise-web:latest
+    image: ghcr.io/delforrr/flywise-web:${FLYWISE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }

@@ -524,7 +524,7 @@ Las suites de catálogo usan un catálogo sintético versionado en `test/fixture
 
 ## 8. Despliegue en Azure (VM única, HTTPS)
 
-Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`) y se publican en `ghcr.io`.
+Una VM Ubuntu 24.04 `Standard_B2ats_v2` (1 GB) con los puertos 22, 80 y 443 abiertos y un nombre DNS configurado ejecuta `deploy/docker-compose.prod.yml`: PostGIS, Redis, API con worker en un proceso (`FLYWISE_ROL=todo`), Nuxt y Caddy, que gestiona el certificado. Las imágenes las construye GitHub Actions (`.github/workflows/imagenes.yml`), se publican en `ghcr.io` y se despliegan solas al hacer push a `main` (ver más abajo).
 
 Primera puesta en marcha:
 
@@ -545,22 +545,57 @@ docker compose -f docker-compose.prod.yml exec api npm run db:admin -- --correo 
 
 Después, desde `/admin` (Cargas), ejecutar los catálogos y luego BTS.
 
-### Actualizar
+### Integración y despliegue continuos
 
-Al hacer push a `main`, GitHub Actions construye las imágenes. Cuando termina, en la VM:
+| Workflow | Disparo | Qué hace |
+| --- | --- | --- |
+| `.github/workflows/calidad.yml` | push a `develop` o manual | Quality Gate: backend (build, lint, unitarias), e2e del backend con `npm run test:e2e:entorno` (PostGIS y Redis de `docker-compose.test.yml`) y frontend (build, lint, typecheck, arquitectura, pruebas). |
+| `.github/workflows/imagenes.yml` | push a `main` o manual | Corre `calidad.yml`; si pasa, construye `flywise-api` y `flywise-web` y las publica en `ghcr.io` con las etiquetas `:<sha del commit>` y `:latest`; luego despliega. |
+
+El job `desplegar` (solo en `main`) copia por SSH `docker-compose.prod.yml`, `actualizar.sh` y `Caddyfile` a `~/deploy/` en la VM (nunca su `.env`), ejecuta `FLYWISE_TAG=<sha> bash deploy/actualizar.sh` y comprueba `https://<VM_HOST>/api/salud` durante hasta 5 minutos. Dos despliegues nunca corren a la vez.
+
+Secrets del repositorio (Settings → Secrets and variables → Actions):
+
+| Secret | Valor |
+| --- | --- |
+| `VM_HOST` | Nombre DNS de la VM (el mismo de `DOMINIO`: también se usa para verificar `/api/salud` por HTTPS). |
+| `VM_USER` | Usuario SSH de la VM. |
+| `VM_SSH_KEY` | Clave privada de un par dedicado a CI (`ssh-keygen -t ed25519 -f flywise-ci -N ""`); su `.pub` va en `~/.ssh/authorized_keys` de la VM. |
+
+Si los paquetes de `ghcr.io` son privados, la VM necesita `docker login ghcr.io` (ver arriba) para poder descargarlos.
+
+`actualizar.sh` descarga las imágenes de la etiqueta `FLYWISE_TAG` (`latest` si no se indica), respalda la base en `~/respaldos/` (conserva los 3 últimos), aplica las migraciones y reinicia. Si la migración falla, la versión anterior sigue en marcha. Para actualizar a mano desde la VM: `bash deploy/actualizar.sh`.
+
+### Vuelta atrás
+
+Cada despliegue queda identificado por el SHA del commit. Para volver al anterior, en la VM:
 
 ```bash
-bash deploy/actualizar.sh
+FLYWISE_TAG=<sha anterior> bash deploy/actualizar.sh
 ```
 
-Descarga las imágenes, respalda la base en `~/respaldos/`, aplica las migraciones y reinicia. Si la migración falla, la versión anterior sigue en marcha. Si cambió algo dentro de `deploy/`, copiarlo antes con `scp -i <clave.pem> deploy/{docker-compose.prod.yml,actualizar.sh,Caddyfile} <usuario-vm>@<dominio>:deploy/`.
-
-Vuelta atrás: reconstruir las imágenes desde el commit anterior y, si hubo migración, restaurar el respaldo con la API detenida:
+El SHA de cada despliegue figura en la pestaña Actions o en `git log main`. Si la versión que se retira agregó migraciones, restaurar antes el respaldo previo con la API detenida (la imagen anterior no conoce esas migraciones):
 
 ```bash
 cd deploy
 docker compose -f docker-compose.prod.yml stop api web
 docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U flywise -d flywise_db --clean --if-exists < ~/respaldos/<archivo>.dump
+FLYWISE_TAG=<sha anterior> bash actualizar.sh
 ```
+
+### Respaldo manual (semana de la demo)
+
+Los respaldos automáticos viven en el mismo disco de la VM. Antes de la demo, o después de una carga importante, conviene guardar una copia fuera:
+
+```bash
+# En la VM
+cd deploy
+docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U flywise -Fc flywise_db > ~/respaldos/flywise_manual_$(date +%Y%m%d).dump
+
+# En la máquina local
+scp -i <clave.pem> <usuario-vm>@<dominio>:respaldos/flywise_manual_*.dump .
+```
+
+Se restaura con el `pg_restore` de la sección anterior.
 
 Para probar las imágenes localmente: `docker build -t flywise-api backend/` y `docker build --build-arg FLYWISE_API_URL=http://127.0.0.1:3001 -t flywise-web frontend/`.

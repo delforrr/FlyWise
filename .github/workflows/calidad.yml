@@ -1,0 +1,79 @@
+# Quality Gate de AGENTS.md (sección 5) en cada push a develop. En main lo invoca
+# imagenes.yml antes de construir, para no publicar ni desplegar algo que no pasó.
+name: Calidad
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calidad-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # prebuild emite el contrato de Prisma, que necesitan lint y src/migraciones.spec.ts.
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+
+  backend-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Valor sintético solo para las pruebas: la validación de entorno exige 32 caracteres.
+      JWT_SECRET: e2e-ci-secreto-sintetico-de-32-caracteres-o-mas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # Mismo camino que en local: docker-compose.test.yml, plantilla migrada y base descartable.
+      # El script usa psql, que trae la imagen ubuntu-latest.
+      - run: npm run test:e2e:entorno
+      - if: always()
+        run: npm run test:entorno:detener
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:arquitectura
+      - run: npm test

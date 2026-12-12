@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Actualiza FlyWise en la VM: descarga imágenes, respalda la base, migra y reinicia.
 # Si la migración falla, la versión anterior sigue funcionando.
+# Uso: [FLYWISE_TAG=<sha>] bash deploy/actualizar.sh  (sin etiqueta, :latest)
 set -euo pipefail
 cd "$(dirname "$0")"
+# Compose la toma del entorno para api, migrar y web; exportada aunque venga vacía.
+export FLYWISE_TAG="${FLYWISE_TAG:-latest}"
+echo "Versión: $FLYWISE_TAG"
 COMPOSE=(docker compose -f docker-compose.prod.yml)
 RESPALDOS="$HOME/respaldos"
 
