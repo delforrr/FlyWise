@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
+import {
+  COLAS_RETIRADAS,
+  retirarColas,
+} from '../src/infraestructura/colas/colas-retiradas.js';
 import type {
   CheckpointOag,
   VueloResuelto,
@@ -230,5 +234,32 @@ describe('Redis y BullMQ: política, retención y tamaño del checkpoint', () =>
     );
     // La retención OAG debe dejar al menos la mitad del tope libre para sesiones y colas.
     expect(retenidos * peor).toBeLessThan((256 * 1024 * 1024) / 2);
+  });
+});
+
+describe('Colas retiradas', () => {
+  it('borra el programador y los trabajos que quedaron de una cola sin worker', async () => {
+    const nombre = `retirada-${randomUUID()}`;
+    const cola = new Queue(nombre, { connection });
+    const cliente = new Redis(connection);
+    try {
+      // Lo que dejaba el barrido OTP: un programador cada 5 s y trabajos en espera.
+      await cola.upsertJobScheduler('recalcular-pendientes', { every: 5000 });
+      await cola.add('recalcular', {});
+      expect(await cliente.keys(`bull:${nombre}:*`)).not.toHaveLength(0);
+
+      await retirarColas(connection, [nombre]);
+      expect(await cliente.keys(`bull:${nombre}:*`)).toEqual([]);
+      // Idempotente: en el arranque siguiente la cola ya no existe.
+      await retirarColas(connection, [nombre]);
+    } finally {
+      await cola.obliterate({ force: true });
+      await cola.close();
+      await cliente.quit();
+    }
+  });
+
+  it('incluye la cola del barrido OTP de pendientes', () => {
+    expect(COLAS_RETIRADAS).toContain('metrics-queue');
   });
 });

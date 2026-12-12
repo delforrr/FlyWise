@@ -1,19 +1,19 @@
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import { opcionesJwt } from './opciones-jwt.js';
+import { opcionesJwt } from '../src/acceso/autenticacion/opciones-jwt.js';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
-import { limiteAutenticacion } from './limite-autenticacion.js';
-import { AutenticacionController } from './autenticacion.controller.js';
-import { AutenticacionService } from './autenticacion.service.js';
-import { SesionesRefrescoService } from './sesiones-refresco.service.js';
-import { LocalStrategy } from './estrategias/local.strategy.js';
-import { JwtStrategy } from './estrategias/jwt.strategy.js';
-import { RedisService } from '../../infraestructura/redis/redis.service.js';
-import { UsuariosService } from '../usuarios/usuarios.service.js';
+import { limiteAutenticacion } from '../src/acceso/autenticacion/limite-autenticacion.js';
+import { AutenticacionController } from '../src/acceso/autenticacion/autenticacion.controller.js';
+import { AutenticacionService } from '../src/acceso/autenticacion/autenticacion.service.js';
+import { SesionesRefrescoService } from '../src/acceso/autenticacion/sesiones-refresco.service.js';
+import { LocalStrategy } from '../src/acceso/autenticacion/estrategias/local.strategy.js';
+import { JwtStrategy } from '../src/acceso/autenticacion/estrategias/jwt.strategy.js';
+import { RedisService } from '../src/infraestructura/redis/redis.service.js';
+import { UsuariosService } from '../src/acceso/usuarios/usuarios.service.js';
 
 const profile = {
   id: 'd3b07384-d113-4a69-8d7b-9907f7b3b9b9',
@@ -49,9 +49,12 @@ describe('sesión HTTP completa', () => {
         JwtStrategy,
         {
           provide: ConfigService,
+          // El Redis aislado de las e2e (docker-compose.test.yml), nunca el de desarrollo.
           useValue: new ConfigService({
             JWT_SECRET: 'test-only-http-secret',
             NODE_ENV: 'test',
+            REDIS_HOST: process.env.REDIS_HOST ?? 'localhost',
+            REDIS_PORT: process.env.REDIS_PORT ?? '6379',
           }),
         },
         {

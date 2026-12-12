@@ -9,12 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -26,8 +21,12 @@ import {
   ProductoEurocontrolDto,
   ProgramacionEurocontrolDto,
 } from './dto/indicadores.dto.js';
-@ApiTags('Indicadores externos EUROCONTROL')
-@ApiBearerAuth()
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
+@ApiTags('Fuente: EUROCONTROL')
+@ApiAccesoAdministrativo()
 @ApiResponse({ status: 403, description: 'Se requiere ADMIN' })
 @ApiResponse({
   status: 400,
@@ -90,6 +89,7 @@ export class IndicadoresController {
   ) {
     return this.service.actualizarProgramacion(params.producto, dto);
   }
+  @ApiCargaEnCurso()
   @Post('fuentes/:producto/ejecutar')
   @ApiOperation({
     summary:
@@ -101,6 +101,7 @@ export class IndicadoresController {
   ) {
     return this.service.encolar(params.producto, user.id);
   }
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   @ApiOperation({ summary: 'Solicita otra ejecución de una carga fallida' })
   reintentar(

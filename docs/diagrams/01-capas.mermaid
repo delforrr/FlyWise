@@ -8,8 +8,10 @@ flowchart TB
   UC --> REG["RegistroEjecutores: despacha por nombre de proveedor"]
   OAG -. se registra en .-> REG
   BTS -. se registra en .-> REG
+  VRA -. se registra en .-> REG
   OAG["Adaptador OAG"] -. implementa .-> PORT
   BTS["Adaptador BTS"] -. implementa .-> PORT
+  VRA["Adaptador ANAC Brasil (VRA)"] -. implementa .-> PORT
   FILE["Adaptadores de archivos compatibles"] -. implementa .-> PORT
   ACT["Adaptadores ANAC y EUROCONTROL + lectura de contexto de ruta"] -. implementa .-> PORT
   DB["Repositorios PostgreSQL y PostGIS"] -. implementa .-> PORT
@@ -18,6 +20,7 @@ flowchart TB
   ROOT["Composición NestJS"] -. enlaza .-> UC
   ROOT -. enlaza .-> OAG
   ROOT -. enlaza .-> BTS
+  ROOT -. enlaza .-> VRA
   ROOT -. enlaza .-> DB
   ROOT -. enlaza .-> CACHE
   ROOT -. enlaza .-> QUEUE

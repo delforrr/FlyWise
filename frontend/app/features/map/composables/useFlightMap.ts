@@ -1,6 +1,5 @@
 import { watch } from 'vue';
-import type { IControl, Map } from 'maplibre-gl';
-import type { MapboxOverlay } from '@deck.gl/mapbox';
+import type { IControl } from 'maplibre-gl';
 import { useCatalog } from '~/features/map/composables/useCatalog';
 import { useCountryLocale } from '~/shared/composables/useCountryLocale';
 import type { CAMARA_INICIAL } from '../utils/camaraMapa';
@@ -8,19 +7,10 @@ import { crearLocalizadorEtiquetas } from '../utils/localizadorEtiquetas';
 import { buildFlightMapLayers } from '../utils/mapLayers';
 import { createFlightOverlay, getOverlayRenderProps } from '../utils/flightOverlay';
 import { applyMapRenderProfile, createBaseMap } from '../utils/maplibreRuntime';
-import { useCamaraMapa } from './useCamaraMapa';
 import { useGlobalMap } from './useGlobalMap';
+import { useMapaCompartido } from './useMapaCompartido';
 import { observeMapPerformance, useMapPerformance } from './useMapPerformance';
 
-// Un único mapa por aplicación: los controles del HUD y la vista comparten su estado.
-const mapInstance = shallowRef<Map | null>(null);
-const overlayInstance = shallowRef<MapboxOverlay | null>(null);
-const isLoaded = ref<boolean>(false);
-/** El mapa no pudo crearse (p. ej. sin WebGL): la vista lo informa en lugar de esperar para siempre. */
-const falloInicio = ref<boolean>(false);
-const currentPitch = ref<number>(0);
-const currentZoom = ref<number>(0);
-const currentBearing = ref<number>(0);
 let stopLanguageWatch: (() => void) | null = null;
 let resilienceTimer: ReturnType<typeof setTimeout> | null = null;
 let stopPerformanceTracking: (() => void) | null = null;
@@ -28,7 +18,14 @@ let stopPerformanceTracking: (() => void) | null = null;
 /** Si el mapa no avisa que cargó en este tiempo, se lo da por listo para no bloquear la vista. */
 const ESPERA_CARGA_MS = 800;
 
+/**
+ * Motor del mapa: crea MapLibre y Deck.gl, redibuja capas y libera todo al salir.
+ * Importa esas librerías en tiempo de ejecución, así que solo lo usa `FlightMap.client.vue`;
+ * lo que también se renderiza en el servidor usa `useMapaCompartido` (verificar-arquitectura.mjs).
+ */
 export const useFlightMap = () => {
+  const compartido = useMapaCompartido();
+  const { mapInstance, overlayInstance, isLoaded, falloInicio, currentPitch, currentZoom, currentBearing } = compartido;
   const { aeropuertos } = useCatalog();
   const seleccion = useFlightSelection();
   const { clearHoveredEntity, selectedOrigin, selectedDestination, matchingRoutes } = seleccion;
@@ -36,7 +33,6 @@ export const useFlightMap = () => {
   const colorMode = useColorMode();
   const globalMap = useGlobalMap();
   const { locale } = useCountryLocale();
-  const camara = useCamaraMapa(mapInstance, currentPitch, currentBearing);
 
   /** Con una selección se dibujan sus rutas; sin selección, las de la vista global. */
   function buildLayers() {
@@ -148,21 +144,11 @@ export const useFlightMap = () => {
   }
 
   return {
-    mapInstance,
-    overlayInstance,
-    isLoaded,
-    falloInicio,
-    currentPitch,
-    pitch: currentPitch,
-    currentZoom,
-    zoom: currentZoom,
-    currentBearing,
-    bearing: currentBearing,
+    ...compartido,
     initMap,
     destroyMap,
     updateLayers,
     setBaseMapStyle,
     aplicarPerfil,
-    ...camara,
   };
 };

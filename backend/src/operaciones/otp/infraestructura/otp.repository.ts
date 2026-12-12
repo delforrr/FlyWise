@@ -4,10 +4,6 @@ import { PrismaService } from '../../../infraestructura/postgres/prisma.service.
 import type { ConsultaMetricasDto } from '../dto/consulta-metricas.dto.js';
 import type { ParRutaDto } from '../dto/consulta-mapa.dto.js';
 import { consultarMetricas } from './consulta-metricas.repository.js';
-import {
-  recalcularMetricasPendientes,
-  registrarErrorMetricas,
-} from './metricas-pendientes.repository.js';
 import { leerResumenPeriodo } from './resumen-metricas.repository.js';
 import { paresPorMesDeDatos } from './mes-de-datos.repository.js';
 import { leerPuntualidadPorAerolinea } from './puntualidad-aerolinea.repository.js';
@@ -16,15 +12,6 @@ import { leerPuntualidadPorAerolinea } from './puntualidad-aerolinea.repository.
 @Injectable()
 export class OtpRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  /** Abre la transacción de un lote de recálculo y devuelve cuántas métricas recalculó. */
-  recalcularLote() {
-    return this.prisma.db.transaction(recalcularMetricasPendientes);
-  }
-
-  registrarError(error: unknown) {
-    return registrarErrorMetricas(this.prisma.db, error);
-  }
 
   consultar(
     consulta: ConsultaMetricasDto,

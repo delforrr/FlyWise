@@ -3,13 +3,13 @@ import { IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 @ApiSchema({
-  name: 'ListarEntidades',
-  description: 'Búsqueda y paginación de entidades.',
+  name: 'ListarAerolineas',
+  description: 'Búsqueda y paginación de aerolíneas.',
 })
 export class ConsultaAerolineasDto {
   @ApiPropertyOptional({
-    description: 'Filtro por nombre o código de la entidad',
-    example: 'Entidad',
+    description: 'Filtro por nombre o código IATA/ICAO',
+    example: 'Aerolíneas Argentinas',
   })
   @IsOptional()
   @IsString()

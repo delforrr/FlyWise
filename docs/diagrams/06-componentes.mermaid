@@ -1,0 +1,67 @@
+---
+title: Componentes de FlyWise (features de Nuxt y módulos de NestJS)
+---
+%% Las flechas indican dependencia (quién usa a quién). En el backend la dirección la
+%% verifican eslint.config.mjs y src/limites-imports.spec.ts (AGENTS.md §3.1).
+flowchart LR
+  subgraph web["Frontend · Nuxt 4 (SSR + PWA)"]
+    direction TB
+    paginas["Páginas<br/>/ · /explorar · /destinos · /login · /admin/*"]
+    subgraph features["app/features (componente → composable → service)"]
+      direction TB
+      fmap["map<br/>MapLibre + Deck.gl"]
+      fotp["otp"]
+      fmet["metricas"]
+      find["indicators"]
+      ftur["turismo"]
+      fcat["catalog"]
+      fetl["etl"]
+      foag["oag"]
+      fauth["auth"]
+    end
+    req["shared · useBackendRequest<br/>(BackendRequest)"]
+    paginas --> features
+    features --> req
+  end
+
+  caddy["Caddy<br/>HTTPS · /api/* → API"]
+  req -->|HTTP JSON / SSE| caddy
+
+  subgraph api["Backend · NestJS (FLYWISE_ROL=todo)"]
+    direction TB
+    http["Controladores HTTP<br/>+ ValidationPipe y FiltroExcepcionesHttp globales"]
+    subgraph negocio["Módulos de negocio"]
+      direction TB
+      tur["turismo<br/>destinos, itinerario, precios"]
+      prov["proveedores<br/>bts · oag · anac · anac-brasil<br/>eurocontrol · catalogos"]
+      ing["ingesta<br/>CicloEjecucion · RegistroEjecutores<br/>procesos · monitoreo"]
+      ope["operaciones<br/>vuelos · otp · indicadores"]
+      cat["catalogo<br/>aeropuertos · aerolíneas · países · rutas"]
+      acc["acceso<br/>autenticación · usuarios"]
+    end
+    workers["Procesadores BullMQ<br/>y planificadores (crons)"]
+    subgraph base["Transversales"]
+      direction TB
+      com["common<br/>seguridad · validación · logging · documentación"]
+      infra["infraestructura<br/>postgres · redis · cache · colas · salud"]
+    end
+    http --> negocio
+    workers --> prov
+    workers --> ope
+    tur --> ope
+    tur --> cat
+    prov --> ing
+    ing --> ope
+    ing --> cat
+    ope --> cat
+    negocio --> base
+  end
+
+  caddy --> http
+  pg[("PostgreSQL 16<br/>+ PostGIS")]
+  redis[("Redis<br/>colas · caché · sesiones")]
+  ext["APIs externas<br/>fuentes de vuelos y servicios turísticos"]
+  infra --> pg
+  infra --> redis
+  prov --> ext
+  tur --> ext

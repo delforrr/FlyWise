@@ -26,7 +26,7 @@ describe('Tendencia mensual de un par por HTTP', () => {
   afterAll(() => db.close());
   afterEach(() => jest.restoreAllMocks());
 
-  it('devuelve doce meses por aerolínea y del par, sin métricas pendientes ni fuera de la ventana', async () => {
+  it('devuelve doce meses por aerolínea y del par, sin métricas sin publicar ni fuera de la ventana', async () => {
     // Ventana: de 2098-11 a 2099-10 (doce meses cerrados en Buenos Aires).
     jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-11-15T12:00:00Z'));
     const rollback = new Error('rollback tendencia');

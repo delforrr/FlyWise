@@ -1,7 +1,11 @@
 /** Etiqueta que antecede cada línea, según el contexto del `Logger` que la emite. */
 const CONTEXTOS_POR_ETIQUETA: Record<string, string[]> = {
   ARRANQUE: ['Arranque'],
-  'JOB BULLMQ': ['ColaBullMQ', 'OtpProcessor', 'CalentamientoProcessor'],
+  'JOB BULLMQ': [
+    'ColaBullMQ',
+    'CalentamientoProcessor',
+    'LimpiezaColasRetiradas',
+  ],
   INGESTA: [
     'Ejecuciones',
     'CargasArchivo',

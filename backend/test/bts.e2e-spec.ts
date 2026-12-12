@@ -537,7 +537,6 @@ describe('BTS mensual por HTTP y jobs', () => {
               }),
             ]),
           });
-          await module.get(OtpService).recalcularPendientes();
           const query = {
             periodo: '2026-08',
             origenId: origin.id,
@@ -674,7 +673,6 @@ describe('BTS mensual por HTTP y jobs', () => {
             }).all();
             expect(operaciones).toHaveLength(31);
           }
-          await module.get(OtpService).recalcularPendientes();
           expect(
             (await api.get('/metricas/rutas').query(query).expect(200)).body,
           ).toMatchObject({

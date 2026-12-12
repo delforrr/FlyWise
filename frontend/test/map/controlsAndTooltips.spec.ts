@@ -35,7 +35,7 @@ const UButtonStub = {
 
 const pitchMapa = ref(0);
 const rumboMapa = ref(0);
-vi.stubGlobal("useFlightMap", () => ({
+vi.stubGlobal("useMapaCompartido", () => ({
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     toggle3D: vi.fn(),

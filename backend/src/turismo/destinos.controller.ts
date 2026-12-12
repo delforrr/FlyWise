@@ -9,8 +9,14 @@ import {
   BuscarDestinosDto,
   ConsultaDestinoDto,
 } from './dto/consulta-destinos.dto.js';
+import {
+  ApiCiudadDeAeropuerto,
+  ApiErroresPublicos,
+  ApiFuenteNoDisponible,
+} from '../common/documentacion/respuestas-api.js';
 
 @ApiTags('Destinos')
+@ApiErroresPublicos()
 @Controller('destinos')
 export class DestinosController {
   constructor(
@@ -38,12 +44,10 @@ export class DestinosController {
   @ApiOperation({
     summary: 'Ficha turística de la ciudad del aeropuerto',
     description:
-      'Agrupa los aeropuertos de la ciudad. Guía de Wikivoyage (CC BY-SA 4.0) con portada y ' +
-      'galería de Wikimedia Commons (licencia del autor), datos prácticos de Wikidata (CC0), eventos de ' +
-      'GDACS de los últimos 30 días cerca de la ciudad, clima y mejor época de Open-Meteo (CC BY 4.0) ' +
-      'y llegadas directas con OTP-15. Cada ' +
-      'bloque que no se pudo obtener queda en null y se nombra en `errores`.',
+      'Cada bloque que no se pudo obtener queda en null y se nombra en `errores`. ' +
+      'Fuentes y licencias: docs/api.md, «Destinos».',
   })
+  @ApiCiudadDeAeropuerto()
   @ApiParam({ name: 'iata', example: 'EZE' })
   consultar(
     @Param() { iata }: CodigoIataDto,
@@ -55,10 +59,10 @@ export class DestinosController {
   @Get(':iata/itinerario')
   @ApiOperation({
     summary: 'Itinerario sugerido por días con las atracciones más populares',
-    description:
-      'Atracciones de «Ver» y «Hacer» de Wikivoyage con ubicación, rankeadas por sitelinks de ' +
-      'Wikidata y agrupadas por cercanía (PostGIS), hasta 4 por día. 503 si la guía no responde.',
+    description: 'Criterio de ranking y agrupación: docs/api.md, «Destinos».',
   })
+  @ApiCiudadDeAeropuerto()
+  @ApiFuenteNoDisponible('Wikivoyage')
   @ApiParam({ name: 'iata', example: 'MAD' })
   itinerario(
     @Param() { iata }: CodigoIataDto,
@@ -71,10 +75,11 @@ export class DestinosController {
   @ApiOperation({
     summary: 'Precio orientativo más bajo por mes desde un origen (USD)',
     description:
-      'Ida y vuelta más barata por mes que vieron los usuarios de Aviasales (Travelpayouts Data API), ' +
-      'del más barato al más caro y cacheada 12 h. Sin `origen` se usa EZE. Sin token configurado ' +
-      'responde `configurado: false`; 503 si la fuente no responde.',
+      'Sin `origen` se usa EZE; sin token configurado responde `configurado: false`. ' +
+      'Detalle: docs/api.md, «Destinos».',
   })
+  @ApiCiudadDeAeropuerto()
+  @ApiFuenteNoDisponible('Travelpayouts')
   @ApiParam({ name: 'iata', example: 'MAD' })
   precios(
     @Param() { iata }: CodigoIataDto,

@@ -2,7 +2,6 @@
 // los reexportan como `COLA_*`; el monitoreo los recorre todos sin depender de ellos.
 export const NOMBRES_COLAS = {
   procesos: 'etl-queue',
-  otp: 'metrics-queue',
   anac: 'actividad-queue',
   eurocontrol: 'eurocontrol-queue',
   bts: 'bts-queue',

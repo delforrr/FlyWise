@@ -59,7 +59,6 @@ function porPar(query: Base) {
 
 function sumasPorPar(
   query: Base,
-  administrativo: boolean,
   { pagina, limite }: { pagina: number; limite: number },
 ) {
   return porPar(query)
@@ -72,14 +71,6 @@ function sumasPorPar(
       vuelosSinEstado: sql.sum(m.vuelos_sin_estado),
       demoraLlegadaTotalMinutos: sql.sum(m.demora_llegada_total_minutos),
       actualizadoEn: sql.min(m.actualizado_en),
-      ...(administrativo && {
-        errorActualizacion: sql.max(m.error_actualizacion),
-        pendiente: funcionSql(
-          'bool_or',
-          [m.pendiente.buildAst()],
-          m.pendiente.returnType,
-        ),
-      }),
       fuentes: funcionSql(
         'jsonb_agg',
         [m.fuentes.buildAst()],
@@ -112,10 +103,9 @@ function contarPares(db: Db, query: Base, fecha: string) {
 function leerSumas(
   db: Db,
   query: Base,
-  administrativo: boolean,
   paginacion: { pagina: number; limite: number },
 ) {
-  return db.query(sumasPorPar(query, administrativo, paginacion).build());
+  return db.query(sumasPorPar(query, paginacion).build());
 }
 
 type FilaAgregada = Awaited<ReturnType<typeof leerSumas>>[number];
@@ -123,7 +113,6 @@ type FilaAgregada = Awaited<ReturnType<typeof leerSumas>>[number];
 interface ContextoFila {
   periodo: string;
   aerolineaId: string | undefined;
-  administrativo: boolean;
 }
 
 /** Contadores sumados de un conjunto de métricas; null cuando no hay filas que sumar. */
@@ -173,10 +162,6 @@ function aMetrica(row: FilaAgregada, contexto: ContextoFila) {
     vuelosDesviados: row.vuelosDesviados ?? 0,
     vuelosPuntuales: row.vuelosPuntuales ?? 0,
     demoraLlegadaTotalMinutos: Number(row.demoraLlegadaTotalMinutos),
-    ...(contexto.administrativo && {
-      pendiente: row.pendiente,
-      errorActualizacion: row.errorActualizacion,
-    }),
     actualizadoEn: row.actualizadoEn,
     periodo: contexto.periodo,
     aerolineaId: contexto.aerolineaId ?? null,
@@ -217,12 +202,10 @@ export async function consultarMetricas(
   const filtradas = pares ? soloPares(base, pares) : base;
   const fecha = periodo + '-01';
   const [rows, conteo] = await Promise.all([
-    leerSumas(db, filtradas, administrativo, { pagina, limite }),
+    leerSumas(db, filtradas, { pagina, limite }),
     contarPares(db, filtradas, fecha),
   ]);
-  const datos = rows.map((row) =>
-    aMetrica(row, { periodo, aerolineaId, administrativo }),
-  );
+  const datos = rows.map((row) => aMetrica(row, { periodo, aerolineaId }));
   const total = await totalDePares(
     db,
     { conteo, base, fecha },

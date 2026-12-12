@@ -3,6 +3,12 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { CAMARA_INICIAL } from "./camaraMapa";
 import { getBaseMapStyle } from "~/shared/utils/estiloMapa";
 
+const ATRIBUCION_DATOS = [
+  'Rutas: <a href="https://openflights.org/data" target="_blank" rel="noopener">OpenFlights</a> (ODbL)',
+  'Aeropuertos: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>',
+  "Puntualidad: BTS, OAG, ANAC Brasil",
+];
+
 export interface MapRenderProfile {
   allow3D: boolean;
   dpr: number;
@@ -28,7 +34,8 @@ export function createBaseMap(
     pixelRatio: profile.dpr,
     minZoom: 1.5,
     maxZoom: 7.5, // Máximo zoom aeronáutico: evita renderizar calles y edificios
-    attributionControl: { compact: true },
+    // ODbL exige atribuir los datos de rutas; el mapa base trae la suya (CARTO, OpenStreetMap).
+    attributionControl: { compact: true, customAttribution: ATRIBUCION_DATOS },
     renderWorldCopies: false,
   });
   if (!profile.allow3D) {

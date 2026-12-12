@@ -10,12 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
@@ -34,9 +29,13 @@ import {
 } from './dto/anac.dto.js';
 import { RechazosAnacRepository } from './infraestructura/correspondencias.repository.js';
 import { ConsultaMuestrasDto } from '../../common/dto/consulta-muestras.dto.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Actividad ANAC')
-@ApiBearerAuth()
+@ApiTags('Fuente: ANAC Argentina')
+@ApiAccesoAdministrativo()
 @ApiResponse({ status: 403, description: 'Se requiere ADMIN' })
 @ApiResponse({ status: 400, description: 'Parámetros o fuente inválidos' })
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -81,6 +80,7 @@ export class AnacController {
   configurar(@Body() dto: ConfiguracionAnacDto) {
     return this.service.guardarConfiguracion(dto);
   }
+  @ApiCargaEnCurso()
   @Post('ejecutar')
   @ApiOperation({
     summary: 'Encola un mes seleccionado, sin backfill histórico',
@@ -113,6 +113,7 @@ export class AnacController {
   ) {
     return this.service.muestras(id, dto.intento);
   }
+  @ApiCargaEnCurso()
   @Post('ejecuciones/:id/reintentar')
   @ApiOperation({
     summary: 'Crea otra ejecución con el mismo mes y ficha de origen',

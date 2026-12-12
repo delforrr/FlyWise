@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -7,10 +7,11 @@ import { ConsumoOagService } from './consumo-oag.service.js';
 import { ConsumoOagDto } from './dto/oag.dto.js';
 import { CampaniaOag } from './campania-oag.service.js';
 import { SeguimientoOagService } from './seguimiento-oag.service.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
 /** Plan mensual de OAG: presupuesto de llamadas, cobertura del mes y avance de la carga. */
-@ApiTags('OAG mensual')
-@ApiBearerAuth()
+@ApiTags('Fuente: OAG')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('administracion/oag')

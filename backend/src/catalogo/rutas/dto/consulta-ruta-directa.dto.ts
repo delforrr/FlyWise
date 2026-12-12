@@ -3,8 +3,8 @@ import { IsString, Matches } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 @ApiSchema({
-  name: 'ConsultarEnlace',
-  description: 'Códigos de los puntos inicial y final.',
+  name: 'ConsultarRutaDirecta',
+  description: 'Códigos de los aeropuertos de origen y destino.',
 })
 export class ConsultaRutaDirectaDto {
   @ApiProperty({

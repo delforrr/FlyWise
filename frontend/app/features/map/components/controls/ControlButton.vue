@@ -22,7 +22,7 @@ interface Props {
 
   /**
    * Callback personalizado opcional a ejecutar al hacer clic.
-   * Si no se proporciona, invoca automáticamente la acción correspondiente de useFlightMap().
+   * Si no se proporciona, invoca automáticamente la acción correspondiente de useMapaCompartido().
    */
   action?: () => void;
 
@@ -55,7 +55,7 @@ const emit = defineEmits<{
   click: [event: MouseEvent];
 }>();
 
-const { zoomIn, zoomOut, toggle3D, fitRoute, resetNorth, currentPitch, currentBearing } = useFlightMap();
+const { zoomIn, zoomOut, toggle3D, fitRoute, resetNorth, currentPitch, currentBearing } = useMapaCompartido();
 
 /** Rumbo del mapa con un decimal, para la aguja de la brújula. */
 const rumbo = computed(() => Math.round(currentBearing.value * 10) / 10);

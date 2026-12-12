@@ -6,7 +6,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
@@ -14,10 +14,11 @@ import { type Rol } from '../../common/seguridad/rol.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import { ConsultaOperacionesService } from './consulta-operaciones.service.js';
 import { ConsultaVuelosDto } from './dto/vuelo.dto.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
 // Las operaciones entran solo por ingesta y la publicación deriva las métricas: aquí es solo lectura.
-@ApiTags('Administración de operaciones')
-@ApiBearerAuth()
+@ApiTags('Ingesta')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN', 'OPERATOR')
 @Controller('administracion/vuelos')

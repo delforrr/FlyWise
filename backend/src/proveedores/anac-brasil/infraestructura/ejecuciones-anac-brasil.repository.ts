@@ -93,8 +93,8 @@ export class EjecucionesAnacBrasilRepository {
   }
 
   /**
-   * Publica la ejecución lista: las poblaciones del mes pasan a métricas pendientes (el
-   * outbox de OTP las recalcula) y la ejecución queda como la vigente del mes.
+   * Publica la ejecución lista: recalcula las métricas de las poblaciones del mes en la
+   * misma transacción y la ejecución queda como la vigente del mes.
    */
   publicar(id: string, intento: number, periodo: string) {
     return this.registro.publicarLista(id, intento, async (tx, job) => {

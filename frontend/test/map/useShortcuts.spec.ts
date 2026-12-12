@@ -3,7 +3,7 @@ import { unref, type MaybeRef } from 'vue';
 
 import { useShortcuts } from "../../app/features/map/composables/useShortcuts";
 
-// Mock de useFlightMap y useFlightSelection
+// Mock de useMapaCompartido y useFlightSelection
 const mockToggle3D = vi.fn();
 const mockResetNorth = vi.fn();
 const mockZoomIn = vi.fn();
@@ -11,8 +11,8 @@ const mockZoomOut = vi.fn();
 const mockTriggerFit = vi.fn();
 const mockClearSelection = vi.fn();
 
-vi.mock("~/features/map/composables/useFlightMap", () => ({
-  useFlightMap: () => ({
+vi.mock("~/features/map/composables/useMapaCompartido", () => ({
+  useMapaCompartido: () => ({
     toggle3D: mockToggle3D,
     resetNorth: mockResetNorth,
     zoomIn: mockZoomIn,

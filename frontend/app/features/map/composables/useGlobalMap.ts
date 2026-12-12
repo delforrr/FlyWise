@@ -19,7 +19,7 @@ export interface GlobalMapFilter {
   continenteDestino?: string;
 }
 
-/** Panel de filtros del mapa global; también lo abre y cierra el teclado (useShortcuts). */
+/** Panel de filtros del mapa global; mientras está abierto, los atajos del mapa (useShortcuts) se desactivan. */
 export const useFiltroGlobalAbierto = () => useState('global_map_modal', () => false);
 
 export function useGlobalMap() {

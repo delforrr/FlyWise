@@ -83,7 +83,6 @@ describe('Lectura pública del mapa por HTTP', () => {
           vuelosPuntuales: 9,
           fuentes: ['BTS'],
           actualizadoEn: '2099-09-01 12:00:00',
-          pendiente: true,
         });
         await tx.orm.public.MetricaRuta.create({
           ...ida,
@@ -108,14 +107,12 @@ describe('Lectura pública del mapa por HTTP', () => {
           periodo: '2099-09-01',
           vuelosTotales: 0,
           aerolineaId: otro.id,
-          pendiente: true,
         });
         await tx.orm.public.MetricaRuta.create({
           ...ausente,
           periodo,
           aerolineaId: otro.id,
           vuelosTotales: 0,
-          pendiente: true,
         });
         const module = await Test.createTestingModule({
           controllers: [OtpController, RutasController],
@@ -174,7 +171,6 @@ describe('Lectura pública del mapa por HTTP', () => {
           periodo: '2099-08',
           aerolinea: null,
         });
-        expect(JSON.stringify(combinadas.body)).not.toContain('pendiente');
         const combinada = porPar(combinadas.body);
         expect(combinada(ida)).toMatchObject({
           // La aerolínea con IATA expone sus propios indicadores (1 de 11 cancelado).

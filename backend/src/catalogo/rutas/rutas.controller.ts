@@ -5,8 +5,10 @@ import { ExplorarRutasDto } from './dto/explorar-rutas.dto.js';
 import { ConsultaRutaDirectaDto } from './dto/consulta-ruta-directa.dto.js';
 import { RutasGlobalesDto } from './dto/rutas-globales.dto.js';
 import { LecturaMapaService } from '../../operaciones/otp/lectura-mapa.service.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Enlaces')
+@ApiTags('Catálogo')
+@ApiErroresPublicos()
 @Controller('rutas')
 export class RutasController {
   constructor(
@@ -17,7 +19,7 @@ export class RutasController {
   @Get('globales')
   @ApiOperation({
     summary:
-      'Lista una ruta por par de puntos con su puntualidad publicada del período',
+      'Rutas del mapa global (una por par de aeropuertos) con su puntualidad del período',
   })
   globales(@Query() dto: RutasGlobalesDto) {
     return this.lecturaMapa.globales(dto);
@@ -25,7 +27,7 @@ export class RutasController {
 
   @Get('explorar')
   @ApiOperation({
-    summary: 'Lista enlaces según los filtros indicados',
+    summary: 'Rutas que cumplen los filtros, agrupadas por par de aeropuertos',
   })
   @ApiResponse({
     status: 200,
@@ -38,15 +40,15 @@ export class RutasController {
 
   @Get('directas')
   @ApiOperation({
-    summary: 'Consulta enlaces sin pasos intermedios entre dos puntos',
+    summary: 'Rutas directas (sin escalas) entre dos aeropuertos',
   })
   @ApiResponse({
     status: 200,
-    description: 'Extremos, distancias y entidades asociadas',
+    description: 'Aeropuertos, distancia y aerolíneas que la operan',
   })
   @ApiResponse({
     status: 404,
-    description: 'No hay enlaces coincidentes',
+    description: 'No hay rutas directas entre esos aeropuertos',
   })
   async buscarDirecta(@Query() queryDto: ConsultaRutaDirectaDto) {
     return this.routesService.buscarDirecta(queryDto);

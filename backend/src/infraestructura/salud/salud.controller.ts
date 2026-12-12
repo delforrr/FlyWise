@@ -3,8 +3,10 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RedisService } from '../redis/redis.service.js';
 import { SaludRepository } from './salud.repository.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Disponibilidad')
+@ApiTags('Sistema')
+@ApiErroresPublicos()
 @Controller('salud')
 export class SaludController {
   constructor(

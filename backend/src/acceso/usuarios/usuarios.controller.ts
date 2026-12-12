@@ -18,7 +18,6 @@ import { type UsuarioDto } from './dto/usuario.dto.js';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto.js';
 import {
-  ApiBearerAuth,
   ApiBody,
   ApiOperation,
   ApiParam,
@@ -28,13 +27,14 @@ import {
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
 @ApiTags('Usuarios')
 @ApiResponse({
   status: 403,
   description: 'Se requiere el rol ADMIN',
 })
-@ApiBearerAuth()
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('usuarios')

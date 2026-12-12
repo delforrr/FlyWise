@@ -56,7 +56,7 @@ services:
       redis: { condition: service_healthy }
       migrar: { condition: service_completed_successfully }
     environment:
-      # API y worker en un solo proceso: un segundo Node no entra en 1 GB.
+      # API y worker en un solo proceso: un segundo Node no entra en 1 GB (docs/decisiones/0001).
       FLYWISE_ROL: todo
       NODE_OPTIONS: --max-old-space-size=320
       DATABASE_URL: postgresql://flywise:${POSTGRES_PASSWORD:?}@postgres:5432/flywise_db

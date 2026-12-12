@@ -4,18 +4,29 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ContextoRutaService } from './contexto-ruta.service.js';
 import { OtpService } from './otp.service.js';
 import { ConsultaMetricasDto } from './dto/consulta-metricas.dto.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Métricas de rutas')
+@ApiTags('Métricas OTP-15')
+@ApiErroresPublicos()
 @Controller('metricas')
 export class OtpController {
   constructor(
     private readonly service: OtpService,
     private readonly contexto: ContextoRutaService,
   ) {}
-  @Get('rutas') consultar(@Query() consulta: ConsultaMetricasDto) {
+  @ApiOperation({
+    summary: 'OTP-15, cancelaciones y demora por ruta y aerolínea, con filtros',
+  })
+  @Get('rutas')
+  consultar(@Query() consulta: ConsultaMetricasDto) {
     return this.service.consultar(consulta);
   }
-  @Get('mapa/contexto') contextoRuta(@Query() consulta: ContextoRutaDto) {
+  @ApiOperation({
+    summary:
+      'Contexto de una ruta del mapa en el período: aerolíneas, vuelos y fuentes',
+  })
+  @Get('mapa/contexto')
+  contextoRuta(@Query() consulta: ContextoRutaDto) {
     return this.contexto.consultar(consulta);
   }
   @Get('resumen')
@@ -31,7 +42,12 @@ export class OtpController {
   resumen() {
     return this.service.resumen();
   }
-  @Get('mapa/opciones') opcionesMapa() {
+  @ApiOperation({
+    summary:
+      'Períodos publicados y aerolíneas con métricas para los filtros del mapa',
+  })
+  @Get('mapa/opciones')
+  opcionesMapa() {
     return this.service.opcionesMapa();
   }
 }

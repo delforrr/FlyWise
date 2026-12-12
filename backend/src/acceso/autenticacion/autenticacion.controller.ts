@@ -33,8 +33,10 @@ import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { AutenticacionService } from './autenticacion.service.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import { UsuarioDto } from '../usuarios/dto/usuario.dto.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
 @ApiTags('Autenticación')
+@ApiErroresPublicos()
 @Controller('autenticacion')
 export class AutenticacionController {
   constructor(

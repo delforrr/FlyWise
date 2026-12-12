@@ -3,7 +3,7 @@ import { IsNumber, Min, Max, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 
 @ApiSchema({
-  name: 'BuscarPuntosCercanos',
+  name: 'AeropuertosCercanos',
   description: 'Coordenadas y radio de búsqueda.',
 })
 export class AeropuertosCercanosDto {

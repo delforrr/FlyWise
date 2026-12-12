@@ -1,0 +1,52 @@
+---
+title: Despliegue de FlyWise (VM única en Azure y CI/CD)
+---
+%% Procedimiento en el README, sección 8. Las imágenes se construyen en GitHub Actions
+%% porque la VM no tiene memoria para compilar.
+flowchart TB
+  usuario(["👤 Navegador / PWA"])
+  dev(["👤 Desarrollador"])
+
+  subgraph github["GitHub"]
+    direction LR
+    repo["Repositorio<br/>develop · main"]
+    calidad["Actions: calidad.yml<br/>build · lint · test · e2e"]
+    imagenes["Actions: imagenes.yml<br/>imágenes :sha y :latest"]
+    ghcr[("ghcr.io<br/>flywise-api · flywise-web")]
+    repo -->|push| calidad
+    repo -->|push a main| imagenes
+    imagenes -->|requiere| calidad
+    imagenes --> ghcr
+  end
+
+  dev -->|git push| repo
+
+  subgraph vm["VM Ubuntu 24.04 · Azure Standard_B2ats_v2 (1 GB RAM + 2 GB swap)"]
+    direction TB
+    subgraph compose["Docker Compose · deploy/docker-compose.prod.yml"]
+      direction TB
+      caddy["caddy<br/>:80 / :443, TLS automático"]
+      web["web<br/>Nuxt SSR · :3000"]
+      apisrv["api<br/>NestJS + worker · :3001"]
+      migrar["migrar<br/>npm run db:migrar (una vez por despliegue)"]
+      pg[("postgres<br/>PostGIS 16")]
+      redis[("redis<br/>AOF · noeviction")]
+      caddy -->|"/api/*"| apisrv
+      caddy -->|resto| web
+      web -->|"SSR: /api"| apisrv
+      apisrv --> pg
+      apisrv --> redis
+      migrar --> pg
+    end
+    vols[("Volúmenes<br/>pgdata · redisdata · cargas · caddydata")]
+    respaldos[("~/respaldos<br/>pg_dump de los 3 últimos despliegues")]
+    script["deploy/actualizar.sh<br/>pull → respaldo → migrar → up"]
+    compose --- vols
+    script --> compose
+    script --> respaldos
+  end
+
+  imagenes -->|"job desplegar: SSH + FLYWISE_TAG=sha"| script
+  ghcr -->|docker pull| compose
+  usuario -->|HTTPS| caddy
+  apisrv -->|HTTPS| ext["APIs externas<br/>BTS · OAG · ANAC · EUROCONTROL · Wikivoyage · Wikidata<br/>Open-Meteo · GDACS · Travelpayouts"]

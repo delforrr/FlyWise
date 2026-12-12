@@ -1,8 +1,10 @@
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IndicadoresAeropuertoService } from './indicadores-aeropuerto.service.js';
+import { ApiErroresPublicos } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Métricas de rutas')
+@ApiTags('Métricas OTP-15')
+@ApiErroresPublicos()
 @Controller('metricas/aeropuertos')
 export class IndicadoresAeropuertoController {
   constructor(private readonly service: IndicadoresAeropuertoService) {}

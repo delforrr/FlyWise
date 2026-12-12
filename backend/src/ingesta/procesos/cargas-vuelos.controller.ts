@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
@@ -19,9 +19,10 @@ import { CargarVuelosDto } from './dto/cargar-vuelos.dto.js';
 import { periodosCerradosMapa } from '../../operaciones/dominio/periodos.js';
 import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
 import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
+import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
 
-@ApiTags('Cargas de vuelos')
-@ApiBearerAuth()
+@ApiTags('Ingesta')
+@ApiAccesoAdministrativo()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('administracion/cargas-vuelos')

@@ -1,0 +1,74 @@
+---
+title: Casos de uso de FlyWise (CU-01 a CU-07)
+---
+%% Mermaid no tiene diagrama de casos de uso: actores como rectángulos redondeados,
+%% casos como óvalos y el límite del sistema como subgrafo. «include» y «extend» van
+%% como etiquetas de las flechas punteadas.
+%%
+%% Numeración y nombres según la tabla de trazabilidad del SRS (CU ↔ RF):
+%%   CU-01 ↔ RF-01 · CU-02 ↔ RF-02.1 · CU-02.1 ↔ RF-02.2 · CU-03 ↔ RF-03
+%%   CU-04 ↔ RF-04.1 · CU-04.1 ↔ RF-04.2 · CU-05 ↔ RF-05 · CU-06 ↔ RF-06.1
+%%   CU-06.2 ↔ RF-06.2 · CU-07 ↔ RF-07
+%% Los óvalos sin número amplían el SRS con lo que el sistema ofrece además
+%% (rol Operador, edición del catálogo, gestión de usuarios, escalas, tendencia,
+%% autorización de cambio de fuente y correspondencias).
+%% CU-02.1 extiende a CU-01 porque el filtro de riesgo actúa sobre el mapa global.
+flowchart LR
+  visitante(["👤 Viajero (visitante)"])
+  operador(["👤 Operador"])
+  admin(["👤 Administrador"])
+  cron(["⏱ Planificador (cron)"])
+  fuentes(["🌐 Fuentes externas<br/>BTS · OAG · ANAC · VRA · EUROCONTROL<br/>OpenFlights · OurAirports"])
+  turismo(["🌐 Servicios turísticos<br/>Wikivoyage · Wikidata · Open-Meteo<br/>GDACS · Travelpayouts"])
+
+  admin -. hereda de .-> operador
+
+  subgraph sistema["FlyWise"]
+    direction TB
+    cu1(("CU-01 Explorar red de rutas<br/>en mapa (RF-01)"))
+    cu1a(("Filtrar por período<br/>y aerolínea"))
+    cu21(("CU-02.1 Filtrar<br/>por riesgo (RF-02.2)"))
+    cu2(("CU-02 Búsqueda<br/>por tramo (RF-02.1)"))
+    cu2a(("Ver conexiones<br/>con una escala"))
+    cu2b(("Ver tendencia<br/>de 12 meses"))
+    cu3(("CU-03 Procesar<br/>métricas (RF-03)"))
+    cu4(("CU-04 Consultar destino<br/>(RF-04.1)"))
+    cu41(("CU-04.1 Consultar<br/>itinerario (RF-04.2)"))
+    cu5(("CU-05 Ejecutar<br/>pipelines (RF-05)"))
+    cu5p(("Programar ejecución<br/>periódica"))
+    cu5a(("Autorizar cambio<br/>de fuente"))
+    cu5b(("Resolver<br/>correspondencias"))
+    cu6(("CU-06 Monitorear<br/>ingesta (RF-06.1)"))
+    cu62(("CU-06.2 Métricas<br/>de sistema (RF-06.2)"))
+    cu7(("CU-07 Gestionar<br/>acceso (RF-07)"))
+    cuc(("Editar el catálogo"))
+    cuu(("Gestionar usuarios"))
+  end
+
+  visitante --- cu1
+  visitante --- cu2
+  visitante --- cu4
+  operador --- cuc
+  operador --- cu7
+  admin --- cu5
+  admin --- cu6
+  admin --- cuu
+  cron --- cu5
+
+  cu1a -. «extend» .-> cu1
+  cu21 -. «extend» .-> cu1
+  cu2a -. «extend» .-> cu2
+  cu2b -. «extend» .-> cu2
+  cu41 -. «extend» .-> cu4
+  cu5 -. «include» .-> cu3
+  cu5p -. «extend» .-> cu5
+  cu5a -. «extend» .-> cu5
+  cu5b -. «extend» .-> cu5
+  cu62 -. «extend» .-> cu6
+  cu5 -. «include» .-> cu7
+  cu6 -. «include» .-> cu7
+  cuc -. «include» .-> cu7
+  cuu -. «include» .-> cu7
+
+  cu5 --- fuentes
+  cu4 --- turismo
