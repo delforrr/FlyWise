@@ -16,7 +16,11 @@ SERVIDOR=postgresql://dev_user:dev_password@localhost:5433
 PLANTILLA=flywise_plantilla
 BASE=flywise_test
 
-sql() { PGOPTIONS='--client-min-messages=warning' psql "$SERVIDOR/postgres" -v ON_ERROR_STOP=1 -qtAc "$1"; }
+# psql corre dentro del contenedor: no hace falta instalarlo en el host.
+sql() {
+  "${COMPOSE[@]}" exec -T -e PGOPTIONS='--client-min-messages=warning' postgres \
+    psql -U dev_user -d postgres -v ON_ERROR_STOP=1 -qtAc "$1"
+}
 
 huella_esquema() {
   find prisma/contract.prisma prisma/migrations scripts/migrar-db.sh -type f | sort | xargs cat |

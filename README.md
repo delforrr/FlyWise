@@ -528,7 +528,7 @@ npm run test:entorno:levantar                 # solo prepara (para correr jest a
 npm run test:entorno:detener                  # detiene y descarta el entorno
 ```
 
-El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las migraciones o su script. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en alrededor de un segundo. Requiere `psql` en el host.
+El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las migraciones o su script. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en pocos segundos. Solo requiere Docker: `psql` corre dentro del contenedor.
 
 Alternativa manual, con una base descartable en el PostgreSQL de desarrollo:
 
