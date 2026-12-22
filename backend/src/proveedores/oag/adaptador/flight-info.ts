@@ -1,5 +1,6 @@
 import { diasDelMes } from '../../../operaciones/dominio/periodos.js';
 import { FalloOag, type ConsultaOag } from '../aplicacion/alcance-oag.js';
+import { esFranja, salidasDeMuestra } from '../aplicacion/muestra-oag.js';
 import { descargarPagina, type ControlesDescargaOag } from './descarga-oag.js';
 import { FalloTransitorioOag } from './errores-oag.js';
 
@@ -75,6 +76,8 @@ function urlConsulta(
   return url;
 }
 
+const haySiguiente = ({ paging }: PaginaOag) => Boolean(paging?.next);
+
 /** Totales que OAG informa y que deben mantenerse coherentes entre páginas y con lo recibido. */
 class ControlPaginacion {
   total: number;
@@ -91,8 +94,7 @@ class ControlPaginacion {
   registrar(pagina: PaginaOag, numeroPagina: number) {
     this.total += pagina.data.length;
     this.validarTotal(pagina.paging?.totalCount, numeroPagina);
-    const siguiente = pagina.paging?.next;
-    const ultima = siguiente == null || siguiente === '';
+    const ultima = !haySiguiente(pagina);
     this.validarPaginas(pagina.paging?.totalPages);
     this.validarSerie(numeroPagina, ultima);
     this.validarAcumulado(numeroPagina, ultima);
@@ -179,8 +181,9 @@ export interface ContinuacionPaginas extends ControlesDescargaOag {
 }
 
 /**
- * Primera página de cada fecha de la muestra, sin seguir la paginación. El cursor es la
- * fecha ya leída: reanudar sigue por la siguiente.
+ * Una página por fecha de la muestra, sin seguir la paginación. Cuando un día no entra en
+ * la página, las fechas que faltan se leen desde más tarde. El cursor son las salidas que
+ * tocan a continuación, así reanudar conserva la franja.
  */
 export async function* paginasMuestraOag(
   consulta: ConsultaOag & { fechas: string[] },
@@ -189,14 +192,21 @@ export async function* paginasMuestraOag(
 ) {
   const { fechas } = consulta;
   const { cursores = [], limitePagina = OAG_LIMITE_PREVIO } = continuacion;
+  let salidas = cursores.at(-1) ?? fechas[0];
+  let diaEnUnaPagina = !esFranja(salidas);
   for (let indice = cursores.length; indice < fechas.length; indice++) {
-    const url = urlConsulta(consulta, limitePagina, fechas[indice]);
+    const url = urlConsulta(consulta, limitePagina, salidas);
     const pagina = await leerPagina(
       await descargarPagina(url, clave, continuacion),
     );
+    diaEnUnaPagina &&= !haySiguiente(pagina);
+    const siguiente = indice + 1;
+    const quedan = siguiente < fechas.length;
+    if (quedan)
+      salidas = salidasDeMuestra(fechas[siguiente], siguiente, diaEnUnaPagina);
     yield {
       filas: pagina.data,
-      cursor: indice + 1 < fechas.length ? fechas[indice] : null,
+      cursor: quedan ? salidas : null,
       totalEsperado: undefined,
       paginasEsperadas: fechas.length,
     };
