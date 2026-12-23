@@ -391,7 +391,7 @@ siguiente.
 Cada lote de 10 rutas es una ejecución que se publica al terminar, y se encadenan
 durante tandas de 30 minutos: el día 7 a la 1, 2, 3, 4, 5 y 6 h de Argentina
 (`0 1-6 7 * *`; en una base existente, ajustar la programación desde Servicios).
-«Importar ahora» abre una tanda con lo que falta. La tanda se corta al detenerla, si
+«Importar», en el panel de OAG, y «Cargar mes», en Cargas, abren una tanda con lo que falta. La tanda se corta al detenerla, si
 OAG pide una espera larga (publica lo leído) o al llegar a las 100 llamadas de
 reserva para pedidos manuales. `OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
 que se renueva la cuota. `GET /api/administracion/oag/campania` (solo ADMIN)

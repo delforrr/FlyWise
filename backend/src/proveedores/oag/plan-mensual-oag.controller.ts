@@ -1,13 +1,18 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/seguridad/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/seguridad/roles.guard.js';
 import { Roles } from '../../common/seguridad/roles.decorator.js';
+import { UsuarioActual } from '../../common/seguridad/usuario-actual.decorator.js';
+import type { UsuarioDto } from '../../acceso/usuarios/dto/usuario.dto.js';
 import { ConsumoOagService } from './consumo-oag.service.js';
 import { ConsumoOagDto } from './dto/oag.dto.js';
 import { CampaniaOag } from './campania-oag.service.js';
 import { SeguimientoOagService } from './seguimiento-oag.service.js';
-import { ApiAccesoAdministrativo } from '../../common/documentacion/respuestas-api.js';
+import {
+  ApiAccesoAdministrativo,
+  ApiCargaEnCurso,
+} from '../../common/documentacion/respuestas-api.js';
 
 /** Plan mensual de OAG: presupuesto de llamadas, cobertura del mes y avance de la carga. */
 @ApiTags('Fuente: OAG')
@@ -46,6 +51,16 @@ export class PlanMensualOagController {
   @Get('campania')
   resumen() {
     return this.campania.resumen();
+  }
+
+  @ApiOperation({
+    summary:
+      'Abre una tanda de 30 minutos con las rutas que faltan del último mes cerrado',
+  })
+  @ApiCargaEnCurso()
+  @Post('campania')
+  importar(@UsuarioActual() user: UsuarioDto) {
+    return this.campania.importar(user.id);
   }
 
   @ApiOperation({

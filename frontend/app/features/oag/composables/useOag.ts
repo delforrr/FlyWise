@@ -38,7 +38,7 @@ export function useOag() {
   const cargas = useCargasFuente({
     estado: servicio.estado,
     ejecuciones: servicio.ejecuciones,
-    ejecutar: () => servicio.ejecutar(),
+    ejecutar: () => servicio.importar(),
     reintentar: servicio.reintentar,
   }, 'OAG', releer);
 
