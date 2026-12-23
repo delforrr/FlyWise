@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aplicarAvanceVivo, describirProximaEjecucion, procesoDesdeApi, progresoDe } from '../../app/features/etl/utils/mapeoProcesos';
-import { ETIQUETA_ESTADO, estadoVisible } from '../../app/features/etl/utils/estadoEtl';
+import { ETIQUETA_ESTADO, estadoVisible, textoAvance } from '../../app/features/etl/utils/estadoEtl';
 import type { EjecucionHistorial, StoredPipeline } from '../../app/features/etl/types/etl';
 
 const guardado = { id: 'p1', nombre: 'Rutas', descripcion: '', pausado: false, configuracionProgramacion: { expresionCron: '0 3 * * *', zonaHoraria: 'UTC', tamanoLote: 1000, maximoReintentos: 1, tiempoLimiteSegundos: 60 } } as unknown as StoredPipeline;
@@ -38,11 +38,13 @@ describe('carga leída que falta publicar', () => {
     expect(proceso.estado).toBe('running');
     expect(ETIQUETA_ESTADO[estadoVisible(proceso)]).toBe('Publicando');
     expect(proceso.currentStepMessage).toBe('Datos leídos, publicando…');
+    expect(textoAvance(proceso)).toBe('Datos leídos');
   });
 
   it('el stream cambia el paso sin releer el historial', () => {
     const leyendo = procesoDesdeApi(guardado, [ejecucion({ estado: 'running' })]);
     expect(ETIQUETA_ESTADO[estadoVisible(leyendo)]).toBe('Sincronizando');
+    expect(textoAvance(leyendo)).toBe('Total pendiente');
     const vivo = aplicarAvanceVivo(leyendo, [{ id: 'j1', servicioId: 'p1', servicioNombre: null, proveedor: null, estado: 'ready', periodo: null, intento: 1, filasProcesadas: 10, filasTotales: 10, progresoPercent: 100, iniciadoEn: null }]);
     expect(ETIQUETA_ESTADO[estadoVisible(vivo)]).toBe('Publicando');
   });

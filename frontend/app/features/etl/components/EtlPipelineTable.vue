@@ -9,7 +9,7 @@ import { rutaFuente } from "../utils/accionFuente";
 import { filasConErrores } from "../utils/resumenFilas";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
-import { estadoVisible } from "../utils/estadoEtl";
+import { estadoVisible, textoAvance } from "../utils/estadoEtl";
 
 interface Props {
   pipelines: ProcesoEtl[];
@@ -97,7 +97,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
           <div class="flex items-center justify-between text-xs">
             <span class="text-text-muted">Avance</span>
             <span class="font-bold text-text-main tabular-nums">
-              {{ row.original.progressPercent === null ? "Total pendiente" : `${row.original.progressPercent}%` }}
+              {{ textoAvance(row.original) }}
             </span>
           </div>
           <UProgress

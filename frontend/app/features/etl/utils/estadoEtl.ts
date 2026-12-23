@@ -50,3 +50,9 @@ export function tieneProblema(proceso: { estado: PipelineStatus }): boolean {
 export function estadoVisible({ estado, estadoEjecucion }: Pick<ProcesoEtl, 'estado' | 'estadoEjecucion'>): EstadoVisible {
   return estado === 'running' && estadoEjecucion === 'ready' ? 'publicando' : estado;
 }
+
+/** Avance de una carga abierta: al publicar ya se leyó todo, así que no falta conocer el total. */
+export function textoAvance(proceso: Pick<ProcesoEtl, 'estado' | 'estadoEjecucion' | 'progressPercent'>): string {
+  if (estadoVisible(proceso) === 'publicando') return 'Datos leídos';
+  return proceso.progressPercent === null ? 'Total pendiente' : `${proceso.progressPercent}%`;
+}
