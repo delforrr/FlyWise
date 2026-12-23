@@ -1,5 +1,10 @@
 import type { CoberturaTramo } from '../../../operaciones/dominio/cobertura.js';
-import { estadoCampania, proximoLote, tandaContinua } from './campania-oag.js';
+import {
+  estadoCampania,
+  planMensualOag,
+  proximoLote,
+  tandaContinua,
+} from './campania-oag.js';
 
 const plan = Array.from({ length: 15 }, (_, n) => ({
   origenId: `o${n}`,
@@ -15,6 +20,48 @@ const cobertura = (
   filas: 1,
   filasEsperadas: null,
   hasta: null,
+});
+
+const aeropuerto = (iata: string, codigoIso: string) => ({
+  id: iata,
+  codigo: iata,
+  iata,
+  paisId: codigoIso,
+  codigoIso,
+  conexiones: 1,
+});
+const par = (a: [string, string], b: [string, string]) => ({
+  a: aeropuerto(...a),
+  b: aeropuerto(...b),
+  aerolineas: 1,
+  ida: true,
+  vuelta: false,
+});
+
+describe('planMensualOag', () => {
+  it('no gasta llamadas en lo que publican completo el BTS y ANAC Brasil', () => {
+    const rutas = planMensualOag(
+      [
+        par(['ATL', 'US'], ['LAX', 'US']),
+        par(['BSB', 'BR'], ['GRU', 'BR']),
+        par(['EZE', 'AR'], ['GRU', 'BR']),
+        par(['JFK', 'US'], ['LHR', 'GB']),
+        par(['AEP', 'AR'], ['COR', 'AR']),
+      ],
+      [],
+    );
+    expect(rutas.map((t) => `${t.origenId}-${t.destinoId}`).sort()).toEqual([
+      'AEP-COR',
+      'JFK-LHR',
+    ]);
+  });
+
+  it('conserva las rutas fijas que elige el administrador', () => {
+    const fija = { origenId: 'BSB', destinoId: 'GRU' };
+    expect(planMensualOag([par(['BSB', 'BR'], ['GRU', 'BR'])], [fija])).toEqual(
+      [fija],
+    );
+  });
 });
 
 describe('Carga mensual de OAG', () => {

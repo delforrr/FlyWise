@@ -383,7 +383,8 @@ las fechas siguientes se leen desde las 12:00 y las 17:00 para no medir solo la
 mañana. Las elige por popularidad (aerolíneas
 que operan la ruta y conexiones de sus aeropuertos), de ida y vuelta, con 20 % de
 rutas entre regiones y el resto América 30, Europa 25, Asia 20, África 15 y Oceanía
-10; omite los domésticos de EE. UU., que publica el BTS. Los tramos guardados en el
+10; omite los domésticos de EE. UU., que publica el BTS, y las rutas desde, hacia o dentro
+de Brasil, que publica ANAC Brasil. Los tramos guardados en el
 servicio son rutas fijas: se cargan primero. Una ruta sin ningún vuelo con estado se
 abandona en la primera página, no se reintenta por tres meses y la reemplaza la
 siguiente.

@@ -4,7 +4,7 @@
  */
 import {
   claveDirigida,
-  cubiertoPorBts,
+  cubiertoPorFuenteCompleta,
   rankingPorRegiones,
   sentidosDe,
   type ParPopular,
@@ -29,14 +29,15 @@ export const PROGRAMACION_OAG = {
 
 /**
  * Rutas del mes en orden de carga: primero las fijas del servicio y luego las más
- * populares en proporción por región, de ida y vuelta, sin lo que cubre el BTS.
+ * populares en proporción por región, de ida y vuelta, sin lo que ya publican
+ * completo el BTS y ANAC Brasil.
  */
 export function planMensualOag(
   pares: readonly ParPopular[],
   fijas: readonly TramoDirigido[],
 ): TramoDirigido[] {
   const consultables = pares.filter(
-    (par) => par.a.iata && par.b.iata && !cubiertoPorBts(par),
+    (par) => par.a.iata && par.b.iata && !cubiertoPorFuenteCompleta(par),
   );
   const ordenadas = [
     ...fijas,
