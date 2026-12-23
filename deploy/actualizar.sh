@@ -23,4 +23,6 @@ ls -1t "$RESPALDOS"/flywise_*.dump | tail -n +4 | xargs -r rm --
 # queda de root y hay que cederlo a node (no hace nada si ya lo es).
 "${COMPOSE[@]}" run --rm --no-deps --user root api chown -R node:node /datos/cargas
 "${COMPOSE[@]}" up -d
+# Compose no recrea Caddy cuando solo cambia el contenido del Caddyfile montado.
+"${COMPOSE[@]}" restart caddy
 "${COMPOSE[@]}" ps

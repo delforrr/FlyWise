@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { STATUS_CODES } from 'node:http';
 import { Request, Response } from 'express';
 import { plantillaDe } from '../logging/registrar-http.js';
 import { describirError } from '../logging/sanitizar.js';
@@ -58,10 +59,9 @@ interface CuerpoError {
 
 /** Traduce la excepción al cuerpo público; los detalles internos de un 500 no salen. */
 function cuerpoDeError(exception: unknown, estado: number): CuerpoError {
-  const cuerpo: CuerpoError = {
-    message: 'Internal Server Error',
-    error: 'Internal Server Error',
-  };
+  // Nest no siempre manda `error` (p. ej. el 401 de Passport): se deduce del estado.
+  const nombreEstado = STATUS_CODES[estado] ?? 'Error';
+  const cuerpo: CuerpoError = { message: nombreEstado, error: nombreEstado };
   if (!(exception instanceof HttpException)) return cuerpo;
   const respuesta = exception.getResponse();
   if (typeof respuesta === 'string') return { ...cuerpo, message: respuesta };

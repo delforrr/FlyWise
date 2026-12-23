@@ -11,6 +11,7 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), payment=()"
 		-Server
+		-X-Powered-By
 	}
 
 	# La API va directo: las cargas de archivos (hasta ETL_UPLOAD_MAX_MB) y el stream SSE

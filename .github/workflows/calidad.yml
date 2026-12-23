@@ -56,7 +56,6 @@ jobs:
       # startup.e2e-spec.ts arranca dist/main.js para comprobar la validación del entorno.
       - run: npm run build
       # Mismo camino que en local: docker-compose.test.yml, plantilla migrada y base descartable.
-      # El script usa psql, que trae la imagen ubuntu-latest.
       - run: npm run test:e2e:entorno
       - if: always()
         run: npm run test:entorno:detener

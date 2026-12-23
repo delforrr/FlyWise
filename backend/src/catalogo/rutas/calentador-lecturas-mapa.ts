@@ -17,10 +17,11 @@ const LIMITES_GLOBALES = [10, 20, 50, 100] as const;
 @Injectable()
 export class CalentadorLecturasMapa implements OnModuleInit {
   constructor(
-    // Opcional como la caché: sin CacheModule (pruebas que arman RutasModule) no hay a quién registrar.
-    @Optional() private readonly registro: RegistroCalentadores | undefined,
     private readonly mapa: LecturaMapaService,
     private readonly metricas: OtpService,
+    // Opcional como la caché: sin CacheModule (pruebas que arman RutasModule) no hay a quién registrar.
+    // Con `?` y no con `| undefined`: la unión borra el tipo del metadato y Nest no inyecta nada.
+    @Optional() private readonly registro?: RegistroCalentadores,
   ) {}
 
   onModuleInit() {
