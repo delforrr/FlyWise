@@ -9,6 +9,8 @@ export interface EstadoFuenteDto {
   parcial: boolean;
   /** `null`: la fuente no impone cuota. */
   esperaCuotaMs: number | null;
+  /** Separación mínima entre llamadas, en las fuentes que la imponen. */
+  intervaloLlamadasMs?: number;
   ultimaCarga: CargaDto | null;
   ultimoPeriodo: string | null;
 }

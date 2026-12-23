@@ -7,6 +7,13 @@ import { FalloTransitorioOag } from './adaptador/errores-oag.js';
 /** Lo más que se aguarda con el trabajo abierto; una espera mayor se informa como fallo. */
 const MAX_ESPERA_ABIERTA_MS = 120_000;
 
+/**
+ * Si la espera es una pausa por cuota y no la separación normal entre llamadas: las
+ * cortas se aguardan con la carga en marcha, así que para el administrador no hay pausa.
+ */
+export const esPausaPorCuota = (esperaMs: number, intervaloMs: number) =>
+  esperaMs > Math.max(MAX_ESPERA_ABIERTA_MS, intervaloMs);
+
 const llaveDe = (clave: string) =>
   `flywise:oag:cuota:${createHash('sha256').update(clave).digest('hex')}`;
 
@@ -43,7 +50,7 @@ export function cuotaOag(
         );
         if (espera <= 0) return;
         // OAG puede pedir días: dormir dejaba la carga «en curso» sin avance ni motivo.
-        if (espera > Math.max(MAX_ESPERA_ABIERTA_MS, intervaloMs)) {
+        if (esPausaPorCuota(espera, intervaloMs)) {
           const hasta = Date.now() + espera;
           const fecha = new Date(hasta).toISOString().slice(0, 16);
           throw new FalloTransitorioOag(
