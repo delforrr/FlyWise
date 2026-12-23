@@ -71,7 +71,7 @@ describe('AdaptadorVra', () => {
       ),
     ).toEqual([
       ['elegibilidad', 'Línea de carga o no regular'],
-      ['elegibilidad', 'Vuelo sin horario previsto'],
+      ['elegibilidad', 'Vuelo que no toca Brasil'],
       ['elegibilidad', 'Fecha fuera del mes seleccionado'],
       ['formato', 'Fecha y hora inválidas'],
     ]);
@@ -124,6 +124,29 @@ describe('normalizarVra', () => {
       estado: 'ARRIVED',
       demoraLlegadaMinutos: null,
     });
+  });
+
+  it('solo acepta vuelos que salen de Brasil o llegan ahí, con horario previsto', () => {
+    const tramo = (origen: string, destino: string, cambios = {}) =>
+      normalizarVra(
+        {
+          ...base,
+          'ICAO Aeródromo Origem': origen,
+          'ICAO Aeródromo Destino': destino,
+          ...cambios,
+        },
+        '2026-10',
+        1,
+      );
+    expect(tramo('SAEZ', 'LEMD')).toEqual({
+      causa: 'elegibilidad',
+      motivo: 'Vuelo que no toca Brasil',
+    });
+    expect(tramo('SAEZ', 'SNBR')).toMatchObject({ destinoIcao: 'SNBR' });
+    expect(tramo('SBGR', 'LEMD')).toMatchObject({ origenIcao: 'SBGR' });
+    expect(tramo('SBGR', 'LEMD', { 'Partida Prevista': 'null' })).toMatchObject(
+      { motivo: 'Vuelo sin horario previsto' },
+    );
   });
 
   it('rechaza fechas imposibles y acepta la fracción de segundos', () => {
