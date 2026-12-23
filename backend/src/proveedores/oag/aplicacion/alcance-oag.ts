@@ -18,7 +18,7 @@ export type ConsultaOag = {
   origenCodigo: string;
   destinoCodigo: string;
   tipoCodigo: 'IATA' | 'ICAO';
-  /** Con fechas se lee una muestra (una página por fecha); sin ellas, el mes entero. */
+  /** Con fechas se lee una muestra (una página por fecha, `muestra-oag.ts`); sin ellas, el mes entero. */
   fechas?: string[];
 };
 export type LecturaOag = {

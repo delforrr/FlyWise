@@ -378,7 +378,9 @@ programados, BTS toma el último mes publicado y OAG el último mes cerrado.
 
 **Carga mensual.** El servicio OAG de sistema muestrea el último mes cerrado en
 lugar de leerlo entero: hasta 300 rutas dirigidas con una página en cada una de
-tres fechas (3 llamadas, unos 30 vuelos). Las elige por popularidad (aerolíneas
+tres fechas (3 llamadas, unos 30 vuelos). Si un día tiene más vuelos que la página,
+las fechas siguientes se leen desde las 12:00 y las 17:00 para no medir solo la
+mañana. Las elige por popularidad (aerolíneas
 que operan la ruta y conexiones de sus aeropuertos), de ida y vuelta, con 20 % de
 rutas entre regiones y el resto América 30, Europa 25, Asia 20, África 15 y Oceanía
 10; omite los domésticos de EE. UU., que publica el BTS. Los tramos guardados en el
@@ -528,7 +530,7 @@ npm run test:entorno:levantar                 # solo prepara (para correr jest a
 npm run test:entorno:detener                  # detiene y descarta el entorno
 ```
 
-El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las migraciones o su script. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en alrededor de un segundo. Requiere `psql` en el host.
+El esquema se instala una vez en la base plantilla `flywise_plantilla` y se reinstala solo cuando cambian `prisma/contract.prisma`, las migraciones o su script. Cada corrida clona `flywise_test` desde la plantilla y vacía Redis en pocos segundos. Solo requiere Docker: `psql` corre dentro del contenedor.
 
 Alternativa manual, con una base descartable en el PostgreSQL de desarrollo:
 

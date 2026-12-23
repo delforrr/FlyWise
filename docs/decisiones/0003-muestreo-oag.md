@@ -16,7 +16,8 @@ Cada página devuelve como mucho 10 vuelos. Leer un mes completo de una ruta con
 La carga mensual muestrea en lugar de leer el mes entero:
 
 1. **Qué rutas (plan mensual):** primero las rutas fijas configuradas en el servicio; después las más populares del catálogo, repartidas en proporción por región, en ambos sentidos. Se excluyen los pares que ya cubre BTS. Objetivo: **300 rutas dirigidas** con datos (`OBJETIVO_RUTAS_OAG`).
-2. **Cuánto de cada ruta:** **3 páginas** (`PAGINAS_MUESTRA_OAG`), una por fecha, solo la primera página de cada fecha. Las fechas están separadas 10 días y el día de arranque rota con la posición de la ruta en el plan (`1 + índice mod 7`). Así cada ruta cae en tres días de la semana distintos y, entre todas, se cubren los siete.
+2. **Cuánto de cada ruta:** **3 páginas** (`PAGINAS_MUESTRA_OAG`), una por fecha. Las fechas están separadas 10 días y el día de arranque rota con la posición de la ruta en el plan (`1 + índice mod 7`). Así cada ruta cae en tres días de la semana distintos y, entre todas, se cubren los siete.
+   - **Franjas horarias:** OAG ordena por hora de salida, así que una página de un día con más de 10 vuelos solo trae los primeros. Si la primera fecha no entra en una página, la segunda se lee desde las 12:00 y la tercera desde las 17:00 (hora local del origen, con un rango en `DepartureDateTime`). Si el día entra entero, las tres fechas se leen completas: partirlas daría menos vuelos por las mismas llamadas.
 3. **Cómo se reparte en el tiempo:**
    - Lotes de 10 rutas (`TRAMOS_POR_LOTE_OAG`). Cada lote es una ejecución que se publica sola: ante un corte se pierde como mucho un lote.
    - Tandas de 30 minutos, disparadas por el cron `0 1-6 7 * *` (día 7, de 1 a 6 h de Buenos Aires). Las últimas tandas son de repuesto.
@@ -31,13 +32,29 @@ La carga mensual muestrea en lugar de leer el mes entero:
 - **A favor:** con el mismo plan gratuito se cubren cientos de rutas en lugar de ~23. Un corte deja publicado lo ya leído.
 - **En contra:**
   - **Precisión:** la OTP-15 de una ruta OAG sale de unas 30 operaciones (3 páginas de 10), no del mes completo. Es una estimación. El mapa la colorea igual que una ruta BTS completa y hoy no muestra un aviso de muestra.
-  - **Sesgo horario:** la primera página de cada día puede favorecer los primeros vuelos de la jornada si la API no ordena ni filtra por franja. Hay que verificarlo con datos reales.
+  - **Reparto horario aproximado:** las franjas cubren todo el día, pero no pesan cada hora igual. En una ruta con pocos más de 10 vuelos diarios, parte de la tarde puede entrar en dos fechas; en una con más de 30 quedan horas sin leer dentro de cada franja.
   - **Cobertura variable:** si la cuota se agota antes de terminar, el mes queda con menos de 300 rutas con datos.
-- **Pendiente:** la primera carga real con muestreo, a partir de la renovación de la cuota (~13/12/2026), para confirmar el consumo por ruta y el sesgo horario.
+- **Pendiente:** la primera carga real con muestreo, a partir de la renovación de la cuota (~13/12/2026), para confirmar el consumo por ruta.
+
+## Verificación del orden (22/12/2026)
+
+Cinco llamadas de prueba, todas con estado real de los vuelos:
+
+| Consulta | Vuelos del día | Hasta dónde llega la primera página |
+| --- | --- | --- |
+| LHR–DUB 11/11/2026 | 15 | 15:25 |
+| LHR–DUB 13/05/2026 | 18 | 15:10 |
+| LHR–DUB 10/12/2025 | 15 | 15:30 |
+| HKG–BKK 11/11/2026 | 17 | 14:30 |
+| LHR–DUB 11/11/2026, de 14:00 a 23:59 | 7 | completa |
+
+- Los vuelos llegan ordenados por salida: leer siempre la primera página dejaba afuera la tarde y la noche, donde se acumulan las demoras, y la OTP-15 habría salido inflada.
+- Las fechas son locales del origen: la consulta de HKG incluye un vuelo de las 07:55 locales, que en UTC es del día anterior. El rango horario se probó solo en Londres en invierno, donde la hora local y la UTC coinciden; se toma como local porque el cursor de OAG también lo es.
+- Hay historial de al menos un año.
 
 ## Dónde está en el código
 
-- `backend/src/proveedores/oag/aplicacion/muestra-oag.ts`: fechas de la muestra.
+- `backend/src/proveedores/oag/aplicacion/muestra-oag.ts`: fechas y franjas de la muestra.
 - `backend/src/proveedores/oag/aplicacion/campania-oag.ts`: plan mensual, lotes, tandas y reserva.
 - `backend/src/proveedores/oag/aplicacion/presupuesto-oag.ts` y `backend/src/proveedores/oag/cuota-oag.ts`: presupuesto y ritmo.
 - `backend/src/catalogo/dominio/popularidad-rutas.ts`: ranking por regiones y exclusión de BTS.
