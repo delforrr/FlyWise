@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ejecutaWorker } from '../../config/rol.js';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Ejecucion } from '../../ingesta/ejecuciones/ejecuciones.repository.js';
 import {
   reconciliarIngesta,
@@ -11,7 +12,7 @@ import { ServiciosOagRepository } from './infraestructura/servicios-oag.reposito
 
 /** Retoma las ejecuciones OAG que quedaron a medias y publica las que están listas. */
 @Injectable()
-export class RecuperacionOag {
+export class RecuperacionOag implements OnModuleInit {
   private readonly logger = new Logger(RecuperacionOag.name);
 
   constructor(
@@ -21,7 +22,9 @@ export class RecuperacionOag {
     private readonly publicacion: PublicacionOagRepository,
   ) {}
 
-  async iniciar() {
+  async onModuleInit() {
+    // Siembra, programadores y recuperación son del worker: la API solo encola.
+    if (!ejecutaWorker()) return;
     await this.cola.programar();
     await this.recuperar();
   }

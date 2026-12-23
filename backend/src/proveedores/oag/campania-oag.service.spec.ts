@@ -3,7 +3,7 @@ import type { PopularidadRutasRepository } from '../../catalogo/rutas/popularida
 import { CampaniaOag } from './campania-oag.service.js';
 import type { ConsumoOagService } from './consumo-oag.service.js';
 import type { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
-import type { SolicitudesOag } from './solicitudes-oag.service.js';
+import type { OagService } from './oag.service.js';
 
 const aeropuerto = (id: string) => ({
   id,
@@ -37,12 +37,12 @@ function armar({ restantes = 1000, ultima = {}, pausado = false } = {}) {
   const consumo = {
     leer: () => Promise.resolve({ restantes }),
   } as unknown as ConsumoOagService;
-  const ejecutarMuestra = jest.fn<SolicitudesOag['ejecutarMuestra']>(() =>
+  const ejecutarMuestra = jest.fn<OagService['ejecutarMuestra']>(() =>
     Promise.resolve({ ejecucionId: 'e' }),
   );
   const campania = new CampaniaOag(historial, popularidad, consumo, {
     ejecutarMuestra,
-  } as unknown as SolicitudesOag);
+  } as unknown as OagService);
   return { campania, ejecutarMuestra };
 }
 
@@ -113,7 +113,7 @@ describe('CampaniaOag.esperaCuotaHasta', () => {
       {} as CampaniaOagRepository,
       {} as PopularidadRutasRepository,
       { esperaMs: () => Promise.resolve(ms) } as unknown as ConsumoOagService,
-      {} as SolicitudesOag,
+      {} as OagService,
     );
 
   beforeEach(() =>

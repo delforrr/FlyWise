@@ -30,6 +30,8 @@ import { VuelosService } from '../src/operaciones/vuelos/vuelos.service.js';
 import { ConsultaOperacionesService } from '../src/operaciones/vuelos/consulta-operaciones.service.js';
 import { OagController } from '../src/proveedores/oag/oag.controller.js';
 import { OagService } from '../src/proveedores/oag/oag.service.js';
+import { ProcesarOag } from '../src/proveedores/oag/procesar-oag.service.js';
+import { RecuperacionOag } from '../src/proveedores/oag/recuperacion-oag.service.js';
 import { JwtAuthGuard } from '../src/common/seguridad/jwt-auth.guard.js';
 import { OtpController } from '../src/operaciones/otp/otp.controller.js';
 import { proveedoresContextoRuta } from '../src/operaciones/otp/otp.module.js';
@@ -249,7 +251,8 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
         );
         await app.init();
         const procesador = new OagProcessor(
-          app.get(OagService),
+          app.get(RecuperacionOag),
+          app.get(ProcesarOag),
           app.get(CampaniaOag),
         );
         const worker = new Worker<TrabajoOag>(
@@ -463,7 +466,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
             if (fallo) await expect(trabajo).rejects.toThrow(fallo);
             else {
               await trabajo;
-              await app.get(OagService).recuperar();
+              await app.get(RecuperacionOag).recuperar();
             }
             const historial = await api
               .get(endpoint + '/ejecuciones')
@@ -497,11 +500,11 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
             .post(endpoint + '/ejecutar')
             .send({})
             .expect(409);
-          await app.get(OagService).onModuleInit();
+          await app.get(RecuperacionOag).onModuleInit();
           const recuperada = await queue.getJob(idRecuperado);
           if (!recuperada) throw new Error('No se recuperó la ejecución OAG');
           await recuperada.waitUntilFinished(events, 5000);
-          await app.get(OagService).recuperar();
+          await app.get(RecuperacionOag).recuperar();
           expect(fetchOag).toHaveBeenCalledTimes(2);
           const eventoPaginacion = await tx.orm.public.EventoEjecucion.first({
             ejecucionId: idRecuperado,
@@ -763,7 +766,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           const trabajoPorTramo = await queue.getJob(idPorTramo);
           if (!trabajoPorTramo) throw new Error('Falta la carga por tramo');
           await trabajoPorTramo.waitUntilFinished(events, 5000);
-          await app.get(OagService).recuperar();
+          await app.get(RecuperacionOag).recuperar();
           expect(
             await tx.orm.public.Ejecucion.first({ id: idPorTramo }),
           ).toMatchObject({
@@ -792,7 +795,7 @@ describe('Ingesta OAG por administración y lectura pública del mapa', () => {
           await carga.waitUntilFinished(events, 5000);
           expect(consultasInversas).toBe(2);
           expect(fetchOag).toHaveBeenCalledTimes(3);
-          await app.get(OagService).recuperar();
+          await app.get(RecuperacionOag).recuperar();
           expect(
             (await api.get(endpoint + '/ejecuciones').expect(200)).body,
           ).toEqual(

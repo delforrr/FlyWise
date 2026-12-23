@@ -23,7 +23,7 @@ const CONTEXTOS_POR_ETIQUETA: Record<string, string[]> = {
     'EurocontrolService',
     'CampaniaOag',
     'RecuperacionOag',
-    'SolicitudesOag',
+    'OagService',
     'ProcesarOag',
     'AnacService',
     'AnacBrasilService',

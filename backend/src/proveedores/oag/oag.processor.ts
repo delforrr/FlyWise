@@ -9,7 +9,8 @@ import {
 } from './cola-oag.js';
 import { ejecucionIdDe } from '../../ingesta/ejecuciones/trabajo.js';
 import { CampaniaOag } from './campania-oag.service.js';
-import { OagService } from './oag.service.js';
+import { ProcesarOag } from './procesar-oag.service.js';
+import { RecuperacionOag } from './recuperacion-oag.service.js';
 
 @Processor(COLA_OAG, {
   concurrency: 1,
@@ -17,7 +18,8 @@ import { OagService } from './oag.service.js';
 })
 export class OagProcessor extends ProcesadorRegistrado {
   constructor(
-    private readonly oag: OagService,
+    private readonly recuperacion: RecuperacionOag,
+    private readonly procesamiento: ProcesarOag,
     private readonly campania: CampaniaOag,
   ) {
     super();
@@ -25,7 +27,7 @@ export class OagProcessor extends ProcesadorRegistrado {
 
   async procesar(job: Job<TrabajoOag>, token?: string) {
     if (job.name === TRABAJO_OAG.recuperar) {
-      await this.oag.recuperar();
+      await this.recuperacion.recuperar();
       return this.campania.continuar();
     }
     ejecucionIdDe(job.data);
@@ -33,6 +35,6 @@ export class OagProcessor extends ProcesadorRegistrado {
       await job.moveToDelayed(job.data.reintentarDesde, token);
       throw new DelayedError();
     }
-    return this.oag.importar(job);
+    return this.procesamiento.importar(job);
   }
 }

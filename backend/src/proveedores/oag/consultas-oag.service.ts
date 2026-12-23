@@ -3,13 +3,17 @@ import type { ConsultaTramosDto } from '../../operaciones/otp/dto/consulta-tramo
 import { ConsultasOagRepository } from './infraestructura/consultas-oag.repository.js';
 import { ListadoOag } from './listado-oag.service.js';
 
-/** Lecturas de administración: puntualidad por tramo y códigos sin reconocer. */
+/** Lecturas de administración: cargas, puntualidad por tramo y códigos sin reconocer. */
 @Injectable()
 export class ConsultasOag {
   constructor(
     private readonly repository: ConsultasOagRepository,
     private readonly listado: ListadoOag,
   ) {}
+
+  ejecuciones() {
+    return this.listado.listar();
+  }
 
   puntualidad(consulta: ConsultaTramosDto) {
     return this.repository.puntualidad(consulta);
