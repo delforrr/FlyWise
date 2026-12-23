@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aplicarAvanceVivo, describirProximaEjecucion, procesoDesdeApi, progresoDe } from '../../app/features/etl/utils/mapeoProcesos';
+import { ETIQUETA_ESTADO, estadoVisible } from '../../app/features/etl/utils/estadoEtl';
 import type { EjecucionHistorial, StoredPipeline } from '../../app/features/etl/types/etl';
 
 const guardado = { id: 'p1', nombre: 'Rutas', descripcion: '', pausado: false, configuracionProgramacion: { expresionCron: '0 3 * * *', zonaHoraria: 'UTC', tamanoLote: 1000, maximoReintentos: 1, tiempoLimiteSegundos: 60 } } as unknown as StoredPipeline;
@@ -28,6 +29,22 @@ describe('progreso de un proceso', () => {
     const vivo = aplicarAvanceVivo(base, [{ id: 'j1', servicioId: 'p1', servicioNombre: null, proveedor: null, estado: 'running', periodo: null, intento: 0, filasProcesadas: 30, filasTotales: 60, progresoPercent: 50, iniciadoEn: null }]);
     expect(vivo).toMatchObject({ filasProcesadas: 30, totalEstimatedRows: 60, progressPercent: 50, estado: 'running' });
     expect(aplicarAvanceVivo(base, [])).toBe(base);
+  });
+});
+
+describe('carga leída que falta publicar', () => {
+  it('sigue en ejecución y figura como «Publicando», no «En espera»', () => {
+    const proceso = procesoDesdeApi(guardado, [ejecucion({ estado: 'ready', filasTotales: 10, filasProcesadas: 10 })]);
+    expect(proceso.estado).toBe('running');
+    expect(ETIQUETA_ESTADO[estadoVisible(proceso)]).toBe('Publicando');
+    expect(proceso.currentStepMessage).toBe('Datos leídos, publicando…');
+  });
+
+  it('el stream cambia el paso sin releer el historial', () => {
+    const leyendo = procesoDesdeApi(guardado, [ejecucion({ estado: 'running' })]);
+    expect(ETIQUETA_ESTADO[estadoVisible(leyendo)]).toBe('Sincronizando');
+    const vivo = aplicarAvanceVivo(leyendo, [{ id: 'j1', servicioId: 'p1', servicioNombre: null, proveedor: null, estado: 'ready', periodo: null, intento: 1, filasProcesadas: 10, filasTotales: 10, progresoPercent: 100, iniciadoEn: null }]);
+    expect(ETIQUETA_ESTADO[estadoVisible(vivo)]).toBe('Publicando');
   });
 });
 

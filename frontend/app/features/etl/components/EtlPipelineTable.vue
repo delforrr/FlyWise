@@ -9,6 +9,7 @@ import { rutaFuente } from "../utils/accionFuente";
 import { filasConErrores } from "../utils/resumenFilas";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
+import { estadoVisible } from "../utils/estadoEtl";
 
 interface Props {
   pipelines: ProcesoEtl[];
@@ -81,7 +82,7 @@ const columns: TableColumn<ProcesoEtl>[] = [
 
       <!-- 2. Estado -->
       <template #estado-cell="{ row }">
-        <EtlEstadoBadge :estado="row.original.estado" />
+        <EtlEstadoBadge :estado="estadoVisible(row.original)" />
       </template>
 
       <!-- 3. Salud / Progreso -->
