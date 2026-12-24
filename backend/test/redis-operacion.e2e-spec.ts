@@ -13,6 +13,7 @@ import {
   periodoFacturacionOag,
   PresupuestoOagAgotado,
 } from '../src/proveedores/oag/aplicacion/presupuesto-oag.js';
+import { cuotaOag } from '../src/proveedores/oag/cuota-oag.js';
 import {
   fijarConsumoOag,
   leerConsumoOag,
@@ -135,6 +136,31 @@ describe('Redis y BullMQ: política, retención y tamaño del checkpoint', () =>
     await otra.reservar();
     await otra.agotar();
     await expect(otra.reservar()).rejects.toBeInstanceOf(PresupuestoOagAgotado);
+  });
+
+  it('el semáforo de OAG deja pasar una llamada por intervalo y respeta la pausa', async () => {
+    const clave = `cuota-${randomUUID()}`;
+    const intervaloMs = 200;
+    const turnos: number[] = [];
+    // Dos conexiones, como dos procesos que comparten la credencial.
+    const otra = redis.duplicate();
+    const cuotas = [redis, otra].map((r) => cuotaOag(r, clave, intervaloMs));
+    await Promise.all(
+      [...cuotas, ...cuotas].map((cuota) =>
+        cuota.reservar().then(() => turnos.push(performance.now())),
+      ),
+    );
+    expect(turnos).toHaveLength(4);
+    for (let i = 1; i < turnos.length; i++)
+      expect(turnos[i] - turnos[i - 1]).toBeGreaterThanOrEqual(
+        intervaloMs - 50,
+      );
+
+    const inicio = Date.now();
+    await cuotas[0].pausar(inicio + 500);
+    await cuotas[1].reservar();
+    expect(Date.now() - inicio).toBeGreaterThanOrEqual(490);
+    await otra.quit();
   });
 
   it('Redis rechaza escrituras en lugar de expulsar colas o sesiones', async () => {

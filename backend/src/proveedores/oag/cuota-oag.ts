@@ -26,29 +26,25 @@ export async function esperaCuotaOag(
 }
 
 export function cuotaOag(
-  redis: Pick<Redis, 'eval'>,
+  redis: Pick<Redis, 'set' | 'pttl' | 'eval'>,
   clave: string,
   intervaloMs: number,
 ): CuotaOag {
   const llave = llaveDe(clave);
+  /**
+   * La llave es el semáforo: mientras existe, nadie llama a OAG. `NX` la crea solo si no
+   * está, así que entre varios procesos la toma uno solo. Sin separación entre llamadas no
+   * hay turno que reservar, pero una pausa vigente se respeta igual.
+   */
+  const tomarTurno = async () =>
+    intervaloMs > 0
+      ? (await redis.set(llave, '1', 'PX', intervaloMs, 'NX')) === 'OK'
+      : (await esperaCuotaOag(redis, clave)) === 0;
   return {
     async reservar() {
-      for (;;) {
-        const espera = Number(
-          await redis.eval(
-            `local ttl = redis.call('PTTL', KEYS[1])
-             local intervalo = tonumber(ARGV[1])
-             if ttl > 0 then return ttl end
-             if intervalo > 0 then
-               redis.call('SET', KEYS[1], '1', 'PX', intervalo)
-             end
-             return 0`,
-            1,
-            llave,
-            intervaloMs,
-          ),
-        );
-        if (espera <= 0) return;
+      while (!(await tomarTurno())) {
+        // 0 si la llave venció recién: se vuelve a pedir el turno enseguida.
+        const espera = await esperaCuotaOag(redis, clave);
         // OAG puede pedir días: dormir dejaba la carga «en curso» sin avance ni motivo.
         if (esPausaPorCuota(espera, intervaloMs)) {
           const hasta = Date.now() + espera;

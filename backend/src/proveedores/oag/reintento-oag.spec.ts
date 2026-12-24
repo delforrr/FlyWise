@@ -75,16 +75,15 @@ describe('Reintentos del adaptador OAG', () => {
   it('reserva antes de descargar y comunica Retry-After a la cuota compartida', async () => {
     const ahora = Date.parse('2026-11-13T12:00:00Z');
     jest.spyOn(Date, 'now').mockReturnValue(ahora);
-    const evalRedis = jest
-      .fn<(...args: unknown[]) => Promise<unknown>>()
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(0)
-      .mockResolvedValueOnce(0)
-      .mockResolvedValueOnce(0);
-    const redis = { eval: evalRedis };
-    const cuota = cuotaOag(redis, 'fixture', 125);
+    const comando = () => jest.fn<(...args: unknown[]) => Promise<unknown>>();
+    const redis = {
+      set: comando().mockResolvedValueOnce(null).mockResolvedValue('OK'),
+      pttl: comando().mockResolvedValueOnce(1),
+      eval: comando().mockResolvedValueOnce(0),
+    };
+    const cuota = cuotaOag(redis as never, 'fixture', 125);
     const fetch = jest.spyOn(globalThis, 'fetch').mockImplementationOnce(() => {
-      expect(evalRedis).toHaveBeenCalledTimes(2);
+      expect(redis.set).toHaveBeenCalledTimes(2);
       return Promise.resolve(
         new Response(null, { status: 429, headers: { 'Retry-After': '300' } }),
       );
@@ -93,16 +92,16 @@ describe('Reintentos del adaptador OAG', () => {
       paginasOag(consulta, 'fixture', { cuota }).next(),
     ).rejects.toMatchObject({ reintentarDesde: ahora + 300_000 });
     expect(fetch).toHaveBeenCalledTimes(1);
-    await cuotaOag(redis, 'fixture', 125).reservar();
+    await cuotaOag(redis as never, 'fixture', 125).reservar();
     const llave = expect.stringMatching(/^flywise:oag:cuota:[a-f0-9]{64}$/);
-    expect(evalRedis).toHaveBeenNthCalledWith(
-      3,
+    expect(redis.eval).toHaveBeenCalledWith(
       expect.any(String),
       1,
       llave,
       300_000,
     );
-    expect(evalRedis.mock.calls[3]?.[2]).toBe(evalRedis.mock.calls[0]?.[2]);
+    expect(redis.eval.mock.calls[0]?.[2]).toBe(redis.set.mock.calls[0]?.[0]);
+    expect(redis.set.mock.calls[2]?.[0]).toBe(redis.set.mock.calls[0]?.[0]);
   });
 
   it('repite la misma página tras un 429 breve', async () => {

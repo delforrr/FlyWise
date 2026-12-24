@@ -20,7 +20,7 @@ import {
 } from './aplicacion/campania-oag.js';
 import { ConsumoOagService } from './consumo-oag.service.js';
 import { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
-import { SolicitudesOag } from './solicitudes-oag.service.js';
+import { OagService } from './oag.service.js';
 
 /** Meses durante los que una ruta sin datos no se vuelve a probar. */
 const MESES_SIN_REINTENTAR = 3;
@@ -47,7 +47,7 @@ export class CampaniaOag {
     private readonly historial: CampaniaOagRepository,
     private readonly popularidad: PopularidadRutasRepository,
     private readonly consumo: ConsumoOagService,
-    private readonly solicitudes: SolicitudesOag,
+    private readonly oag: OagService,
   ) {}
 
   /** Hasta cuándo OAG pidió no llamarlo (ISO 8601); null si se puede ya. La tanda abierta espera hasta entonces. */
@@ -161,7 +161,7 @@ export class CampaniaOag {
     ]);
     const lote = proximoLote(estado, consumo.restantes);
     if (!lote.length) return null;
-    return this.solicitudes.ejecutarMuestra(
+    return this.oag.ejecutarMuestra(
       lote.map((tramo) => ({ ...tramo, periodo })),
       { hasta },
       { servicio, solicitanteId },
