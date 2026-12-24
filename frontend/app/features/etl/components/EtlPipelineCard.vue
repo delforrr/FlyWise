@@ -5,6 +5,7 @@ import AccionesFuente from "./AccionesFuente.vue";
 import { rutaFuente } from "../utils/accionFuente";
 import type { AccionFuente } from "../utils/accionFuente";
 import EtlEstadoBadge from "./EtlEstadoBadge.vue";
+import { estadoVisible, textoAvance } from "../utils/estadoEtl";
 
 interface Props {
   proceso: ProcesoEtl;
@@ -42,7 +43,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
 
         <!-- Badges de Estado -->
         <div class="shrink-0">
-          <EtlEstadoBadge :estado="proceso.estado" presentacion="tarjeta" />
+          <EtlEstadoBadge :estado="estadoVisible(proceso)" presentacion="tarjeta" />
         </div>
       </div>
 
@@ -61,7 +62,7 @@ const emit = defineEmits<{ accion: [tipo: AccionFuente, proceso: ProcesoEtl] }>(
         >
           <span class="text-text-muted">Progreso de importación</span>
           <span class=" tabular-nums text-text-main font-semibold">
-            {{ proceso.progressPercent === null ? "Total pendiente" : `${proceso.progressPercent}%` }}
+            {{ textoAvance(proceso) }}
           </span>
         </div>
         <UProgress

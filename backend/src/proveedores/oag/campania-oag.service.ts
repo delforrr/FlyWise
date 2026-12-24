@@ -75,6 +75,13 @@ export class CampaniaOag {
     );
   }
 
+  /** Tanda pedida desde el panel de OAG: el último mes cerrado, con el servicio del sistema. */
+  async importar(solicitanteId: string) {
+    const servicio = await this.historial.servicioActivo(PROCESO_OAG_ID);
+    if (!servicio) throw new ConflictException('El servicio OAG está pausado');
+    return this.abrirTanda(ultimoMesCerrado(), servicio, solicitanteId);
+  }
+
   /** Tras publicar un lote, encadena el siguiente si la tanda sigue abierta. */
   async continuar() {
     const lote = await this.loteTerminado();

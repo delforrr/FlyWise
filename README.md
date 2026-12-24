@@ -84,7 +84,7 @@ Las consultas analíticas de rendimiento operan sobre la tupla:
 - **OurAirports:** Catálogo geoespacial de aeropuertos, códigos IATA e ICAO, coordenadas geográficas bajo estándar WGS 84 (SRID 4326), elevación y país.
 - **OpenFlights:** Mapeo de rutas globales, pares de conexión y aerolíneas activas.
 - **BTS TranStats** (Bureau of Transportation Statistics): Métricas mensuales de operaciones por ruta y aerolínea (vuelos, demoras y cancelaciones) con las que se publica la puntualidad OTP-15.
-- **ANAC Brasil, VRA** (Voo Regular Ativo, datos abiertos de `sistemas.anac.gov.br`): un CSV mensual con cada vuelo regular desde, hacia y dentro de Brasil, con horarios previstos y reales (hora de Brasília, UTC−3) y cancelaciones. Se carga desde 2020-01, se leen solo las líneas regulares de pasajeros (N e I), aeródromos y empresas se resuelven por código ICAO contra el catálogo, y alimenta la puntualidad OTP-15 sin pisar la métrica de otra fuente. ANAC publica cada mes hacia fines del siguiente; el servicio de sistema corre el día 5 y toma el último mes publicado.
+- **ANAC Brasil, VRA** (Voo Regular Ativo, datos abiertos de `sistemas.anac.gov.br`): un CSV mensual con cada vuelo regular desde, hacia y dentro de Brasil, con horarios previstos y reales (hora de Brasília, UTC−3) y cancelaciones. Se carga desde 2020-01, se leen solo las líneas regulares de pasajeros (N e I), se descartan los tramos que no tocan Brasil, aeródromos y empresas se resuelven por código ICAO contra el catálogo, y alimenta la puntualidad OTP-15 sin pisar la métrica de otra fuente. ANAC publica cada mes hacia fines del siguiente; el servicio de sistema corre el día 5 y toma el último mes publicado.
 - **OAG** (API de pago, opcional): Métricas mensuales de operaciones por ruta y aerolínea; requiere `OAG_SUBSCRIPTION_KEY` y respeta la cuota del plan contratado. Sin clave, el resto del sistema funciona con las demás fuentes.
 - **ANAC:** Movimientos de aeropuertos (despegues y aterrizajes con fecha UTC, operador, clase y clasificación del vuelo), como actividad por aeropuerto; no alimenta la puntualidad por ruta.
 - **EUROCONTROL:** Indicadores de puntualidad y operación por aeropuerto y por red europea (libros Excel publicados), consultados como indicadores externos; no alimentan el OTP-15 por ruta.
@@ -383,7 +383,8 @@ las fechas siguientes se leen desde las 12:00 y las 17:00 para no medir solo la
 mañana. Las elige por popularidad (aerolíneas
 que operan la ruta y conexiones de sus aeropuertos), de ida y vuelta, con 20 % de
 rutas entre regiones y el resto América 30, Europa 25, Asia 20, África 15 y Oceanía
-10; omite los domésticos de EE. UU., que publica el BTS. Los tramos guardados en el
+10; omite los domésticos de EE. UU., que publica el BTS, y las rutas desde, hacia o dentro
+de Brasil, que publica ANAC Brasil. Los tramos guardados en el
 servicio son rutas fijas: se cargan primero. Una ruta sin ningún vuelo con estado se
 abandona en la primera página, no se reintenta por tres meses y la reemplaza la
 siguiente.
@@ -391,7 +392,7 @@ siguiente.
 Cada lote de 10 rutas es una ejecución que se publica al terminar, y se encadenan
 durante tandas de 30 minutos: el día 7 a la 1, 2, 3, 4, 5 y 6 h de Argentina
 (`0 1-6 7 * *`; en una base existente, ajustar la programación desde Servicios).
-«Importar ahora» abre una tanda con lo que falta. La tanda se corta al detenerla, si
+«Importar», en el panel de OAG, y «Cargar mes», en Cargas, abren una tanda con lo que falta. La tanda se corta al detenerla, si
 OAG pide una espera larga (publica lo leído) o al llegar a las 100 llamadas de
 reserva para pedidos manuales. `OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
 que se renueva la cuota. `GET /api/administracion/oag/campania` (solo ADMIN)

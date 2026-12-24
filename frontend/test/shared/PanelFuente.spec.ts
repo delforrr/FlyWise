@@ -5,7 +5,7 @@ import { carga, estadoFuente } from '../fixtures/fuente';
 
 const stubs = {
   UTabs: { props: ['modelValue', 'items'], template: '<div :data-pestana="modelValue" :data-pestanas="items.map((i) => i.label).join(\'|\')" />' },
-  UAlert: { props: ['title'], template: '<div role="note">{{ title }}<slot name="actions" /></div>' },
+  UAlert: { props: ['title'], template: '<div role="note">{{ title }}<slot name="description" /><slot name="actions" /></div>' },
   UButton: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
   ChipsEstadoServicio: true, UProgress: true,
 };
@@ -40,4 +40,16 @@ it('una carga que espera la cuota no se presenta como en curso', () => {
   expect(panel.get('[role="note"]').text()).toContain('Carga en espera de cuota');
   expect(panel.text()).not.toContain('Carga en curso');
   expect(panel.findAll('button').map((b) => b.text())).toContain('Ver carga en espera');
+});
+
+it('la separación entre llamadas se informa como ritmo, no como espera de cuota', () => {
+  const panel = mount(PanelFuente, {
+    props: { nombre: 'OAG', estado: estadoFuente({ esperaCuotaMs: 0, intervaloLlamadasMs: 6100, ultimaCarga: carga({ estado: 'running' }) }) },
+    slots: { configuracion: '<p>config</p>' },
+    global: { stubs: { ...stubs, ChipsEstadoServicio: false, UBadge: { props: ['label'], template: '<span>{{ label }}</span>' } } },
+  });
+  expect(panel.text()).toContain('Cuota disponible · 1 llamada cada 6\u00a0s');
+  expect(panel.get('[role="note"]').text()).toContain('Carga en curso');
+  expect(panel.get('[role="note"]').text()).toContain('1 llamada cada 6\u00a0s (límite de la fuente)');
+  expect(panel.text()).not.toContain('espera');
 });

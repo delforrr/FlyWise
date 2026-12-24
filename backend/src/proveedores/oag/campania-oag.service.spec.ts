@@ -14,12 +14,13 @@ const aeropuerto = (id: string) => ({
   conexiones: 1,
 });
 
-function armar({ restantes = 1000, ultima = {} } = {}) {
+function armar({ restantes = 1000, ultima = {}, pausado = false } = {}) {
   const historial = {
     servicioSistema: () => Promise.resolve({ pausado: false, periodo: '' }),
     coberturas: () => Promise.resolve([]),
     ultimaEjecucion: () => Promise.resolve(ultima),
-    servicioActivo: () => Promise.resolve({ id: 's', actualizadoEn: 'a' }),
+    servicioActivo: () =>
+      Promise.resolve(pausado ? null : { id: 's', actualizadoEn: 'a' }),
   } as unknown as CampaniaOagRepository;
   const popularidad = {
     leerPares: () =>
@@ -64,6 +65,24 @@ describe('CampaniaOag', () => {
     await expect(campania.abrirTanda('2026-12', servicio)).rejects.toThrow(
       'No hay nada para cargar',
     );
+    expect(ejecutarMuestra).not.toHaveBeenCalled();
+  });
+
+  it('importar desde el panel abre la tanda aunque el servicio no tenga tramos fijos', async () => {
+    const { campania, ejecutarMuestra } = armar();
+    await expect(campania.importar('admin')).resolves.toEqual({
+      ejecucionId: 'e',
+    });
+    expect(ejecutarMuestra).toHaveBeenCalledWith(
+      expect.any(Array),
+      { hasta: expect.any(Number) },
+      { servicio, solicitanteId: 'admin' },
+    );
+  });
+
+  it('importar con el servicio pausado lo informa y no pide nada', async () => {
+    const { campania, ejecutarMuestra } = armar({ pausado: true });
+    await expect(campania.importar('admin')).rejects.toThrow('pausado');
     expect(ejecutarMuestra).not.toHaveBeenCalled();
   });
 

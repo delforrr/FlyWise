@@ -45,6 +45,8 @@ const TIPOS_LINEA = new Set(['N', 'I']);
 const SITUACIONES = { REALIZADO: 'ARRIVED', CANCELADO: 'CANCELLED' } as const;
 const EMPRESA = /^[A-Z0-9]{3}$/;
 const AERODROMO = /^[A-Z0-9]{4}$/;
+/** Prefijos ICAO de los aeródromos de Brasil. */
+const AERODROMO_BRASIL = /^S[BDIJNSW]/;
 // Hay números con prefijo de letra (p. ej. «Z9350», vuelos extra): se aceptan tal cual.
 const NUMERO = /^[A-Z0-9]{1,6}$/;
 const FECHA_HORA =
@@ -84,17 +86,30 @@ function descarteDeTipo(row: FilaVra): DescarteVra | null {
   return null;
 }
 
+function descarteDeExtremos(
+  origen: string,
+  destino: string,
+): DescarteVra | null {
+  if (!AERODROMO.test(origen) || !AERODROMO.test(destino))
+    return { causa: 'identidad', motivo: 'Código ICAO de aeródromo inválido' };
+  if (origen === destino)
+    return { causa: 'elegibilidad', motivo: 'Extremos idénticos' };
+  // Son otros tramos de vuelos que pasan por Brasil: ANAC casi solo informa sus
+  // cancelaciones, y publicarlos mostraba rutas como EZE → MAD con el 100 % cancelado.
+  if (!AERODROMO_BRASIL.test(origen) && !AERODROMO_BRASIL.test(destino))
+    return { causa: 'elegibilidad', motivo: 'Vuelo que no toca Brasil' };
+  return null;
+}
+
 function descarteDeCampos(row: FilaVra): DescarteVra | null {
   const c = COLUMNAS_VRA;
   if (!EMPRESA.test(row[c.empresa] ?? ''))
     return { causa: 'identidad', motivo: 'Código ICAO de empresa inválido' };
-  if (
-    !AERODROMO.test(row[c.origen] ?? '') ||
-    !AERODROMO.test(row[c.destino] ?? '')
-  )
-    return { causa: 'identidad', motivo: 'Código ICAO de aeródromo inválido' };
-  if (row[c.origen] === row[c.destino])
-    return { causa: 'elegibilidad', motivo: 'Extremos idénticos' };
+  const extremos = descarteDeExtremos(
+    row[c.origen] ?? '',
+    row[c.destino] ?? '',
+  );
+  if (extremos) return extremos;
   if (!NUMERO.test(row[c.numero] ?? ''))
     return { causa: 'formato', motivo: 'Número de vuelo inválido' };
   return null;
