@@ -394,7 +394,9 @@ durante tandas de 30 minutos: el día 7 a la 1, 2, 3, 4, 5 y 6 h de Argentina
 (`0 1-6 7 * *`; en una base existente, ajustar la programación desde Servicios).
 «Importar», en el panel de OAG, y «Cargar mes», en Cargas, abren una tanda con lo que falta. La tanda se corta al detenerla, si
 OAG pide una espera larga (publica lo leído) o al llegar a las 100 llamadas de
-reserva para pedidos manuales. `OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
+reserva para pedidos manuales. En los últimos 3 días antes de la renovación, una tanda
+usa también esa reserva y puede pasar de 300 rutas, porque lo que no se gasta se pierde.
+`OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
 que se renueva la cuota. `GET /api/administracion/oag/campania` (solo ADMIN)
 informa lo cubierto del mes. Un tramo pedido a mano se sigue leyendo entero.
 

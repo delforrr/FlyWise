@@ -119,7 +119,7 @@ export class CampaniaOag {
       cargadas: estado.cargadas,
       sinDatos: estado.sinDatos,
       llamadasRestantes: consumo.restantes,
-      quedaPorCargar: proximoLote(estado, consumo.restantes).length > 0,
+      quedaPorCargar: proximoLote(estado, consumo).length > 0,
     };
   }
 
@@ -159,7 +159,7 @@ export class CampaniaOag {
       this.estado(periodo),
       this.consumo.leer(),
     ]);
-    const lote = proximoLote(estado, consumo.restantes);
+    const lote = proximoLote(estado, consumo);
     if (!lote.length) return null;
     return this.oag.ejecutarMuestra(
       lote.map((tramo) => ({ ...tramo, periodo })),

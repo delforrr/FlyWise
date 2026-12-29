@@ -23,6 +23,7 @@ La carga mensual muestrea en lugar de leer el mes entero:
    - Tandas de 30 minutos, disparadas por el cron `0 1-6 7 * *` (día 7, de 1 a 6 h de Buenos Aires). Las últimas tandas son de repuesto.
    - Las rutas que OAG informa sin datos no se vuelven a pedir en el mes.
 4. **Reserva:** la carga mensual deja **100 llamadas** sin usar (`RESERVA_LLAMADAS_OAG`) para pedidos manuales del administrador. Un tramo pedido a mano se lee completo, no muestreado.
+   - **Últimos 3 días antes de la renovación:** la reserva y el objetivo de 300 dejan de regir, y la carga mensual usa todas las llamadas que queden. OAG no las acumula: las que no se gastan se pierden. No se dispara sola; hace falta «Importar» o un horario programado en esos días.
 5. **Presupuesto y ritmo son mecanismos separados:**
    - El ritmo (`CuotaOag`, en Redis) demora una llamada hasta que se pueda hacer.
    - El presupuesto (`PresupuestoOag`) la impide si no quedan llamadas en el período; un 429 que anuncia la cuota agotada lo cierra hasta la renovación.
