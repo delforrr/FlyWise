@@ -49,11 +49,11 @@ describe('servicio OAG', () => {
   it('usa los endpoints de administración existentes', async () => {
     const request = vi.fn().mockResolvedValue({});
     const servicio = createOagService(request);
-    await servicio.ejecutar();
+    await servicio.importar();
     await servicio.reintentar('e1');
     await servicio.estado();
     await servicio.ejecuciones();
-    expect(request).toHaveBeenCalledWith('/administracion/oag/ejecutar', { method: 'POST', body: {} });
+    expect(request).toHaveBeenCalledWith('/administracion/oag/campania', { method: 'POST' });
     expect(request).toHaveBeenCalledWith('/administracion/oag/ejecuciones/e1/reintentar', { method: 'POST' });
     expect(request).toHaveBeenCalledWith('/administracion/oag/estado', { signal: undefined });
     expect(request).toHaveBeenCalledWith('/administracion/oag/ejecuciones', { signal: undefined });
@@ -99,6 +99,17 @@ describe('panel OAG', () => {
     expect(panel.text()).toContain('Servicio pausado');
     expect(panel.text()).toContain('espera de 5 s');
     expect(panel.text()).toContain('Todavía no hay cargas.');
+  });
+
+  it('importar abre la carga mensual, no la de los tramos configurados', async () => {
+    responder(estadoOk, []);
+    const panel = montar();
+    await flushPromises();
+    await boton(panel, 'Importar').trigger('click');
+    await flushPromises();
+    const pedidos = fetcher.mock.calls.filter(([, op]) => op?.method === 'POST').map(([ruta]) => ruta);
+    expect(pedidos).toEqual(['/administracion/oag/campania']);
+    panel.unmount();
   });
 
   it('importar muestra el mensaje del backend si lo rechaza', async () => {

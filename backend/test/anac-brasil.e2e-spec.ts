@@ -41,8 +41,8 @@ function csvJunio(dias = 30) {
       '0100',
       '0',
       'N',
-      'ZXVA',
-      'ZXVB',
+      'SBZX',
+      'SBZY',
       `${dia(d)} 10:00:00`,
       `${dia(d)} 10:05:00`,
       `${dia(d)} 12:00:00`,
@@ -58,8 +58,8 @@ function csvJunio(dias = 30) {
         '0101',
         '0',
         'N',
-        'ZXVA',
-        'ZXVB',
+        'SBZX',
+        'SBZY',
         `${dia(15)} 18:00:00`,
         'null',
         `${dia(15)} 20:00:00`,
@@ -73,8 +73,8 @@ function csvJunio(dias = 30) {
         '100',
         '0',
         'N',
-        'ZXVA',
-        'ZXVB',
+        'SBZX',
+        'SBZY',
         `${dia(1)} 10:00:00`,
         'null',
         `${dia(1)} 12:00:00`,
@@ -87,8 +87,8 @@ function csvJunio(dias = 30) {
         '0200',
         '0',
         'N',
-        'ZXVA',
-        'ZXVB',
+        'SBZX',
+        'SBZY',
         `${dia(2)} 10:00:00`,
         'null',
         `${dia(2)} 12:00:00`,
@@ -101,8 +101,8 @@ function csvJunio(dias = 30) {
         '0300',
         '0',
         'C',
-        'ZXVA',
-        'ZXVB',
+        'SBZX',
+        'SBZY',
         `${dia(3)} 10:00:00`,
         'null',
         `${dia(3)} 12:00:00`,
@@ -216,7 +216,7 @@ describe('ANAC Brasil (VRA) por HTTP y jobs', () => {
             .expect(400);
 
           const [origen, destino] = await Promise.all(
-            ['ZXVA', 'ZXVB'].map((icao) =>
+            ['SBZX', 'SBZY'].map((icao) =>
               crearAeropuertoFixture(tx, {
                 icao,
                 nombre: icao,
@@ -329,6 +329,43 @@ describe('ANAC Brasil (VRA) por HTTP y jobs', () => {
               n: v.count(),
             })),
           ).toEqual({ n: 31 });
+
+          // Recargar el mes vacía lo que la carga anterior publicó y la nueva ya no trae:
+          // el mapa lo ignora y vuelve al mes anterior con datos.
+          const sobrante = {
+            origenId: destino.id,
+            destinoId: origen.id,
+            aerolineaId: aerolinea.id,
+            periodo: '2026-06-01',
+          };
+          await tx.orm.public.MetricaRuta.create({
+            ...sobrante,
+            ejecucionId,
+            vuelosTotales: 58,
+            vuelosCancelados: 58,
+            fuentes: ['ANAC_BRASIL'],
+            actualizadoEn: '2026-07-01 00:00:00',
+          });
+          const recarga = await servicio.ejecutar('2026-06');
+          await procesar.procesar(
+            recarga.ejecucionId,
+            '2026-06',
+            Readable.from([csvJunio()]),
+          );
+          await module.get(RecuperacionAnacBrasil).recuperar();
+          expect(
+            await tx.orm.public.MetricaRuta.where(sobrante).first(),
+          ).toMatchObject({ vuelosTotales: 0, vuelosCancelados: 0 });
+          expect(
+            await tx.orm.public.MetricaRuta.where({
+              ...sobrante,
+              origenId: origen.id,
+              destinoId: destino.id,
+            }).first(),
+          ).toMatchObject({
+            ejecucionId: recarga.ejecucionId,
+            vuelosTotales: 31,
+          });
 
           // Un archivo truncado (un solo día) falla sin dejar vuelos ni preparadas.
           const incompleta = await tx.orm.public.Ejecucion.create({

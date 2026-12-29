@@ -47,6 +47,11 @@ const espera = computed(() => {
   const ms = props.estado?.esperaCuotaMs;
   return ms == null ? null : Math.ceil(ms / 1000);
 });
+/** Explica por qué una carga avanza de a poco sin que falte cuota. */
+const ritmo = computed(() => {
+  const ms = props.estado?.intervaloLlamadasMs;
+  return ms ? `1 llamada cada ${Math.max(1, Math.round(ms / 1000))}\u00a0s` : null;
+});
 </script>
 
 <template>
@@ -58,7 +63,8 @@ const espera = computed(() => {
         :credencial="estado.credencial"
         :pausado="estado.pausado"
         :parcial="estado.parcial"
-        :espera-cuota-segundos="espera" />
+        :espera-cuota-segundos="espera"
+        :ritmo="ritmo" />
       <div class="ms-auto flex flex-wrap gap-2">
         <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="cargando" @click="emit('actualizar')">Actualizar</UButton>
         <slot name="importar" />
@@ -66,7 +72,7 @@ const espera = computed(() => {
     </div>
     <UAlert v-if="error" color="error" variant="subtle" :description="error" role="alert" />
     <EstadoCarga
-      v-if="cargaVisible" :carga="cargaVisible" :guardando="guardando" :ver-historial="pestana !== 'cargas'" :reanuda-en="reanudaEn"
+      v-if="cargaVisible" :carga="cargaVisible" :guardando="guardando" :ver-historial="pestana !== 'cargas'" :reanuda-en="reanudaEn" :ritmo="ritmo"
       @reintentar="emit('reintentar', $event)" @historial="pestana = 'cargas'" />
     <UTabs v-model="pestana" :items="PESTANAS" variant="link" color="neutral">
       <template #datos><div class="space-y-5 pt-2"><slot name="datos" /></div></template>

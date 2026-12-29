@@ -84,7 +84,7 @@ Las consultas analíticas de rendimiento operan sobre la tupla:
 - **OurAirports:** Catálogo geoespacial de aeropuertos, códigos IATA e ICAO, coordenadas geográficas bajo estándar WGS 84 (SRID 4326), elevación y país.
 - **OpenFlights:** Mapeo de rutas globales, pares de conexión y aerolíneas activas.
 - **BTS TranStats** (Bureau of Transportation Statistics): Métricas mensuales de operaciones por ruta y aerolínea (vuelos, demoras y cancelaciones) con las que se publica la puntualidad OTP-15.
-- **ANAC Brasil, VRA** (Voo Regular Ativo, datos abiertos de `sistemas.anac.gov.br`): un CSV mensual con cada vuelo regular desde, hacia y dentro de Brasil, con horarios previstos y reales (hora de Brasília, UTC−3) y cancelaciones. Se carga desde 2020-01, se leen solo las líneas regulares de pasajeros (N e I), aeródromos y empresas se resuelven por código ICAO contra el catálogo, y alimenta la puntualidad OTP-15 sin pisar la métrica de otra fuente. ANAC publica cada mes hacia fines del siguiente; el servicio de sistema corre el día 5 y toma el último mes publicado.
+- **ANAC Brasil, VRA** (Voo Regular Ativo, datos abiertos de `sistemas.anac.gov.br`): un CSV mensual con cada vuelo regular desde, hacia y dentro de Brasil, con horarios previstos y reales (hora de Brasília, UTC−3) y cancelaciones. Se carga desde 2020-01, se leen solo las líneas regulares de pasajeros (N e I), se descartan los tramos que no tocan Brasil, aeródromos y empresas se resuelven por código ICAO contra el catálogo, y alimenta la puntualidad OTP-15 sin pisar la métrica de otra fuente. ANAC publica cada mes hacia fines del siguiente; el servicio de sistema corre el día 5 y toma el último mes publicado.
 - **OAG** (API de pago, opcional): Métricas mensuales de operaciones por ruta y aerolínea; requiere `OAG_SUBSCRIPTION_KEY` y respeta la cuota del plan contratado. Sin clave, el resto del sistema funciona con las demás fuentes.
 - **ANAC:** Movimientos de aeropuertos (despegues y aterrizajes con fecha UTC, operador, clase y clasificación del vuelo), como actividad por aeropuerto; no alimenta la puntualidad por ruta.
 - **EUROCONTROL:** Indicadores de puntualidad y operación por aeropuerto y por red europea (libros Excel publicados), consultados como indicadores externos; no alimentan el OTP-15 por ruta.
@@ -127,7 +127,7 @@ flowchart TD
 
 - **Strategy por proveedor (`RegistroEjecutores`):** cada proveedor registra al crearse su ejecutor (`EjecutorOperaciones` para OAG y BTS, `EjecutorCatalogo` para los catálogos) y sus servicios de sistema. `ingesta` despacha por nombre de proveedor sin importarlos: **solo puede importar `proveedores/comun`** (regla explícita en ESLint). Agregar una fuente no modifica el despachador.
 - **Ciclo común (`CicloEjecucion`):** todas las fuentes (EUROCONTROL, ANAC, catálogos, OAG, BTS) comparten el ciclo reservar intento → procesar → publicar → registrar fallo (`ingesta/aplicacion/ciclo-ejecucion.ts`, puro). Cada fuente aporta solo sus pasos y cómo traduce un error en desenlace; las ejecuciones, su recuperación y el encolado viven en `ingesta/ejecuciones/`.
-- **Fachadas:** `ProcesosService`, `BtsService`, `OagService`, `RutasService` y `OtpService` solo delegan en piezas con una responsabilidad (programación, historial, recuperación, consultas, repositorios). Los controladores y las URLs, colas y trabajos no cambian.
+- **Fachadas:** `ProcesosService`, `BtsService`, `RutasService` y `OtpService` solo delegan en piezas con una responsabilidad (programación, historial, recuperación, consultas, repositorios). Los controladores y las URLs, colas y trabajos no cambian. `OagService` no es una fachada: contiene los pedidos de carga de OAG (qué tramos, si se pueden pedir, registro y encolado), y el procesador usa directamente `ProcesarOag` y `RecuperacionOag`.
 - **I/O en repositories:** controllers y services no importan `PrismaService`: coordinan y aplican reglas, y la persistencia vive en clases `*.repository.ts`, que además abren las transacciones de su agregado (cada método lo documenta). Las excepciones están en la lista `PRISMA_PERMITIDO` de `eslint.config.mjs`, que `src/limites-imports.spec.ts` verifica recorriendo el árbol.
 - **Complejidad acotada:** `eslint.config.mjs` exige `complexity` ≤ 10, `max-depth` ≤ 3, `max-params` ≤ 4, `max-lines-per-function` ≤ 60 y `max-lines` ≤ 400 en `src/**/*.ts` (sin specs); la deuda pendiente se lista en `DEUDA_COMPLEJIDAD`.
 
@@ -383,7 +383,8 @@ las fechas siguientes se leen desde las 12:00 y las 17:00 para no medir solo la
 mañana. Las elige por popularidad (aerolíneas
 que operan la ruta y conexiones de sus aeropuertos), de ida y vuelta, con 20 % de
 rutas entre regiones y el resto América 30, Europa 25, Asia 20, África 15 y Oceanía
-10; omite los domésticos de EE. UU., que publica el BTS. Los tramos guardados en el
+10; omite los domésticos de EE. UU., que publica el BTS, y las rutas desde, hacia o dentro
+de Brasil, que publica ANAC Brasil. Los tramos guardados en el
 servicio son rutas fijas: se cargan primero. Una ruta sin ningún vuelo con estado se
 abandona en la primera página, no se reintenta por tres meses y la reemplaza la
 siguiente.
@@ -391,9 +392,11 @@ siguiente.
 Cada lote de 10 rutas es una ejecución que se publica al terminar, y se encadenan
 durante tandas de 30 minutos: el día 7 a la 1, 2, 3, 4, 5 y 6 h de Argentina
 (`0 1-6 7 * *`; en una base existente, ajustar la programación desde Servicios).
-«Importar ahora» abre una tanda con lo que falta. La tanda se corta al detenerla, si
+«Importar», en el panel de OAG, y «Cargar mes», en Cargas, abren una tanda con lo que falta. La tanda se corta al detenerla, si
 OAG pide una espera larga (publica lo leído) o al llegar a las 100 llamadas de
-reserva para pedidos manuales. `OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
+reserva para pedidos manuales. En los últimos 3 días antes de la renovación, una tanda
+usa también esa reserva y puede pasar de 300 rutas, porque lo que no se gasta se pierde.
+`OAG_QUOTA_RENEWAL_DAY` (1 por defecto) es el día en
 que se renueva la cuota. `GET /api/administracion/oag/campania` (solo ADMIN)
 informa lo cubierto del mes. Un tramo pedido a mano se sigue leyendo entero.
 

@@ -28,6 +28,7 @@ export class EstadoOagService {
       pausado: sistema.pausado,
       parcial: false,
       esperaCuotaMs,
+      intervaloLlamadasMs: this.consumo.intervaloMs,
       ultimaCarga: cargas[0] ?? null,
       ultimoPeriodo:
         cargas

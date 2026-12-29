@@ -192,6 +192,7 @@ describe('Matriz de permisos de administración (HTTP de punta a punta)', () => 
     ['get', '/administracion/oag/ejecuciones'],
     ['get', '/administracion/oag/consumo'],
     ['get', '/administracion/oag/campania'],
+    ['post', '/administracion/oag/campania'],
     ['get', '/administracion/oag/progreso'],
     ['post', '/administracion/oag/ejecuciones/no-uuid/detener'],
     ['get', '/administracion/bts/estado'],

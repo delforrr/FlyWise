@@ -213,6 +213,7 @@ describe('Monitoreo en vivo y estadísticas del sistema (HTTP de punta a punta)'
       pausado: expect.any(Boolean),
       parcial: false,
       esperaCuotaMs: expect.any(Number),
+      intervaloLlamadasMs: expect.any(Number),
       ultimaCarga: null,
       ultimoPeriodo: null,
     });

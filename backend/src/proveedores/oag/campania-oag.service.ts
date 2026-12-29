@@ -20,7 +20,7 @@ import {
 } from './aplicacion/campania-oag.js';
 import { ConsumoOagService } from './consumo-oag.service.js';
 import { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
-import { SolicitudesOag } from './solicitudes-oag.service.js';
+import { OagService } from './oag.service.js';
 
 /** Meses durante los que una ruta sin datos no se vuelve a probar. */
 const MESES_SIN_REINTENTAR = 3;
@@ -47,7 +47,7 @@ export class CampaniaOag {
     private readonly historial: CampaniaOagRepository,
     private readonly popularidad: PopularidadRutasRepository,
     private readonly consumo: ConsumoOagService,
-    private readonly solicitudes: SolicitudesOag,
+    private readonly oag: OagService,
   ) {}
 
   /** Hasta cuándo OAG pidió no llamarlo (ISO 8601); null si se puede ya. La tanda abierta espera hasta entonces. */
@@ -73,6 +73,13 @@ export class CampaniaOag {
     throw new ConflictException(
       'No hay nada para cargar: el mes está cubierto o solo queda la reserva de llamadas',
     );
+  }
+
+  /** Tanda pedida desde el panel de OAG: el último mes cerrado, con el servicio del sistema. */
+  async importar(solicitanteId: string) {
+    const servicio = await this.historial.servicioActivo(PROCESO_OAG_ID);
+    if (!servicio) throw new ConflictException('El servicio OAG está pausado');
+    return this.abrirTanda(ultimoMesCerrado(), servicio, solicitanteId);
   }
 
   /** Tras publicar un lote, encadena el siguiente si la tanda sigue abierta. */
@@ -112,7 +119,7 @@ export class CampaniaOag {
       cargadas: estado.cargadas,
       sinDatos: estado.sinDatos,
       llamadasRestantes: consumo.restantes,
-      quedaPorCargar: proximoLote(estado, consumo.restantes).length > 0,
+      quedaPorCargar: proximoLote(estado, consumo).length > 0,
     };
   }
 
@@ -152,9 +159,9 @@ export class CampaniaOag {
       this.estado(periodo),
       this.consumo.leer(),
     ]);
-    const lote = proximoLote(estado, consumo.restantes);
+    const lote = proximoLote(estado, consumo);
     if (!lote.length) return null;
-    return this.solicitudes.ejecutarMuestra(
+    return this.oag.ejecutarMuestra(
       lote.map((tramo) => ({ ...tramo, periodo })),
       { hasta },
       { servicio, solicitanteId },

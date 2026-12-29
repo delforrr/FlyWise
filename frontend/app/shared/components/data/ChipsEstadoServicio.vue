@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from "vue";
+
 /** «45 s», «12 min», «5 h» o «5 días»: la espera de cuota puede durar días. */
 function duracion(segundos: number) {
   if (segundos < 60) return `${segundos} s`;
@@ -8,7 +10,7 @@ function duracion(segundos: number) {
 }
 
 /** Estado de un servicio de carga: credencial, programación y cuota. */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   etiqueta: string;
   /** `null`: la fuente es pública y no requiere credencial. */
   credencial?: boolean | null;
@@ -17,7 +19,15 @@ withDefaults(defineProps<{
   parcial?: boolean;
   /** `null`: la fuente no impone cuota. */
   esperaCuotaSegundos?: number | null;
-}>(), { credencial: null, parcial: false, esperaCuotaSegundos: null });
+  /** Ritmo de la fuente («1 llamada cada 6 s»), si lo impone. */
+  ritmo?: string | null;
+}>(), { credencial: null, parcial: false, esperaCuotaSegundos: null, ritmo: null });
+
+const cuota = computed(() => {
+  if (props.esperaCuotaSegundos === null) return "Sin límite de cuota";
+  if (props.esperaCuotaSegundos) return `Cuota: espera de ${duracion(props.esperaCuotaSegundos)}`;
+  return ["Cuota disponible", props.ritmo].filter(Boolean).join(" · ");
+});
 </script>
 
 <template>
@@ -35,7 +45,7 @@ withDefaults(defineProps<{
     <UBadge
       :color="esperaCuotaSegundos ? 'warning' : 'neutral'"
       variant="subtle"
-      :label="esperaCuotaSegundos === null ? 'Sin límite de cuota' : esperaCuotaSegundos ? `Cuota: espera de ${duracion(esperaCuotaSegundos)}` : 'Cuota disponible'"
+      :label="cuota"
     />
   </div>
 </template>

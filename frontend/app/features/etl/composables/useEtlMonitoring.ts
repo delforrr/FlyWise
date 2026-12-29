@@ -30,7 +30,7 @@ export function useEtlMonitoring() {
     if (mounted && estado === 'visible') void sondeo.ejecutar();
   });
   const globalMetrics = computed<EtlGlobalMetrics>(() => {
-    const activa = ejecuciones.value.filter(j => j.estado === 'running' || j.estado === 'pending').length;
+    const activa = ejecuciones.value.filter(j => ['pending', 'running', 'ready'].includes(j.estado)).length;
     const healthyStatus = activa ? 'syncing' : 'optimal';
     const atencion = data.error.value || pipelines.value.some(tieneProblema);
     const salud = atencion ? 'attention_needed' : data.cargado.value ? healthyStatus : 'loading';

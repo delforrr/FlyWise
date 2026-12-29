@@ -19,7 +19,6 @@ import { ColaOag } from './cola-oag.service.js';
 import { ListadoOag } from './listado-oag.service.js';
 import { ProcesarOag } from './procesar-oag.service.js';
 import { RecuperacionOag } from './recuperacion-oag.service.js';
-import { SolicitudesOag } from './solicitudes-oag.service.js';
 import { EjecutoresModule } from '../../ingesta/procesos/ejecutores.module.js';
 import { EjecutorOag } from './ejecutor-oag.js';
 import { EjecucionesModule } from '../../ingesta/ejecuciones/ejecuciones.module.js';
@@ -99,7 +98,6 @@ export const proveedoresOag = [
   SeguimientoOagService,
   ConsultasOag,
   ConsultasOagRepository,
-  SolicitudesOag,
   RecuperacionOag,
   ProcesarOag,
   OagService,

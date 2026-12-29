@@ -15,7 +15,7 @@ Cada página devuelve como mucho 10 vuelos. Leer un mes completo de una ruta con
 
 La carga mensual muestrea en lugar de leer el mes entero:
 
-1. **Qué rutas (plan mensual):** primero las rutas fijas configuradas en el servicio; después las más populares del catálogo, repartidas en proporción por región, en ambos sentidos. Se excluyen los pares que ya cubre BTS. Objetivo: **300 rutas dirigidas** con datos (`OBJETIVO_RUTAS_OAG`).
+1. **Qué rutas (plan mensual):** primero las rutas fijas configuradas en el servicio; después las más populares del catálogo, repartidas en proporción por región, en ambos sentidos. Se excluyen los pares que ya publican completos BTS (domésticos de EE. UU.) y ANAC Brasil (desde, hacia o dentro de Brasil). Objetivo: **300 rutas dirigidas** con datos (`OBJETIVO_RUTAS_OAG`).
 2. **Cuánto de cada ruta:** **3 páginas** (`PAGINAS_MUESTRA_OAG`), una por fecha. Las fechas están separadas 10 días y el día de arranque rota con la posición de la ruta en el plan (`1 + índice mod 7`). Así cada ruta cae en tres días de la semana distintos y, entre todas, se cubren los siete.
    - **Franjas horarias:** OAG ordena por hora de salida, así que una página de un día con más de 10 vuelos solo trae los primeros. Si la primera fecha no entra en una página, la segunda se lee desde las 12:00 y la tercera desde las 17:00 (hora local del origen, con un rango en `DepartureDateTime`). Si el día entra entero, las tres fechas se leen completas: partirlas daría menos vuelos por las mismas llamadas.
 3. **Cómo se reparte en el tiempo:**
@@ -23,6 +23,7 @@ La carga mensual muestrea en lugar de leer el mes entero:
    - Tandas de 30 minutos, disparadas por el cron `0 1-6 7 * *` (día 7, de 1 a 6 h de Buenos Aires). Las últimas tandas son de repuesto.
    - Las rutas que OAG informa sin datos no se vuelven a pedir en el mes.
 4. **Reserva:** la carga mensual deja **100 llamadas** sin usar (`RESERVA_LLAMADAS_OAG`) para pedidos manuales del administrador. Un tramo pedido a mano se lee completo, no muestreado.
+   - **Últimos 3 días antes de la renovación:** la reserva y el objetivo de 300 dejan de regir, y la carga mensual usa todas las llamadas que queden. OAG no las acumula: las que no se gastan se pierden. No se dispara sola; hace falta «Importar» o un horario programado en esos días.
 5. **Presupuesto y ritmo son mecanismos separados:**
    - El ritmo (`CuotaOag`, en Redis) demora una llamada hasta que se pueda hacer.
    - El presupuesto (`PresupuestoOag`) la impide si no quedan llamadas en el período; un 429 que anuncia la cuota agotada lo cierra hasta la renovación.
@@ -57,4 +58,4 @@ Cinco llamadas de prueba, todas con estado real de los vuelos:
 - `backend/src/proveedores/oag/aplicacion/muestra-oag.ts`: fechas y franjas de la muestra.
 - `backend/src/proveedores/oag/aplicacion/campania-oag.ts`: plan mensual, lotes, tandas y reserva.
 - `backend/src/proveedores/oag/aplicacion/presupuesto-oag.ts` y `backend/src/proveedores/oag/cuota-oag.ts`: presupuesto y ritmo.
-- `backend/src/catalogo/dominio/popularidad-rutas.ts`: ranking por regiones y exclusión de BTS.
+- `backend/src/catalogo/dominio/popularidad-rutas.ts`: ranking por regiones y exclusión de lo que cubren BTS y ANAC Brasil.

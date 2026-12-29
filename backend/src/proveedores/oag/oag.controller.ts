@@ -78,7 +78,7 @@ export class OagController {
   @ApiOperation({ summary: 'Lista las ejecuciones OAG recientes' })
   @Get('ejecuciones')
   ejecuciones() {
-    return this.oag.ejecuciones();
+    return this.consultas.ejecuciones();
   }
 
   @ApiOperation({ summary: 'Reintenta una ejecución OAG fallida' })

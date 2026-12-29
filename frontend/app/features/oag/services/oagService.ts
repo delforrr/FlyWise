@@ -13,7 +13,8 @@ export function createOagService(request: BackendRequest) {
     progreso: (signal?: AbortSignal) => request<ProgresoOag>(`${BASE}/progreso`, { signal }),
     campania: () => request<CampaniaOag>(`${BASE}/campania`),
     fijarConsumo: (usadas: number) => request<ConsumoOag>(`${BASE}/consumo`, { method: 'PATCH', body: { usadas } }),
-    ejecutar: () => request<{ ejecucionId: string }>(`${BASE}/ejecutar`, { method: 'POST', body: {} }),
+    /** Abre una tanda de la carga mensual con las rutas que faltan. */
+    importar: () => request<{ ejecucionId: string }>(`${BASE}/campania`, { method: 'POST' }),
     /** Deja de llamar a OAG y publica lo leído. */
     detener: (ejecucionId: string) =>
       request<{ ejecucionId: string }>(`${BASE}/ejecuciones/${ejecucionId}/detener`, { method: 'POST' }),

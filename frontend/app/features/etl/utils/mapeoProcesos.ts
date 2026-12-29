@@ -6,11 +6,14 @@ import { describirProgramacion } from '~/shared/utils/programacion';
 const MENSAJE_PASO: Partial<Record<EstadoEjecucion, string>> = {
   running: 'Cargando datos…',
   pending: 'En espera de turno.',
+  ready: 'Datos leídos, publicando…',
 };
 
 /** Estado visible de un servicio: una ejecución activa manda; después, un resultado con problemas; después, la pausa. */
 function estadoProceso(pausado: boolean, ejecucion: EjecucionHistorial | undefined, esperaCuota: boolean): ProcesoEtl['estado'] {
   if (ejecucion?.estado === 'running' || ejecucion?.estado === 'pending') return esperaCuota ? 'espera' : 'running';
+  // Ya leyó todo: publicar no depende de la cuota de la fuente.
+  if (ejecucion?.estado === 'ready') return 'running';
   // Un problema sigue a la vista aunque el servicio esté pausado.
   if (ejecucion?.estado === 'failed') return 'error';
   if (ejecucion?.conAdvertencias) return 'advertencia';
@@ -45,6 +48,7 @@ export function aplicarAvanceVivo(proceso: ProcesoEtl, activas: readonly Ejecuci
   return {
     ...proceso,
     estado: 'running',
+    estadoEjecucion: viva.estado,
     filasProcesadas: viva.filasProcesadas,
     totalEstimatedRows: viva.filasTotales,
     progressPercent: viva.progresoPercent,

@@ -5,7 +5,7 @@ import type { CargaFuente } from "../../types/fuente";
 import { cargaEnCurso, presentarCarga } from "../../utils/presentacionCarga";
 
 /** Cómo terminó (o cómo va) la última carga y qué hacer al respecto. `verHistorial` ofrece ir a su detalle. */
-const props = defineProps<{ carga: CargaFuente; guardando?: boolean; verHistorial?: boolean; reanudaEn?: string | null }>();
+const props = defineProps<{ carga: CargaFuente; guardando?: boolean; verHistorial?: boolean; reanudaEn?: string | null; ritmo?: string | null }>();
 const emit = defineEmits<{ reintentar: [id: string]; historial: [] }>();
 /** Una carga en curso se sigue en el historial y una fallida se diagnostica ahí: el botón dice cuál de las dos. */
 const enCurso = computed(() => cargaEnCurso(props.carga));
@@ -22,6 +22,7 @@ const detalle = computed(() => {
 const descripcion = computed(() => [
   [props.carga.periodo && nombreMes(props.carga.periodo), props.carga.alcance].filter(Boolean).join(" · "),
   vista.value.accion,
+  enCurso.value && !enEspera.value && props.ritmo && `${props.ritmo} (límite de la fuente)`,
   props.carga.mensajeError && `Detalle: ${props.carga.mensajeError}`,
 ].filter(Boolean).join(" — "));
 </script>

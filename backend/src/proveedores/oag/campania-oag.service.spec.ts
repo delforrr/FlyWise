@@ -3,7 +3,7 @@ import type { PopularidadRutasRepository } from '../../catalogo/rutas/popularida
 import { CampaniaOag } from './campania-oag.service.js';
 import type { ConsumoOagService } from './consumo-oag.service.js';
 import type { CampaniaOagRepository } from './infraestructura/campania-oag.repository.js';
-import type { SolicitudesOag } from './solicitudes-oag.service.js';
+import type { OagService } from './oag.service.js';
 
 const aeropuerto = (id: string) => ({
   id,
@@ -14,12 +14,20 @@ const aeropuerto = (id: string) => ({
   conexiones: 1,
 });
 
-function armar({ restantes = 1000, ultima = {} } = {}) {
+const LEJOS = '9999-01-01T00:00:00.000Z';
+
+function armar({
+  restantes = 1000,
+  renuevaEn = LEJOS,
+  ultima = {},
+  pausado = false,
+} = {}) {
   const historial = {
     servicioSistema: () => Promise.resolve({ pausado: false, periodo: '' }),
     coberturas: () => Promise.resolve([]),
     ultimaEjecucion: () => Promise.resolve(ultima),
-    servicioActivo: () => Promise.resolve({ id: 's', actualizadoEn: 'a' }),
+    servicioActivo: () =>
+      Promise.resolve(pausado ? null : { id: 's', actualizadoEn: 'a' }),
   } as unknown as CampaniaOagRepository;
   const popularidad = {
     leerPares: () =>
@@ -34,14 +42,14 @@ function armar({ restantes = 1000, ultima = {} } = {}) {
       ]),
   } as PopularidadRutasRepository;
   const consumo = {
-    leer: () => Promise.resolve({ restantes }),
+    leer: () => Promise.resolve({ restantes, renuevaEn }),
   } as unknown as ConsumoOagService;
-  const ejecutarMuestra = jest.fn<SolicitudesOag['ejecutarMuestra']>(() =>
+  const ejecutarMuestra = jest.fn<OagService['ejecutarMuestra']>(() =>
     Promise.resolve({ ejecucionId: 'e' }),
   );
   const campania = new CampaniaOag(historial, popularidad, consumo, {
     ejecutarMuestra,
-  } as unknown as SolicitudesOag);
+  } as unknown as OagService);
   return { campania, ejecutarMuestra };
 }
 
@@ -64,6 +72,36 @@ describe('CampaniaOag', () => {
     await expect(campania.abrirTanda('2026-12', servicio)).rejects.toThrow(
       'No hay nada para cargar',
     );
+    expect(ejecutarMuestra).not.toHaveBeenCalled();
+  });
+
+  it('abre la tanda con la reserva si la cuota está por vencer', async () => {
+    const { campania, ejecutarMuestra } = armar({
+      restantes: 100,
+      renuevaEn: new Date(0).toISOString(),
+    });
+    await expect(campania.resumen('2026-12')).resolves.toMatchObject({
+      quedaPorCargar: true,
+    });
+    await campania.abrirTanda('2026-12', servicio);
+    expect(ejecutarMuestra).toHaveBeenCalledTimes(1);
+  });
+
+  it('importar desde el panel abre la tanda aunque el servicio no tenga tramos fijos', async () => {
+    const { campania, ejecutarMuestra } = armar();
+    await expect(campania.importar('admin')).resolves.toEqual({
+      ejecucionId: 'e',
+    });
+    expect(ejecutarMuestra).toHaveBeenCalledWith(
+      expect.any(Array),
+      { hasta: expect.any(Number) },
+      { servicio, solicitanteId: 'admin' },
+    );
+  });
+
+  it('importar con el servicio pausado lo informa y no pide nada', async () => {
+    const { campania, ejecutarMuestra } = armar({ pausado: true });
+    await expect(campania.importar('admin')).rejects.toThrow('pausado');
     expect(ejecutarMuestra).not.toHaveBeenCalled();
   });
 
@@ -94,7 +132,7 @@ describe('CampaniaOag.esperaCuotaHasta', () => {
       {} as CampaniaOagRepository,
       {} as PopularidadRutasRepository,
       { esperaMs: () => Promise.resolve(ms) } as unknown as ConsumoOagService,
-      {} as SolicitudesOag,
+      {} as OagService,
     );
 
   beforeEach(() =>

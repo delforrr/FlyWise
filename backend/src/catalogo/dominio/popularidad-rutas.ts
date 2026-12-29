@@ -84,8 +84,16 @@ export function sentidosDe({ a, b, ida, vuelta }: ParPopular): TramoDirigido[] {
 const PAISES_BTS = new Set(['US', 'PR', 'VI', 'GU', 'MP', 'AS']);
 
 /** Vuelo doméstico de EE. UU.: sus datos llegan por BTS, sin costo. */
-export const cubiertoPorBts = ({ a, b }: ParPopular) =>
+const cubiertoPorBts = ({ a, b }: ParPopular) =>
   PAISES_BTS.has(a.codigoIso ?? '') && PAISES_BTS.has(b.codigoIso ?? '');
+
+/** Ruta desde, hacia o dentro de Brasil: ANAC Brasil publica el mes completo, sin costo. */
+const cubiertoPorAnacBrasil = ({ a, b }: ParPopular) =>
+  a.codigoIso === 'BR' || b.codigoIso === 'BR';
+
+/** Una fuente gratuita publica todos sus vuelos: no hace falta muestrearla. */
+export const cubiertoPorFuenteCompleta = (par: ParPopular) =>
+  cubiertoPorBts(par) || cubiertoPorAnacBrasil(par);
 
 /** Más aerolíneas primero; luego, aeropuertos más conectados. */
 export function compararPopularidad(x: ParPopular, y: ParPopular) {

@@ -30,6 +30,8 @@ export interface EstadoFuente {
   pausado: boolean;
   parcial: boolean;
   esperaCuotaMs: number | null;
+  /** Separación mínima entre llamadas, en las fuentes que la imponen. */
+  intervaloLlamadasMs?: number;
   ultimaCarga: CargaFuente | null;
   ultimoPeriodo: Periodo | null;
 }
