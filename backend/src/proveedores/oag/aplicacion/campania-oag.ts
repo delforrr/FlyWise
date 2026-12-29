@@ -12,6 +12,7 @@ import {
 } from '../../../catalogo/dominio/popularidad-rutas.js';
 import type { CoberturaTramo } from '../../../operaciones/dominio/cobertura.js';
 import { fechasDeMuestra, PAGINAS_MUESTRA_OAG } from './muestra-oag.js';
+import type { ConsumoOag } from './presupuesto-oag.js';
 
 /** Rutas dirigidas con datos que se buscan cada mes. */
 export const OBJETIVO_RUTAS_OAG = 300;
@@ -20,6 +21,11 @@ export const TRAMOS_POR_LOTE_OAG = 10;
 export const DURACION_TANDA_MS = 30 * 60 * 1000;
 /** Llamadas que la carga mensual deja para pedidos manuales. */
 export const RESERVA_LLAMADAS_OAG = 100;
+/**
+ * Días antes de la renovación en que la carga mensual puede gastar también la reserva:
+ * las llamadas no se acumulan, y las que no se usan se pierden.
+ */
+const DIAS_RESERVA_LIBERADA = 3;
 
 /** Seis tandas el día 7, de la 1 a las 6: las últimas son de repuesto. */
 export const PROGRAMACION_OAG = {
@@ -84,24 +90,31 @@ export function estadoCampania(
   };
 }
 
-/** El próximo lote: acotado por el objetivo y por las llamadas fuera de la reserva. */
+/**
+ * El próximo lote: acotado por el objetivo y por las llamadas fuera de la reserva. Con la
+ * cuota por vencer no rige ninguno de los dos y se carga hasta donde alcancen las llamadas.
+ */
 export function proximoLote(
   { cargadas, pendientes }: EstadoCampaniaOag,
-  llamadasRestantes: number | null,
+  { restantes, renuevaEn }: Pick<ConsumoOag, 'restantes' | 'renuevaEn'>,
+  ahora = Date.now(),
 ) {
-  const porCuota =
-    llamadasRestantes === null
-      ? TRAMOS_POR_LOTE_OAG
-      : Math.floor(
-          (llamadasRestantes - RESERVA_LLAMADAS_OAG) / PAGINAS_MUESTRA_OAG,
-        );
-  const cuantos = Math.min(
-    TRAMOS_POR_LOTE_OAG,
-    OBJETIVO_RUTAS_OAG - cargadas,
-    porCuota,
+  const paraObjetivo = OBJETIVO_RUTAS_OAG - cargadas;
+  const conLlamadas = (llamadas: number) =>
+    Math.floor(llamadas / PAGINAS_MUESTRA_OAG);
+  let cuantos = paraObjetivo;
+  if (restantes !== null)
+    cuantos = cuotaPorVencer(renuevaEn, ahora)
+      ? conLlamadas(restantes)
+      : Math.min(paraObjetivo, conLlamadas(restantes - RESERVA_LLAMADAS_OAG));
+  return pendientes.slice(
+    0,
+    Math.max(0, Math.min(TRAMOS_POR_LOTE_OAG, cuantos)),
   );
-  return pendientes.slice(0, Math.max(0, cuantos));
 }
+
+const cuotaPorVencer = (renuevaEn: string, ahora: number) =>
+  Date.parse(renuevaEn) - ahora <= DIAS_RESERVA_LIBERADA * 24 * 60 * 60 * 1000;
 
 /**
  * La tanda sigue si el lote terminó sin cortes (cuota, fallo o detención) y todavía no

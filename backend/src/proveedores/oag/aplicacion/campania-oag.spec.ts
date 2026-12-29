@@ -79,21 +79,46 @@ describe('Carga mensual de OAG', () => {
     ]);
   });
 
+  const renuevaEn = '2027-01-01T00:00:00.000Z';
+  const lote = (
+    restantes: number | null,
+    { cargadas = 1, ahora = '2026-12-07T04:00:00Z' } = {},
+  ) =>
+    proximoLote(
+      { ...estado, cargadas },
+      { restantes, renuevaEn },
+      Date.parse(ahora),
+    );
+
   it('arma lotes de diez sin tocar la reserva de llamadas', () => {
-    expect(proximoLote(estado, 1000)).toHaveLength(10);
-    expect(proximoLote(estado, 107)).toHaveLength(2);
-    expect(proximoLote(estado, 100)).toHaveLength(0);
-    expect(proximoLote({ ...estado, cargadas: 299 }, null)).toHaveLength(1);
+    expect(lote(1000)).toHaveLength(10);
+    expect(lote(107)).toHaveLength(2);
+    expect(lote(100)).toHaveLength(0);
+    expect(lote(null, { cargadas: 299 })).toHaveLength(1);
+  });
+
+  it('gasta la reserva y pasa el objetivo si la cuota vence en tres días', () => {
+    const ahora = '2026-12-29T00:00:00Z';
+    expect(lote(100, { ahora: '2026-12-28T23:59:59Z' })).toHaveLength(0);
+    expect(lote(100, { ahora })).toHaveLength(10);
+    expect(lote(100, { ahora, cargadas: 300 })).toHaveLength(10);
+    expect(lote(8, { ahora })).toHaveLength(2);
+    expect(lote(2, { ahora })).toHaveLength(0);
+  });
+
+  it('sin límite de llamadas no hay nada por vencer: rige el objetivo', () => {
+    const ahora = '2026-12-31T00:00:00Z';
+    expect(lote(null, { ahora, cargadas: 300 })).toHaveLength(0);
   });
 
   it('no sigue la tanda tras un corte ni pasada la media hora', () => {
-    const lote = (tramo: string) => ({
+    const terminado = (tramo: string) => ({
       estado: 'completed',
       resultado: { tramos: [{ estado: tramo }] },
       hasta: 10,
     });
-    expect(tandaContinua(lote('completo'), 5)).toBe(true);
-    expect(tandaContinua(lote('completo'), 11)).toBe(false);
-    expect(tandaContinua(lote('interrumpido'), 5)).toBe(false);
+    expect(tandaContinua(terminado('completo'), 5)).toBe(true);
+    expect(tandaContinua(terminado('completo'), 11)).toBe(false);
+    expect(tandaContinua(terminado('interrumpido'), 5)).toBe(false);
   });
 });

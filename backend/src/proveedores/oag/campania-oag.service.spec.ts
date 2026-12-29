@@ -14,7 +14,14 @@ const aeropuerto = (id: string) => ({
   conexiones: 1,
 });
 
-function armar({ restantes = 1000, ultima = {}, pausado = false } = {}) {
+const LEJOS = '9999-01-01T00:00:00.000Z';
+
+function armar({
+  restantes = 1000,
+  renuevaEn = LEJOS,
+  ultima = {},
+  pausado = false,
+} = {}) {
   const historial = {
     servicioSistema: () => Promise.resolve({ pausado: false, periodo: '' }),
     coberturas: () => Promise.resolve([]),
@@ -35,7 +42,7 @@ function armar({ restantes = 1000, ultima = {}, pausado = false } = {}) {
       ]),
   } as PopularidadRutasRepository;
   const consumo = {
-    leer: () => Promise.resolve({ restantes }),
+    leer: () => Promise.resolve({ restantes, renuevaEn }),
   } as unknown as ConsumoOagService;
   const ejecutarMuestra = jest.fn<OagService['ejecutarMuestra']>(() =>
     Promise.resolve({ ejecucionId: 'e' }),
@@ -66,6 +73,18 @@ describe('CampaniaOag', () => {
       'No hay nada para cargar',
     );
     expect(ejecutarMuestra).not.toHaveBeenCalled();
+  });
+
+  it('abre la tanda con la reserva si la cuota está por vencer', async () => {
+    const { campania, ejecutarMuestra } = armar({
+      restantes: 100,
+      renuevaEn: new Date(0).toISOString(),
+    });
+    await expect(campania.resumen('2026-12')).resolves.toMatchObject({
+      quedaPorCargar: true,
+    });
+    await campania.abrirTanda('2026-12', servicio);
+    expect(ejecutarMuestra).toHaveBeenCalledTimes(1);
   });
 
   it('importar desde el panel abre la tanda aunque el servicio no tenga tramos fijos', async () => {
